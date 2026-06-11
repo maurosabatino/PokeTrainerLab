@@ -288,20 +288,34 @@ struct ExpansionView: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     NavigationStack {
         ExpansionView(
-            set: CardSet(
-                id: "me3_it-IT",
-                code: "me3",
-                name: "Megaevoluzione - Equilibrio Perfetto",
-                abbreviation: "POR",
-                language: CardLanguage(identifier: "it-IT"),
-                recordsCount: 203,
-                resourcePath: "v0.1.9.12/me3.it-IT.json",
-                hash: "hash"
-            ),
+            set: .preview,
             cardRepository: MockCardRepository()
         )
     }
+}
+
+#Preview("Dark") {
+    NavigationStack {
+        ExpansionView(
+            set: .preview,
+            cardRepository: MockCardRepository()
+        )
+    }
+    .preferredColorScheme(.dark)
+}
+
+private extension CardSet {
+    static let preview = CardSet(
+        id: "me3_it-IT",
+        code: "me3",
+        name: "Megaevoluzione - Equilibrio Perfetto",
+        abbreviation: "POR",
+        language: CardLanguage(identifier: "it-IT"),
+        recordsCount: 203,
+        resourcePath: "v0.1.9.12/me3.it-IT.json",
+        hash: "hash"
+    )
 }

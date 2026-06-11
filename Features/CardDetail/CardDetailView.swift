@@ -486,7 +486,7 @@ private struct CardDetailFullscreenSheet: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     NavigationStack {
         CardDetailView(
             cardID: TestPreviewFactory.card().id,
@@ -494,4 +494,15 @@ private struct CardDetailFullscreenSheet: View {
             cardOwnershipRepository: InMemoryCardOwnershipRepository()
         )
     }
+}
+
+#Preview("Dark") {
+    NavigationStack {
+        CardDetailView(
+            cardID: TestPreviewFactory.card().id,
+            cardRepository: MockCardRepository(),
+            cardOwnershipRepository: InMemoryCardOwnershipRepository()
+        )
+    }
+    .preferredColorScheme(.dark)
 }

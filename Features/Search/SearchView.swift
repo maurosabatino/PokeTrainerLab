@@ -147,6 +147,11 @@ struct SearchView: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     SearchView(cardRepository: MockCardRepository())
+}
+
+#Preview("Dark") {
+    SearchView(cardRepository: MockCardRepository())
+        .preferredColorScheme(.dark)
 }

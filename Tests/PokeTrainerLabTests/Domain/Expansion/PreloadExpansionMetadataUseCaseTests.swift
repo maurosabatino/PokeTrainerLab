@@ -62,13 +62,14 @@ final class PreloadExpansionMetadataUseCaseTests: XCTestCase {
         XCTAssertEqual(result.failures, [])
         XCTAssertEqual(result.metadata.count, 2)
 
-        XCTAssertEqual(result.metadata[0].setID, "me3_it-IT")
-        XCTAssertEqual(result.metadata[0].regularSlotsCount, 1)
-        XCTAssertEqual(result.metadata[0].masterVariantsCount, 1)
+        // Sets resolve concurrently, so completion order is not deterministic.
+        let firstMetadata = result.metadata.first { $0.setID == firstSet.id }
+        XCTAssertEqual(firstMetadata?.regularSlotsCount, 1)
+        XCTAssertEqual(firstMetadata?.masterVariantsCount, 1)
 
-        XCTAssertEqual(result.metadata[1].setID, "sv8_it-IT")
-        XCTAssertEqual(result.metadata[1].regularSlotsCount, 1)
-        XCTAssertEqual(result.metadata[1].masterVariantsCount, 2)
+        let secondMetadata = result.metadata.first { $0.setID == secondSet.id }
+        XCTAssertEqual(secondMetadata?.regularSlotsCount, 1)
+        XCTAssertEqual(secondMetadata?.masterVariantsCount, 2)
 
         XCTAssertNotNil(try cacheStore.metadata(for: firstSet))
         XCTAssertNotNil(try cacheStore.metadata(for: secondSet))
@@ -196,9 +197,14 @@ private enum StubCardRepositoryError: Error, Equatable {
 }
 
 private final class InMemoryExpansionMetadataCacheStore: ExpansionMetadataCacheStore {
+    // Accessed concurrently by the preload task group.
+    private let lock = NSLock()
     private var storage: [String: ExpansionComputedMetadata] = [:]
 
     func metadata(for set: CardSet) throws -> ExpansionComputedMetadata? {
+        lock.lock()
+        defer { lock.unlock() }
+
         guard let metadata = storage[set.id],
               metadata.setHash == set.hash
         else {
@@ -209,6 +215,9 @@ private final class InMemoryExpansionMetadataCacheStore: ExpansionMetadataCacheS
     }
 
     func save(_ metadata: ExpansionComputedMetadata, for set: CardSet) throws {
+        lock.lock()
+        defer { lock.unlock() }
+
         storage[set.id] = metadata
     }
 }

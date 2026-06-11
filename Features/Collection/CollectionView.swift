@@ -38,7 +38,7 @@ struct CollectionView: View {
             .navigationTitle("Collection")
             .searchable(
                 text: $viewModel.searchText,
-                placement: .navigationBarDrawer(displayMode: .always),
+                placement: .navigationBarDrawer(displayMode: .automatic),
                 prompt: "Cerca espansione..."
             )
             .task {
@@ -61,6 +61,7 @@ struct CollectionView: View {
                         description: Text(errorMessage)
                     )
                     .padding(.top, PTLSpacing.lg)
+                    // TODO: add empty view
                 } else if viewModel.summaries.isEmpty, viewModel.isLoading {
                     skeletonList
                 } else if viewModel.filteredSummaries.isEmpty {
@@ -138,9 +139,17 @@ struct CollectionView: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     CollectionView(
         cardRepository: MockCardRepository(),
         cardSetRepository: MockCardSetRepository()
     )
+}
+
+#Preview("Dark") {
+    CollectionView(
+        cardRepository: MockCardRepository(),
+        cardSetRepository: MockCardSetRepository()
+    )
+    .preferredColorScheme(.dark)
 }

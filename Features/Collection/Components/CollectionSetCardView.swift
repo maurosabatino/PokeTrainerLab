@@ -17,10 +17,10 @@ struct CollectionSetCardView: View {
                     .foregroundStyle(PTLColors.primaryText)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
+                
+                progressIndicator
 
                 HStack(spacing: PTLSpacing.xs) {
-                    PTLBadge(cardSet.abbreviation)
-
                     Text(metadataText)
                         .font(.subheadline)
                         .foregroundStyle(PTLColors.secondaryText)
@@ -29,15 +29,17 @@ struct CollectionSetCardView: View {
             }
 
             Spacer()
-
-            trailingIcon
+            PTLBadge(cardSet.abbreviation)
+            VStack(alignment: .trailing, spacing: PTLSpacing.xs) {
+                trailingIcon
+            }
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.xl))
         .overlay {
-            RoundedRectangle(cornerRadius: PTLCornerRadius.xl)
+            RoundedRectangle(cornerRadius: PTLCornerRadius.lg)
                 .strokeBorder(PTLColors.cardBorder, lineWidth: 1)
         }
     }
@@ -58,11 +60,29 @@ struct CollectionSetCardView: View {
         return "\(metadata.regularSlotsCount) slot · \(metadata.masterVariantsCount) varianti"
     }
 
+    @ViewBuilder
+    private var progressIndicator: some View {
+        if let ownedSlotsCount = summary.ownershipSummary?.ownedRegularSlotsCount,
+           let totalSlotsCount = summary.metadata?.regularSlotsCount {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Possedute")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(ownedSlotsCount)/\(totalSlotsCount)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                ProgressView(value: Double(ownedSlotsCount), total: Double(totalSlotsCount))
+                    .tint(PTLColors.accent)
+            }
+        }
+    }
+    
     private var cardBackground: some ShapeStyle {
         LinearGradient(
             colors: [
-                PTLColors.binderGradientStart,
-                PTLColors.binderGradientEnd,
                 PTLColors.cardBackground
             ],
             startPoint: .topLeading,
@@ -70,6 +90,7 @@ struct CollectionSetCardView: View {
         )
     }
 
+    // TODO: Add set icon
     private var leadingIcon: some View {
         ZStack {
             RoundedRectangle(cornerRadius: PTLCornerRadius.lg)
@@ -89,27 +110,35 @@ struct CollectionSetCardView: View {
     }
 }
 
-#Preview {
-    CollectionSetCardView(
-        summary: CollectionSetSummary(
-            cardSet: CardSet(
-                id: "me3_it-IT",
-                code: "me3",
-                name: "Megaevoluzione - Equilibrio Perfetto",
-                abbreviation: "POR",
-                language: CardLanguage(identifier: "it-IT"),
-                recordsCount: 203,
-                resourcePath: "v0.1.9.12/me3.it-IT.json",
-                hash: "hash"
-            ),
-            metadata: ExpansionComputedMetadata(
-                setID: "me3_it-IT",
-                setHash: "hash",
-                regularSlotsCount: 88,
-                masterVariantsCount: 203,
-                releaseDate: nil
-            )
+#Preview("Light") {
+    CollectionSetCardView(summary: .preview)
+        .padding()
+}
+
+#Preview("Dark") {
+    CollectionSetCardView(summary: .preview)
+        .padding()
+        .preferredColorScheme(.dark)
+}
+
+private extension CollectionSetSummary {
+    static let preview = CollectionSetSummary(
+        cardSet: CardSet(
+            id: "me3_it-IT",
+            code: "me3",
+            name: "Equilibrio Perfetto",
+            abbreviation: "POR",
+            language: CardLanguage(identifier: "it-IT"),
+            recordsCount: 203,
+            resourcePath: "v0.1.9.12/me3.it-IT.json",
+            hash: "hash"
+        ),
+        metadata: ExpansionComputedMetadata(
+            setID: "me3_it-IT",
+            setHash: "hash",
+            regularSlotsCount: 88,
+            masterVariantsCount: 203,
+            releaseDate: nil
         )
     )
-    .padding()
 }

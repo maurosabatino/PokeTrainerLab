@@ -46,14 +46,14 @@ struct MalieRemoteSetIndexLoader {
                 from: endpointBuilder.indexURL()
             )
 
-            try cacheStore?.save(
+            try await cacheStore?.save(
                 data,
                 for: .index
             )
 
             return data
         } catch {
-            if let cachedData = try cacheStore?.data(for: .index) {
+            if let cachedData = try await cacheStore?.data(for: .index) {
                 return cachedData
             }
 

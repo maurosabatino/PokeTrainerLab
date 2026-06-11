@@ -5,11 +5,6 @@ struct RootView: View {
 
     var body: some View {
         TabView {
-            HomeView(cardRepository: dependencyContainer.cardRepository)
-                .tabItem {
-                    Label("Home", systemImage: "house")
-                }
-
             CollectionView(
                 cardRepository: dependencyContainer.cardRepository,
                 cardSetRepository: dependencyContainer.cardSetRepository,
@@ -29,7 +24,7 @@ struct RootView: View {
                 logger: dependencyContainer.logger
             )
             .tabItem {
-                Label("Mazzi", systemImage: "square.stack.3d.up")
+                Label("Decks", systemImage: "square.stack.3d.up")
             }
 
             SearchView(
@@ -44,8 +39,15 @@ struct RootView: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     RootView(
         dependencyContainer: AppDependencyContainer(environment: .bundled)
     )
+}
+
+#Preview("Dark") {
+    RootView(
+        dependencyContainer: AppDependencyContainer(environment: .bundled)
+    )
+    .preferredColorScheme(.dark)
 }

@@ -59,7 +59,6 @@ final class CollectionViewModel: ObservableObject {
             startMetadataPreload(for: loadedSets)
         } catch {
             logger?.error("Failed loading collection sets: \(error)")
-
             sets = []
             summaries = []
             filteredSummaries = []
@@ -76,22 +75,20 @@ final class CollectionViewModel: ObservableObject {
 
         isPreloadingMetadata = true
 
-        preloadTask = Task {
+        preloadTask = Task { [weak self] in
+            guard let self else { return }
+
             let result = await preloadExpansionMetadataUseCase.execute(
                 sets: sets
             ) { [weak self] metadata in
-                await MainActor.run {
-                    self?.upsertMetadata(metadata)
-                }
+                await self?.upsertMetadata(metadata)
             }
 
-            await MainActor.run {
-                self.metadataFailuresCount = result.failures.count
-                self.isPreloadingMetadata = false
+            metadataFailuresCount = result.failures.count
+            isPreloadingMetadata = false
 
-                if !result.failures.isEmpty {
-                    self.logger?.warning("Expansion metadata preload completed with \(result.failures.count) failures")
-                }
+            if !result.failures.isEmpty {
+                logger?.warning("Expansion metadata preload completed with \(result.failures.count) failures")
             }
         }
     }

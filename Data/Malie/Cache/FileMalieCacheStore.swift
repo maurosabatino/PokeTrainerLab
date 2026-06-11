@@ -1,6 +1,6 @@
 import Foundation
 
-final class FileMalieCacheStore: MalieCacheStore {
+actor FileMalieCacheStore: MalieCacheStore {
     private let directoryURL: URL
     private let fileManager: FileManager
 
@@ -12,7 +12,7 @@ final class FileMalieCacheStore: MalieCacheStore {
         self.fileManager = fileManager
     }
 
-    convenience init(fileManager: FileManager = .default) throws {
+    init(fileManager: FileManager = .default) throws {
         let applicationSupportURL = try fileManager.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,

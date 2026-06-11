@@ -1,6 +1,10 @@
 import Foundation
 
 struct PreloadExpansionMetadataUseCase {
+    /// Bounded so a cold start doesn't run one download + decode per set
+    /// simultaneously, saturating CPU/network on device while the UI loads.
+    private let maxConcurrentLoads: Int
+
     private let cardRepository: CardRepository
     private let resolveExpansionMetadataUseCase: ResolveExpansionMetadataUseCase
     private let logger: AppLogger?
@@ -8,10 +12,12 @@ struct PreloadExpansionMetadataUseCase {
     init(
         cardRepository: CardRepository,
         resolveExpansionMetadataUseCase: ResolveExpansionMetadataUseCase,
+        maxConcurrentLoads: Int = 4,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.resolveExpansionMetadataUseCase = resolveExpansionMetadataUseCase
+        self.maxConcurrentLoads = maxConcurrentLoads
         self.logger = logger
     }
 
@@ -23,27 +29,25 @@ struct PreloadExpansionMetadataUseCase {
         var failures: [ExpansionMetadataPreloadFailure] = []
 
         await withTaskGroup(of: (CardSet, Result<ExpansionComputedMetadata, Error>).self) { group in
-            for set in sets {
-                group.addTask {
-                    do {
-                        if let cached = try self.resolveExpansionMetadataUseCase.cachedMetadata(for: set) {
-                            self.logger?.debug("Using cached metadata for set \(set.code)")
-                            return (set, .success(cached))
-                        }
+            var nextIndex = 0
 
-                        self.logger?.debug("Preloading metadata for set \(set.code)")
-                        let cards = try await self.cardRepository.cards(set: set)
-                        let resolved = try self.resolveExpansionMetadataUseCase.execute(set: set, cards: cards)
-                        self.logger?.info("Preloaded metadata for set \(set.code)")
-                        return (set, .success(resolved))
-                    } catch {
-                        self.logger?.warning("Failed preloading metadata for set \(set.code): \(error)")
-                        return (set, .failure(error))
-                    }
+            while nextIndex < min(maxConcurrentLoads, sets.count) {
+                let nextSet = sets[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    await self.resolveMetadata(for: nextSet)
                 }
             }
 
             for await (set, result) in group {
+                if nextIndex < sets.count {
+                    let nextSet = sets[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        await self.resolveMetadata(for: nextSet)
+                    }
+                }
+
                 switch result {
                 case let .success(resolvedMetadata):
                     metadata.append(resolvedMetadata)
@@ -67,5 +71,25 @@ struct PreloadExpansionMetadataUseCase {
             metadata: metadata,
             failures: failures
         )
+    }
+
+    private func resolveMetadata(
+        for set: CardSet
+    ) async -> (CardSet, Result<ExpansionComputedMetadata, Error>) {
+        do {
+            if let cached = try resolveExpansionMetadataUseCase.cachedMetadata(for: set) {
+                logger?.debug("Using cached metadata for set \(set.code)")
+                return (set, .success(cached))
+            }
+
+            logger?.debug("Preloading metadata for set \(set.code)")
+            let cards = try await cardRepository.cards(set: set)
+            let resolved = try resolveExpansionMetadataUseCase.execute(set: set, cards: cards)
+            logger?.info("Preloaded metadata for set \(set.code)")
+            return (set, .success(resolved))
+        } catch {
+            logger?.warning("Failed preloading metadata for set \(set.code): \(error)")
+            return (set, .failure(error))
+        }
     }
 }

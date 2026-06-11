@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum PTLColors {
     static let binderBlue = Color(
@@ -14,27 +15,39 @@ enum PTLColors {
     )
 
     static let deepInk = Color(
-        red: 0.08,
-        green: 0.10,
-        blue: 0.16
+        light: Color(
+            red: 0.08,
+            green: 0.10,
+            blue: 0.16
+        ),
+        dark: Color(.label)
     )
 
     static let softInk = Color(
-        red: 0.42,
-        green: 0.45,
-        blue: 0.52
+        light: Color(
+            red: 0.42,
+            green: 0.45,
+            blue: 0.52
+        ),
+        dark: Color(.secondaryLabel)
     )
 
     static let binderSurface = Color(
-        red: 0.96,
-        green: 0.97,
-        blue: 0.99
+        light: Color(
+            red: 0.96,
+            green: 0.97,
+            blue: 0.99
+        ),
+        dark: Color(.systemGroupedBackground)
     )
 
     static let elevatedSurface = Color(
-        red: 0.91,
-        green: 0.94,
-        blue: 0.98
+        light: Color(
+            red: 0.91,
+            green: 0.94,
+            blue: 0.98
+        ),
+        dark: Color(.secondarySystemBackground)
     )
 
     static let amber = Color(
@@ -44,8 +57,8 @@ enum PTLColors {
     )
 
     static let appBackground = Color(.systemBackground)
-    static let groupedBackground = binderSurface
-    static let cardBackground = elevatedSurface
+    static let groupedBackground = Color(.systemGroupedBackground)
+    static let cardBackground = Color(.secondarySystemGroupedBackground)
     static let elevatedCardBackground = Color(.tertiarySystemBackground)
 
     static let primaryText = Color.primary
@@ -61,7 +74,7 @@ enum PTLColors {
     static let unselectedSegmentText = Color.secondary
 
     static let variantBadgeBackground = holoCyan.opacity(0.28)
-    static let variantBadgeText = deepInk
+    static let variantBadgeText = Color(.label)
 
     static let binderGradientStart = binderBlue.opacity(0.18)
     static let binderGradientEnd = holoCyan.opacity(0.10)
@@ -69,19 +82,29 @@ enum PTLColors {
     static let iconTileBackground = binderBlue.opacity(0.16)
     static let iconTileForeground = binderBlue
 
-    static let cardBorder = Color.white.opacity(0.55)
+    static let cardBorder = Color(.separator)
 
     static let missingSlotBackground = Color(.secondarySystemFill)
     static let success = Color.green
     static let warning = amber
 
-    static let cardThumbnailBackground = Color.white.opacity(0.72)
-    static let cardThumbnailBorder = Color.white.opacity(0.70)
-    static let cardThumbnailShadow = Color.black.opacity(0.10)
+    static let cardThumbnailBackground = Color(.secondarySystemBackground)
+    static let cardThumbnailBorder = Color(.separator)
+    static let cardThumbnailShadow = Color(.label).opacity(0.08)
 
     static let cardSlotPlaceholderBackground = binderBlue.opacity(0.08)
     static let cardSlotPlaceholderText = binderBlue.opacity(0.42)
 
     static let selectionOverlay = binderBlue.opacity(0.16)
     static let selectionBorder = binderBlue
+}
+
+extension Color {
+    init(light: Color, dark: Color) {
+        self.init(UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(dark)
+                : UIColor(light)
+        })
+    }
 }

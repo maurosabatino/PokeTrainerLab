@@ -46,7 +46,7 @@ struct MalieRemoteExpansionLoader {
             hash: set.hash
         )
 
-        if let cachedData = try cacheStore?.data(for: cacheKey) {
+        if let cachedData = try await cacheStore?.data(for: cacheKey) {
             logger?.info("Loaded Malie set \(set.resourcePath) from cache")
             return cachedData
         }
@@ -60,7 +60,7 @@ struct MalieRemoteExpansionLoader {
                 )
             )
 
-            try cacheStore?.save(
+            try await cacheStore?.save(
                 data,
                 for: cacheKey
             )
@@ -71,7 +71,7 @@ struct MalieRemoteExpansionLoader {
         } catch {
             logger?.warning("Remote load failed for \(set.resourcePath). Trying fallback cache. Error: \(error)")
 
-            if let legacyCachedData = try cacheStore?.data(for: .set(resourcePath: set.resourcePath)) {
+            if let legacyCachedData = try await cacheStore?.data(for: .set(resourcePath: set.resourcePath)) {
                 logger?.warning("Loaded Malie set \(set.resourcePath) from legacy cache")
                 return legacyCachedData
             }
