@@ -1,0 +1,113 @@
+import Foundation
+
+@MainActor
+final class DeckImportViewModel: ObservableObject {
+    enum State {
+        case idle
+        case loading
+        case resolved(Deck, resolvedLines: [DeckResolvedImportLine], issues: [DeckImportResolutionIssue])
+        case error(String)
+    }
+
+    @Published var deckName: String = ""
+    @Published var importText: String = ""
+    @Published private(set) var state: State = .idle
+    @Published private(set) var isSaving = false
+
+    private let cardRepository: CardRepository
+    private let deckRepository: DeckRepository
+    private let parseDeckImportUseCase: ParseDeckImportUseCase
+    private let resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase
+    private let buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase
+    private let logger: AppLogger?
+
+    var canImport: Bool {
+        !deckName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            !importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    init(
+        cardRepository: CardRepository,
+        deckRepository: DeckRepository,
+        parseDeckImportUseCase: ParseDeckImportUseCase = ParseDeckImportUseCase(),
+        resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase = ResolveDeckImportLinesUseCase(),
+        buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase = BuildDeckFromResolvedImportUseCase(),
+        logger: AppLogger? = nil
+    ) {
+        self.cardRepository = cardRepository
+        self.deckRepository = deckRepository
+        self.parseDeckImportUseCase = parseDeckImportUseCase
+        self.resolveDeckImportLinesUseCase = resolveDeckImportLinesUseCase
+        self.buildDeckFromResolvedImportUseCase = buildDeckFromResolvedImportUseCase
+        self.logger = logger
+    }
+
+    func importDeck() async {
+        let name = deckName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            return
+        }
+
+        state = .loading
+
+        do {
+            let catalog = try await cardRepository.cards()
+            let parseResult = parseDeckImportUseCase.execute(text: importText)
+            let resolution = resolveDeckImportLinesUseCase.execute(
+                lines: parseResult.lines,
+                catalog: catalog
+            )
+
+            let unresolvedLines = resolution.issues.compactMap { issue -> DeckImportLine? in
+                guard case let .cardNotFound(line) = issue else {
+                    return nil
+                }
+                return line
+            }
+
+            let nameMismatchIssues = resolution.issues.filter {
+                if case .nameMismatch = $0 { return true }
+                return false
+            }
+
+            let deck = buildDeckFromResolvedImportUseCase.execute(
+                name: name,
+                resolvedLines: resolution.resolvedLines,
+                unresolvedLines: unresolvedLines
+            )
+
+            state = .resolved(deck, resolvedLines: resolution.resolvedLines, issues: nameMismatchIssues)
+        } catch {
+            logger?.error("Failed importing deck: \(error)")
+            state = .error("Non riesco a caricare le carte. Riprova tra poco.")
+        }
+    }
+
+    func pasteFromClipboard(text: String) {
+        importText = text
+    }
+
+    func saveDeck() async -> Deck? {
+        guard case let .resolved(deck, _, _) = state else {
+            return nil
+        }
+
+        isSaving = true
+
+        do {
+            try await deckRepository.save(deck)
+            isSaving = false
+            return deck
+        } catch {
+            logger?.error("Failed saving deck: \(error)")
+            isSaving = false
+            return nil
+        }
+    }
+
+    func reset() {
+        state = .idle
+        deckName = ""
+        importText = ""
+    }
+}

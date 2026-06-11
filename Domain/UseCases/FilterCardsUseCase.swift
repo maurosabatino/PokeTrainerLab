@@ -1,0 +1,72 @@
+import Foundation
+
+struct FilterCardsUseCase {
+    private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
+
+    init(buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase()) {
+        self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
+    }
+
+    func execute(
+        cards: [PokemonCard],
+        filter: CardFilter
+    ) -> [PokemonCard] {
+        let indexes = buildCardSearchIndexUseCase.execute(cards: cards)
+
+        return cards.filter { card in
+            guard let index = indexes[card.id] else {
+                return false
+            }
+
+            return matches(
+                card: card,
+                index: index,
+                filter: filter
+            )
+        }
+    }
+
+    private func matches(
+        card: PokemonCard,
+        index: CardSearchIndex,
+        filter: CardFilter
+    ) -> Bool {
+        if !index.matches(filter.query) {
+            return false
+        }
+
+        if !filter.cardTypes.isEmpty, !filter.cardTypes.contains(card.cardType) {
+            return false
+        }
+
+        if !filter.tags.isEmpty, !filter.tags.isSubset(of: index.tags) {
+            return false
+        }
+
+        if !filter.energyTypes.isEmpty, filter.energyTypes.isDisjoint(with: index.energyTypes) {
+            return false
+        }
+
+        if let minimumDamage = filter.minimumDamage {
+            guard let maxAttackDamage = index.maxAttackDamage, maxAttackDamage >= minimumDamage else {
+                return false
+            }
+        }
+
+        if let maximumRetreatCost = filter.maximumRetreatCost {
+            guard let retreatCost = index.retreatCost, retreatCost <= maximumRetreatCost else {
+                return false
+            }
+        }
+
+        if filter.onlyCardsWithAbilities, !index.tags.contains(.hasAbility) {
+            return false
+        }
+
+        if filter.onlyCardsWithAttacks, !index.tags.contains(.hasAttack) {
+            return false
+        }
+
+        return true
+    }
+}

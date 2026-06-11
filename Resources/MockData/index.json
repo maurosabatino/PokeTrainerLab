@@ -1,0 +1,1290 @@
+{
+  "en-US": {
+    "me1": {
+      "path": "v0.1.9.12/me1.en-US.json",
+      "name": "<i>Mega Evolution</i>",
+      "num": 310,
+      "hash": "1b8056eb7a4c5aae3934460527257f7a",
+      "abbr": "MEG"
+    },
+    "me2": {
+      "path": "v0.1.9.12/me2.en-US.json",
+      "name": "<i>Mega Evolution—Phantasmal Flames</i>",
+      "num": 214,
+      "hash": "2740eec2c194524cb15771b52e11e28d",
+      "abbr": "PFL"
+    },
+    "me2-5": {
+      "path": "v0.1.9.12/me2-5.en-US.json",
+      "name": "<i>Mega Evolution—Ascended Heroes</i>",
+      "num": 613,
+      "hash": "b60d9e6ccce80748a4cd025a32ade614",
+      "abbr": "ASC"
+    },
+    "me3": {
+      "path": "v0.1.9.12/me3.en-US.json",
+      "name": "<i>Mega Evolution—Perfect Order</i>",
+      "num": 203,
+      "hash": "cb520c330a637de0c5b75d635ac4e58e",
+      "abbr": "POR"
+    },
+    "mealt": {
+      "path": "v0.1.9.12/mealt.en-US.json",
+      "name": "",
+      "num": 6,
+      "hash": "e6538e27f6b964d627fe10a9d9e846ee",
+      "abbr": "MEALT"
+    },
+    "mebsp": {
+      "path": "v0.1.9.12/mebsp.en-US.json",
+      "name": "<i>Mega Evolution</i> Series Black Star Promo Cards",
+      "num": 49,
+      "hash": "c5e28c612be96249a57ca8661bc996d8",
+      "abbr": "MEP"
+    },
+    "mee": {
+      "path": "v0.1.9.12/mee.en-US.json",
+      "name": "",
+      "num": 16,
+      "hash": "333178897cc1c29271c6ebc0deee021b",
+      "abbr": "MEE"
+    },
+    "rsv10-5": {
+      "path": "v0.1.9.12/rsv10-5.en-US.json",
+      "name": "<i>Scarlet & Violet—White Flare</i>",
+      "num": 405,
+      "hash": "3d1106e64c5f538ed985f12e97cf5e57",
+      "abbr": "WHT"
+    },
+    "sv1": {
+      "path": "v0.1.9.12/sv1.en-US.json",
+      "name": "<i>Scarlet & Violet</i>",
+      "num": 444,
+      "hash": "4b0c5c92669fc7c1c9bf2acf000659f6",
+      "abbr": "SVI"
+    },
+    "sv10": {
+      "path": "v0.1.9.12/sv10.en-US.json",
+      "name": "<i>Scarlet & Violet—Destined Rivals</i>",
+      "num": 409,
+      "hash": "e8a8c895884a1305ab896ba26f142f2f",
+      "abbr": "DRI"
+    },
+    "sv2": {
+      "path": "v0.1.9.12/sv2.en-US.json",
+      "name": "<i>Scarlet & Violet—Paldea Evolved</i>",
+      "num": 455,
+      "hash": "c53bfcca606a6a8a61558389a581a1c2",
+      "abbr": "PAL"
+    },
+    "sv3": {
+      "path": "v0.1.9.12/sv3.en-US.json",
+      "name": "<i>Scarlet & Violet—Obsidian Flames</i>",
+      "num": 406,
+      "hash": "8f783bf568fd8eaff6aa49a9134b06f8",
+      "abbr": "OBF"
+    },
+    "sv3-5": {
+      "path": "v0.1.9.12/sv3-5.en-US.json",
+      "name": "<i>Scarlet & Violet—151</i>",
+      "num": 360,
+      "hash": "2e1461b1fbd419d74a06bfdd5afdac85",
+      "abbr": "MEW"
+    },
+    "sv4": {
+      "path": "v0.1.9.12/sv4.en-US.json",
+      "name": "<i>Scarlet & Violet—Paradox Rift</i>",
+      "num": 428,
+      "hash": "95da6a366f5f06261583ad4d94215e85",
+      "abbr": "PAR"
+    },
+    "sv4-5": {
+      "path": "v0.1.9.12/sv4-5.en-US.json",
+      "name": "<i>Scarlet & Violet—Paldean Fates</i>",
+      "num": 326,
+      "hash": "282cc29e11dceb699e33d36acf103747",
+      "abbr": "PAF"
+    },
+    "sv5": {
+      "path": "v0.1.9.12/sv5.en-US.json",
+      "name": "<i>Scarlet & Violet—Temporal Forces</i>",
+      "num": 358,
+      "hash": "068b7a86fb55ce4aaaec3439cacbfcfc",
+      "abbr": "TEF"
+    },
+    "sv6": {
+      "path": "v0.1.9.12/sv6.en-US.json",
+      "name": "<i>Scarlet & Violet—Twilight Masquerade</i>",
+      "num": 373,
+      "hash": "df96710fc9ceda8019b33956c64f7b4d",
+      "abbr": "TWM"
+    },
+    "sv6-5": {
+      "path": "v0.1.9.12/sv6-5.en-US.json",
+      "name": "<i>Scarlet & Violet—Shrouded Fable</i>",
+      "num": 154,
+      "hash": "c20b20c548039bba2067474f53392335",
+      "abbr": "SFA"
+    },
+    "sv7": {
+      "path": "v0.1.9.12/sv7.en-US.json",
+      "name": "<i>Scarlet & Violet—Stellar Crown</i> ",
+      "num": 300,
+      "hash": "0567b587b90f307715c12a65b0e5195e",
+      "abbr": "SCR"
+    },
+    "sv8": {
+      "path": "v0.1.9.12/sv8.en-US.json",
+      "name": "<i>Scarlet & Violet—Surging Sparks</i> ",
+      "num": 417,
+      "hash": "426936121cc632a9f3f227cbe73429f2",
+      "abbr": "SSP"
+    },
+    "sv8-5": {
+      "path": "v0.1.9.12/sv8-5.en-US.json",
+      "name": "<i>Scarlet & Violet—Prismatic Evolutions</i>",
+      "num": 447,
+      "hash": "a742aaa2be6034189c916ea7c1bbfe3b",
+      "abbr": "PRE"
+    },
+    "sv9": {
+      "path": "v0.1.9.12/sv9.en-US.json",
+      "name": "<i>Scarlet & Violet—Journey Together</i>",
+      "num": 333,
+      "hash": "e1a3617a9f2f0ac2a385043037d93f13",
+      "abbr": "JTG"
+    },
+    "svalt": {
+      "path": "v0.1.9.12/svalt.en-US.json",
+      "name": "",
+      "num": 236,
+      "hash": "1dd5ea76309972602aec1fa470303410",
+      "abbr": "SVALT"
+    },
+    "svbsp": {
+      "path": "v0.1.9.12/svbsp.en-US.json",
+      "name": "<i>Scarlet & Violet</i> Series Black Star Promo Cards",
+      "num": 216,
+      "hash": "5d6834d47ebc6162dd2a0835023f4ba7",
+      "abbr": "PR-SV"
+    },
+    "sve": {
+      "path": "v0.1.9.12/sve.en-US.json",
+      "name": "",
+      "num": 48,
+      "hash": "8c195d7887cd28144c0da0269c3cd723",
+      "abbr": "SVE"
+    },
+    "zsv10-5": {
+      "path": "v0.1.9.12/zsv10-5.en-US.json",
+      "name": "<i>Scarlet & Violet—Black Bolt</i>",
+      "num": 403,
+      "hash": "60ae22ca4f3052ae78da4c253ddfb087",
+      "abbr": "BLK"
+    }
+  },
+  "fr-FR": {
+    "me1": {
+      "path": "v0.1.9.12/me1.fr-FR.json",
+      "name": "<i>Méga-Évolution</i>",
+      "num": 310,
+      "hash": "905c69ef0e578d04b6a454c70c8b6685",
+      "abbr": "MEG"
+    },
+    "me2": {
+      "path": "v0.1.9.12/me2.fr-FR.json",
+      "name": "<i>Méga-Évolution – Flammes Fantasmagoriques</i>",
+      "num": 214,
+      "hash": "b4c532430b78aa614af4abf566aa7639",
+      "abbr": "PFL"
+    },
+    "me2-5": {
+      "path": "v0.1.9.12/me2-5.fr-FR.json",
+      "name": "<i>Méga-Évolution – Héros Transcendants</i>",
+      "num": 613,
+      "hash": "e4a09e592fc8cd5a4eaac07f9728a067",
+      "abbr": "ASC"
+    },
+    "me3": {
+      "path": "v0.1.9.12/me3.fr-FR.json",
+      "name": "<i>Méga-Évolution – Équilibre Parfait</i>",
+      "num": 203,
+      "hash": "c9175f808f826e21603c5092a567c429",
+      "abbr": "POR"
+    },
+    "mealt": {
+      "path": "v0.1.9.12/mealt.fr-FR.json",
+      "name": "",
+      "num": 6,
+      "hash": "c4f0958eba315d739612e1d2d9a8e8b6",
+      "abbr": "MEALT"
+    },
+    "mebsp": {
+      "path": "v0.1.9.12/mebsp.fr-FR.json",
+      "name": "Série <i>Méga-Évolution</i> – Cartes promo Étoile Noire",
+      "num": 49,
+      "hash": "e5f6630bcda3722a8408fe2d3ee53ddf",
+      "abbr": "MEP"
+    },
+    "mee": {
+      "path": "v0.1.9.12/mee.fr-FR.json",
+      "name": "",
+      "num": 16,
+      "hash": "97d9139802a07242c143302d793d1e72",
+      "abbr": "MEE"
+    },
+    "rsv10-5": {
+      "path": "v0.1.9.12/rsv10-5.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Flamme Blanche</i>",
+      "num": 405,
+      "hash": "c41a562950fa8f712543a5dc35d786fc",
+      "abbr": "WHT"
+    },
+    "sv1": {
+      "path": "v0.1.9.12/sv1.fr-FR.json",
+      "name": "<i>Écarlate et Violet</i>",
+      "num": 444,
+      "hash": "777828bafd7cbe647156e415d5a424fb",
+      "abbr": "SVI"
+    },
+    "sv10": {
+      "path": "v0.1.9.12/sv10.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Rivalités Destinées</i>",
+      "num": 409,
+      "hash": "8d9022bda85ce940133e8610ffdf1edf",
+      "abbr": "DRI"
+    },
+    "sv2": {
+      "path": "v0.1.9.12/sv2.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Évolutions à Paldea</i>",
+      "num": 455,
+      "hash": "758996167a42ca783d3f946ba70bd647",
+      "abbr": "PAL"
+    },
+    "sv3": {
+      "path": "v0.1.9.12/sv3.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Flammes Obsidiennes</i>",
+      "num": 406,
+      "hash": "89c054da684e0a821255aa90d15fe288",
+      "abbr": "OBF"
+    },
+    "sv3-5": {
+      "path": "v0.1.9.12/sv3-5.fr-FR.json",
+      "name": "<i>Écarlate et Violet – 151</i>",
+      "num": 360,
+      "hash": "7353f91430195552e0197c5f1c742691",
+      "abbr": "MEW"
+    },
+    "sv4": {
+      "path": "v0.1.9.12/sv4.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Faille Paradoxe</i>",
+      "num": 428,
+      "hash": "3251948cab148e683836ec6c24429174",
+      "abbr": "PAR"
+    },
+    "sv4-5": {
+      "path": "v0.1.9.12/sv4-5.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Destinées de Paldea</i>",
+      "num": 326,
+      "hash": "829c470b46fa71d55cda6b89e73336bf",
+      "abbr": "PAF"
+    },
+    "sv5": {
+      "path": "v0.1.9.12/sv5.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Forces Temporelles</i>",
+      "num": 358,
+      "hash": "d4f964fc666adbb6e24fde810fe3b6e0",
+      "abbr": "TEF"
+    },
+    "sv6": {
+      "path": "v0.1.9.12/sv6.fr-FR.json",
+      "name": "<i>Écarlate et Violet –Mascarade Crépusculaire</i>",
+      "num": 373,
+      "hash": "e17db910e0d309794dd81df75fa87d88",
+      "abbr": "TWM"
+    },
+    "sv6-5": {
+      "path": "v0.1.9.12/sv6-5.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Fable Nébuleuse</i>",
+      "num": 154,
+      "hash": "cab4fd7086fabde7ce5ed23f7676f3a0",
+      "abbr": "SFA"
+    },
+    "sv7": {
+      "path": "v0.1.9.12/sv7.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Couronne Stellaire</i>",
+      "num": 300,
+      "hash": "258a2596af476617fd58c01710879e21",
+      "abbr": "SCR"
+    },
+    "sv8": {
+      "path": "v0.1.9.12/sv8.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Étincelles Déferlantes</i> ",
+      "num": 417,
+      "hash": "6eaab5f2d3c0b10a9d07d57dc88f9154",
+      "abbr": "SSP"
+    },
+    "sv8-5": {
+      "path": "v0.1.9.12/sv8-5.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Évolutions Prismatiques</i>",
+      "num": 447,
+      "hash": "1e51fe8d524730c9ccb83365b847d24c",
+      "abbr": "PRE"
+    },
+    "sv9": {
+      "path": "v0.1.9.12/sv9.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Aventures Ensemble</i>",
+      "num": 333,
+      "hash": "9dc7c8a4fc8074a079a606e4e44f4ef3",
+      "abbr": "JTG"
+    },
+    "svalt": {
+      "path": "v0.1.9.12/svalt.fr-FR.json",
+      "name": "",
+      "num": 236,
+      "hash": "5b36f9506d0c7649996b05a041adde84",
+      "abbr": "SVALT"
+    },
+    "svbsp": {
+      "path": "v0.1.9.12/svbsp.fr-FR.json",
+      "name": "Série <i>Écarlate et Violet</i> – Cartes promo Étoile Noire",
+      "num": 216,
+      "hash": "80d9b74ee45f3d44531a910239db6417",
+      "abbr": "PR-SV"
+    },
+    "sve": {
+      "path": "v0.1.9.12/sve.fr-FR.json",
+      "name": "",
+      "num": 48,
+      "hash": "a603f4bd9fd2a1bb5d9b3cb7220085ef",
+      "abbr": "SVE"
+    },
+    "zsv10-5": {
+      "path": "v0.1.9.12/zsv10-5.fr-FR.json",
+      "name": "<i>Écarlate et Violet – Foudre Noire</i>",
+      "num": 403,
+      "hash": "a1f14c38d5518b6833dc0fea32964a00",
+      "abbr": "BLK"
+    }
+  },
+  "it-IT": {
+    "me1": {
+      "path": "v0.1.9.12/me1.it-IT.json",
+      "name": "<i>Megaevoluzione</i>",
+      "num": 310,
+      "hash": "f9176fd38f38971359e0ad3eb1eb8ee1",
+      "abbr": "MEG"
+    },
+    "me2": {
+      "path": "v0.1.9.12/me2.it-IT.json",
+      "name": "<i>Megaevoluzione - Fiamme Spettrali</i>",
+      "num": 214,
+      "hash": "9e42bbaa5fd97fc56edb98b4130cefad",
+      "abbr": "PFL"
+    },
+    "me2-5": {
+      "path": "v0.1.9.12/me2-5.it-IT.json",
+      "name": "<i>Megaevoluzione - Ascesa Eroica</i>",
+      "num": 613,
+      "hash": "05a00e176895864135ba7df270c298fc",
+      "abbr": "ASC"
+    },
+    "me3": {
+      "path": "v0.1.9.12/me3.it-IT.json",
+      "name": "<i>Megaevoluzione - Equilibrio Perfetto</i>",
+      "num": 203,
+      "hash": "9d331685ffc3c69dc513edd170d97160",
+      "abbr": "POR"
+    },
+    "mealt": {
+      "path": "v0.1.9.12/mealt.it-IT.json",
+      "name": "",
+      "num": 6,
+      "hash": "d282e6d333bd0148ff64002fb483e378",
+      "abbr": "MEALT"
+    },
+    "mebsp": {
+      "path": "v0.1.9.12/mebsp.it-IT.json",
+      "name": "Carte promozionali stella nera serie <i>Megaevoluzione</i>",
+      "num": 49,
+      "hash": "3d75747a2d43f6496084d88361bd69e4",
+      "abbr": "MEP"
+    },
+    "mee": {
+      "path": "v0.1.9.12/mee.it-IT.json",
+      "name": "",
+      "num": 16,
+      "hash": "d2a6a76433fcdc0a3e1b65dacae7a724",
+      "abbr": "MEE"
+    },
+    "rsv10-5": {
+      "path": "v0.1.9.12/rsv10-5.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Fuoco Bianco</i>",
+      "num": 405,
+      "hash": "818e6fcfae04744e048ffda9d8d8266e",
+      "abbr": "WHT"
+    },
+    "sv1": {
+      "path": "v0.1.9.12/sv1.it-IT.json",
+      "name": "<i>Scarlatto e Violetto</i>",
+      "num": 444,
+      "hash": "14078a7d533f8bde403c18f043f4beba",
+      "abbr": "SVI"
+    },
+    "sv10": {
+      "path": "v0.1.9.12/sv10.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Rivali Predestinati</i>",
+      "num": 409,
+      "hash": "a902e1b2e3640a8420a40fa5cbe6a6bb",
+      "abbr": "DRI"
+    },
+    "sv2": {
+      "path": "v0.1.9.12/sv2.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Evoluzioni a Paldea</i>",
+      "num": 455,
+      "hash": "8cfd99ce7048ee2b07024fa0c70d1e13",
+      "abbr": "PAL"
+    },
+    "sv3": {
+      "path": "v0.1.9.12/sv3.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Ossidiana Infuocata</i>",
+      "num": 406,
+      "hash": "1427c6c4b5f6b9d3678df3473c2ff2c9",
+      "abbr": "OBF"
+    },
+    "sv3-5": {
+      "path": "v0.1.9.12/sv3-5.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - 151</i>",
+      "num": 360,
+      "hash": "61237ad593f9eba5bbf1468f02140a3a",
+      "abbr": "MEW"
+    },
+    "sv4": {
+      "path": "v0.1.9.12/sv4.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Paradosso Temporale</i>",
+      "num": 428,
+      "hash": "0b8f553569b5832e5e143f903446c22d",
+      "abbr": "PAR"
+    },
+    "sv4-5": {
+      "path": "v0.1.9.12/sv4-5.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Destino di Paldea</i>",
+      "num": 326,
+      "hash": "6d55b72feac6250427618bb7cf9b6e72",
+      "abbr": "PAF"
+    },
+    "sv5": {
+      "path": "v0.1.9.12/sv5.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Cronoforze</i>",
+      "num": 358,
+      "hash": "dae8fa64b071921b005dc0c5708c0299",
+      "abbr": "TEF"
+    },
+    "sv6": {
+      "path": "v0.1.9.12/sv6.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Crepuscolo Mascherato</i>",
+      "num": 373,
+      "hash": "0b09f3cbe585a4a5c7498de3bce15989",
+      "abbr": "TWM"
+    },
+    "sv6-5": {
+      "path": "v0.1.9.12/sv6-5.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Segreto Fiabesco</i>",
+      "num": 154,
+      "hash": "d9d3a21247a0ab99f5032fa57d1bb898",
+      "abbr": "SFA"
+    },
+    "sv7": {
+      "path": "v0.1.9.12/sv7.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Corona Astrale</i>",
+      "num": 300,
+      "hash": "e3c226c707f5e5b743c7513b752187e4",
+      "abbr": "SCR"
+    },
+    "sv8": {
+      "path": "v0.1.9.12/sv8.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Scintille Folgoranti</i> ",
+      "num": 417,
+      "hash": "4dee4fb68e0dacafecf4c92091533c70",
+      "abbr": "SSP"
+    },
+    "sv8-5": {
+      "path": "v0.1.9.12/sv8-5.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Evoluzioni Prismatiche</i>",
+      "num": 447,
+      "hash": "0b94a5db3aafd54cea31908a894b4e33",
+      "abbr": "PRE"
+    },
+    "sv9": {
+      "path": "v0.1.9.12/sv9.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Avventure Insieme</i>",
+      "num": 333,
+      "hash": "8c8140458fb5808a037704c01b3854ca",
+      "abbr": "JTG"
+    },
+    "svalt": {
+      "path": "v0.1.9.12/svalt.it-IT.json",
+      "name": "",
+      "num": 236,
+      "hash": "f7b431dbb5db54129c326fcad8b0fa28",
+      "abbr": "SVALT"
+    },
+    "svbsp": {
+      "path": "v0.1.9.12/svbsp.it-IT.json",
+      "name": "Carte promozionali stella nera serie <i> Scarlatto e Violetto</i>",
+      "num": 216,
+      "hash": "9bbcfbb9b1eb8cf496eb4355a6e94381",
+      "abbr": "PR-SV"
+    },
+    "sve": {
+      "path": "v0.1.9.12/sve.it-IT.json",
+      "name": "",
+      "num": 48,
+      "hash": "85ab7783c8b85bdec6195235516950c8",
+      "abbr": "SVE"
+    },
+    "zsv10-5": {
+      "path": "v0.1.9.12/zsv10-5.it-IT.json",
+      "name": "<i>Scarlatto e Violetto - Luce Nera</i>",
+      "num": 403,
+      "hash": "226260a2f5b2228134af68f8ab6c708a",
+      "abbr": "BLK"
+    }
+  },
+  "de-DE": {
+    "me1": {
+      "path": "v0.1.9.12/me1.de-DE.json",
+      "name": "<i>Mega-Entwicklung</i>",
+      "num": 310,
+      "hash": "6c9486a0660e32cc3d49a4249ec722ea",
+      "abbr": "MEG"
+    },
+    "me2": {
+      "path": "v0.1.9.12/me2.de-DE.json",
+      "name": "<i>Mega-Entwicklung – Fatale Flammen</i>",
+      "num": 214,
+      "hash": "b4b338adb4589a666391d9f516e41a0e",
+      "abbr": "PFL"
+    },
+    "me2-5": {
+      "path": "v0.1.9.12/me2-5.de-DE.json",
+      "name": "<i>Mega-Entwicklung – Erhabene Helden</i>",
+      "num": 613,
+      "hash": "c845641819485e4c1f1481bf77ad2975",
+      "abbr": "ASC"
+    },
+    "me3": {
+      "path": "v0.1.9.12/me3.de-DE.json",
+      "name": "<i>Mega-Entwicklung – Optimale Ordnung</i>",
+      "num": 203,
+      "hash": "0b0ade8d42a0a8515219a5eb30675cf2",
+      "abbr": "POR"
+    },
+    "mealt": {
+      "path": "v0.1.9.12/mealt.de-DE.json",
+      "name": "",
+      "num": 6,
+      "hash": "fe1c41ce67b97164300b2a68ad0cf9a3",
+      "abbr": "MEALT"
+    },
+    "mebsp": {
+      "path": "v0.1.9.12/mebsp.de-DE.json",
+      "name": "Serie <i>Mega-Entwicklung</i>: Black Star-Promokarten",
+      "num": 49,
+      "hash": "4fa5ee427caa86f4685848113ecb256c",
+      "abbr": "MEP"
+    },
+    "mee": {
+      "path": "v0.1.9.12/mee.de-DE.json",
+      "name": "",
+      "num": 16,
+      "hash": "03c867a0d9ccef45ce8f4132eba3f66e",
+      "abbr": "MEE"
+    },
+    "rsv10-5": {
+      "path": "v0.1.9.12/rsv10-5.de-DE.json",
+      "name": "<i> Karmesin & Purpur – Weiße Flammen</i>",
+      "num": 405,
+      "hash": "d1dcde3e23fe14739353abe4dcf2c092",
+      "abbr": "WHT"
+    },
+    "sv1": {
+      "path": "v0.1.9.12/sv1.de-DE.json",
+      "name": "<i>Karmesin & Purpur</i>",
+      "num": 444,
+      "hash": "a0966fba364a4bb3f1e079aa0fe43fdc",
+      "abbr": "SVI"
+    },
+    "sv10": {
+      "path": "v0.1.9.12/sv10.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Ewige Rivalen</i>",
+      "num": 409,
+      "hash": "6ee994d241f4d7c928f1b00de1bb2330",
+      "abbr": "DRI"
+    },
+    "sv2": {
+      "path": "v0.1.9.12/sv2.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Entwicklungen in Paldea</i>",
+      "num": 455,
+      "hash": "be53e5f1c5fccb696081e306af4c2c16",
+      "abbr": "PAL"
+    },
+    "sv3": {
+      "path": "v0.1.9.12/sv3.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Obsidianflammen</i>",
+      "num": 406,
+      "hash": "7c9a07fe92cb3a73f9eda394abb434fc",
+      "abbr": "OBF"
+    },
+    "sv3-5": {
+      "path": "v0.1.9.12/sv3-5.de-DE.json",
+      "name": "<i>Karmesin & Purpur – 151</i>",
+      "num": 360,
+      "hash": "8d47cb501f6bc1dc655f7683b2818c0e",
+      "abbr": "MEW"
+    },
+    "sv4": {
+      "path": "v0.1.9.12/sv4.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Paradoxrift</i>",
+      "num": 428,
+      "hash": "cabee3d8bfd970578c9c3f972f0a8a5f",
+      "abbr": "PAR"
+    },
+    "sv4-5": {
+      "path": "v0.1.9.12/sv4-5.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Paldeas Schicksale</i>",
+      "num": 326,
+      "hash": "31bf6cf4935fdd1a0998897dffb9845d",
+      "abbr": "PAF"
+    },
+    "sv5": {
+      "path": "v0.1.9.12/sv5.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Gewalten der Zeit</i>",
+      "num": 358,
+      "hash": "9cbb618219e0443db410a3491f4ef15d",
+      "abbr": "TEF"
+    },
+    "sv6": {
+      "path": "v0.1.9.12/sv6.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Maskerade im Zwielicht</i>",
+      "num": 373,
+      "hash": "38ad9187bf1acd758f17b403cb1a77fb",
+      "abbr": "TWM"
+    },
+    "sv6-5": {
+      "path": "v0.1.9.12/sv6-5.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Nebel der Sagen</i>",
+      "num": 154,
+      "hash": "fd4c5d2963d2a3c968142ab17ef48aab",
+      "abbr": "SFA"
+    },
+    "sv7": {
+      "path": "v0.1.9.12/sv7.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Stellarkrone</i>",
+      "num": 300,
+      "hash": "fece1fb67d831d3e606f19024384ac2d",
+      "abbr": "SCR"
+    },
+    "sv8": {
+      "path": "v0.1.9.12/sv8.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Stürmische Funken</i>",
+      "num": 417,
+      "hash": "c2566598a97e3b309adebf6234177a74",
+      "abbr": "SSP"
+    },
+    "sv8-5": {
+      "path": "v0.1.9.12/sv8-5.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Prismatische Entwicklungen</i>",
+      "num": 447,
+      "hash": "47366482a00d493f9b1c18d320b290c8",
+      "abbr": "PRE"
+    },
+    "sv9": {
+      "path": "v0.1.9.12/sv9.de-DE.json",
+      "name": "<i>Karmesin & Purpur – Reisegefährten</i>",
+      "num": 333,
+      "hash": "ef1a0868ebbc694c7828f0d26c223113",
+      "abbr": "JTG"
+    },
+    "svalt": {
+      "path": "v0.1.9.12/svalt.de-DE.json",
+      "name": "",
+      "num": 236,
+      "hash": "6234dacac0bf92e8323fb837ef4eac72",
+      "abbr": "SVALT"
+    },
+    "svbsp": {
+      "path": "v0.1.9.12/svbsp.de-DE.json",
+      "name": "Serie <i>Karmesin & Purpur</i>: Black Star Promos",
+      "num": 216,
+      "hash": "de91d6b612a1e442ceecb0a52fbba554",
+      "abbr": "PR-SV"
+    },
+    "sve": {
+      "path": "v0.1.9.12/sve.de-DE.json",
+      "name": "",
+      "num": 48,
+      "hash": "d577cdfae74f6fc7615e42cd57caabaf",
+      "abbr": "SVE"
+    },
+    "zsv10-5": {
+      "path": "v0.1.9.12/zsv10-5.de-DE.json",
+      "name": "<i> Karmesin & Purpur – Schwarze Blitze</i>",
+      "num": 403,
+      "hash": "042745c679903692e79a487847b7d355",
+      "abbr": "BLK"
+    }
+  },
+  "es-ES": {
+    "me1": {
+      "path": "v0.1.9.12/me1.es-ES.json",
+      "name": "<i>Megaevolución</i>",
+      "num": 310,
+      "hash": "10e8f41f87e2119ddfb53aa256258e67",
+      "abbr": "MEG"
+    },
+    "me2": {
+      "path": "v0.1.9.12/me2.es-ES.json",
+      "name": "<i>Megaevolución-Fuegos Fantasmales</i>",
+      "num": 214,
+      "hash": "cb3fefd4de582cc3b0caff192731dd21",
+      "abbr": "PFL"
+    },
+    "me2-5": {
+      "path": "v0.1.9.12/me2-5.es-ES.json",
+      "name": "<i>Megaevolución-Héroes Ascendentes</i>",
+      "num": 613,
+      "hash": "15cc8304040272a8998f3321a0f06d8c",
+      "abbr": "ASC"
+    },
+    "me3": {
+      "path": "v0.1.9.12/me3.es-ES.json",
+      "name": "<i>Megaevolución-Equilibrio Perfecto</i>",
+      "num": 203,
+      "hash": "60d8083f22e2bb21cec99e29e5a9a5d4",
+      "abbr": "POR"
+    },
+    "mealt": {
+      "path": "v0.1.9.12/mealt.es-ES.json",
+      "name": "",
+      "num": 6,
+      "hash": "49ed9fd96ac41b9a029721e776e37fb6",
+      "abbr": "MEALT"
+    },
+    "mebsp": {
+      "path": "v0.1.9.12/mebsp.es-ES.json",
+      "name": "Promos con símbolo de estrella negra de <i>Megaevolución</i>",
+      "num": 49,
+      "hash": "b99857a8d04001ec8bc9e94b9ada2a99",
+      "abbr": "MEP"
+    },
+    "mee": {
+      "path": "v0.1.9.12/mee.es-ES.json",
+      "name": "",
+      "num": 16,
+      "hash": "cf7e0c42c77e43607a65b43f953a5ca3",
+      "abbr": "MEE"
+    },
+    "rsv10-5": {
+      "path": "v0.1.9.12/rsv10-5.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Llama Blanca</i>",
+      "num": 405,
+      "hash": "c771182da18b3e75d94493bb0ac05d96",
+      "abbr": "WHT"
+    },
+    "sv1": {
+      "path": "v0.1.9.12/sv1.es-ES.json",
+      "name": "<i>Escarlata y Púrpura</i>",
+      "num": 444,
+      "hash": "3a5710e6db07820989ee284a35575194",
+      "abbr": "SVI"
+    },
+    "sv10": {
+      "path": "v0.1.9.12/sv10.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Rivales Predestinados</i>",
+      "num": 409,
+      "hash": "7094a7fc10f9dba9503419fe46d099b7",
+      "abbr": "DRI"
+    },
+    "sv2": {
+      "path": "v0.1.9.12/sv2.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Evoluciones en Paldea</i>",
+      "num": 455,
+      "hash": "a2c8d8b7ac64cec2fa72cc003e4d1644",
+      "abbr": "PAL"
+    },
+    "sv3": {
+      "path": "v0.1.9.12/sv3.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Llamas Obsidianas</i>",
+      "num": 406,
+      "hash": "7aa53bb8d3c37b30e92db4c96b8d6f1f",
+      "abbr": "OBF"
+    },
+    "sv3-5": {
+      "path": "v0.1.9.12/sv3-5.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-151<i>",
+      "num": 360,
+      "hash": "2b9b53e0e792dfb18d0b83ad13aa6888",
+      "abbr": "MEW"
+    },
+    "sv4": {
+      "path": "v0.1.9.12/sv4.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Brecha Paradójica</i>",
+      "num": 428,
+      "hash": "d9681c03db56be3ad4702798ec27591a",
+      "abbr": "PAR"
+    },
+    "sv4-5": {
+      "path": "v0.1.9.12/sv4-5.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Destinos de Paldea</i>",
+      "num": 326,
+      "hash": "6c63bcc743142c17b816ef1e7c63b567",
+      "abbr": "PAF"
+    },
+    "sv5": {
+      "path": "v0.1.9.12/sv5.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Fuerzas Temporales</i>",
+      "num": 358,
+      "hash": "64cbddabd051832cf453dcbf58fc5168",
+      "abbr": "TEF"
+    },
+    "sv6": {
+      "path": "v0.1.9.12/sv6.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Mascarada Crepuscular</i>",
+      "num": 373,
+      "hash": "c1294c764dc231237a74d7f7e7a1df2c",
+      "abbr": "TWM"
+    },
+    "sv6-5": {
+      "path": "v0.1.9.12/sv6-5.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Fábula Sombría</i>",
+      "num": 154,
+      "hash": "2aa24423a4b57fa9b650cc8d11d0b4b5",
+      "abbr": "SFA"
+    },
+    "sv7": {
+      "path": "v0.1.9.12/sv7.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Corona Astral</i>",
+      "num": 300,
+      "hash": "d26a85fe842e7de63d96bc19a937bfe7",
+      "abbr": "SCR"
+    },
+    "sv8": {
+      "path": "v0.1.9.12/sv8.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Chispas Fulgurantes</i> ",
+      "num": 417,
+      "hash": "cdf463eee991f85a09bb40294e4b8d26",
+      "abbr": "SSP"
+    },
+    "sv8-5": {
+      "path": "v0.1.9.12/sv8-5.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Evoluciones Prismáticas</i>",
+      "num": 447,
+      "hash": "373e33b2477d45d59cae75a7f457ef71",
+      "abbr": "PRE"
+    },
+    "sv9": {
+      "path": "v0.1.9.12/sv9.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Juntos de Aventuras</i>",
+      "num": 333,
+      "hash": "7d344a83b047b7211554b6e74c666166",
+      "abbr": "JTG"
+    },
+    "svalt": {
+      "path": "v0.1.9.12/svalt.es-ES.json",
+      "name": "",
+      "num": 236,
+      "hash": "9b729960f1a87014e9e8bdb13eeb0b48",
+      "abbr": "SVALT"
+    },
+    "svbsp": {
+      "path": "v0.1.9.12/svbsp.es-ES.json",
+      "name": "Promos con símbolo de estrella negra de <i>Escarlata y Púrpura</i>",
+      "num": 216,
+      "hash": "faedbfef2dadefe4b70bb9a711975557",
+      "abbr": "PR-SV"
+    },
+    "sve": {
+      "path": "v0.1.9.12/sve.es-ES.json",
+      "name": "",
+      "num": 48,
+      "hash": "0adadbc48be74d6b1dfc3dceef02706c",
+      "abbr": "SVE"
+    },
+    "zsv10-5": {
+      "path": "v0.1.9.12/zsv10-5.es-ES.json",
+      "name": "<i>Escarlata y Púrpura-Fulgor Negro</i>",
+      "num": 403,
+      "hash": "476538ea43204334678fafc37e298b67",
+      "abbr": "BLK"
+    }
+  },
+  "pt-BR": {
+    "me1": {
+      "path": "v0.1.9.12/me1.pt-BR.json",
+      "name": "<i>Megaevolução</i>",
+      "num": 310,
+      "hash": "ffac1ad910f8d9cadb0d2b418b126137",
+      "abbr": "MEG"
+    },
+    "me2": {
+      "path": "v0.1.9.12/me2.pt-BR.json",
+      "name": "<i>Megaevolução — Fogo Fantasmagórico</i>",
+      "num": 214,
+      "hash": "109f032862339bc4e23852515fa70402",
+      "abbr": "PFL"
+    },
+    "me2-5": {
+      "path": "v0.1.9.12/me2-5.pt-BR.json",
+      "name": "<i>Megaevolução — Heróis Excelsos</i>",
+      "num": 613,
+      "hash": "852182a9c35dd5bff90d24f7cda4c9fa",
+      "abbr": "ASC"
+    },
+    "me3": {
+      "path": "v0.1.9.12/me3.pt-BR.json",
+      "name": "<i>Megaevolução — Equilíbrio Perfeito</i>",
+      "num": 203,
+      "hash": "2455573e1f3af545c3ca06c25fa701a2",
+      "abbr": "POR"
+    },
+    "mealt": {
+      "path": "v0.1.9.12/mealt.pt-BR.json",
+      "name": "",
+      "num": 6,
+      "hash": "a7336bc2e5aeaa92c96630e51238f78e",
+      "abbr": "MEALT"
+    },
+    "mebsp": {
+      "path": "v0.1.9.12/mebsp.pt-BR.json",
+      "name": "Cartas promocionais Estrela Preta da série <i>Megaevolução</i>",
+      "num": 49,
+      "hash": "5cbb5a56ac76682a0cb18c6f5ae99452",
+      "abbr": "MEP"
+    },
+    "mee": {
+      "path": "v0.1.9.12/mee.pt-BR.json",
+      "name": "",
+      "num": 16,
+      "hash": "da19df0c25d06b9a029e85ddda3c9854",
+      "abbr": "MEE"
+    },
+    "rsv10-5": {
+      "path": "v0.1.9.12/rsv10-5.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Fogo Branco</i>",
+      "num": 405,
+      "hash": "87716ce34d230fc2a870ef163c950c81",
+      "abbr": "WHT"
+    },
+    "sv1": {
+      "path": "v0.1.9.12/sv1.pt-BR.json",
+      "name": "<i>Escarlate e Violeta</i>",
+      "num": 444,
+      "hash": "78fc19266839e23ce04bb29dab5e9361",
+      "abbr": "SVI"
+    },
+    "sv10": {
+      "path": "v0.1.9.12/sv10.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Rivais Predestinados</i>",
+      "num": 409,
+      "hash": "20a4e5a447b74ff4f24cb3877a327c75",
+      "abbr": "DRI"
+    },
+    "sv2": {
+      "path": "v0.1.9.12/sv2.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Evoluções em Paldea</i>",
+      "num": 455,
+      "hash": "acf51f3579adc5d02375c1c6765ef933",
+      "abbr": "PAL"
+    },
+    "sv3": {
+      "path": "v0.1.9.12/sv3.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Obsidiana em Chamas</i>",
+      "num": 406,
+      "hash": "dc3a327f37e51d889e1936c42bcaa773",
+      "abbr": "OBF"
+    },
+    "sv3-5": {
+      "path": "v0.1.9.12/sv3-5.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — 151</i>",
+      "num": 360,
+      "hash": "9b1235905181d7273a5df2c2cff00b19",
+      "abbr": "MEW"
+    },
+    "sv4": {
+      "path": "v0.1.9.12/sv4.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Fenda Paradoxal</i>",
+      "num": 428,
+      "hash": "e3df92c3481b5ba5f9841e5570e609ef",
+      "abbr": "PAR"
+    },
+    "sv4-5": {
+      "path": "v0.1.9.12/sv4-5.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Destinos de Paldea</i>",
+      "num": 326,
+      "hash": "e57bc7adb175506bff25b89698985580",
+      "abbr": "PAF"
+    },
+    "sv5": {
+      "path": "v0.1.9.12/sv5.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Forças Temporais</i>",
+      "num": 358,
+      "hash": "84309b58d0b7ca7df8f4195840d46012",
+      "abbr": "TEF"
+    },
+    "sv6": {
+      "path": "v0.1.9.12/sv6.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Máscaras do Crepúsculo</i>-",
+      "num": 373,
+      "hash": "5bddee87e2b1b6974cadaceac9d7c21b",
+      "abbr": "TWM"
+    },
+    "sv6-5": {
+      "path": "v0.1.9.12/sv6-5.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Fábulas Nebulosas</i>",
+      "num": 154,
+      "hash": "a996a5ed8cda55275bc70e01d3adcd05",
+      "abbr": "SFA"
+    },
+    "sv7": {
+      "path": "v0.1.9.12/sv7.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Coroa Estelar</i>",
+      "num": 300,
+      "hash": "e9e10f4fcf0712499316d0314d696da9",
+      "abbr": "SCR"
+    },
+    "sv8": {
+      "path": "v0.1.9.12/sv8.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Fagulhas Impetuosas</i> ",
+      "num": 417,
+      "hash": "e12deac38b4208876c2817a97e052534",
+      "abbr": "SSP"
+    },
+    "sv8-5": {
+      "path": "v0.1.9.12/sv8-5.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Evoluções Prismáticas</i>",
+      "num": 447,
+      "hash": "1bce2243cfde4b64a4e62410b6a688c6",
+      "abbr": "PRE"
+    },
+    "sv9": {
+      "path": "v0.1.9.12/sv9.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Amigos de Jornada</i>",
+      "num": 333,
+      "hash": "d0dc1ae53d953018ac1bbf42d174d25e",
+      "abbr": "JTG"
+    },
+    "svalt": {
+      "path": "v0.1.9.12/svalt.pt-BR.json",
+      "name": "",
+      "num": 236,
+      "hash": "d8b58b87afff7b578e5f780102d8ac4b",
+      "abbr": "SVALT"
+    },
+    "svbsp": {
+      "path": "v0.1.9.12/svbsp.pt-BR.json",
+      "name": "Cartas promocionais Estrela Preta da série <i>Escarlate e Violeta</i>",
+      "num": 216,
+      "hash": "4a7e02a824f0cbbdff602ac60a0ec132",
+      "abbr": "PR-SV"
+    },
+    "sve": {
+      "path": "v0.1.9.12/sve.pt-BR.json",
+      "name": "",
+      "num": 48,
+      "hash": "3033d2f2e1154f8b79483f42bd9af6e0",
+      "abbr": "SVE"
+    },
+    "zsv10-5": {
+      "path": "v0.1.9.12/zsv10-5.pt-BR.json",
+      "name": "<i>Escarlate e Violeta — Raio Preto</i>",
+      "num": 403,
+      "hash": "f942fcd2a0d9cfd88b314dd82f976142",
+      "abbr": "BLK"
+    }
+  },
+  "es-419": {
+    "me1": {
+      "path": "v0.1.9.12/me1.es-419.json",
+      "name": "",
+      "num": 310,
+      "hash": "4987a1fc1fccf109e8167b7871460d7f",
+      "abbr": "MEG"
+    },
+    "me2": {
+      "path": "v0.1.9.12/me2.es-419.json",
+      "name": "",
+      "num": 214,
+      "hash": "09f82ec30e72d04e5a6697d1f3629c38",
+      "abbr": "PFL"
+    },
+    "me2-5": {
+      "path": "v0.1.9.12/me2-5.es-419.json",
+      "name": "",
+      "num": 613,
+      "hash": "21f5cced107dd83266a2e0739f61f6e7",
+      "abbr": "ASC"
+    },
+    "me3": {
+      "path": "v0.1.9.12/me3.es-419.json",
+      "name": "",
+      "num": 203,
+      "hash": "53f3e8ee6d8e2ed30720548e80711156",
+      "abbr": "POR"
+    },
+    "mealt": {
+      "path": "v0.1.9.12/mealt.es-419.json",
+      "name": "",
+      "num": 6,
+      "hash": "a5f776ae023801f0c41e87c1a1b4468a",
+      "abbr": "MEALT"
+    },
+    "mebsp": {
+      "path": "v0.1.9.12/mebsp.es-419.json",
+      "name": "",
+      "num": 49,
+      "hash": "3c3e9cfebd4580d567bd842d0dfff6ab",
+      "abbr": "MEP"
+    },
+    "mee": {
+      "path": "v0.1.9.12/mee.es-419.json",
+      "name": "",
+      "num": 16,
+      "hash": "51d165b8923b82ffcdb863244b0dfa4b",
+      "abbr": "MEE"
+    },
+    "rsv10-5": {
+      "path": "v0.1.9.12/rsv10-5.es-419.json",
+      "name": "",
+      "num": 405,
+      "hash": "40509dd2bae08b6a100dd1d6fbea3a74",
+      "abbr": "WHT"
+    },
+    "sv1": {
+      "path": "v0.1.9.12/sv1.es-419.json",
+      "name": "",
+      "num": 444,
+      "hash": "faed8b4df26a20f9783e97e5e0d6c478",
+      "abbr": "SVI"
+    },
+    "sv10": {
+      "path": "v0.1.9.12/sv10.es-419.json",
+      "name": "",
+      "num": 409,
+      "hash": "eebb1f2652f8e7fd10422a12d5e08274",
+      "abbr": "DRI"
+    },
+    "sv2": {
+      "path": "v0.1.9.12/sv2.es-419.json",
+      "name": "",
+      "num": 455,
+      "hash": "b01fe676d7ce5db0a48b480dec47eb0e",
+      "abbr": "PAL"
+    },
+    "sv3": {
+      "path": "v0.1.9.12/sv3.es-419.json",
+      "name": "",
+      "num": 406,
+      "hash": "0bc0ffb08fcc65e40d6079a0ed8883e8",
+      "abbr": "OBF"
+    },
+    "sv3-5": {
+      "path": "v0.1.9.12/sv3-5.es-419.json",
+      "name": "",
+      "num": 360,
+      "hash": "630d1dacaf40a779e460dbe3ee0fcd7b",
+      "abbr": "MEW"
+    },
+    "sv4": {
+      "path": "v0.1.9.12/sv4.es-419.json",
+      "name": "",
+      "num": 428,
+      "hash": "40fc78378c846f51c0dee70855b59c24",
+      "abbr": "PAR"
+    },
+    "sv4-5": {
+      "path": "v0.1.9.12/sv4-5.es-419.json",
+      "name": "",
+      "num": 326,
+      "hash": "a2b18e39469e78b6bb957735c45ddcc7",
+      "abbr": "PAF"
+    },
+    "sv5": {
+      "path": "v0.1.9.12/sv5.es-419.json",
+      "name": "",
+      "num": 358,
+      "hash": "083fb3c1445a689859fbeec898ed1a2b",
+      "abbr": "TEF"
+    },
+    "sv6": {
+      "path": "v0.1.9.12/sv6.es-419.json",
+      "name": "",
+      "num": 373,
+      "hash": "4613dab544080347246c0dbcd0b57576",
+      "abbr": "TWM"
+    },
+    "sv6-5": {
+      "path": "v0.1.9.12/sv6-5.es-419.json",
+      "name": "",
+      "num": 154,
+      "hash": "cf7dd6cc0b1f4a7c633e7504d7bfbb76",
+      "abbr": "SFA"
+    },
+    "sv7": {
+      "path": "v0.1.9.12/sv7.es-419.json",
+      "name": "",
+      "num": 300,
+      "hash": "2630e6a864a04967d1b2aa0a44f6978d",
+      "abbr": "SCR"
+    },
+    "sv8": {
+      "path": "v0.1.9.12/sv8.es-419.json",
+      "name": "",
+      "num": 417,
+      "hash": "9c0367d14f54128ded2d0e55872aacc4",
+      "abbr": "SSP"
+    },
+    "sv8-5": {
+      "path": "v0.1.9.12/sv8-5.es-419.json",
+      "name": "",
+      "num": 447,
+      "hash": "9309efc426415564f2520be0099669aa",
+      "abbr": "PRE"
+    },
+    "sv9": {
+      "path": "v0.1.9.12/sv9.es-419.json",
+      "name": "",
+      "num": 333,
+      "hash": "fafff0e8702a76660e1b9eb7108f9c89",
+      "abbr": "JTG"
+    },
+    "svalt": {
+      "path": "v0.1.9.12/svalt.es-419.json",
+      "name": "",
+      "num": 236,
+      "hash": "e99fe83ccbc524d72fa3c0150e9dd85c",
+      "abbr": "SVALT"
+    },
+    "svbsp": {
+      "path": "v0.1.9.12/svbsp.es-419.json",
+      "name": "",
+      "num": 216,
+      "hash": "236d6a988f8656f7e62e26354878b018",
+      "abbr": "PR-SV"
+    },
+    "sve": {
+      "path": "v0.1.9.12/sve.es-419.json",
+      "name": "",
+      "num": 48,
+      "hash": "a8555f146800e140abbc45b44143a926",
+      "abbr": "SVE"
+    },
+    "zsv10-5": {
+      "path": "v0.1.9.12/zsv10-5.es-419.json",
+      "name": "",
+      "num": 403,
+      "hash": "301a324b39bf2d4f7055a35e035237b4",
+      "abbr": "BLK"
+    }
+  }
+}

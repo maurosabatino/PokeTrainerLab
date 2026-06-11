@@ -1,0 +1,49 @@
+import SwiftUI
+
+struct AttackRuleView: View {
+    let attack: CardAttack
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            HStack(spacing: PTLSpacing.xs) {
+                if !attack.cost.isEmpty {
+                    HStack(spacing: 2) {
+                        ForEach(Array(attack.cost.prefix(5).enumerated()), id: \.offset) { _, energy in
+                            EnergyCircle(type: energy, size: 20)
+                        }
+                    }
+                }
+
+                Text(attack.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(PTLColors.primaryText)
+
+                Spacer()
+
+                if let damage = damageText {
+                    Text(damage)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(PTLColors.primaryText)
+                }
+            }
+
+            if let text = attack.text, !text.isEmpty {
+                Text(text)
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, PTLSpacing.xs)
+    }
+
+    private var damageText: String? {
+        if let rawValue = attack.damage?.rawValue {
+            return rawValue
+        }
+        if let amount = attack.damage?.amount {
+            return String(amount)
+        }
+        return nil
+    }
+}

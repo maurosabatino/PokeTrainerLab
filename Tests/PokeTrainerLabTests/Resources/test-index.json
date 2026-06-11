@@ -1,0 +1,27 @@
+{
+  "it-IT": [
+    {
+      "path": "v0.1.9.12/me3.it-IT.json",
+      "name": "Megaevoluzione",
+      "num": 203,
+      "hash": "hash-me3",
+      "abbr": "MEG"
+    },
+    {
+      "path": "v0.1.9.12/sv8.it-IT.json",
+      "name": "Scintille Folgoranti",
+      "num": 417,
+      "hash": "hash-sv8",
+      "abbr": "SSP"
+    }
+  ],
+  "en-US": [
+    {
+      "path": "v0.1.9.12/me3.en-US.json",
+      "name": "Mega Evolution",
+      "num": 203,
+      "hash": "hash-me3-en",
+      "abbr": "MEG"
+    }
+  ]
+}

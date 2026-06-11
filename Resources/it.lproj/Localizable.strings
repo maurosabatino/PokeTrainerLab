@@ -1,0 +1,23 @@
+"card_type_pokemon" = "Pokémon";
+"card_type_trainer" = "Trainer";
+"card_type_energy" = "Energia";
+"card_type_unknown" = "Sconosciuto";
+
+"trainer_subtype_item" = "Strumento";
+"trainer_subtype_supporter" = "Aiuto";
+"trainer_subtype_stadium" = "Stadio";
+"trainer_subtype_tool" = "Oggetto Pokémon";
+"trainer_subtype_technical_machine" = "Macchina Tecnica";
+"trainer_subtype_unknown" = "Trainer";
+
+"rule_mark_pokemon_ex" = "Pokémon-ex";
+"rule_mark_mega_pokemon_ex" = "Mega Pokémon-ex";
+"rule_mark_pokemon_v" = "Pokémon V";
+"rule_mark_pokemon_vmax" = "Pokémon VMAX";
+"rule_mark_pokemon_vstar" = "Pokémon V ASTRO";
+"rule_mark_pokemon_gx" = "Pokémon-GX";
+"rule_mark_radiant" = "Pokémon Lucente";
+"rule_mark_ace_spec" = "ASSO TATTICO";
+"rule_mark_ancient" = "Antico";
+"rule_mark_future" = "Futuro";
+"rule_mark_prism_star" = "Prisma Stella";

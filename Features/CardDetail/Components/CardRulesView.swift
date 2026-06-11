@@ -1,0 +1,22 @@
+import SwiftUI
+
+struct CardRulesView: View {
+    let rules: [CardRuleBlock]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Testo carta")
+                .font(.headline)
+
+            if rules.isEmpty {
+                Text("Nessun testo disponibile.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(rules.enumerated()), id: \.offset) { _, rule in
+                    CardRuleBlockView(rule: rule)
+                }
+            }
+        }
+    }
+}

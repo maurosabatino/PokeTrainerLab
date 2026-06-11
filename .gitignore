@@ -1,0 +1,38 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Xcode generated (regenerated via `make generate`)
+*.xcodeproj
+*.xcworkspace
+
+# Xcode user state
+*.xcuserstate
+xcuserdata/
+
+# Build output
+DerivedData/
+build/
+*.xcarchive
+*.xcresult
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output
+
+# Credentials / secrets
+.env
+.env.*
+*.p12
+*.mobileprovision
