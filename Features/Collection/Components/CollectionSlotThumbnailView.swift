@@ -131,7 +131,7 @@ struct CardThumbnailImageView: View {
     var body: some View {
         Group {
             if let url = card.images.front {
-                AsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url) { phase in
                     switch phase {
                     case .empty:
                         placeholder

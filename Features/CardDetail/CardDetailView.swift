@@ -308,7 +308,7 @@ private struct CardDetailFullscreenSheet: View {
     @ViewBuilder
     private func backgroundBlur(geo: GeometryProxy) -> some View {
         if let url = card.images.front {
-            AsyncImage(url: url) { phase in
+            CachedAsyncImage(url: url) { phase in
                 if case let .success(img) = phase {
                     img
                         .resizable()
@@ -327,7 +327,7 @@ private struct CardDetailFullscreenSheet: View {
 
     private var foilCardStack: some View {
         ZStack {
-            AsyncImage(url: card.images.front) { phase in
+            CachedAsyncImage(url: card.images.front) { phase in
                 switch phase {
                 case let .success(img):
                     img.resizable().scaledToFit()
@@ -356,7 +356,7 @@ private struct CardDetailFullscreenSheet: View {
                 iridescenceGradient(phase: autoAngle + tiltY * 4)
             }
             .mask {
-                AsyncImage(url: foilURL) { phase in
+                CachedAsyncImage(url: foilURL) { phase in
                     if case let .success(img) = phase {
                         img.resizable().scaledToFit().luminanceToAlpha()
                     } else {
@@ -373,7 +373,7 @@ private struct CardDetailFullscreenSheet: View {
     @ViewBuilder
     private var etchLayer: some View {
         if let etchURL = card.images.etch {
-            AsyncImage(url: etchURL) { phase in
+            CachedAsyncImage(url: etchURL) { phase in
                 if case let .success(img) = phase {
                     img.resizable().scaledToFit()
                 }

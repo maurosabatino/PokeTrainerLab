@@ -2,13 +2,39 @@ import SwiftUI
 
 @main
 struct PokeTrainerLabApp: App {
-    private let dependencyContainer = AppDependencyContainer(
-        environment: .remoteCached
-    )
+    private let dependencyContainer = AppDependencyContainer(environment: .remoteCached)
+    @State private var isSyncComplete: Bool
+
+    init() {
+        _isSyncComplete = State(initialValue: dependencyContainer.syncStateRepository.isSyncCompleted)
+    }
 
     var body: some Scene {
         WindowGroup {
-            RootView(dependencyContainer: dependencyContainer)
+            Group {
+                if isSyncComplete {
+                    RootView(
+                        dependencyContainer: dependencyContainer,
+                        onResyncRequested: { isSyncComplete = false }
+                    )
+                } else {
+                    InitialSyncView(
+                        viewModel: InitialSyncViewModel(
+                            useCase: dependencyContainer.makeInitialSyncUseCase(),
+                            ownershipMigrationUseCase: dependencyContainer.makeOwnershipMigrationUseCase(),
+                            onCompleted: { isSyncComplete = true }
+                        )
+                    )
+                }
+            }
+            .environment(\.imageDiskCache, dependencyContainer.imageDiskCache)
+            .task(id: isSyncComplete, priority: .background) {
+                guard isSyncComplete else { return }
+                guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }
+                let language = CardLanguage(identifier: "it-IT")
+                let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
+                await useCase.execute(sets: sets, language: language)
+            }
         }
     }
 }

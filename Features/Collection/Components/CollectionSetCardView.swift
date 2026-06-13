@@ -90,17 +90,31 @@ struct CollectionSetCardView: View {
         )
     }
 
-    // TODO: Add set icon
     private var leadingIcon: some View {
         ZStack {
             RoundedRectangle(cornerRadius: PTLCornerRadius.lg)
                 .fill(PTLColors.iconTileBackground)
 
-            Image(systemName: "rectangle.stack.fill")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(PTLColors.iconTileForeground)
+            if let logoURLString = cardSet.logoURL, let logoURL = URL(string: logoURLString) {
+                CachedAsyncImage(url: logoURL) { phase in
+                    if case let .success(image) = phase {
+                        image.resizable().scaledToFit()
+                    } else {
+                        setIconPlaceholder
+                    }
+                }
+                .padding(PTLSpacing.xs)
+            } else {
+                setIconPlaceholder
+            }
         }
         .frame(width: 52, height: 52)
+    }
+
+    private var setIconPlaceholder: some View {
+        Image(systemName: "rectangle.stack.fill")
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(PTLColors.iconTileForeground)
     }
 
     private var trailingIcon: some View {
@@ -131,7 +145,10 @@ private extension CollectionSetSummary {
             language: CardLanguage(identifier: "it-IT"),
             recordsCount: 203,
             resourcePath: "v0.1.9.12/me3.it-IT.json",
-            hash: "hash"
+            hash: "hash",
+            logoURL: nil,
+            seriesID: "sv",
+            sortOrder: 0
         ),
         metadata: ExpansionComputedMetadata(
             setID: "me3_it-IT",
