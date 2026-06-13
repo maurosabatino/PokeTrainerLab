@@ -41,6 +41,25 @@ struct CollectionView: View {
                 placement: .navigationBarDrawer(displayMode: .automatic),
                 prompt: "Cerca espansione..."
             )
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Menu {
+                        ForEach(CollectionSortMode.allCases, id: \.self) { mode in
+                            Button {
+                                viewModel.sortMode = mode
+                            } label: {
+                                if viewModel.sortMode == mode {
+                                    Label(mode.label, systemImage: "checkmark")
+                                } else {
+                                    Text(mode.label)
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down")
+                    }
+                }
+            }
             .task {
                 await viewModel.load()
             }
@@ -53,18 +72,16 @@ struct CollectionView: View {
                 header
 
                 if let errorMessage = viewModel.errorMessage,
-                   viewModel.summaries.isEmpty
-                {
+                   viewModel.groupedSummaries.isEmpty {
                     ContentUnavailableView(
                         "Non riesco a caricare le espansioni",
                         systemImage: "wifi.exclamationmark",
                         description: Text(errorMessage)
                     )
                     .padding(.top, PTLSpacing.lg)
-                    // TODO: add empty view
-                } else if viewModel.summaries.isEmpty, viewModel.isLoading {
+                } else if viewModel.groupedSummaries.isEmpty, viewModel.isLoading {
                     skeletonList
-                } else if viewModel.filteredSummaries.isEmpty {
+                } else if viewModel.filteredGroupedSummaries.isEmpty {
                     ContentUnavailableView(
                         "Nessuna espansione trovata",
                         systemImage: "magnifyingglass",
@@ -99,7 +116,7 @@ struct CollectionView: View {
 
             if viewModel.isPreloadingMetadata {
                 PTLInlineLoadingText(
-                    text: "Aggiornamento dettagli \(viewModel.metadataLoadedCount)/\(viewModel.summaries.count)"
+                    text: "Aggiornamento dettagli \(viewModel.metadataLoadedCount)/\(viewModel.totalSetsCount)"
                 )
                 .padding(.top, PTLSpacing.xxs)
             }
@@ -108,32 +125,45 @@ struct CollectionView: View {
 
     private var summaryText: String {
         if !viewModel.searchText.isEmpty {
-            return "\(viewModel.filteredSummaries.count) risultati su \(viewModel.summaries.count) espansioni"
+            return "\(viewModel.filteredSetsCount) risultati su \(viewModel.totalSetsCount) espansioni"
         }
 
         if viewModel.metadataFailuresCount > 0 {
-            return "\(viewModel.summaries.count) espansioni · alcuni dettagli non aggiornati"
+            return "\(viewModel.totalSetsCount) espansioni · alcuni dettagli non aggiornati"
         }
 
-        return "\(viewModel.summaries.count) espansioni disponibili"
+        return "\(viewModel.totalSetsCount) espansioni disponibili"
     }
 
     private var setsList: some View {
-        LazyVStack(spacing: PTLSpacing.sm) {
-            ForEach(viewModel.filteredSummaries) { summary in
-                NavigationLink {
-                    ExpansionView(
-                        set: summary.cardSet,
-                        cardRepository: cardRepository,
-                        cardOwnershipRepository: cardOwnershipRepository,
-                        preferencesStore: expansionViewPreferencesStore,
-                        logger: logger
-                    )
-                } label: {
-                    CollectionSetCardView(summary: summary)
-                        .ptlShadow(.subtle)
+        LazyVStack(spacing: PTLSpacing.lg, pinnedViews: .sectionHeaders) {
+            ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
+                Section {
+                    LazyVStack(spacing: PTLSpacing.sm) {
+                        ForEach(summaries) { summary in
+                            NavigationLink {
+                                ExpansionView(
+                                    set: summary.cardSet,
+                                    cardRepository: cardRepository,
+                                    cardOwnershipRepository: cardOwnershipRepository,
+                                    preferencesStore: expansionViewPreferencesStore,
+                                    logger: logger
+                                )
+                            } label: {
+                                CollectionSetCardView(summary: summary)
+                                    .ptlShadow(.subtle)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                } header: {
+                    Text(series.name)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(PTLColors.primaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, PTLSpacing.xs)
+                        .background(PTLColors.appBackground)
                 }
-                .buttonStyle(.plain)
             }
         }
     }

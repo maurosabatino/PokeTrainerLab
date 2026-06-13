@@ -100,30 +100,21 @@ struct BuildCardSearchIndexUseCase {
         let rulesText = card.rules.map { rule in
             switch rule {
             case let .attack(attack):
-                [
-                    attack.name,
-                    attack.text
-                ]
-                .compactMap { $0 }
-                .joined(separator: " ")
+                [attack.name, attack.text]
+                    .compactMap { $0 }
+                    .joined(separator: " ")
 
             case let .ability(ability):
-                [
-                    ability.name,
-                    ability.text
-                ]
-                .compactMap { $0 }
-                .joined(separator: " ")
+                [ability.name, ability.text]
+                    .compactMap { $0 }
+                    .joined(separator: " ")
 
             case let .textBox(textBox),
                  let .reminder(textBox),
                  let .unknown(textBox):
-                [
-                    textBox.name,
-                    textBox.text
-                ]
-                .compactMap { $0 }
-                .joined(separator: " ")
+                [textBox.name, textBox.text]
+                    .compactMap { $0 }
+                    .joined(separator: " ")
             }
         }
 
@@ -161,37 +152,12 @@ struct BuildCardSearchIndexUseCase {
     ) -> Set<CompetitiveTag> {
         var tags = Set<CompetitiveTag>()
 
-        addCategoryTags(
-            category: category,
-            tags: &tags
-        )
-
-        addTrainerTags(
-            card: card,
-            tags: &tags
-        )
-
-        addRuleIdentityTags(
-            card: card,
-            tags: &tags
-        )
-
-        addRuleTags(
-            attackRules: attackRules,
-            abilityRules: abilityRules,
-            maxAttackDamage: maxAttackDamage,
-            tags: &tags
-        )
-
-        addRetreatTags(
-            card: card,
-            tags: &tags
-        )
-
-        addTextBasedTags(
-            card: card,
-            tags: &tags
-        )
+        addCategoryTags(category: category, tags: &tags)
+        addTrainerTags(card: card, tags: &tags)
+        addRuleIdentityTags(card: card, tags: &tags)
+        addRuleTags(attackRules: attackRules, abilityRules: abilityRules, maxAttackDamage: maxAttackDamage, tags: &tags)
+        addRetreatTags(card: card, tags: &tags)
+        addTextBasedTags(card: card, tags: &tags)
 
         return tags
     }
@@ -310,130 +276,61 @@ struct BuildCardSearchIndexUseCase {
         card: PokemonCard,
         tags: inout Set<CompetitiveTag>
     ) {
-        let text = card.rules.map { rule in
+        let text = cardRulesText(card)
+
+        for (tag, keywords) in TextKeywords.tagKeywords where containsAny(text, keywords: keywords) {
+            tags.insert(tag)
+        }
+    }
+
+    private func cardRulesText(_ card: PokemonCard) -> String {
+        card.rules.map { rule in
             switch rule {
-            case let .attack(attack):
-                attack.text
-
-            case let .ability(ability):
-                ability.text
-
-            case let .textBox(textBox),
-                 let .reminder(textBox),
-                 let .unknown(textBox):
-                textBox.text
+            case let .attack(attack): attack.text
+            case let .ability(ability): ability.text
+            case let .textBox(textBox), let .reminder(textBox), let .unknown(textBox): textBox.text
             }
         }
         .compactMap { $0 }
         .joined(separator: " ")
         .normalizedForSearch
-
-        if containsAny(
-            text,
-            keywords: [
-                "cerca",
-                "search",
-                "prendi",
-                "metti nella tua mano"
-            ]
-        ) {
-            tags.insert(.searchCard)
-        }
-
-        if containsAny(
-            text,
-            keywords: [
-                "pesca",
-                "draw",
-                "carte"
-            ]
-        ) {
-            tags.insert(.drawSupport)
-        }
-
-        if containsAny(
-            text,
-            keywords: [
-                "energia",
-                "energy",
-                "assegna",
-                "attach"
-            ]
-        ) {
-            tags.insert(.energyAcceleration)
-        }
-
-        if containsAny(
-            text,
-            keywords: [
-                "scambia",
-                "switch",
-                "panchina",
-                "bench"
-            ]
-        ) {
-            tags.insert(.switching)
-        }
-
-        if containsAny(
-            text,
-            keywords: [
-                "cura",
-                "guarisci",
-                "healing",
-                "heal"
-            ]
-        ) {
-            tags.insert(.healing)
-        }
-
-        if containsAny(
-            text,
-            keywords: [
-                "scarta",
-                "discard",
-                "avversario",
-                "opponent"
-            ]
-        ) {
-            tags.insert(.disruption)
-        }
     }
 
     private func containsAny(
         _ text: String,
         keywords: [String]
     ) -> Bool {
-        keywords.contains { keyword in
-            text.contains(keyword.normalizedForSearch)
-        }
+        keywords.contains { text.contains($0.normalizedForSearch) }
     }
 }
+
+// MARK: - Text keyword configuration
+
+private enum TextKeywords {
+    static let tagKeywords: [CompetitiveTag: [String]] = [
+        .searchCard: ["cerca", "search", "prendi", "metti nella tua mano"],
+        .drawSupport: ["pesca", "draw", "carte"],
+        .energyAcceleration: ["energia", "energy", "assegna", "attach"],
+        .switching: ["scambia", "switch", "panchina", "bench"],
+        .healing: ["cura", "guarisci", "healing", "heal"],
+        .disruption: ["scarta", "discard", "avversario", "opponent"]
+    ]
+}
+
+// MARK: - CardRuleBlock helpers
 
 private extension CardRuleBlock {
     var attack: CardAttack? {
         switch self {
-        case let .attack(attack):
-            attack
-
-        case .ability,
-             .textBox,
-             .reminder,
-             .unknown:
-            nil
+        case let .attack(attack): attack
+        case .ability, .textBox, .reminder, .unknown: nil
         }
     }
 
     var ability: CardAbility? {
         switch self {
-        case let .ability(ability):
-            ability
-
-        case .attack,
-             .textBox,
-             .reminder,
-             .unknown:
-            nil
+        case let .ability(ability): ability
+        case .attack, .textBox, .reminder, .unknown: nil
         }
     }
 }
