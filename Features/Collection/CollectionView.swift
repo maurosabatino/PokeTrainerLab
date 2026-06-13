@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CollectionView: View {
     @StateObject private var viewModel: CollectionViewModel
+    @EnvironmentObject private var imagePrefetchCoordinator: ImagePrefetchCoordinator
 
     private let cardRepository: CardRepository
     private let logger: AppLogger?
@@ -120,6 +121,21 @@ struct CollectionView: View {
                 )
                 .padding(.top, PTLSpacing.xxs)
             }
+
+            if let progress = imagePrefetchCoordinator.progress {
+                VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                    HStack {
+                        PTLInlineLoadingText(text: "Download immagini")
+                        Spacer()
+                        Text("\(progress.completed)/\(progress.total)")
+                            .font(.caption)
+                            .foregroundStyle(PTLColors.secondaryText)
+                    }
+                    ProgressView(value: progress.fraction)
+                        .tint(PTLColors.accent)
+                }
+                .padding(.top, PTLSpacing.xxs)
+            }
         }
     }
 
@@ -174,6 +190,7 @@ struct CollectionView: View {
         cardRepository: MockCardRepository(),
         cardSetRepository: MockCardSetRepository()
     )
+    .environmentObject(ImagePrefetchCoordinator())
 }
 
 #Preview("Dark") {
@@ -181,5 +198,6 @@ struct CollectionView: View {
         cardRepository: MockCardRepository(),
         cardSetRepository: MockCardSetRepository()
     )
+    .environmentObject(ImagePrefetchCoordinator())
     .preferredColorScheme(.dark)
 }

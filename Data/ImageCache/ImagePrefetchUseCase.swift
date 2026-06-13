@@ -43,9 +43,10 @@ struct ImagePrefetchUseCase {
         logger?.info("Image prefetch: downloading \(total) images (\(allURLs.count - total) already cached)")
 
         var completed = 0
+        var failed = 0
         let maxConcurrent = 6
 
-        await withTaskGroup(of: Void.self) { group in
+        await withTaskGroup(of: Bool.self) { group in
             var nextIndex = 0
 
             while nextIndex < min(maxConcurrent, total) {
@@ -56,8 +57,9 @@ struct ImagePrefetchUseCase {
                 }
             }
 
-            for await _ in group {
+            for await success in group {
                 completed += 1
+                if !success { failed += 1 }
                 onProgress?(ImagePrefetchProgress(total: total, completed: completed))
 
                 if nextIndex < total {
@@ -70,6 +72,6 @@ struct ImagePrefetchUseCase {
             }
         }
 
-        logger?.info("Image prefetch: completed \(completed)/\(total)")
+        logger?.info("Image prefetch: completed \(completed)/\(total), failed: \(failed)")
     }
 }

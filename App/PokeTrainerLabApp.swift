@@ -28,12 +28,17 @@ struct PokeTrainerLabApp: App {
                 }
             }
             .environment(\.imageDiskCache, dependencyContainer.imageDiskCache)
+            .environmentObject(dependencyContainer.imagePrefetchCoordinator)
             .task(id: isSyncComplete, priority: .background) {
                 guard isSyncComplete else { return }
                 guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }
                 let language = CardLanguage(identifier: "it-IT")
                 let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
-                await useCase.execute(sets: sets, language: language)
+                let coordinator = dependencyContainer.imagePrefetchCoordinator
+                await useCase.execute(sets: sets, language: language) { progress in
+                    Task { @MainActor in coordinator.update(progress) }
+                }
+                Task { @MainActor in coordinator.update(nil) }
             }
         }
     }

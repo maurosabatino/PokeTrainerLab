@@ -10,6 +10,7 @@ struct AppDependencyContainer {
     let syncStateRepository: SyncStateRepository
     let logger: AppLogger
     let imageDiskCache: ImageDiskCache?
+    let imagePrefetchCoordinator: ImagePrefetchCoordinator
 
     private let appDatabase: AppDatabase
     private let malieCacheStore: FileMalieCacheStore?
@@ -42,13 +43,19 @@ struct AppDependencyContainer {
             deckRepository = InMemoryDeckRepository()
         }
 
+        imagePrefetchCoordinator = ImagePrefetchCoordinator()
+
         let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
 
         switch environment {
         case .bundled:
             malieCacheStore = nil
             imageDiskCache = nil
-            appDatabase = try! AppDatabase.makeEmpty()
+            do {
+                appDatabase = try AppDatabase.makeEmpty()
+            } catch {
+                preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
+            }
             cardRepository = MockCardRepository()
             cardSetRepository = MockCardSetRepository()
 
@@ -79,7 +86,11 @@ struct AppDependencyContainer {
                 cardRepository = GRDBCardRepository(database: db)
             } catch {
                 logger.warning("AppDatabase init failed, falling back to Malie remote: \(error)")
-                appDatabase = try! AppDatabase.makeEmpty()
+                do {
+                    appDatabase = try AppDatabase.makeEmpty()
+                } catch let emptyError {
+                    preconditionFailure("Cannot create in-memory AppDatabase: \(emptyError)")
+                }
                 cardSetRepository = MalieRemoteCardSetRepository(
                     loader: MalieRemoteSetIndexLoader(
                         endpointBuilder: endpointBuilder,
@@ -119,8 +130,13 @@ struct AppDependencyContainer {
         self.syncStateRepository = syncStateRepository
         self.imageDiskCache = imageDiskCache
         self.logger = logger
-        self.appDatabase = try! AppDatabase.makeEmpty()
+        do {
+            self.appDatabase = try AppDatabase.makeEmpty()
+        } catch {
+            preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
+        }
         self.malieCacheStore = nil
+        self.imagePrefetchCoordinator = ImagePrefetchCoordinator()
     }
 
     func makePreloadExpansionMetadataUseCase() -> PreloadExpansionMetadataUseCase {
@@ -154,6 +170,10 @@ struct AppDependencyContainer {
     func makeImagePrefetchUseCase() -> ImagePrefetchUseCase? {
         guard let imageDiskCache else { return nil }
         return ImagePrefetchUseCase(cardRepository: cardRepository, imageCache: imageDiskCache, logger: logger)
+    }
+
+    func eraseDatabase() throws {
+        try appDatabase.resetAndRemigrate()
     }
 
     func makeOwnershipMigrationUseCase() -> OwnershipMigrationUseCase {

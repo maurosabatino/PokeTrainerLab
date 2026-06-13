@@ -39,6 +39,12 @@ struct RootView: View {
 
             SettingsView(
                 syncStateRepository: dependencyContainer.syncStateRepository,
+                imageCache: dependencyContainer.imageDiskCache,
+                onDatabaseReset: {
+                    try dependencyContainer.eraseDatabase()
+                    dependencyContainer.syncStateRepository.resetSync()
+                    onResyncRequested()
+                },
                 onResyncRequested: onResyncRequested
             )
             .tabItem {

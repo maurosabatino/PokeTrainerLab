@@ -29,6 +29,11 @@ final class AppDatabase {
         return try AppDatabase(dbWriter: queue)
     }
 
+    func resetAndRemigrate() throws {
+        try dbWriter.erase()
+        try migrator.migrate(dbWriter)
+    }
+
     private var migrator: DatabaseMigrator {
         var dbMigrator = DatabaseMigrator()
         #if DEBUG
