@@ -74,6 +74,8 @@ targets:
         buildPhase: resources
     dependencies:
       - target: PokeTrainerLab
+      - package: GRDB
+        product: GRDB
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.tests

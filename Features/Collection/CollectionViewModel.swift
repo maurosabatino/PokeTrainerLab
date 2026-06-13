@@ -39,7 +39,7 @@ final class CollectionViewModel {
 
     private var seriesWithSets: [(Series, [CardSet])] = []
     private var metadataBySetID: [CardSet.ID: ExpansionComputedMetadata] = [:]
-    private var preloadTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var preloadTask: Task<Void, Never>?
 
     init(
         cardSetRepository: CardSetRepository,

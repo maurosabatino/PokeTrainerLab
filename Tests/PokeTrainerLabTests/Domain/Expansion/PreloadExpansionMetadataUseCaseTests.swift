@@ -2,7 +2,7 @@ import XCTest
 @testable import PokeTrainerLab
 
 final class PreloadExpansionMetadataUseCaseTests: XCTestCase {
-    func test_execute_preloadsMetadataForAllSets() async {
+    func test_execute_preloadsMetadataForAllSets() async throws {
         let firstSet = makeSet(
             id: "me3_it-IT",
             code: "me3",
@@ -71,8 +71,10 @@ final class PreloadExpansionMetadataUseCaseTests: XCTestCase {
         XCTAssertEqual(secondMetadata?.regularSlotsCount, 1)
         XCTAssertEqual(secondMetadata?.masterVariantsCount, 2)
 
-        XCTAssertNotNil(try await cacheStore.metadata(for: firstSet))
-        XCTAssertNotNil(try await cacheStore.metadata(for: secondSet))
+        let firstCached = try await cacheStore.metadata(for: firstSet)
+        XCTAssertNotNil(firstCached)
+        let secondCached = try await cacheStore.metadata(for: secondSet)
+        XCTAssertNotNil(secondCached)
     }
 
     func test_execute_keepsGoingWhenASetFails() async {
@@ -191,6 +193,14 @@ private final class StubCardRepository: CardRepository {
         }
 
         return card
+    }
+
+    func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard] {
+        cardsBySetID.values.flatMap { cards in cards }.filter { $0.identity.deckLimitID == deckLimitID }
+    }
+
+    func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard] {
+        cardsBySetID.values.flatMap { cards in cards }.filter { $0.name == name }
     }
 }
 

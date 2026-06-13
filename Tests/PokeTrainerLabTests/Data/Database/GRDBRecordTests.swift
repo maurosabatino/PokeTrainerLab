@@ -4,7 +4,7 @@ import XCTest
 final class GRDBRecordTests: XCTestCase {
     private var database: AppDatabase!
 
-    override func setUp() throws {
+    override func setUpWithError() throws {
         database = try AppDatabase.makeEmpty()
         try seedSeries()
         try seedCardSet()

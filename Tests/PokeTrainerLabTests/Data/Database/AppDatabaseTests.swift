@@ -1,3 +1,4 @@
+import GRDB
 import XCTest
 @testable import PokeTrainerLab
 
@@ -76,7 +77,7 @@ final class AppDatabaseTests: XCTestCase {
         }
 
         let fetched = try db.dbWriter.read {
-            try CardSetLanguageRecord.filter(Column("setCode") == "sv10" && Column("language") == "it-IT").fetchOne($0)
+            try CardSetLanguageRecord.filter(Column("set_code") == "sv10" && Column("language") == "it-IT").fetchOne($0)
         }
         XCTAssertEqual(fetched?.name, "Rivali Predestinati")
     }
