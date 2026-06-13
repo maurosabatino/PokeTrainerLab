@@ -96,7 +96,8 @@ struct DeckImportView: View {
             ProgressView()
         } else if case .resolved = viewModel.state {
             Button("Salva") {
-                Task {
+                Task { [weak viewModel] in
+                    guard let viewModel else { return }
                     if let deck = await viewModel.saveDeck() {
                         onDeckImported(deck)
                         dismiss()
@@ -106,7 +107,7 @@ struct DeckImportView: View {
             .disabled(viewModel.isSaving)
         } else {
             Button("Importa") {
-                Task { await viewModel.importDeck() }
+                Task { [weak viewModel] in await viewModel?.importDeck() }
             }
             .disabled(!viewModel.canImport)
         }

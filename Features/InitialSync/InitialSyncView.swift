@@ -115,7 +115,7 @@ struct InitialSyncView: View {
                 .multilineTextAlignment(.center)
 
             Button("Riprova") {
-                Task { await viewModel.retry() }
+                Task { [weak viewModel] in await viewModel?.retry() }
             }
             .buttonStyle(.borderedProminent)
             .tint(PTLColors.binderBlue)

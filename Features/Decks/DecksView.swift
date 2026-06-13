@@ -89,7 +89,8 @@ struct DecksView: View {
                 }
             }
             .onDelete { indexSet in
-                Task {
+                Task { [weak viewModel] in
+                    guard let viewModel else { return }
                     for index in indexSet {
                         await viewModel.delete(deck: viewModel.decks[index])
                     }

@@ -42,7 +42,7 @@ final class CollectionViewModel: ObservableObject {
     init(
         cardSetRepository: CardSetRepository,
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
-        language: CardLanguage = CardLanguage(identifier: "it-IT"),
+        language: CardLanguage = CardLanguage.appDefault,
         logger: AppLogger? = nil
     ) {
         self.cardSetRepository = cardSetRepository
@@ -101,7 +101,7 @@ final class CollectionViewModel: ObservableObject {
             let result = await preloadExpansionMetadataUseCase.execute(
                 sets: sets
             ) { [weak self] metadata in
-                await self?.upsertMetadata(metadata)
+                self?.upsertMetadata(metadata)
             }
 
             metadataFailuresCount = result.failures.count

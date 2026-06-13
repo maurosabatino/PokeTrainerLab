@@ -58,7 +58,7 @@ final class SearchViewModel: ObservableObject {
         do {
             let cards = try await cardRepository.cards()
             let useCase = buildCardSearchIndexUseCase
-            let index = await Task.detached(priority: .userInitiated) {
+            let index = await Task.detached(priority: .utility) {
                 useCase.execute(cards: cards)
             }.value
             allCards = cards

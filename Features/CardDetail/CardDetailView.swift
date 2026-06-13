@@ -234,8 +234,8 @@ struct CardDetailView: View {
                 title: viewModel.variantTitle(for: variant),
                 copiesCount: viewModel.copiesCount(for: variant),
                 isUpdating: viewModel.isUpdatingOwnership,
-                onDecrement: { Task { await viewModel.decrementOwnership(for: variant) } },
-                onIncrement: { Task { await viewModel.incrementOwnership(for: variant) } }
+                onDecrement: { Task { [weak viewModel] in await viewModel?.decrementOwnership(for: variant) } },
+                onIncrement: { Task { [weak viewModel] in await viewModel?.incrementOwnership(for: variant) } }
             )
         }
         .padding(.vertical, PTLSpacing.xs)

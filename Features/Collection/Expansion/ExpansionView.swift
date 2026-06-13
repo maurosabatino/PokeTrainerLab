@@ -98,8 +98,8 @@ struct ExpansionView: View {
                         selectedCount: viewModel.selectedSlotIDs.count,
                         isApplying: viewModel.isApplyingBulkOwnership
                     ) {
-                        Task {
-                            await viewModel.addSelectedSlotsToCollection()
+                        Task { [weak viewModel] in
+                            await viewModel?.addSelectedSlotsToCollection()
                         }
                     }
                 }
@@ -108,8 +108,8 @@ struct ExpansionView: View {
                 await viewModel.load()
             }
             .onAppear {
-                Task {
-                    await viewModel.refreshOwnership()
+                Task { [weak viewModel] in
+                    await viewModel?.refreshOwnership()
                 }
             }
     }
@@ -313,7 +313,7 @@ private extension CardSet {
         code: "me3",
         name: "Megaevoluzione - Equilibrio Perfetto",
         abbreviation: "POR",
-        language: CardLanguage(identifier: "it-IT"),
+        language: CardLanguage.appDefault,
         recordsCount: 203,
         resourcePath: "v0.1.9.12/me3.it-IT.json",
         hash: "hash",
