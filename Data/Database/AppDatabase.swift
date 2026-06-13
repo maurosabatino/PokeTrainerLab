@@ -1,0 +1,105 @@
+import Foundation
+import GRDB
+
+final class AppDatabase {
+    let dbWriter: DatabaseWriter
+
+    private init(dbWriter: DatabaseWriter) throws {
+        self.dbWriter = dbWriter
+        try migrator.migrate(dbWriter)
+    }
+
+    static func makeShared() throws -> AppDatabase {
+        let fileManager = FileManager.default
+        let appSupportURL = try fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let directoryURL = appSupportURL.appendingPathComponent("PokeTrainerLab", isDirectory: true)
+        try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        let dbURL = directoryURL.appendingPathComponent("poketrainerlab.sqlite")
+        let pool = try DatabasePool(path: dbURL.path)
+        return try AppDatabase(dbWriter: pool)
+    }
+
+    static func makeEmpty() throws -> AppDatabase {
+        let queue = try DatabaseQueue()
+        return try AppDatabase(dbWriter: queue)
+    }
+
+    private var migrator: DatabaseMigrator {
+        var dbMigrator = DatabaseMigrator()
+        #if DEBUG
+        dbMigrator.eraseDatabaseOnSchemaChange = true
+        #endif
+        dbMigrator.registerMigration("v1") { db in
+            try db.create(table: "series") { td in
+                td.primaryKey("id", .text)
+                td.column("namesJSON", .text).notNull()
+                td.column("sortOrder", .integer).notNull()
+            }
+
+            try db.create(table: "cardSet") { td in
+                td.primaryKey("code", .text)
+                td.column("series_id", .text).notNull().references("series", onDelete: .cascade)
+                td.column("abbr", .text).notNull()
+                td.column("release_date", .text).notNull()
+                td.column("type", .text).notNull()
+                td.column("main_set_count", .integer).notNull()
+                td.column("master_set_variants_json", .text).notNull()
+                td.column("is_prerelease", .boolean).notNull()
+                td.column("symbol_url", .text)
+                td.column("sync_version", .integer).notNull()
+                td.column("sort_order", .integer).notNull()
+            }
+
+            try db.create(table: "cardSetLanguage") { td in
+                td.primaryKey(["set_code", "language"])
+                td.column("set_code", .text).notNull().references("cardSet", onDelete: .cascade)
+                td.column("language", .text).notNull()
+                td.column("name", .text).notNull()
+                td.column("malie_path", .text).notNull()
+                td.column("malie_hash", .text).notNull()
+                td.column("logo_url", .text)
+            }
+
+            try db.create(table: "pokemonCard") { td in
+                td.primaryKey("id", .text)
+                td.column("set_code", .text).notNull().references("cardSet", onDelete: .cascade)
+                td.column("language", .text).notNull()
+                td.column("deck_limit_id", .text).notNull()
+                td.column("name", .text).notNull()
+                td.column("card_type", .text).notNull()
+                td.column("regulation_mark", .text)
+                td.column("foil_type", .text)
+                td.column("foil_mask", .text)
+                td.column("card_data_json", .text).notNull()
+            }
+            try db.create(
+                index: "pokemonCard_set_code_language",
+                on: "pokemonCard",
+                columns: ["set_code", "language"]
+            )
+            try db.create(
+                index: "pokemonCard_deck_limit_id",
+                on: "pokemonCard",
+                columns: ["deck_limit_id"]
+            )
+            try db.create(
+                index: "pokemonCard_name",
+                on: "pokemonCard",
+                columns: ["name"]
+            )
+
+            try db.create(table: "cardOwnership") { td in
+                td.primaryKey("variant_id", .text)
+                td.column("regular_count", .integer).notNull().defaults(to: 0)
+                td.column("foil_count", .integer).notNull().defaults(to: 0)
+                td.column("etched_count", .integer).notNull().defaults(to: 0)
+            }
+        }
+        return dbMigrator
+    }
+}
