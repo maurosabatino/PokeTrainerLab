@@ -11,7 +11,7 @@ final class MalieRemoteCardSetRepository: CardSetRepository {
         try await loader.loadSets(language: language)
     }
 
-    func setsBySeries(language: CardLangu   age) async throws -> [(Series, [CardSet])] {
+    func setsBySeries(language: CardLanguage) async throws -> [(Series, [CardSet])] {
         let allSets = try await sets(language: language)
         let series = Series(id: "remote", name: "All Sets", sortOrder: 0)
         return [(series, allSets)]

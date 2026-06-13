@@ -9,4 +9,7 @@ struct CardSet: Identifiable, Hashable {
     let recordsCount: Int
     let resourcePath: String
     let hash: String
+    let logoURL: String?
+    let seriesID: String
+    let sortOrder: Int
 }

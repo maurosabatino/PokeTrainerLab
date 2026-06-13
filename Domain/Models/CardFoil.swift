@@ -12,10 +12,6 @@ struct CardFoil: Hashable {
         mask?.normalizedForSearch
     }
 
-    var isFoil: Bool {
-        true
-    }
-
     var isReverse: Bool {
         normalizedMask == "reverse"
     }
