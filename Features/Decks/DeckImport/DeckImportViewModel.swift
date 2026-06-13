@@ -51,11 +51,11 @@ final class DeckImportViewModel: ObservableObject {
         state = .loading
 
         do {
-            let catalog = try await cardRepository.cards()
             let parseResult = parseDeckImportUseCase.execute(text: importText)
-            let resolution = resolveDeckImportLinesUseCase.execute(
+            let resolution = try await resolveDeckImportLinesUseCase.execute(
                 lines: parseResult.lines,
-                catalog: catalog
+                repository: cardRepository,
+                language: CardLanguage(identifier: "it-IT")
             )
 
             let unresolvedLines = resolution.issues.compactMap { issue -> DeckImportLine? in
@@ -79,7 +79,7 @@ final class DeckImportViewModel: ObservableObject {
             state = .resolved(deck, resolvedLines: resolution.resolvedLines, issues: nameMismatchIssues)
         } catch {
             logger?.error("Failed importing deck: \(error)")
-            state = .error("Non riesco a caricare le carte. Riprova tra poco.")
+            state = .error("Errore durante la ricerca delle carte, riprova.")
         }
     }
 
