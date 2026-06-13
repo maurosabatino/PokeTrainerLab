@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SearchView: View {
-    @StateObject private var viewModel: SearchViewModel
+    @State private var viewModel: SearchViewModel
     @State private var isFiltersPresented = false
 
     private let cardRepository: CardRepository
@@ -13,8 +13,8 @@ struct SearchView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         logger: AppLogger? = nil
     ) {
-        _viewModel = StateObject(
-            wrappedValue: SearchViewModel(
+        _viewModel = State(
+            initialValue: SearchViewModel(
                 cardRepository: cardRepository,
                 logger: logger
             )
@@ -29,7 +29,7 @@ struct SearchView: View {
             content
                 .navigationTitle("Cerca")
                 .searchable(
-                    text: $viewModel.searchText,
+                    text: Bindable(viewModel).searchText,
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Nome carta, mossa, abilità, set..."
                 )

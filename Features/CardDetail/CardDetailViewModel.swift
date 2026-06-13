@@ -1,13 +1,15 @@
 import Foundation
+import Observation
 
+@Observable
 @MainActor
-final class CardDetailViewModel: ObservableObject {
-    @Published private(set) var card: PokemonCard?
-    @Published private(set) var variants: [PokemonCard] = []
-    @Published private(set) var ownershipsByVariantID: [String: CardOwnership] = [:]
-    @Published private(set) var isLoading = false
-    @Published private(set) var isUpdatingOwnership = false
-    @Published private(set) var errorMessage: String?
+final class CardDetailViewModel {
+    private(set) var card: PokemonCard?
+    private(set) var variants: [PokemonCard] = []
+    private(set) var ownershipsByVariantID: [String: CardOwnership] = [:]
+    private(set) var isLoading = false
+    private(set) var isUpdatingOwnership = false
+    private(set) var errorMessage: String?
 
     private let cardID: PokemonCard.ID
     private let knownVariants: [PokemonCard]

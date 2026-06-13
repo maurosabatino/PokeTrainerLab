@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DeckDetailView: View {
-    @StateObject private var viewModel: DeckDetailViewModel
+    @State private var viewModel: DeckDetailViewModel
     @State private var showCopiedFeedback = false
 
     init(
@@ -10,8 +10,8 @@ struct DeckDetailView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         logger: AppLogger? = nil
     ) {
-        _viewModel = StateObject(
-            wrappedValue: DeckDetailViewModel(
+        _viewModel = State(
+            initialValue: DeckDetailViewModel(
                 deck: deck,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
@@ -76,7 +76,7 @@ struct DeckDetailView: View {
             LabeledContent("Trainer", value: "\(viewModel.deck.trainerCount)")
             LabeledContent("Energia", value: "\(viewModel.deck.energyCount)")
 
-            Picker("Formato", selection: $viewModel.format) {
+            Picker("Formato", selection: Bindable(viewModel).format) {
                 ForEach(DeckFormat.allCases, id: \.self) { format in
                     Text(format.displayName).tag(format)
                 }

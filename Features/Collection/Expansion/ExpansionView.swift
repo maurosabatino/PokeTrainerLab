@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ExpansionView: View {
-    @StateObject private var viewModel: ExpansionViewModel
+    @State private var viewModel: ExpansionViewModel
     @State private var isViewOptionsPresented = false
 
     private let columns = [
@@ -25,8 +25,8 @@ struct ExpansionView: View {
         self.preferencesStore = preferencesStore
         self.logger = logger
 
-        _viewModel = StateObject(
-            wrappedValue: ExpansionViewModel(
+        _viewModel = State(
+            initialValue: ExpansionViewModel(
                 set: set,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
@@ -41,7 +41,7 @@ struct ExpansionView: View {
             .navigationTitle(viewModel.set.abbreviation)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(
-                text: $viewModel.searchText,
+                text: Bindable(viewModel).searchText,
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Cerca carte, mosse, abilità..."
             )

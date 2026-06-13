@@ -1,10 +1,12 @@
 import Foundation
+import Observation
 
+@Observable
 @MainActor
-final class DecksViewModel: ObservableObject {
-    @Published private(set) var decks: [Deck] = []
-    @Published private(set) var isLoading = false
-    @Published private(set) var errorMessage: String?
+final class DecksViewModel {
+    private(set) var decks: [Deck] = []
+    private(set) var isLoading = false
+    private(set) var errorMessage: String?
 
     private let deckRepository: DeckRepository
     private let logger: AppLogger?

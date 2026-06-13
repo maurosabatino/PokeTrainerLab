@@ -1,11 +1,11 @@
 import SwiftUI
 
 struct HomeView: View {
-    @StateObject private var viewModel: HomeViewModel
+    @State private var viewModel: HomeViewModel
 
     init(cardRepository: CardRepository) {
-        _viewModel = StateObject(
-            wrappedValue: HomeViewModel(cardRepository: cardRepository)
+        _viewModel = State(
+            initialValue: HomeViewModel(cardRepository: cardRepository)
         )
     }
 

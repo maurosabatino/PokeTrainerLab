@@ -1,22 +1,24 @@
 import Foundation
+import Observation
 
+@Observable
 @MainActor
-final class SearchViewModel: ObservableObject {
-    @Published var searchText = "" {
+final class SearchViewModel {
+    var searchText = "" {
         didSet { applyFilters() }
     }
 
-    @Published var selectedCardType: CardType? {
+    var selectedCardType: CardType? {
         didSet { applyFilters() }
     }
 
-    @Published var selectedTags: Set<CompetitiveTag> = [] {
+    var selectedTags: Set<CompetitiveTag> = [] {
         didSet { applyFilters() }
     }
 
-    @Published private(set) var results: [PokemonCard] = []
-    @Published private(set) var isLoading = false
-    @Published private(set) var errorMessage: String?
+    private(set) var results: [PokemonCard] = []
+    private(set) var isLoading = false
+    private(set) var errorMessage: String?
 
     var hasActiveFilters: Bool {
         selectedCardType != nil || !selectedTags.isEmpty

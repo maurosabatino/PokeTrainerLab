@@ -2,7 +2,7 @@ import CoreMotion
 import SwiftUI
 
 struct CardDetailView: View {
-    @StateObject private var viewModel: CardDetailViewModel
+    @State private var viewModel: CardDetailViewModel
     @State private var selectedTab: DetailTab = .info
     @State private var isFullscreenPresented = false
 
@@ -19,8 +19,8 @@ struct CardDetailView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         logger: AppLogger? = nil
     ) {
-        _viewModel = StateObject(
-            wrappedValue: CardDetailViewModel(
+        _viewModel = State(
+            initialValue: CardDetailViewModel(
                 cardID: cardID,
                 variants: variants,
                 cardRepository: cardRepository,

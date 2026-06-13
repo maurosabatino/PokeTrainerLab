@@ -1,45 +1,47 @@
 import Foundation
+import Observation
 
+@Observable
 @MainActor
-final class ExpansionViewModel: ObservableObject {
-    @Published private(set) var allCards: [PokemonCard] = []
-    @Published private(set) var filteredCards: [PokemonCard] = []
-    @Published private(set) var filteredSlots: [CardCollectionSlot] = []
-    @Published private(set) var slotOwnershipSummariesByID: [String: CardCollectionSlotOwnershipSummary] = [:]
-    @Published private(set) var ownershipSummary: ExpansionOwnershipSummary?
-    @Published private(set) var isLoading = false
-    @Published private(set) var errorMessage: String?
-    @Published private(set) var isSelectionModeEnabled = false
-    @Published private(set) var selectedSlotIDs: Set<String> = []
-    @Published private(set) var isApplyingBulkOwnership = false
+final class ExpansionViewModel {
+    private(set) var allCards: [PokemonCard] = []
+    private(set) var filteredCards: [PokemonCard] = []
+    private(set) var filteredSlots: [CardCollectionSlot] = []
+    private(set) var slotOwnershipSummariesByID: [String: CardCollectionSlotOwnershipSummary] = [:]
+    private(set) var ownershipSummary: ExpansionOwnershipSummary?
+    private(set) var isLoading = false
+    private(set) var errorMessage: String?
+    private(set) var isSelectionModeEnabled = false
+    private(set) var selectedSlotIDs: Set<String> = []
+    private(set) var isApplyingBulkOwnership = false
 
-    @Published var displayMode: CollectionDisplayMode = .regular {
+    var displayMode: CollectionDisplayMode = .regular {
         didSet {
             persistPreferences()
             applyFilters()
         }
     }
 
-    @Published var sortMode: ExpansionSortMode = .collectorNumber {
+    var sortMode: ExpansionSortMode = .collectorNumber {
         didSet {
             persistPreferences()
             applyFilters()
         }
     }
 
-    @Published var searchText = "" {
+    var searchText = "" {
         didSet {
             applyFilters()
         }
     }
 
-    @Published var selectedCardType: CardType? {
+    var selectedCardType: CardType? {
         didSet {
             applyFilters()
         }
     }
 
-    @Published var selectedTags: Set<CompetitiveTag> = [] {
+    var selectedTags: Set<CompetitiveTag> = [] {
         didSet {
             applyFilters()
         }

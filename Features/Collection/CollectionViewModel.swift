@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 enum CollectionSortMode: CaseIterable {
     case releaseDate
@@ -12,21 +13,22 @@ enum CollectionSortMode: CaseIterable {
     }
 }
 
+@Observable
 @MainActor
-final class CollectionViewModel: ObservableObject {
-    @Published private(set) var groupedSummaries: [(Series, [CollectionSetSummary])] = []
-    @Published private(set) var filteredGroupedSummaries: [(Series, [CollectionSetSummary])] = []
-    @Published private(set) var isLoading = false
-    @Published private(set) var isPreloadingMetadata = false
-    @Published private(set) var metadataLoadedCount = 0
-    @Published private(set) var metadataFailuresCount = 0
-    @Published private(set) var errorMessage: String?
+final class CollectionViewModel {
+    private(set) var groupedSummaries: [(Series, [CollectionSetSummary])] = []
+    private(set) var filteredGroupedSummaries: [(Series, [CollectionSetSummary])] = []
+    private(set) var isLoading = false
+    private(set) var isPreloadingMetadata = false
+    private(set) var metadataLoadedCount = 0
+    private(set) var metadataFailuresCount = 0
+    private(set) var errorMessage: String?
 
-    @Published var searchText = "" {
+    var searchText = "" {
         didSet { applyFilters() }
     }
 
-    @Published var sortMode: CollectionSortMode = .releaseDate {
+    var sortMode: CollectionSortMode = .releaseDate {
         didSet { applyFilters() }
     }
 

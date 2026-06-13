@@ -1,14 +1,16 @@
 import Foundation
+import Observation
 
+@Observable
 @MainActor
-final class DeckDetailViewModel: ObservableObject {
-    @Published private(set) var cardsByVariantID: [String: PokemonCard] = [:]
-    @Published private(set) var validationIssues: [DeckValidationIssue] = []
-    @Published private(set) var gapAnalysis: DeckGapAnalysis?
-    @Published private(set) var isLoading = false
-    @Published private(set) var errorMessage: String?
+final class DeckDetailViewModel {
+    private(set) var cardsByVariantID: [String: PokemonCard] = [:]
+    private(set) var validationIssues: [DeckValidationIssue] = []
+    private(set) var gapAnalysis: DeckGapAnalysis?
+    private(set) var isLoading = false
+    private(set) var errorMessage: String?
 
-    @Published var format: DeckFormat = .standard {
+    var format: DeckFormat = .standard {
         didSet { revalidate() }
     }
 

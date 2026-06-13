@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct CollectionView: View {
-    @StateObject private var viewModel: CollectionViewModel
+    @State private var viewModel: CollectionViewModel
     @EnvironmentObject private var imagePrefetchCoordinator: ImagePrefetchCoordinator
 
     private let cardRepository: CardRepository
@@ -22,8 +22,8 @@ struct CollectionView: View {
         self.expansionViewPreferencesStore = expansionViewPreferencesStore
         self.logger = logger
 
-        _viewModel = StateObject(
-            wrappedValue: CollectionViewModel(
+        _viewModel = State(
+            initialValue: CollectionViewModel(
                 cardSetRepository: cardSetRepository,
                 preloadExpansionMetadataUseCase: preloadExpansionMetadataUseCase,
                 logger: logger
@@ -38,7 +38,7 @@ struct CollectionView: View {
             }
             .navigationTitle("Collection")
             .searchable(
-                text: $viewModel.searchText,
+                text: Bindable(viewModel).searchText,
                 placement: .navigationBarDrawer(displayMode: .automatic),
                 prompt: "Cerca espansione..."
             )

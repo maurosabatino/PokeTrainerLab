@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DecksView: View {
-    @StateObject private var viewModel: DecksViewModel
+    @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
 
     private let cardRepository: CardRepository
@@ -15,8 +15,8 @@ struct DecksView: View {
         deckRepository: DeckRepository,
         logger: AppLogger? = nil
     ) {
-        _viewModel = StateObject(
-            wrappedValue: DecksViewModel(
+        _viewModel = State(
+            initialValue: DecksViewModel(
                 deckRepository: deckRepository,
                 logger: logger
             )

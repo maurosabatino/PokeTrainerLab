@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DeckImportView: View {
-    @StateObject private var viewModel: DeckImportViewModel
+    @State private var viewModel: DeckImportViewModel
     @Environment(\.dismiss) private var dismiss
 
     let onDeckImported: (Deck) -> Void
@@ -12,8 +12,8 @@ struct DeckImportView: View {
         logger: AppLogger? = nil,
         onDeckImported: @escaping (Deck) -> Void
     ) {
-        _viewModel = StateObject(
-            wrappedValue: DeckImportViewModel(
+        _viewModel = State(
+            initialValue: DeckImportViewModel(
                 cardRepository: cardRepository,
                 deckRepository: deckRepository,
                 logger: logger
@@ -26,7 +26,7 @@ struct DeckImportView: View {
         NavigationStack {
             Form {
                 Section("Nome mazzo") {
-                    TextField("es. Dragapult ex", text: $viewModel.deckName)
+                    TextField("es. Dragapult ex", text: Bindable(viewModel).deckName)
                 }
 
                 textSection
@@ -59,7 +59,7 @@ struct DeckImportView: View {
 
     private var textSection: some View {
         Section {
-            TextEditor(text: $viewModel.importText)
+            TextEditor(text: Bindable(viewModel).importText)
                 .font(.system(.footnote, design: .monospaced))
                 .frame(minHeight: 160)
         } header: {

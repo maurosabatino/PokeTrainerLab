@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct InitialSyncView: View {
-    @StateObject var viewModel: InitialSyncViewModel
+    @State var viewModel: InitialSyncViewModel
     @State private var animationPhase: Int = 0
 
     var body: some View {

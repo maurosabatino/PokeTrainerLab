@@ -1,24 +1,26 @@
 import Foundation
+import Observation
 
+@Observable
 @MainActor
-final class HomeViewModel: ObservableObject {
-    @Published private(set) var cardsCount: Int = 0
-    @Published private(set) var variantCardsCount: Int = 0
-    @Published private(set) var functionalCardsCount: Int = 0
-    @Published private(set) var deckLimitGroupsCount: Int = 0
-    @Published private(set) var localizedNameGroupsCount: Int = 0
-    @Published private(set) var sampleCardName: String?
-    @Published private(set) var pokemonCount: Int = 0
-    @Published private(set) var trainerCount: Int = 0
-    @Published private(set) var cardsWithAbilitiesCount: Int = 0
-    @Published private(set) var highDamageCardsCount: Int = 0
-    @Published private(set) var aceSpecCount: Int = 0
-    @Published private(set) var pokemonExCount: Int = 0
-    @Published private(set) var megaPokemonExCount: Int = 0
-    @Published private(set) var errorMessage: String?
-    @Published private(set) var basicEnergyCount: Int = 0
-    @Published private(set) var specialEnergyCount: Int = 0
-    @Published private(set) var unknownEnergyCount: Int = 0
+final class HomeViewModel {
+    private(set) var cardsCount: Int = 0
+    private(set) var variantCardsCount: Int = 0
+    private(set) var functionalCardsCount: Int = 0
+    private(set) var deckLimitGroupsCount: Int = 0
+    private(set) var localizedNameGroupsCount: Int = 0
+    private(set) var sampleCardName: String?
+    private(set) var pokemonCount: Int = 0
+    private(set) var trainerCount: Int = 0
+    private(set) var cardsWithAbilitiesCount: Int = 0
+    private(set) var highDamageCardsCount: Int = 0
+    private(set) var aceSpecCount: Int = 0
+    private(set) var pokemonExCount: Int = 0
+    private(set) var megaPokemonExCount: Int = 0
+    private(set) var errorMessage: String?
+    private(set) var basicEnergyCount: Int = 0
+    private(set) var specialEnergyCount: Int = 0
+    private(set) var unknownEnergyCount: Int = 0
 
     private let cardRepository: CardRepository
     private let filterCardsUseCase: FilterCardsUseCase

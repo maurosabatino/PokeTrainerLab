@@ -1,11 +1,13 @@
 import Foundation
+import Observation
 
+@Observable
 @MainActor
-final class InitialSyncViewModel: ObservableObject {
-    @Published private(set) var progress: InitialSyncProgress?
-    @Published private(set) var failedSets: [String] = []
-    @Published private(set) var error: String?
-    @Published private(set) var isCompleted: Bool = false
+final class InitialSyncViewModel {
+    private(set) var progress: InitialSyncProgress?
+    private(set) var failedSets: [String] = []
+    private(set) var error: String?
+    private(set) var isCompleted: Bool = false
 
     private let useCase: InitialSyncUseCase
     private let ownershipMigrationUseCase: OwnershipMigrationUseCase

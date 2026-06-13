@@ -1,7 +1,9 @@
 import Foundation
+import Observation
 
+@Observable
 @MainActor
-final class DeckImportViewModel: ObservableObject {
+final class DeckImportViewModel {
     enum State {
         case idle
         case loading
@@ -9,10 +11,10 @@ final class DeckImportViewModel: ObservableObject {
         case error(String)
     }
 
-    @Published var deckName: String = ""
-    @Published var importText: String = ""
-    @Published private(set) var state: State = .idle
-    @Published private(set) var isSaving = false
+    var deckName: String = ""
+    var importText: String = ""
+    private(set) var state: State = .idle
+    private(set) var isSaving = false
 
     private let cardRepository: CardRepository
     private let deckRepository: DeckRepository
