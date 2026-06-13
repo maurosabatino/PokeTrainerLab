@@ -32,6 +32,19 @@ final class MockCardRepository: CardRepository {
         return card
     }
 
+    func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard] {
+        try await cards().filter {
+            $0.identity.deckLimitID == deckLimitID && $0.language.identifier == language.identifier
+        }
+    }
+
+    func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard] {
+        let normalized = name.normalizedForSearch
+        return try await cards().filter {
+            $0.name.normalizedForSearch.contains(normalized) && $0.language.identifier == language.identifier
+        }
+    }
+
     private func resourceName(from set: CardSet) -> String {
         URL(fileURLWithPath: set.resourcePath)
             .deletingPathExtension()

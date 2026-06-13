@@ -18,7 +18,10 @@ enum MalieSetMapper {
             language: language,
             recordsCount: dto.num,
             resourcePath: dto.path,
-            hash: dto.hash
+            hash: dto.hash,
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
     }
 

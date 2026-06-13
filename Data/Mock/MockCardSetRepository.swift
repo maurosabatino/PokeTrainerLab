@@ -19,4 +19,10 @@ final class MockCardSetRepository: CardSetRepository {
             bundle: bundle
         )
     }
+
+    func setsBySeries(language: CardLanguage) async throws -> [(Series, [CardSet])] {
+        let allSets = try await sets(language: language)
+        let fakeSeries = Series(id: "mock", name: "Espansioni", sortOrder: 0)
+        return [(fakeSeries, allSets)]
+    }
 }

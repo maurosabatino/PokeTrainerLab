@@ -21,7 +21,7 @@ struct MalieRemoteExpansionLoader {
     func loadCards(set: CardSet) async throws -> [PokemonCard] {
         logger?.info("Loading Malie set \(set.code) from \(set.resourcePath)")
 
-        let data = try await loadData(set: set)
+        let data = try await loadRawData(set: set)
 
         do {
             let dtos = try JSONDecoder().decode(
@@ -40,7 +40,7 @@ struct MalieRemoteExpansionLoader {
         }
     }
 
-    private func loadData(set: CardSet) async throws -> Data {
+    func loadRawData(set: CardSet) async throws -> Data {
         let cacheKey = MalieCacheKey.set(
             resourcePath: set.resourcePath,
             hash: set.hash
