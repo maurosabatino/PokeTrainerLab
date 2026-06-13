@@ -13,7 +13,10 @@ final class BuildExpansionOwnershipSummaryUseCaseTests: XCTestCase {
             language: CardLanguage(identifier: "it-IT"),
             recordsCount: 3,
             resourcePath: "v0.1.9.12/me3.it-IT.json",
-            hash: "hash"
+            hash: "hash",
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
 
         let normal = TestPokemonCardFactory.make(

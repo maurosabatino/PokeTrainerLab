@@ -13,7 +13,10 @@ final class BuildExpansionMetadataUseCaseTests: XCTestCase {
             language: CardLanguage(identifier: "it-IT"),
             recordsCount: 4,
             resourcePath: "v0.1.9.12/sv8.it-IT.json",
-            hash: "hash"
+            hash: "hash",
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
 
         let normal = TestPokemonCardFactory.make(
@@ -77,7 +80,10 @@ final class BuildExpansionMetadataUseCaseTests: XCTestCase {
             language: CardLanguage(identifier: "it-IT"),
             recordsCount: 2,
             resourcePath: "v0.1.9.12/example.it-IT.json",
-            hash: "hash"
+            hash: "hash",
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
 
         let first = TestPokemonCardFactory.make(

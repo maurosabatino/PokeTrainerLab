@@ -14,7 +14,7 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
         temporaryDirectory = nil
     }
 
-    func test_metadata_returnsSavedMetadataWhenHashMatches() throws {
+    func test_metadata_returnsSavedMetadataWhenHashMatches() async throws {
         let sut = FileExpansionMetadataCacheStore(
             directoryURL: temporaryDirectory
         )
@@ -29,14 +29,14 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
             computedAt: Date(timeIntervalSince1970: 100)
         )
 
-        try sut.save(metadata, for: set)
+        try await sut.save(metadata, for: set)
 
-        let loadedMetadata = try sut.metadata(for: set)
+        let loadedMetadata = try await sut.metadata(for: set)
 
         XCTAssertEqual(loadedMetadata, metadata)
     }
 
-    func test_metadata_returnsNilWhenHashDoesNotMatch() throws {
+    func test_metadata_returnsNilWhenHashDoesNotMatch() async throws {
         let sut = FileExpansionMetadataCacheStore(
             directoryURL: temporaryDirectory
         )
@@ -53,19 +53,19 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
             computedAt: Date(timeIntervalSince1970: 100)
         )
 
-        try sut.save(metadata, for: oldSet)
+        try await sut.save(metadata, for: oldSet)
 
-        let loadedMetadata = try sut.metadata(for: updatedSet)
+        let loadedMetadata = try await sut.metadata(for: updatedSet)
 
         XCTAssertNil(loadedMetadata)
     }
 
-    func test_metadata_returnsNilWhenNoFileExists() throws {
+    func test_metadata_returnsNilWhenNoFileExists() async throws {
         let sut = FileExpansionMetadataCacheStore(
             directoryURL: temporaryDirectory
         )
 
-        let metadata = try sut.metadata(
+        let metadata = try await sut.metadata(
             for: makeSet(hash: "hash")
         )
 
@@ -81,7 +81,10 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
             language: CardLanguage(identifier: "it-IT"),
             recordsCount: 203,
             resourcePath: "v0.1.9.12/me3.it-IT.json",
-            hash: hash
+            hash: hash,
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
     }
 }

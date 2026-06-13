@@ -71,8 +71,8 @@ final class PreloadExpansionMetadataUseCaseTests: XCTestCase {
         XCTAssertEqual(secondMetadata?.regularSlotsCount, 1)
         XCTAssertEqual(secondMetadata?.masterVariantsCount, 2)
 
-        XCTAssertNotNil(try cacheStore.metadata(for: firstSet))
-        XCTAssertNotNil(try cacheStore.metadata(for: secondSet))
+        XCTAssertNotNil(try await cacheStore.metadata(for: firstSet))
+        XCTAssertNotNil(try await cacheStore.metadata(for: secondSet))
     }
 
     func test_execute_keepsGoingWhenASetFails() async {
@@ -135,7 +135,10 @@ final class PreloadExpansionMetadataUseCaseTests: XCTestCase {
             language: CardLanguage(identifier: "it-IT"),
             recordsCount: 1,
             resourcePath: "v0.1.9.12/\(code).it-IT.json",
-            hash: hash
+            hash: hash,
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
     }
 
@@ -196,15 +199,10 @@ private enum StubCardRepositoryError: Error, Equatable {
     case cardNotFound(PokemonCard.ID)
 }
 
-private final class InMemoryExpansionMetadataCacheStore: ExpansionMetadataCacheStore {
-    // Accessed concurrently by the preload task group.
-    private let lock = NSLock()
+private actor InMemoryExpansionMetadataCacheStore: ExpansionMetadataCacheStore {
     private var storage: [String: ExpansionComputedMetadata] = [:]
 
-    func metadata(for set: CardSet) throws -> ExpansionComputedMetadata? {
-        lock.lock()
-        defer { lock.unlock() }
-
+    func metadata(for set: CardSet) async throws -> ExpansionComputedMetadata? {
         guard let metadata = storage[set.id],
               metadata.setHash == set.hash
         else {
@@ -214,10 +212,7 @@ private final class InMemoryExpansionMetadataCacheStore: ExpansionMetadataCacheS
         return metadata
     }
 
-    func save(_ metadata: ExpansionComputedMetadata, for set: CardSet) throws {
-        lock.lock()
-        defer { lock.unlock() }
-
+    func save(_ metadata: ExpansionComputedMetadata, for set: CardSet) async throws {
         storage[set.id] = metadata
     }
 }

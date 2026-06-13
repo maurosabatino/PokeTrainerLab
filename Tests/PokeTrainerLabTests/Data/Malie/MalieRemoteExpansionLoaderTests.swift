@@ -45,7 +45,10 @@ final class MalieRemoteExpansionLoaderTests: XCTestCase {
             language: CardLanguage(identifier: "en-US"),
             recordsCount: 1,
             resourcePath: "v0.1.9.12/por.en-US.json",
-            hash: "hash"
+            hash: "hash",
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
 
         let cards = try await sut.loadCards(set: set)
@@ -112,7 +115,10 @@ final class MalieRemoteExpansionLoaderTests: XCTestCase {
             language: CardLanguage(identifier: "en-US"),
             recordsCount: 1,
             resourcePath: resourcePath,
-            hash: "hash"
+            hash: "hash",
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
 
         let cards = try await sut.loadCards(set: set)

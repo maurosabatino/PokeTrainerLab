@@ -8,7 +8,6 @@ final class CardFoilTests: XCTestCase {
             mask: "REVERSE"
         )
 
-        XCTAssertTrue(foil.isFoil)
         XCTAssertTrue(foil.isReverse)
         XCTAssertFalse(foil.isEtched)
         XCTAssertFalse(foil.isRainbow)

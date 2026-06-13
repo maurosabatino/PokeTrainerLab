@@ -2,7 +2,7 @@ import XCTest
 @testable import PokeTrainerLab
 
 final class ResolveExpansionMetadataUseCaseTests: XCTestCase {
-    func test_execute_returnsCachedMetadataWhenAvailable() throws {
+    func test_execute_returnsCachedMetadataWhenAvailable() async throws {
         let set = makeSet(hash: "hash")
         let cachedMetadata = ExpansionComputedMetadata(
             setID: set.id,
@@ -14,13 +14,13 @@ final class ResolveExpansionMetadataUseCaseTests: XCTestCase {
         )
 
         let cacheStore = InMemoryExpansionMetadataCacheStore()
-        try cacheStore.save(cachedMetadata, for: set)
+        try await cacheStore.save(cachedMetadata, for: set)
 
         let sut = ResolveExpansionMetadataUseCase(
             cacheStore: cacheStore
         )
 
-        let metadata = try sut.execute(
+        let metadata = try await sut.execute(
             set: set,
             cards: []
         )
@@ -28,7 +28,7 @@ final class ResolveExpansionMetadataUseCaseTests: XCTestCase {
         XCTAssertEqual(metadata, cachedMetadata)
     }
 
-    func test_execute_buildsAndCachesMetadataWhenCacheIsMissing() throws {
+    func test_execute_buildsAndCachesMetadataWhenCacheIsMissing() async throws {
         let set = makeSet(hash: "hash")
         let card = TestPokemonCardFactory.make(
             id: "me3_1",
@@ -46,7 +46,7 @@ final class ResolveExpansionMetadataUseCaseTests: XCTestCase {
             cacheStore: cacheStore
         )
 
-        let metadata = try sut.execute(
+        let metadata = try await sut.execute(
             set: set,
             cards: [card]
         )
@@ -56,7 +56,7 @@ final class ResolveExpansionMetadataUseCaseTests: XCTestCase {
         XCTAssertEqual(metadata.regularSlotsCount, 1)
         XCTAssertEqual(metadata.masterVariantsCount, 1)
 
-        let cachedMetadata = try cacheStore.metadata(for: set)
+        let cachedMetadata = try await cacheStore.metadata(for: set)
         XCTAssertEqual(cachedMetadata, metadata)
     }
 
@@ -69,15 +69,18 @@ final class ResolveExpansionMetadataUseCaseTests: XCTestCase {
             language: CardLanguage(identifier: "it-IT"),
             recordsCount: 203,
             resourcePath: "v0.1.9.12/me3.it-IT.json",
-            hash: hash
+            hash: hash,
+            logoURL: nil,
+            seriesID: "",
+            sortOrder: 0
         )
     }
 }
 
-private final class InMemoryExpansionMetadataCacheStore: ExpansionMetadataCacheStore {
+private actor InMemoryExpansionMetadataCacheStore: ExpansionMetadataCacheStore {
     private var storage: [String: ExpansionComputedMetadata] = [:]
 
-    func metadata(for set: CardSet) throws -> ExpansionComputedMetadata? {
+    func metadata(for set: CardSet) async throws -> ExpansionComputedMetadata? {
         guard let metadata = storage[set.id],
               metadata.setHash == set.hash
         else {
@@ -87,7 +90,7 @@ private final class InMemoryExpansionMetadataCacheStore: ExpansionMetadataCacheS
         return metadata
     }
 
-    func save(_ metadata: ExpansionComputedMetadata, for set: CardSet) throws {
+    func save(_ metadata: ExpansionComputedMetadata, for set: CardSet) async throws {
         storage[set.id] = metadata
     }
 }
