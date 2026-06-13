@@ -37,7 +37,7 @@ final class FileExpansionMetadataCacheStore: ExpansionMetadataCacheStore {
         )
     }
 
-    func metadata(for set: CardSet) throws -> ExpansionComputedMetadata? {
+    func metadata(for set: CardSet) async throws -> ExpansionComputedMetadata? {
         let url = fileURL(for: set)
 
         guard fileManager.fileExists(atPath: url.path) else {
@@ -57,7 +57,7 @@ final class FileExpansionMetadataCacheStore: ExpansionMetadataCacheStore {
         return metadata
     }
 
-    func save(_ metadata: ExpansionComputedMetadata, for set: CardSet) throws {
+    func save(_ metadata: ExpansionComputedMetadata, for set: CardSet) async throws {
         try fileManager.createDirectory(
             at: directoryURL,
             withIntermediateDirectories: true

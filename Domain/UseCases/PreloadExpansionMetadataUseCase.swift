@@ -77,14 +77,14 @@ struct PreloadExpansionMetadataUseCase {
         for set: CardSet
     ) async -> (CardSet, Result<ExpansionComputedMetadata, Error>) {
         do {
-            if let cached = try resolveExpansionMetadataUseCase.cachedMetadata(for: set) {
+            if let cached = try await resolveExpansionMetadataUseCase.cachedMetadata(for: set) {
                 logger?.debug("Using cached metadata for set \(set.code)")
                 return (set, .success(cached))
             }
 
             logger?.debug("Preloading metadata for set \(set.code)")
             let cards = try await cardRepository.cards(set: set)
-            let resolved = try resolveExpansionMetadataUseCase.execute(set: set, cards: cards)
+            let resolved = try await resolveExpansionMetadataUseCase.execute(set: set, cards: cards)
             logger?.info("Preloaded metadata for set \(set.code)")
             return (set, .success(resolved))
         } catch {

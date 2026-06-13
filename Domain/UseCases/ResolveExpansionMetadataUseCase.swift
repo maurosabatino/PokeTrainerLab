@@ -12,15 +12,15 @@ struct ResolveExpansionMetadataUseCase {
         self.cacheStore = cacheStore
     }
 
-    func cachedMetadata(for set: CardSet) throws -> ExpansionComputedMetadata? {
-        try cacheStore?.metadata(for: set)
+    func cachedMetadata(for set: CardSet) async throws -> ExpansionComputedMetadata? {
+        try await cacheStore?.metadata(for: set)
     }
 
     func execute(
         set: CardSet,
         cards: [PokemonCard]
-    ) throws -> ExpansionComputedMetadata {
-        if let cachedMetadata = try cachedMetadata(for: set) {
+    ) async throws -> ExpansionComputedMetadata {
+        if let cachedMetadata = try await cachedMetadata(for: set) {
             return cachedMetadata
         }
 
@@ -29,7 +29,7 @@ struct ResolveExpansionMetadataUseCase {
             cards: cards
         )
 
-        try cacheStore?.save(
+        try await cacheStore?.save(
             metadata,
             for: set
         )
