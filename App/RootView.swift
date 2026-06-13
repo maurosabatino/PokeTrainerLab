@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     let dependencyContainer: AppDependencyContainer
+    let onResyncRequested: () -> Void
 
     var body: some View {
         TabView {
@@ -35,19 +36,29 @@ struct RootView: View {
             .tabItem {
                 Label("Cerca", systemImage: "magnifyingglass")
             }
+
+            SettingsView(
+                syncStateRepository: dependencyContainer.syncStateRepository,
+                onResyncRequested: onResyncRequested
+            )
+            .tabItem {
+                Label("Impostazioni", systemImage: "gearshape")
+            }
         }
     }
 }
 
 #Preview("Light") {
     RootView(
-        dependencyContainer: AppDependencyContainer(environment: .bundled)
+        dependencyContainer: AppDependencyContainer(environment: .bundled),
+        onResyncRequested: {}
     )
 }
 
 #Preview("Dark") {
     RootView(
-        dependencyContainer: AppDependencyContainer(environment: .bundled)
+        dependencyContainer: AppDependencyContainer(environment: .bundled),
+        onResyncRequested: {}
     )
     .preferredColorScheme(.dark)
 }
