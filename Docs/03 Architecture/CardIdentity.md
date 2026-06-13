@@ -1,213 +1,132 @@
 # Card Identity Model
 
-Poké TrainerLab distinguishes between physical card variants, functional card identities, deck validation identities and display language.
+Poké TrainerLab distinguishes four identity concepts. Confusing them causes bugs in collection tracking, deck validation and master set completion.
 
-This distinction is foundational for collection tracking, master set completion and competitive deck building.
+---
 
-## Variant identity
+## Identity levels
 
-`variantID` identifies a physical card printing or variant.
+### variantID — physical variant
 
-In Malie this maps to:
+Identifies a specific physical card printing, including foil and artwork variant.
 
-```text
-ext.tcgl.cardID
+**Source:** `ext.tcgl.cardID` from Malie. Falls back to a composite key `{name}_{collectorNumber}_{foilType}_{language}` if absent.
 
-It is used for:
+**Used for:**
+- Ownership tracking (the user owns 2× `sv8_32_ph`)
+- Master set completion (every distinct variantID must be owned)
+- Card images (front, foil, etch URLs)
+- Foil/reverse/etched variant distinction
 
-master set tracking
-foil, reverse, etched and special variants
-artwork
-card images
-ownership by physical variant
+**Examples:** `sv8_32`, `sv8_32_ph`, `me3_121`
 
-Examples:
+---
 
-sv8_32
-sv8_32_ph
-me3_121
-Functional identity
+### functionalCardID — functional identity
 
-functionalCardID identifies the same functional card across equivalent printings.
+Identifies the same functional card across equivalent printings (same rules text, same mechanics).
 
-In Malie this maps to:
+**Source:** `ext.tcgl.archetypeID` from Malie.
 
-ext.tcgl.archetypeID
+**Used for:**
+- Grouping equivalent printings in Collection slots
+- Linking localized versions of the same functional card
 
-It is used for:
+> `functionalCardID` must **not** be used for max-copy deck validation.
 
-grouping equivalent printings
-linking localized versions of the same functional card
-detecting the same card text and rules across variants
+**Example:** Charcadet 032 and Charcadet 032 reverse share the same `functionalCardID`.
 
-Important: functionalCardID must not be used for max-copy deck validation.
+---
 
-Example:
+### deckLimitID — deck copy-limit group
 
-Charcadet 032 and Charcadet 032 reverse share the same functional identity.
-Charcadet 032 and Charcadet 033 may have different functional identities even if they share the same printed name.
-Deck limit identity
+Identifies the group used to enforce the max-4-copies rule in deck validation.
 
-deckLimitID identifies the copy-limit group used by deck validation.
+**Source:** Canonical competitive card name, initially `en-US`.
 
-It must be based on the canonical competitive language, initially:
+**Used for:**
+- Max 4 copies rule
+- Deck validation
+- Grouping cards by playable name
 
-en-US
+> Deck validation must use `deckLimitID`, **never** `variantID` or `functionalCardID`.
+> Display language must not affect deck validation.
 
-It is used for:
+**Examples:**
+- `Meowth-ex 062`, `Meowth-ex 107`, `Meowth-ex 121` → different variants, same `deckLimitID: "Meowth-ex"`
+- `Charcadet 032` and `Charcadet 033` → different functional cards, same `deckLimitID: "Charcadet"`
+- `Rare Candy SVI 256` and `Rare Candy MEG 175` → different variants, same `deckLimitID: "Rare Candy"`
 
-max 4 copies rule
-deck validation
-grouping cards by playable name
+---
 
-Deck validation must not use:
+### collectionSlotIdentity — collection slot key
 
-variantID
-functionalCardID
-localized display names
+Groups variants within a set's collection view into a single browsable slot.
 
-Example:
+**Source:** Composite of `setCode` + `collectorNumber` + `functionalCardID`.
 
-Meowth-ex 062, Meowth-ex 107 and Meowth-ex 121 are different variants, may share or differ in functional identity, but belong to the same deck limit group because the playable name is Meowth-ex.
+**Used for:**
+- Regular set completion (count = distinct `collectionSlotIdentity`)
+- Grouping reverse/holo variants of the same card in the grid
 
-Charcadet 032 and Charcadet 033 are different functional cards, but still belong to the same deck limit group because the playable name is Charcadet.
-Display language
+---
 
-The user may choose a preferred display language.
+## Identity usage matrix
 
-Display language affects:
+| Context | Identity used |
+|---|---|
+| Ownership tracking | `variantID` |
+| Master set completion | `variantID` |
+| Card images | `variantID` |
+| Collection slot grouping | `collectionSlotIdentity` |
+| Regular set completion | `collectionSlotIdentity` |
+| Functional card linking | `functionalCardID` |
+| Deck max-copy validation | `deckLimitID` |
+| UI display name | display language (never affects validation) |
 
-card name
-attack text
-ability text
-rules text
+---
 
-Display language must not affect deck validation.
+## Deck import resolution
 
-The deck builder works on canonical competitive identities. The UI works on localized presentation data.
-
-Summary
-variantID
-    Physical printed variant.
-    Source: Malie cardID.
-    Used by: master set, ownership by variant, images, foil.
-
-functionalCardID
-    Functional card identity.
-    Source: Malie archetypeID.
-    Used by: equivalent printings, localized functional matching.
-
-deckLimitID
-    Copy-limit group.
-    Source: canonical competitive card name, initially en-US.
-    Used by: deck validation.
-
-display language
-    User-facing localization.
-    Used by: UI only.
-
-
-## Deck import and deck validation
-
-Imported decklists usually identify a specific printed card through:
-
-- card name
-- set code
-- collector number
-
-Example:
+Imported decklists identify cards via name + set code + collector number:
 
 ```text
 2 Rare Candy SVI 256
 1 Meowth ex POR 62
 1 Dusknoir SFA 20
+```
 
-This should resolve to a physical card variant, therefore to a variantID.
+Resolution steps:
 
-However, deck validation must aggregate cards by deckLimitID.
+1. **Match by setCode + collectorNumber** → resolves to a `variantID`
+2. **Record name mismatch** as a warning if the imported name differs from the canonical name (non-blocking)
+3. **Validate by `deckLimitID`** → enforces max-copy rules across all variants with the same playable name
 
-Examples:
+---
 
-Rare Candy SVI 256
-Rare Candy MEG 175
+## Energy cards — special handling
 
-These are different variants and may have different functional identities, but they share the same deck limit group because the playable card name is Rare Candy.
+`CardType.energy` alone is insufficient for deck validation.
 
-Dusknoir PRE 37
-Dusknoir SFA 20
+| Kind | Copy limit |
+|---|---|
+| Basic Energy (Fire, Water, Psychic, …) | Unlimited |
+| Special Energy (Double Turbo, Jet, Neo Upper, …) | Max 4 (default) or 1 if ACE SPEC |
 
-These may be different functional cards, but they share the same deck limit group because the playable card name is Dusknoir.
+Validation must check `energyDetails.kind`, not just `CardType.energy`.
 
-Meowth ex POR 62
-Meowth ex POR 107
-Meowth ex POR 121
+---
 
-These are different collection entries and variants, but they share the same deck limit group because the playable card name is Meowth ex.
+## Collection progress computation
 
-Energy cards
+`CardSet.recordsCount` (from Malie index field `num`) is the number of JSON records in the expansion file. **Do not use it as a collection progress target.**
 
-Energy cards require special handling.
-
-Basic Energy cards are not limited by the standard max-4-copies rule.
-
-Special Energy cards are limited by deck rules and may also have additional rule marks, for example ACE SPEC.
-
-Therefore, CardType.energy is not enough for deck validation.
-
-The domain model distinguishes:
-
-Basic Energy
-Special Energy
-Unknown Energy
-
-Deck validation must not treat every Energy card as unlimited.
-
-Examples:
-
-Fire Energy
-Psychic Energy
-Darkness Energy
-
-These are Basic Energy cards.
-
-Neo Upper Energy
-Double Turbo Energy
-Jet Energy
-Reversal Energy
-
-These are Special Energy cards.
-
-Identity usage summary
-variantID
-    Used to resolve a deck import line to a specific printed card.
-
-functionalCardID
-    Used to group equivalent functional printings.
-
-deckLimitID
-    Used to validate max-copy rules.
-
-collectionSlotID
-    Used to group variants inside a set collection view.
-
-energyDetails.kind
-    Used to distinguish Basic Energy from Special Energy during deck validation.
-
-
-## Set catalog
-
-The set catalog is loaded from Malie's `index.json`.
-
-The index is used to discover available sets and localized set names.
-
-`CardSet.recordsCount` maps to the `num` field in Malie's index.
-
-Important: `recordsCount` is the number of records contained in the corresponding set JSON. It must not be used as collection progress.
-
-Collection progress is computed only after loading a set and building:
+Correct progress is computed after loading the expansion:
 
 ```text
-regular total = distinct collectionSlotID
-master total = distinct variantID
+regular total  = count of distinct collectionSlotIdentity
+master total   = count of distinct variantID
 
-Owned progress will be computed from persisted ownership data.
+regular owned  = distinct collectionSlotIdentity where any variant is owned ≥ 1
+master owned   = distinct variantID where copies ≥ 1
+```
