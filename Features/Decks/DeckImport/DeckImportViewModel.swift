@@ -55,7 +55,7 @@ final class DeckImportViewModel: ObservableObject {
             let resolution = try await resolveDeckImportLinesUseCase.execute(
                 lines: parseResult.lines,
                 repository: cardRepository,
-                language: CardLanguage(identifier: "it-IT")
+                language: CardLanguage.appDefault
             )
 
             let unresolvedLines = resolution.issues.compactMap { issue -> DeckImportLine? in

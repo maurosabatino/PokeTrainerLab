@@ -142,7 +142,7 @@ private extension CollectionSetSummary {
             code: "me3",
             name: "Equilibrio Perfetto",
             abbreviation: "POR",
-            language: CardLanguage(identifier: "it-IT"),
+            language: CardLanguage.appDefault,
             recordsCount: 203,
             resourcePath: "v0.1.9.12/me3.it-IT.json",
             hash: "hash",

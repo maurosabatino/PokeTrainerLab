@@ -13,7 +13,7 @@ enum TestPreviewFactory {
             ),
             name: "Spinarak",
             cardType: .pokemon,
-            language: CardLanguage(identifier: "it-IT"),
+            language: CardLanguage.appDefault,
             setCode: "me3",
             setIcon: nil,
             regulationMark: nil,

@@ -10,15 +10,18 @@ final class InitialSyncViewModel: ObservableObject {
     private let useCase: InitialSyncUseCase
     private let ownershipMigrationUseCase: OwnershipMigrationUseCase
     private let onCompleted: () -> Void
+    private let logger: AppLogger?
 
     init(
         useCase: InitialSyncUseCase,
         ownershipMigrationUseCase: OwnershipMigrationUseCase,
-        onCompleted: @escaping () -> Void
+        onCompleted: @escaping () -> Void,
+        logger: AppLogger? = nil
     ) {
         self.useCase = useCase
         self.ownershipMigrationUseCase = ownershipMigrationUseCase
         self.onCompleted = onCompleted
+        self.logger = logger
     }
 
     func startSync() async {
@@ -28,7 +31,7 @@ final class InitialSyncViewModel: ObservableObject {
 
         do {
             let result = try await useCase.execute(
-                language: CardLanguage(identifier: "it-IT"),
+                language: CardLanguage.appDefault,
                 onProgress: { [weak self] syncProgress in
                     guard let self else { return }
                     await MainActor.run { self.progress = syncProgress }
@@ -41,7 +44,7 @@ final class InitialSyncViewModel: ObservableObject {
                 onCompleted()
             }
         } catch {
-            print("[InitialSync] Fatal error: \(error)")
+            logger?.error("InitialSync fatal error: \(error)")
             self.error = "Sync fallito: \(error.localizedDescription)"
         }
     }
