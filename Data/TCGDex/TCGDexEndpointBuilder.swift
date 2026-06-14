@@ -5,8 +5,9 @@ struct TCGDexEndpointBuilder {
         makeURL(path: "/v2/\(languageCode(for: language))/sets/\(setCode)")
     }
 
-    func cardURL(cardID: String, language: CardLanguage) -> URL {
-        makeURL(path: "/v2/\(languageCode(for: language))/cards/\(cardID)")
+    // GET /v2/{lang}/sets/{setCode}/{localId}
+    func cardURL(setCode: String, localId: String, language: CardLanguage) -> URL {
+        makeURL(path: "/v2/\(languageCode(for: language))/sets/\(setCode)/\(localId)")
     }
 
     private func makeURL(path: String) -> URL {

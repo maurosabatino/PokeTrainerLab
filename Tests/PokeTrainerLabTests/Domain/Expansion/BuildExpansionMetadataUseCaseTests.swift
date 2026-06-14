@@ -15,6 +15,7 @@ final class BuildExpansionMetadataUseCaseTests: XCTestCase {
             resourcePath: "v0.1.9.12/sv8.it-IT.json",
             hash: "hash",
             logoURL: nil,
+            symbolURL: nil,
             seriesID: "",
             sortOrder: 0
         )
@@ -82,6 +83,7 @@ final class BuildExpansionMetadataUseCaseTests: XCTestCase {
             resourcePath: "v0.1.9.12/example.it-IT.json",
             hash: "hash",
             logoURL: nil,
+            symbolURL: nil,
             seriesID: "",
             sortOrder: 0
         )

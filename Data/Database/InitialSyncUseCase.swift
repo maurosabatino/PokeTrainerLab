@@ -253,16 +253,16 @@ struct InitialSyncUseCase {
         }
 
         do {
-            let cardsWithData = try await tcgDexLoader.loadCardsWithRawData(
+            let loadResult = try await tcgDexLoader.load(
                 setCode: tcgDexCode,
                 language: language
             )
 
             let batchSize = 50
             var totalSkipped = 0
-            for startIndex in stride(from: 0, to: cardsWithData.count, by: batchSize) {
-                let endIndex = min(startIndex + batchSize, cardsWithData.count)
-                let batch = Array(cardsWithData[startIndex ..< endIndex])
+            for startIndex in stride(from: 0, to: loadResult.variants.count, by: batchSize) {
+                let endIndex = min(startIndex + batchSize, loadResult.variants.count)
+                let batch = Array(loadResult.variants[startIndex ..< endIndex])
 
                 let skipped = try await database.dbWriter.write { db -> Int in
                     var skippedCount = 0
@@ -298,11 +298,45 @@ struct InitialSyncUseCase {
                 totalSkipped += skipped
             }
 
-            logger?.info("Synced TCGDex set \(tcgDexCode): \(cardsWithData.count) variants, skipped: \(totalSkipped)")
+            // Persist logo and symbol URLs to the DB records
+            try await saveTCGDexSetURLs(
+                setCode: cardSet.code,
+                language: language,
+                logoURL: loadResult.logoURL,
+                symbolURL: loadResult.symbolURL
+            )
+
+            logger?.info("Synced TCGDex set \(tcgDexCode): \(loadResult.variants.count) variants, skipped: \(totalSkipped)")
             return SetDownloadResult(failedSetName: nil, setName: cardSet.name, skippedCards: totalSkipped)
         } catch {
             logger?.error("Failed syncing TCGDex set \(tcgDexCode): \(error)")
             return SetDownloadResult(failedSetName: cardSet.name, setName: cardSet.name, skippedCards: 0)
+        }
+    }
+
+    private func saveTCGDexSetURLs(
+        setCode: String,
+        language: CardLanguage,
+        logoURL: String?,
+        symbolURL: String?
+    ) async throws {
+        // Append .png to base URLs returned by the TCGDex asset server
+        let symbolURLFull = symbolURL.map { "\($0).png" }
+        let logoURLFull = logoURL.map { "\($0).png" }
+        guard logoURLFull != nil || symbolURLFull != nil else { return }
+        try await database.dbWriter.write { db in
+            if let symbolURLFull {
+                try db.execute(
+                    sql: "UPDATE cardSet SET symbol_url = ? WHERE code = ?",
+                    arguments: [symbolURLFull, setCode]
+                )
+            }
+            if let logoURLFull {
+                try db.execute(
+                    sql: "UPDATE cardSetLanguage SET logo_url = ? WHERE set_code = ? AND language = ?",
+                    arguments: [logoURLFull, setCode, language.identifier]
+                )
+            }
         }
     }
 }

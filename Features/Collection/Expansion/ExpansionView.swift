@@ -171,7 +171,9 @@ struct ExpansionView: View {
             PTLExpansionHeaderCard(
                 title: viewModel.set.name,
                 abbreviation: viewModel.set.abbreviation,
-                recordsCount: viewModel.set.recordsCount
+                recordsCount: viewModel.set.recordsCount,
+                logoURL: viewModel.set.logoURL.flatMap { URL(string: $0) },
+                symbolURL: viewModel.set.symbolURL.flatMap { URL(string: $0) }
             )
 
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
@@ -279,6 +281,7 @@ private extension CardSet {
         resourcePath: "v0.1.9.12/me3.it-IT.json",
         hash: "hash",
         logoURL: nil,
+        symbolURL: nil,
         seriesID: "",
         sortOrder: 0
     )

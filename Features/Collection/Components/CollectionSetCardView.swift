@@ -101,15 +101,30 @@ struct CollectionSetCardView: View {
                     if case let .success(image) = phase {
                         image.resizable().scaledToFit()
                     } else {
-                        setIconPlaceholder
+                        symbolIconOrPlaceholder
                     }
                 }
                 .padding(PTLSpacing.xs)
             } else {
-                setIconPlaceholder
+                symbolIconOrPlaceholder
             }
         }
         .frame(width: 52, height: 52)
+    }
+
+    @ViewBuilder
+    private var symbolIconOrPlaceholder: some View {
+        if let symbolURLString = cardSet.symbolURL, let symbolURL = URL(string: symbolURLString) {
+            CachedAsyncImage(url: symbolURL) { phase in
+                if case let .success(image) = phase {
+                    image.resizable().scaledToFit().padding(PTLSpacing.xs)
+                } else {
+                    setIconPlaceholder
+                }
+            }
+        } else {
+            setIconPlaceholder
+        }
     }
 
     private var setIconPlaceholder: some View {
@@ -148,6 +163,7 @@ private extension CollectionSetSummary {
             resourcePath: "v0.1.9.12/me3.it-IT.json",
             hash: "hash",
             logoURL: nil,
+            symbolURL: nil,
             seriesID: "sv",
             sortOrder: 0
         ),

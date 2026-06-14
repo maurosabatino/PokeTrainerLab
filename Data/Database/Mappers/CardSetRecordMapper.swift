@@ -12,6 +12,7 @@ enum CardSetRecordMapper {
             resourcePath: language.maliePath,
             hash: language.malieHash,
             logoURL: language.logoURL,
+            symbolURL: record.symbolURL,
             seriesID: record.seriesID,
             sortOrder: record.sortOrder
         )

@@ -42,7 +42,7 @@ enum TCGDexCardMapper {
             foil: foil ?? resolveBaseFoil(dto),
             ruleIdentity: resolveRuleIdentity(dto),
             sourceMetadata: sourceMetadata,
-            images: CardImages(front: dto.image.flatMap { URL(string: $0) }, foil: nil, etch: nil),
+            images: CardImages(front: dto.image.flatMap { URL(string: "\($0)/high.webp") }, foil: nil, etch: nil),
             pokemonDetails: mapPokemonDetails(dto, cardType: cardType),
             trainerDetails: mapTrainerDetails(dto, cardType: cardType),
             energyDetails: mapEnergyDetails(dto, cardType: cardType),
@@ -169,6 +169,10 @@ enum TCGDexCardMapper {
 
     private static func mapRules(_ dto: TCGDexCardDTO) -> [CardRuleBlock] {
         var rules: [CardRuleBlock] = []
+
+        if let effect = dto.effect {
+            rules.append(.textBox(CardTextBox(kind: "effect", name: nil, text: effect)))
+        }
 
         for attack in dto.attacks ?? [] {
             rules.append(.attack(CardAttack(

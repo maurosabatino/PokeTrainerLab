@@ -5,6 +5,7 @@ struct TCGDexCardDTO: Codable {
     let localId: String
     let name: String
     let image: String?
+    let effect: String?
     let category: String?
     let hp: Int?
     let types: [String]?

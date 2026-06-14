@@ -47,6 +47,7 @@ final class MalieRemoteExpansionLoaderTests: XCTestCase {
             resourcePath: "v0.1.9.12/por.en-US.json",
             hash: "hash",
             logoURL: nil,
+            symbolURL: nil,
             seriesID: "",
             sortOrder: 0
         )
@@ -117,6 +118,7 @@ final class MalieRemoteExpansionLoaderTests: XCTestCase {
             resourcePath: resourcePath,
             hash: "hash",
             logoURL: nil,
+            symbolURL: nil,
             seriesID: "",
             sortOrder: 0
         )

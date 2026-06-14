@@ -139,6 +139,7 @@ final class PreloadExpansionMetadataUseCaseTests: XCTestCase {
             resourcePath: "v0.1.9.12/\(code).it-IT.json",
             hash: hash,
             logoURL: nil,
+            symbolURL: nil,
             seriesID: "",
             sortOrder: 0
         )

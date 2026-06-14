@@ -15,6 +15,7 @@ final class BuildExpansionOwnershipSummaryUseCaseTests: XCTestCase {
             resourcePath: "v0.1.9.12/me3.it-IT.json",
             hash: "hash",
             logoURL: nil,
+            symbolURL: nil,
             seriesID: "",
             sortOrder: 0
         )

@@ -20,6 +20,7 @@ enum MalieSetMapper {
             resourcePath: dto.path,
             hash: dto.hash,
             logoURL: nil,
+            symbolURL: nil,
             seriesID: "",
             sortOrder: 0
         )
