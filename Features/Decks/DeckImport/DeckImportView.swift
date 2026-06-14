@@ -190,7 +190,7 @@ struct DeckImportView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(resolvedLine.card.name)
                     .font(.subheadline)
-                Text(verbatim: "\(resolvedLine.card.setCode) \(resolvedLine.card.collectorNumber.full)")
+                Text(verbatim: "\(resolvedLine.card.setAbbreviation) \(resolvedLine.card.collectorNumber.full)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

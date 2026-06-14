@@ -12,7 +12,9 @@ struct SeriesMetadataDTO: Decodable {
 }
 
 struct SetMetadataDTO: Decodable {
-    let malieCode: String
+    let malieCode: String?
+    let tcgDexCode: String?
+    let provider: String?
     let abbr: String
     let releaseDate: String
     let type: String
@@ -21,11 +23,19 @@ struct SetMetadataDTO: Decodable {
     let isPrerelease: Bool
     let symbol: String?
     let languages: [String: SetLanguageMetadataDTO]
+
+    var resolvedCode: String {
+        malieCode ?? tcgDexCode ?? "unknown"
+    }
+
+    var isTCGDex: Bool {
+        provider == "tcgdex"
+    }
 }
 
 struct SetLanguageMetadataDTO: Decodable {
     let name: String
-    let maliePath: String
-    let malieHash: String
+    let maliePath: String?
+    let malieHash: String?
     let logoURL: String?
 }

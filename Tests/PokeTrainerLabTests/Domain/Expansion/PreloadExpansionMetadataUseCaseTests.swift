@@ -202,6 +202,10 @@ private final class StubCardRepository: CardRepository {
     func cards(matchingName name: String, language _: CardLanguage) async throws -> [PokemonCard] {
         cardsBySetID.values.flatMap { cards in cards }.filter { $0.name == name }
     }
+
+    func cards(setAbbreviation: String, collectorNumber: String, language _: CardLanguage) async throws -> [PokemonCard] {
+        []
+    }
 }
 
 private enum StubCardRepositoryError: Error, Equatable {

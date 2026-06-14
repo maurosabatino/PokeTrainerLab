@@ -162,6 +162,11 @@ struct AppDependencyContainer {
                 cacheStore: malieCacheStore,
                 logger: logger
             ),
+            tcgDexLoader: TCGDexRemoteExpansionLoader(
+                httpClient: URLSessionMalieHTTPClient(),
+                cacheStore: malieCacheStore,
+                logger: logger
+            ),
             syncStateRepository: syncStateRepository,
             logger: logger
         )

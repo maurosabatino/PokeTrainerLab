@@ -276,6 +276,10 @@ struct SettingsView: View {
                 cacheStore: nil,
                 logger: nil
             ),
+            tcgDexLoader: TCGDexRemoteExpansionLoader(
+                httpClient: URLSessionMalieHTTPClient(),
+                logger: nil
+            ),
             syncStateRepository: UserDefaultsSyncStateRepository(),
             logger: nil
         ),

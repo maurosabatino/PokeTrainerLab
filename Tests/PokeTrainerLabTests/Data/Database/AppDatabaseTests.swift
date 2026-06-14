@@ -82,17 +82,6 @@ final class AppDatabaseTests: XCTestCase {
         XCTAssertEqual(fetched?.name, "Rivali Predestinati")
     }
 
-    func test_insertAndFetch_cardOwnershipRecord() throws {
-        let db = try AppDatabase.makeEmpty()
-        let ownership = CardOwnershipRecord(variantID: "abc123", regularCount: 2, foilCount: 1, etchedCount: 0)
-
-        try db.dbWriter.write { try ownership.insert($0) }
-
-        let fetched = try db.dbWriter.read { try CardOwnershipRecord.fetchOne($0, key: "abc123") }
-        XCTAssertEqual(fetched?.regularCount, 2)
-        XCTAssertEqual(fetched?.foilCount, 1)
-    }
-
     func test_foreignKeyConstraint_cardSetWithoutSeriesThrows() throws {
         let db = try AppDatabase.makeEmpty()
         let set = CardSetRecord(

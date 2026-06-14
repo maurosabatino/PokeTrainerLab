@@ -15,6 +15,7 @@ enum TestPreviewFactory {
             cardType: .pokemon,
             language: CardLanguage.appDefault,
             setCode: "me3",
+            setAbbreviation: "MEE",
             setIcon: nil,
             regulationMark: nil,
             collectorNumber: CollectorNumber(

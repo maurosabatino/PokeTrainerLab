@@ -10,38 +10,31 @@ struct ResolveDeckImportLinesUseCase {
         var issues: [DeckImportResolutionIssue] = []
 
         for line in lines {
-            guard let card = try await resolve(line: line, repository: repository, language: language) else {
-                issues.append(.cardNotFound(line: line))
-                continue
-            }
+            do {
+                let candidates = try await repository.cards(
+                    setAbbreviation: line.setCode,
+                    collectorNumber: line.collectorNumber,
+                    language: language
+                )
 
-            resolvedLines.append(DeckResolvedImportLine(importLine: line, card: card))
+                guard !candidates.isEmpty else {
+                    issues.append(.cardNotFound(line: line))
+                    continue
+                }
 
-            if !namesMatch(importedName: line.name, resolvedName: card.name) {
-                issues.append(.nameMismatch(line: line, resolvedCardName: card.name))
+                // Prefer the non-foil variant; fall back to the first result.
+                let card = candidates.first(where: { $0.foil == nil }) ?? candidates[0]
+                resolvedLines.append(DeckResolvedImportLine(importLine: line, card: card))
+
+                if !namesMatch(importedName: line.name, resolvedName: card.name) {
+                    issues.append(.nameMismatch(line: line, resolvedCardName: card.name))
+                }
+            } catch CardRepositoryError.setNotInCatalog {
+                issues.append(.setNotInCatalog(line: line))
             }
         }
 
         return DeckImportResolutionResult(resolvedLines: resolvedLines, issues: issues)
-    }
-
-    private func resolve(
-        line: DeckImportLine,
-        repository: CardRepository,
-        language: CardLanguage
-    ) async throws -> PokemonCard? {
-        let normalizedSetCode = line.setCode.normalizedForSearch
-
-        if let card = try await repository
-            .cards(matchingName: line.name, language: language)
-            .first(where: { $0.setCode.normalizedForSearch == normalizedSetCode })
-        {
-            return card
-        }
-
-        return try await repository
-            .cards(matchingDeckLimitID: line.name, language: language)
-            .first(where: { $0.setCode.normalizedForSearch == normalizedSetCode })
     }
 
     private func namesMatch(importedName: String, resolvedName: String) -> Bool {

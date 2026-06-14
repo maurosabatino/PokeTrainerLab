@@ -7,6 +7,7 @@ struct PokemonCard: Identifiable, Hashable {
     let cardType: CardType
     let language: CardLanguage
     let setCode: String
+    let setAbbreviation: String
     let setIcon: String?
     let regulationMark: String?
     let collectorNumber: CollectorNumber

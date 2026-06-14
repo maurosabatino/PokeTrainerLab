@@ -29,7 +29,7 @@ struct MalieRemoteExpansionLoader {
                 from: data
             )
 
-            let cards = dtos.map(MalieCardMapper.map)
+            let cards = dtos.map { MalieCardMapper.map($0) }
 
             logger?.info("Loaded \(cards.count) cards for set \(set.code)")
 

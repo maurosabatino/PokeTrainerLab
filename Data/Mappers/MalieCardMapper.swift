@@ -3,7 +3,7 @@ import OSLog
 
 enum MalieCardMapper {
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "MalieCardMapper")
-    static func map(_ dto: MalieCardDTO) -> PokemonCard {
+    static func map(_ dto: MalieCardDTO, setAbbreviation: String = "") -> PokemonCard {
         let cardType = CardType(rawValue: dto.cardType)
         let tcgl = dto.ext?.tcgl
         let variantID = tcgl?.cardID ?? fallbackID(for: dto)
@@ -21,6 +21,7 @@ enum MalieCardMapper {
             cardType: cardType,
             language: CardLanguage(identifier: dto.language ?? CardLanguage.unknown.identifier),
             setCode: tcgl?.key ?? "unknown",
+            setAbbreviation: setAbbreviation,
             setIcon: dto.setIcon,
             regulationMark: dto.regulationMark,
             collectorNumber: mapCollectorNumber(dto.collectorNumber),

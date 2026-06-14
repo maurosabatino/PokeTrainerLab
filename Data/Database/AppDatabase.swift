@@ -100,6 +100,12 @@ final class AppDatabase {
             )
         }
 
+        dbMigrator.registerMigration("v2") { db in
+            try db.alter(table: "pokemonCard") { t in
+                t.add(column: "source_provider", .text).notNull().defaults(to: "malie")
+            }
+        }
+
         return dbMigrator
     }
 }

@@ -54,7 +54,7 @@ struct CardDetailHeroView: View {
                 .font(.title3.bold())
                 .foregroundStyle(PTLColors.primaryText)
                 .lineLimit(2)
-            Text(verbatim: "\(card.setCode.uppercased()) · \(card.collectorNumber.full)")
+            Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
                 .font(.caption)
                 .foregroundStyle(PTLColors.secondaryText)
             badgesRow

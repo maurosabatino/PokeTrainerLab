@@ -14,7 +14,7 @@ struct SearchResultRowView: View {
                     .lineLimit(1)
 
                 HStack(spacing: PTLSpacing.xs) {
-                    PTLBadge(card.setCode.uppercased())
+                    PTLBadge(card.setAbbreviation)
 
                     Text(card.collectorNumber.full)
                         .font(.caption)

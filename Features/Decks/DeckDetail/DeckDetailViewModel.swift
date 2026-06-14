@@ -96,7 +96,7 @@ final class DeckDetailViewModel {
     }
 
     func setCode(_ deckCard: DeckCard) -> String {
-        cardsByVariantID[deckCard.variantID]?.setCode ?? ""
+        cardsByVariantID[deckCard.variantID]?.setAbbreviation ?? ""
     }
 
     func collectorNumber(_ deckCard: DeckCard) -> String {

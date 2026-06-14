@@ -5,7 +5,7 @@ final class ValidateDeckFormatTests: XCTestCase {
     private let sut = ValidateDeckUseCase()
 
     func test_execute_standardFormat_allLegalMarks_noFormatIssues() {
-        let legalMarks = ["E", "F", "G", "H", "I"]
+        let legalMarks = ["H", "I", "J"]
         let cards = legalMarks.enumerated().map { idx, mark in
             TestPokemonCardFactory.make(
                 id: "card_\(idx)",
@@ -45,7 +45,7 @@ final class ValidateDeckFormatTests: XCTestCase {
             functionalCardID: filler.identity.functionalCardID,
             deckLimitID: filler.identity.deckLimitID,
             section: .pokemon,
-            quantity: 40
+            quantity: 48
         )
 
         let deck = Deck(name: "Standard Legal", cards: deckCards + [fillerCard])
@@ -58,6 +58,63 @@ final class ValidateDeckFormatTests: XCTestCase {
             return false
         }
         XCTAssertTrue(formatIssues.isEmpty)
+    }
+
+    func test_execute_standardFormat_markJ_isLegal() {
+        let card = TestPokemonCardFactory.make(
+            id: "sv10_1",
+            name: "Torchic",
+            cardType: .pokemon,
+            setCode: "DRI",
+            collectorNumber: "40",
+            functionalCardID: "func_torchic",
+            deckLimitID: "Torchic",
+            regulationMark: "J"
+        )
+        let deckCard = DeckCard(
+            variantID: card.id,
+            functionalCardID: card.identity.functionalCardID,
+            deckLimitID: card.identity.deckLimitID,
+            section: .pokemon,
+            quantity: 1
+        )
+
+        let issues = sut.execute(deck: Deck(name: "J Deck", cards: [deckCard]), catalog: [card], format: .standard)
+
+        XCTAssertFalse(issues.contains(.illegalInFormat(cardName: "Torchic", regulationMark: "J")))
+    }
+
+    func test_execute_standardFormat_rotatedMarks_areIllegal() {
+        for mark in ["E", "F", "G"] {
+            let card = TestPokemonCardFactory.make(
+                id: "rotated_\(mark)",
+                name: "Rotated \(mark)",
+                cardType: .pokemon,
+                setCode: "ROT",
+                collectorNumber: "1",
+                functionalCardID: "func_rotated_\(mark)",
+                deckLimitID: "limit_rotated_\(mark)",
+                regulationMark: mark
+            )
+            let deckCard = DeckCard(
+                variantID: card.id,
+                functionalCardID: card.identity.functionalCardID,
+                deckLimitID: card.identity.deckLimitID,
+                section: .pokemon,
+                quantity: 1
+            )
+
+            let issues = sut.execute(
+                deck: Deck(name: "Rotated Deck", cards: [deckCard]),
+                catalog: [card],
+                format: .standard
+            )
+
+            XCTAssertTrue(
+                issues.contains(.illegalInFormat(cardName: "Rotated \(mark)", regulationMark: mark)),
+                "Mark \(mark) should be illegal in Standard"
+            )
+        }
     }
 
     func test_execute_standardFormat_expandedCard_reportsIllegal() {

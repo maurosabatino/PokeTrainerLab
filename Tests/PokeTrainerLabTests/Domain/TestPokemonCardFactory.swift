@@ -13,7 +13,8 @@ enum TestPokemonCardFactory {
         regulationMark: String? = nil,
         ruleIdentity: CardRuleIdentity = CardRuleIdentity(),
         foil: CardFoil? = nil,
-        energyDetails: EnergyDetails? = nil
+        energyDetails: EnergyDetails? = nil,
+        setAbbreviation: String = ""
     ) -> PokemonCard {
         PokemonCard(
             id: id,
@@ -28,6 +29,7 @@ enum TestPokemonCardFactory {
             cardType: cardType,
             language: CardLanguage(identifier: "en-US"),
             setCode: setCode,
+            setAbbreviation: setAbbreviation,
             setIcon: nil,
             regulationMark: regulationMark,
             collectorNumber: CollectorNumber(

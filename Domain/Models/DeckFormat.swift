@@ -13,6 +13,6 @@ enum DeckFormat: String, CaseIterable, Codable, Hashable {
         }
     }
 
-    /// Regulation marks legal in Standard (E-series onward)
-    static let standardLegalMarks: Set<String> = ["E", "F", "G", "H", "I"]
+    /// Regulation marks legal in Standard (H-series onward; E/F/G rotated out)
+    static let standardLegalMarks: Set<String> = ["H", "I", "J"]
 }

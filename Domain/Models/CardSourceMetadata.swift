@@ -8,4 +8,5 @@ struct CardSourceMetadata: Hashable {
 
 enum CardSourceProvider: String, Hashable {
     case malie
+    case tcgDex
 }

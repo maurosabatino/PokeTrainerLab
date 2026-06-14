@@ -62,6 +62,111 @@ final class ParseDeckImportUseCaseTests: XCTestCase {
         XCTAssertEqual(result.lines.map(\.section), [.pokemon, .trainer, .energy])
     }
 
+    // TCG Live IT exports "Carte Allenatore:" instead of "Allenatore:".
+    func test_execute_parsesTCGLiveItalianTrainerSection() {
+        let sut = ParseDeckImportUseCase()
+
+        let input = """
+        Pokémon: 1
+        1 Meowth ex POR 62
+
+        Carte Allenatore: 2
+        2 Determinazione di Lylia MEG 119
+
+        Energia: 1
+        1 Energia Psico MEE 5
+        """
+
+        let result = sut.execute(text: input)
+
+        XCTAssertEqual(result.ignoredLines, [])
+        XCTAssertEqual(result.lines.count, 3)
+        XCTAssertEqual(result.lines.map(\.section), [.pokemon, .trainer, .energy])
+        XCTAssertEqual(result.lines[1].name, "Determinazione di Lylia")
+        XCTAssertEqual(result.lines[1].setCode, "MEG")
+        XCTAssertEqual(result.lines[1].quantity, 2)
+    }
+
+    // TCG Live appends "Total Cards: 60" (EN) / "Totale carte: 60" (IT) at the end.
+    func test_execute_ignoresFooterLines() {
+        let sut = ParseDeckImportUseCase()
+
+        let inputEN = """
+        Pokémon: 1
+        1 Meowth ex POR 62
+
+        Trainer: 1
+        1 Ultra Ball MEG 131
+
+        Energy: 1
+        1 Fire Energy MEE 2
+
+        Total Cards: 60
+        """
+
+        let inputIT = """
+        Pokémon: 1
+        1 Meowth ex POR 62
+
+        Carte Allenatore: 1
+        1 Ultra Ball MEG 131
+
+        Energia: 1
+        1 Energia Fuoco MEE 2
+
+        Totale carte: 60
+        """
+
+        let resultEN = sut.execute(text: inputEN)
+        let resultIT = sut.execute(text: inputIT)
+
+        XCTAssertEqual(resultEN.ignoredLines, [])
+        XCTAssertEqual(resultEN.lines.count, 3)
+
+        XCTAssertEqual(resultIT.ignoredLines, [])
+        XCTAssertEqual(resultIT.lines.count, 3)
+    }
+
+    // Promo set codes with a hyphen (PR-SV) must be preserved intact.
+    func test_execute_parsesPromoSetCodeWithHyphen() {
+        let sut = ParseDeckImportUseCase()
+
+        let input = """
+        Pokémon: 1
+        2 Team Rocket's Mewtwo ex PR-SV 216
+        """
+
+        let result = sut.execute(text: input)
+
+        XCTAssertEqual(result.ignoredLines, [])
+        XCTAssertEqual(result.lines.count, 1)
+        XCTAssertEqual(result.lines[0].setCode, "PR-SV")
+        XCTAssertEqual(result.lines[0].collectorNumber, "216")
+        XCTAssertEqual(result.lines[0].name, "Team Rocket's Mewtwo ex")
+        XCTAssertEqual(result.lines[0].quantity, 2)
+    }
+
+    // Energy names include the type in curly braces: "Basic {R} Energy".
+    func test_execute_parsesEnergyNameWithCurlyBraces() {
+        let sut = ParseDeckImportUseCase()
+
+        let input = """
+        Energy: 3
+        3 Basic {R} Energy OBF 230
+        2 Basic {D} Energy BUS 168
+        3 Basic {P} Energy MEW 207
+        """
+
+        let result = sut.execute(text: input)
+
+        XCTAssertEqual(result.ignoredLines, [])
+        XCTAssertEqual(result.lines.count, 3)
+        XCTAssertEqual(result.lines[0].name, "Basic {R} Energy")
+        XCTAssertEqual(result.lines[1].name, "Basic {D} Energy")
+        XCTAssertEqual(result.lines[2].name, "Basic {P} Energy")
+        XCTAssertEqual(result.lines[0].section, .energy)
+    }
+
     func test_execute_parsesFullItalianDecklistWithSectionCounts() {
         let sut = ParseDeckImportUseCase()
 

@@ -8,7 +8,7 @@ final class SetMetadataCatalogDTOTests: XCTestCase {
         let catalog = try JSONDecoder().decode(SetMetadataCatalogDTO.self, from: data)
 
         XCTAssertEqual(catalog.version, 1)
-        XCTAssertEqual(catalog.series.count, 2)
+        XCTAssertEqual(catalog.series.count, 13)
     }
 
     func test_decode_parsesTotalSetCount() throws {
@@ -17,7 +17,7 @@ final class SetMetadataCatalogDTOTests: XCTestCase {
         let catalog = try JSONDecoder().decode(SetMetadataCatalogDTO.self, from: data)
 
         let totalSets = catalog.series.map(\.sets.count).reduce(0, +)
-        XCTAssertEqual(totalSets, 28)
+        XCTAssertEqual(totalSets, 114)
     }
 
     func test_decode_parsesKnownSet() throws {

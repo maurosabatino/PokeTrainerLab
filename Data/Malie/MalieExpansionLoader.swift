@@ -13,7 +13,7 @@ enum MalieExpansionLoader {
         let data = try Data(contentsOf: url)
         let cards = try JSONDecoder().decode([MalieCardDTO].self, from: data)
 
-        return cards.map(MalieCardMapper.map)
+        return cards.map { MalieCardMapper.map($0) }
     }
 
     static func loadCards(

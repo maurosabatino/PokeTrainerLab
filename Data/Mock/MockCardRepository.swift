@@ -45,6 +45,11 @@ final class MockCardRepository: CardRepository {
         }
     }
 
+    // Deck import is not supported in the bundled/preview environment.
+    func cards(setAbbreviation: String, collectorNumber: String, language: CardLanguage) async throws -> [PokemonCard] {
+        []
+    }
+
     private func resourceName(from set: CardSet) -> String {
         URL(fileURLWithPath: set.resourcePath)
             .deletingPathExtension()

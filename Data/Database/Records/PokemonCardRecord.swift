@@ -14,6 +14,7 @@ struct PokemonCardRecord: Codable, FetchableRecord, PersistableRecord {
         case foilType = "foil_type"
         case foilMask = "foil_mask"
         case cardDataJSON = "card_data_json"
+        case sourceProvider = "source_provider"
     }
 
     var id: String
@@ -26,4 +27,5 @@ struct PokemonCardRecord: Codable, FetchableRecord, PersistableRecord {
     var foilType: String?
     var foilMask: String?
     var cardDataJSON: String
+    var sourceProvider: String
 }

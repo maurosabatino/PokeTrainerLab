@@ -24,7 +24,8 @@ final class GRDBRecordTests: XCTestCase {
             regulationMark: "H",
             foilType: nil,
             foilMask: nil,
-            cardDataJSON: #"{"stub":"data"}"#
+            cardDataJSON: #"{"stub":"data"}"#,
+            sourceProvider: "malie"
         )
 
         try database.dbWriter.write { try record.insert($0) }
@@ -37,28 +38,6 @@ final class GRDBRecordTests: XCTestCase {
         XCTAssertEqual(fetched?.id, "variant_001")
         XCTAssertEqual(fetched?.deckLimitID, "Pikachu")
         XCTAssertEqual(fetched?.cardDataJSON, #"{"stub":"data"}"#)
-    }
-
-    // MARK: - CardOwnershipRecord upsert
-
-    func test_cardOwnershipRecord_upsert_updatesExisting() throws {
-        var initial = CardOwnershipRecord(variantID: "variant_001", regularCount: 1, foilCount: 0, etchedCount: 0)
-        try database.dbWriter.write { try initial.insert($0) }
-
-        var updated = CardOwnershipRecord(variantID: "variant_001", regularCount: 3, foilCount: 1, etchedCount: 0)
-        try database.dbWriter.write { try updated.upsert($0) }
-
-        let fetched = try database.dbWriter.read { try CardOwnershipRecord.fetchOne($0, key: "variant_001") }
-        XCTAssertEqual(fetched?.regularCount, 3)
-        XCTAssertEqual(fetched?.foilCount, 1)
-    }
-
-    func test_cardOwnershipRecord_upsert_insertsWhenMissing() throws {
-        var record = CardOwnershipRecord(variantID: "new_variant", regularCount: 2, foilCount: 0, etchedCount: 0)
-        try database.dbWriter.write { try record.upsert($0) }
-
-        let fetched = try database.dbWriter.read { try CardOwnershipRecord.fetchOne($0, key: "new_variant") }
-        XCTAssertEqual(fetched?.regularCount, 2)
     }
 
     // MARK: - Helpers

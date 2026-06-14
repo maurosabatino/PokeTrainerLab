@@ -64,10 +64,11 @@ final class DeckImportViewModel {
             )
 
             let unresolvedLines = resolution.issues.compactMap { issue -> DeckImportLine? in
-                guard case let .cardNotFound(line) = issue else {
-                    return nil
+                switch issue {
+                case let .cardNotFound(line): return line
+                case let .setNotInCatalog(line): return line
+                case .nameMismatch: return nil
                 }
-                return line
             }
 
             let nameMismatchIssues = resolution.issues.filter {

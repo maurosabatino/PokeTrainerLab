@@ -11,6 +11,9 @@ struct ParseDeckImportUseCase {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .forEach { rawLine in
+                let normalizedLine = rawLine.normalizedForSearch
+                if isFooterLine(normalizedLine) { return }
+
                 if let section = parseSection(rawLine) {
                     currentSection = section
                     return
@@ -33,6 +36,13 @@ struct ParseDeckImportUseCase {
         )
     }
 
+    // Returns true for TCG Live footer lines ("Total Cards: 60", "Totale carte: 60")
+    // that must be skipped before section/card parsing.
+    private func isFooterLine(_ normalizedLine: String) -> Bool {
+        normalizedLine.hasPrefix("total cards:") ||
+        normalizedLine.hasPrefix("totale carte:")
+    }
+
     private func parseSection(_ line: String) -> DeckSection? {
         let normalizedLine = line.normalizedForSearch
 
@@ -42,7 +52,10 @@ struct ParseDeckImportUseCase {
             return .pokemon
         }
 
-        if normalizedLine.hasPrefix("trainer:") ||
+        // "Carte Allenatore:" is the TCG Live Italian label for the Trainer section.
+        // Must be checked before "allenatore:" or the shorter prefix would never match.
+        if normalizedLine.hasPrefix("carte allenatore:") ||
+            normalizedLine.hasPrefix("trainer:") ||
             normalizedLine.hasPrefix("allenatore:") ||
             normalizedLine.hasPrefix("allenatori:")
         {

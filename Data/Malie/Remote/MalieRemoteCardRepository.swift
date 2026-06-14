@@ -61,4 +61,10 @@ actor MalieRemoteCardRepository: CardRepository {
             $0.name.normalizedForSearch.contains(normalized) && $0.language.identifier == language.identifier
         }
     }
+
+    // This repository operates on already-loaded remote cards without a local set catalog,
+    // so lookup by abbreviation is not supported.
+    func cards(setAbbreviation: String, collectorNumber: String, language: CardLanguage) async throws -> [PokemonCard] {
+        throw CardRepositoryError.setNotInCatalog(abbreviation: setAbbreviation)
+    }
 }

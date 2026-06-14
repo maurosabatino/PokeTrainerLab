@@ -1579,6 +1579,1787 @@
           }
         }
       ]
+    },
+    {
+      "id": "sun_moon",
+      "names": {
+        "it-IT": "Sole e Luna",
+        "en-US": "Sun & Moon",
+        "de-DE": "Sonne & Mond",
+        "fr-FR": "Soleil et Lune",
+        "es-ES": "Sol y Luna",
+        "pt-BR": "Sol e Lua"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm12",
+          "provider": "tcgdex",
+          "abbr": "CEC",
+          "releaseDate": "2019-11-01",
+          "type": "main",
+          "mainSetCount": 236,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Cosmic Eclipse" },
+            "it-IT": { "name": "Eclissi Cosmica" },
+            "de-DE": { "name": "Kosmische Finsternis" },
+            "fr-FR": { "name": "Éclipse Cosmique" },
+            "es-ES": { "name": "Eclipse Cósmico" },
+            "pt-BR": { "name": "Eclipse Cósmico" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm115",
+          "provider": "tcgdex",
+          "abbr": "HIF",
+          "releaseDate": "2019-08-23",
+          "type": "special",
+          "mainSetCount": 68,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Hidden Fates" },
+            "it-IT": { "name": "Destini Nascosti" },
+            "de-DE": { "name": "Verborgene Schicksale" },
+            "fr-FR": { "name": "Destinées Cachées" },
+            "es-ES": { "name": "Destinos Ocultos" },
+            "pt-BR": { "name": "Destinos Ocultos" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm11",
+          "provider": "tcgdex",
+          "abbr": "UNM",
+          "releaseDate": "2019-08-02",
+          "type": "main",
+          "mainSetCount": 236,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Unified Minds" },
+            "it-IT": { "name": "Menti Unite" },
+            "de-DE": { "name": "Einheit der Geister" },
+            "fr-FR": { "name": "Harmonie des Esprits" },
+            "es-ES": { "name": "Mentes Unidas" },
+            "pt-BR": { "name": "Mentes Unidas" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm10",
+          "provider": "tcgdex",
+          "abbr": "UNB",
+          "releaseDate": "2019-05-03",
+          "type": "main",
+          "mainSetCount": 214,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Unbroken Bonds" },
+            "it-IT": { "name": "Legami Inossidabili" },
+            "de-DE": { "name": "Unzertrennliche Bande" },
+            "fr-FR": { "name": "Alliance Infaillible" },
+            "es-ES": { "name": "Vínculos Inquebrantables" },
+            "pt-BR": { "name": "Laços Inquebráveis" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm9",
+          "provider": "tcgdex",
+          "abbr": "TEU",
+          "releaseDate": "2019-02-01",
+          "type": "main",
+          "mainSetCount": 181,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Team Up" },
+            "it-IT": { "name": "Alleati" },
+            "de-DE": { "name": "Doppelnation" },
+            "fr-FR": { "name": "Duo de Choc" },
+            "es-ES": { "name": "Asociados" },
+            "pt-BR": { "name": "Em Equipe" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm8",
+          "provider": "tcgdex",
+          "abbr": "LOT",
+          "releaseDate": "2018-11-02",
+          "type": "main",
+          "mainSetCount": 214,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Lost Thunder" },
+            "it-IT": { "name": "Tuono Perduto" },
+            "de-DE": { "name": "Verlorener Donner" },
+            "fr-FR": { "name": "Tonnerre Perdu" },
+            "es-ES": { "name": "Trueno Perdido" },
+            "pt-BR": { "name": "Trovão Perdido" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm75",
+          "provider": "tcgdex",
+          "abbr": "DRM",
+          "releaseDate": "2018-09-07",
+          "type": "special",
+          "mainSetCount": 70,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Dragon Majesty" },
+            "it-IT": { "name": "Maestosità dei Draghi" },
+            "de-DE": { "name": "Drachenherrlichkeit" },
+            "fr-FR": { "name": "Majesté des Dragons" },
+            "es-ES": { "name": "Majestad de los Dragones" },
+            "pt-BR": { "name": "Majestade dos Dragões" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm7",
+          "provider": "tcgdex",
+          "abbr": "CES",
+          "releaseDate": "2018-08-03",
+          "type": "main",
+          "mainSetCount": 168,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Celestial Storm" },
+            "it-IT": { "name": "Tempesta Celeste" },
+            "de-DE": { "name": "Sturmzone" },
+            "fr-FR": { "name": "Tempête Céleste" },
+            "es-ES": { "name": "Tormenta Celestial" },
+            "pt-BR": { "name": "Tempestade Celestial" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm6",
+          "provider": "tcgdex",
+          "abbr": "FLI",
+          "releaseDate": "2018-05-04",
+          "type": "main",
+          "mainSetCount": 131,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Forbidden Light" },
+            "it-IT": { "name": "Luce Proibita" },
+            "de-DE": { "name": "Licht des Verbotenen" },
+            "fr-FR": { "name": "Lumière Interdite" },
+            "es-ES": { "name": "Luz Prohibida" },
+            "pt-BR": { "name": "Luz Proibida" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm5",
+          "provider": "tcgdex",
+          "abbr": "UPR",
+          "releaseDate": "2018-02-02",
+          "type": "main",
+          "mainSetCount": 156,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Ultra Prism" },
+            "it-IT": { "name": "Ultra Prisma" },
+            "de-DE": { "name": "Ultra-Prisma" },
+            "fr-FR": { "name": "Ultra-Prisme" },
+            "es-ES": { "name": "Ultra Prisma" },
+            "pt-BR": { "name": "Ultra-Prisma" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm4",
+          "provider": "tcgdex",
+          "abbr": "CIN",
+          "releaseDate": "2017-11-03",
+          "type": "main",
+          "mainSetCount": 111,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Crimson Invasion" },
+            "it-IT": { "name": "Invasione Cremisi" },
+            "de-DE": { "name": "Karmesinrote Invasion" },
+            "fr-FR": { "name": "Invasion Carmin" },
+            "es-ES": { "name": "Invasión Carmesí" },
+            "pt-BR": { "name": "Invasão Carmim" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm35",
+          "provider": "tcgdex",
+          "abbr": "SLG",
+          "releaseDate": "2017-10-06",
+          "type": "special",
+          "mainSetCount": 73,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Shining Legends" },
+            "it-IT": { "name": "Leggende Splendenti" },
+            "de-DE": { "name": "Strahlende Legenden" },
+            "fr-FR": { "name": "Légendes Brillantes" },
+            "es-ES": { "name": "Leyendas Luminosas" },
+            "pt-BR": { "name": "Lendas Brilhantes" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm3",
+          "provider": "tcgdex",
+          "abbr": "BUS",
+          "releaseDate": "2017-08-04",
+          "type": "main",
+          "mainSetCount": 147,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Burning Shadows" },
+            "it-IT": { "name": "Ombre Infuocate" },
+            "de-DE": { "name": "Brennende Schatten" },
+            "fr-FR": { "name": "Ombres Ardentes" },
+            "es-ES": { "name": "Sombras Ardientes" },
+            "pt-BR": { "name": "Sombras Ardentes" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm2",
+          "provider": "tcgdex",
+          "abbr": "GRI",
+          "releaseDate": "2017-05-05",
+          "type": "main",
+          "mainSetCount": 145,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Guardians Rising" },
+            "it-IT": { "name": "Guardiani Nascenti" },
+            "de-DE": { "name": "Wächter des Aufgangs" },
+            "fr-FR": { "name": "Gardiens Ascendants" },
+            "es-ES": { "name": "Guardianes Ascendentes" },
+            "pt-BR": { "name": "Guardiões Ascendentes" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "sm1",
+          "provider": "tcgdex",
+          "abbr": "SUM",
+          "releaseDate": "2017-02-03",
+          "type": "main",
+          "mainSetCount": 149,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Sun & Moon" },
+            "it-IT": { "name": "Sole e Luna" },
+            "de-DE": { "name": "Sonne & Mond" },
+            "fr-FR": { "name": "Soleil et Lune" },
+            "es-ES": { "name": "Sol y Luna" },
+            "pt-BR": { "name": "Sol e Lua" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "xy",
+      "names": {
+        "it-IT": "XY",
+        "en-US": "XY",
+        "de-DE": "XY",
+        "fr-FR": "XY",
+        "es-ES": "XY",
+        "pt-BR": "XY"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy12",
+          "provider": "tcgdex",
+          "abbr": "EVO",
+          "releaseDate": "2016-11-02",
+          "type": "main",
+          "mainSetCount": 108,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Evolutions" },
+            "it-IT": { "name": "Evoluzioni" },
+            "de-DE": { "name": "Evolutions" },
+            "fr-FR": { "name": "Évolutions" },
+            "es-ES": { "name": "Evoluciones" },
+            "pt-BR": { "name": "Evoluções" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy11",
+          "provider": "tcgdex",
+          "abbr": "STS",
+          "releaseDate": "2016-08-03",
+          "type": "main",
+          "mainSetCount": 116,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Steam Siege" },
+            "it-IT": { "name": "Assalto Vapore" },
+            "de-DE": { "name": "Dampfkessel" },
+            "fr-FR": { "name": "Offensive Vapeur" },
+            "es-ES": { "name": "Asalto Vapor" },
+            "pt-BR": { "name": "Assédio a Vapor" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy10",
+          "provider": "tcgdex",
+          "abbr": "FCO",
+          "releaseDate": "2016-05-02",
+          "type": "main",
+          "mainSetCount": 124,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Fates Collide" },
+            "it-IT": { "name": "Destini Incrociati" },
+            "de-DE": { "name": "Schicksale" },
+            "fr-FR": { "name": "Destins Croisés" },
+            "es-ES": { "name": "Destinos Enfrentados" },
+            "pt-BR": { "name": "Destinos Cruzados" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy9",
+          "provider": "tcgdex",
+          "abbr": "BKP",
+          "releaseDate": "2016-02-03",
+          "type": "main",
+          "mainSetCount": 122,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "BREAKpoint" },
+            "it-IT": { "name": "BREAKpoint" },
+            "de-DE": { "name": "BREAKpoint" },
+            "fr-FR": { "name": "BREAKpoint" },
+            "es-ES": { "name": "BREAKpoint" },
+            "pt-BR": { "name": "BREAKpoint" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "g1",
+          "provider": "tcgdex",
+          "abbr": "GEN",
+          "releaseDate": "2016-02-22",
+          "type": "special",
+          "mainSetCount": 83,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Generations" },
+            "it-IT": { "name": "Generazioni" },
+            "de-DE": { "name": "Generationen" },
+            "fr-FR": { "name": "Générations" },
+            "es-ES": { "name": "Generaciones" },
+            "pt-BR": { "name": "Gerações" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy8",
+          "provider": "tcgdex",
+          "abbr": "BKT",
+          "releaseDate": "2015-11-04",
+          "type": "main",
+          "mainSetCount": 162,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "BREAKthrough" },
+            "it-IT": { "name": "BREAKthrough" },
+            "de-DE": { "name": "BREAKthrough" },
+            "fr-FR": { "name": "BREAKthrough" },
+            "es-ES": { "name": "BREAKthrough" },
+            "pt-BR": { "name": "BREAKthrough" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy7",
+          "provider": "tcgdex",
+          "abbr": "AOR",
+          "releaseDate": "2015-08-12",
+          "type": "main",
+          "mainSetCount": 98,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Ancient Origins" },
+            "it-IT": { "name": "Origini Antiche" },
+            "de-DE": { "name": "Ur-Ursprünge" },
+            "fr-FR": { "name": "Origines Antiques" },
+            "es-ES": { "name": "Orígenes Antiguos" },
+            "pt-BR": { "name": "Antigas Origens" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy6",
+          "provider": "tcgdex",
+          "abbr": "ROS",
+          "releaseDate": "2015-05-06",
+          "type": "main",
+          "mainSetCount": 108,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Roaring Skies" },
+            "it-IT": { "name": "Cieli Ruggenti" },
+            "de-DE": { "name": "Tosende Himmel" },
+            "fr-FR": { "name": "Cieux Rugissants" },
+            "es-ES": { "name": "Cielos Rugientes" },
+            "pt-BR": { "name": "Céus Turbulentes" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy5",
+          "provider": "tcgdex",
+          "abbr": "PRC",
+          "releaseDate": "2015-02-04",
+          "type": "main",
+          "mainSetCount": 160,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Primal Clash" },
+            "it-IT": { "name": "Scontro Primordiale" },
+            "de-DE": { "name": "Urstaub und Urflut" },
+            "fr-FR": { "name": "Primo-Choc" },
+            "es-ES": { "name": "Conflicto Primigenio" },
+            "pt-BR": { "name": "Embate Primordial" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy4",
+          "provider": "tcgdex",
+          "abbr": "PHF",
+          "releaseDate": "2014-11-05",
+          "type": "main",
+          "mainSetCount": 119,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Phantom Forces" },
+            "it-IT": { "name": "Forze Fantasma" },
+            "de-DE": { "name": "Phantomkräfte" },
+            "fr-FR": { "name": "Forces Fantômes" },
+            "es-ES": { "name": "Fuerzas Fantasma" },
+            "pt-BR": { "name": "Forças Fantasmas" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy3",
+          "provider": "tcgdex",
+          "abbr": "FFI",
+          "releaseDate": "2014-08-13",
+          "type": "main",
+          "mainSetCount": 111,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Furious Fists" },
+            "it-IT": { "name": "Pugni Furiosi" },
+            "de-DE": { "name": "Rasen der Fäuste" },
+            "fr-FR": { "name": "Poings Furieux" },
+            "es-ES": { "name": "Puños Furiosos" },
+            "pt-BR": { "name": "Punhos Furiosos" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy2",
+          "provider": "tcgdex",
+          "abbr": "FLF",
+          "releaseDate": "2014-05-07",
+          "type": "main",
+          "mainSetCount": 106,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Flashfire" },
+            "it-IT": { "name": "Magie Flash" },
+            "de-DE": { "name": "Flashfire" },
+            "fr-FR": { "name": "Flashfire" },
+            "es-ES": { "name": "Llamas Ardientes" },
+            "pt-BR": { "name": "Flashfire" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "xy1",
+          "provider": "tcgdex",
+          "abbr": "XY",
+          "releaseDate": "2014-02-05",
+          "type": "main",
+          "mainSetCount": 146,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "XY" },
+            "it-IT": { "name": "XY" },
+            "de-DE": { "name": "XY" },
+            "fr-FR": { "name": "XY" },
+            "es-ES": { "name": "XY" },
+            "pt-BR": { "name": "XY" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "black_white",
+      "names": {
+        "it-IT": "Bianco e Nero",
+        "en-US": "Black & White",
+        "de-DE": "Schwarz & Weiß",
+        "fr-FR": "Noir et Blanc",
+        "es-ES": "Blanco y Negro",
+        "pt-BR": "Branco e Preto"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw11",
+          "provider": "tcgdex",
+          "abbr": "LTR",
+          "releaseDate": "2013-11-06",
+          "type": "main",
+          "mainSetCount": 113,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Legendary Treasures" },
+            "it-IT": { "name": "Tesori Leggendari" },
+            "de-DE": { "name": "Legendäre Schätze" },
+            "fr-FR": { "name": "Trésors Légendaires" },
+            "es-ES": { "name": "Tesoros Legendarios" },
+            "pt-BR": { "name": "Tesouros Lendários" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw10",
+          "provider": "tcgdex",
+          "abbr": "PLB",
+          "releaseDate": "2013-08-14",
+          "type": "main",
+          "mainSetCount": 101,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Plasma Blast" },
+            "it-IT": { "name": "Esplosione Plasma" },
+            "de-DE": { "name": "Plasma-Sturm" },
+            "fr-FR": { "name": "Explosion Plasma" },
+            "es-ES": { "name": "Explosión Plasma" },
+            "pt-BR": { "name": "Explosão Plasma" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw9",
+          "provider": "tcgdex",
+          "abbr": "PLF",
+          "releaseDate": "2013-05-08",
+          "type": "main",
+          "mainSetCount": 116,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Plasma Freeze" },
+            "it-IT": { "name": "Gelo Plasma" },
+            "de-DE": { "name": "Plasma-Freeze" },
+            "fr-FR": { "name": "Glaciation Plasma" },
+            "es-ES": { "name": "Plasma Freeze" },
+            "pt-BR": { "name": "Congelamento Plasma" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw8",
+          "provider": "tcgdex",
+          "abbr": "PLS",
+          "releaseDate": "2013-02-06",
+          "type": "main",
+          "mainSetCount": 135,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Plasma Storm" },
+            "it-IT": { "name": "Tempesta Plasma" },
+            "de-DE": { "name": "Plasma-Sturm" },
+            "fr-FR": { "name": "Tempête Plasma" },
+            "es-ES": { "name": "Tormenta Plasma" },
+            "pt-BR": { "name": "Tempestade Plasma" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw7",
+          "provider": "tcgdex",
+          "abbr": "BCR",
+          "releaseDate": "2012-11-07",
+          "type": "main",
+          "mainSetCount": 149,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Boundaries Crossed" },
+            "it-IT": { "name": "Confini Infranti" },
+            "de-DE": { "name": "Grenzen der Unendlichkeit" },
+            "fr-FR": { "name": "Frontières Franchies" },
+            "es-ES": { "name": "Fronteras Cruzadas" },
+            "pt-BR": { "name": "Fronteiras Cruzadas" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw6",
+          "provider": "tcgdex",
+          "abbr": "DRX",
+          "releaseDate": "2012-08-15",
+          "type": "main",
+          "mainSetCount": 124,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Dragons Exalted" },
+            "it-IT": { "name": "Draghi Esaltati" },
+            "de-DE": { "name": "Dragonen-Erhabenheit" },
+            "fr-FR": { "name": "Dragons Exaltés" },
+            "es-ES": { "name": "Dragones Exaltados" },
+            "pt-BR": { "name": "Dragões Exaltados" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "dv1",
+          "provider": "tcgdex",
+          "abbr": "DVL",
+          "releaseDate": "2012-10-05",
+          "type": "special",
+          "mainSetCount": 21,
+          "masterSetVariants": [],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Dragon Vault" },
+            "it-IT": { "name": "Dragon Vault" },
+            "de-DE": { "name": "Dragon Vault" },
+            "fr-FR": { "name": "Dragon Vault" },
+            "es-ES": { "name": "Dragon Vault" },
+            "pt-BR": { "name": "Dragon Vault" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw5",
+          "provider": "tcgdex",
+          "abbr": "DEX",
+          "releaseDate": "2012-05-09",
+          "type": "main",
+          "mainSetCount": 108,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Dark Explorers" },
+            "it-IT": { "name": "Esploratori delle Tenebre" },
+            "de-DE": { "name": "Dunkle Entdecker" },
+            "fr-FR": { "name": "Explorateurs des Ténèbres" },
+            "es-ES": { "name": "Exploradores Oscuros" },
+            "pt-BR": { "name": "Exploradores das Trevas" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw4",
+          "provider": "tcgdex",
+          "abbr": "NXD",
+          "releaseDate": "2012-02-08",
+          "type": "main",
+          "mainSetCount": 99,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Next Destinies" },
+            "it-IT": { "name": "Prossimi Destini" },
+            "de-DE": { "name": "Nächste Schicksale" },
+            "fr-FR": { "name": "Prochaines Destinées" },
+            "es-ES": { "name": "Próximos Destinos" },
+            "pt-BR": { "name": "Próximos Destinos" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw3",
+          "provider": "tcgdex",
+          "abbr": "NVI",
+          "releaseDate": "2011-11-16",
+          "type": "main",
+          "mainSetCount": 101,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Noble Victories" },
+            "it-IT": { "name": "Nobili Vittorie" },
+            "de-DE": { "name": "Edle Siege" },
+            "fr-FR": { "name": "Nobles Victoires" },
+            "es-ES": { "name": "Nobles Victorias" },
+            "pt-BR": { "name": "Nobres Vitórias" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw2",
+          "provider": "tcgdex",
+          "abbr": "EPO",
+          "releaseDate": "2011-08-31",
+          "type": "main",
+          "mainSetCount": 98,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Emerging Powers" },
+            "it-IT": { "name": "Poteri Emergenti" },
+            "de-DE": { "name": "Neue Kräfte" },
+            "fr-FR": { "name": "Pouvoirs Émergents" },
+            "es-ES": { "name": "Poderes Emergentes" },
+            "pt-BR": { "name": "Poderes Emergentes" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "bw1",
+          "provider": "tcgdex",
+          "abbr": "BLW",
+          "releaseDate": "2011-04-25",
+          "type": "main",
+          "mainSetCount": 114,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Black & White" },
+            "it-IT": { "name": "Bianco e Nero" },
+            "de-DE": { "name": "Schwarz & Weiß" },
+            "fr-FR": { "name": "Noir et Blanc" },
+            "es-ES": { "name": "Blanco y Negro" },
+            "pt-BR": { "name": "Branco e Preto" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "heartgold_soulsilver",
+      "names": {
+        "it-IT": "HeartGold e SoulSilver",
+        "en-US": "HeartGold & SoulSilver",
+        "de-DE": "HeartGold & SoulSilver",
+        "fr-FR": "HeartGold & SoulSilver",
+        "es-ES": "HeartGold & SoulSilver",
+        "pt-BR": "HeartGold & SoulSilver"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "col1",
+          "provider": "tcgdex",
+          "abbr": "CL",
+          "releaseDate": "2011-02-09",
+          "type": "main",
+          "mainSetCount": 95,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Call of Legends" },
+            "it-IT": { "name": "Call of Legends" },
+            "de-DE": { "name": "Ruf der Legenden" },
+            "fr-FR": { "name": "Appel des Légendes" },
+            "es-ES": { "name": "Call of Legends" },
+            "pt-BR": { "name": "Call of Legends" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "hgss4",
+          "provider": "tcgdex",
+          "abbr": "TM",
+          "releaseDate": "2010-11-03",
+          "type": "main",
+          "mainSetCount": 102,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Triumphant" },
+            "it-IT": { "name": "Trionfo" },
+            "de-DE": { "name": "Triumphsieger" },
+            "fr-FR": { "name": "Triomphant" },
+            "es-ES": { "name": "Triunfante" },
+            "pt-BR": { "name": "Triunfante" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "hgss3",
+          "provider": "tcgdex",
+          "abbr": "UD",
+          "releaseDate": "2010-08-18",
+          "type": "main",
+          "mainSetCount": 90,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Undaunted" },
+            "it-IT": { "name": "Impavido" },
+            "de-DE": { "name": "Unerschrocken" },
+            "fr-FR": { "name": "Indomptable" },
+            "es-ES": { "name": "Indómito" },
+            "pt-BR": { "name": "Destemido" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "hgss2",
+          "provider": "tcgdex",
+          "abbr": "UL",
+          "releaseDate": "2010-05-12",
+          "type": "main",
+          "mainSetCount": 95,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Unleashed" },
+            "it-IT": { "name": "Scatenato" },
+            "de-DE": { "name": "Entfesselt" },
+            "fr-FR": { "name": "Déchaîné" },
+            "es-ES": { "name": "Desencadenado" },
+            "pt-BR": { "name": "Desencadeado" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "hgss1",
+          "provider": "tcgdex",
+          "abbr": "HS",
+          "releaseDate": "2010-02-10",
+          "type": "main",
+          "mainSetCount": 123,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "HeartGold & SoulSilver" },
+            "it-IT": { "name": "HeartGold e SoulSilver" },
+            "de-DE": { "name": "HeartGold & SoulSilver" },
+            "fr-FR": { "name": "HeartGold & SoulSilver" },
+            "es-ES": { "name": "HeartGold & SoulSilver" },
+            "pt-BR": { "name": "HeartGold & SoulSilver" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "platinum",
+      "names": {
+        "it-IT": "Platinum",
+        "en-US": "Platinum",
+        "de-DE": "Platin",
+        "fr-FR": "Platine",
+        "es-ES": "Platino",
+        "pt-BR": "Platina"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "pl4",
+          "provider": "tcgdex",
+          "abbr": "AR",
+          "releaseDate": "2009-11-04",
+          "type": "main",
+          "mainSetCount": 111,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Arceus" },
+            "it-IT": { "name": "Arceus" },
+            "de-DE": { "name": "Arceus" },
+            "fr-FR": { "name": "Arceus" },
+            "es-ES": { "name": "Arceus" },
+            "pt-BR": { "name": "Arceus" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "pl3",
+          "provider": "tcgdex",
+          "abbr": "SV",
+          "releaseDate": "2009-08-19",
+          "type": "main",
+          "mainSetCount": 153,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Supreme Victors" },
+            "it-IT": { "name": "Supreme Victors" },
+            "de-DE": { "name": "Höchste Sieger" },
+            "fr-FR": { "name": "Suprême Vainqueurs" },
+            "es-ES": { "name": "Supreme Victors" },
+            "pt-BR": { "name": "Supreme Victors" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "pl2",
+          "provider": "tcgdex",
+          "abbr": "RR",
+          "releaseDate": "2009-05-16",
+          "type": "main",
+          "mainSetCount": 120,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Rising Rivals" },
+            "it-IT": { "name": "Rising Rivals" },
+            "de-DE": { "name": "Aufstrebende Rivalen" },
+            "fr-FR": { "name": "Rivaux Ascendants" },
+            "es-ES": { "name": "Rising Rivals" },
+            "pt-BR": { "name": "Rising Rivals" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "pl1",
+          "provider": "tcgdex",
+          "abbr": "PL",
+          "releaseDate": "2009-02-11",
+          "type": "main",
+          "mainSetCount": 133,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Platinum" },
+            "it-IT": { "name": "Platinum" },
+            "de-DE": { "name": "Platin" },
+            "fr-FR": { "name": "Platine" },
+            "es-ES": { "name": "Platino" },
+            "pt-BR": { "name": "Platina" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "diamond_pearl",
+      "names": {
+        "it-IT": "Diamante e Perla",
+        "en-US": "Diamond & Pearl",
+        "de-DE": "Diamant & Perl",
+        "fr-FR": "Diamant & Perle",
+        "es-ES": "Diamante y Perla",
+        "pt-BR": "Diamante e Pérola"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "dp7",
+          "provider": "tcgdex",
+          "abbr": "SF",
+          "releaseDate": "2008-11-05",
+          "type": "main",
+          "mainSetCount": 106,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Stormfront" },
+            "it-IT": { "name": "Stormfront" },
+            "de-DE": { "name": "Sturmfront" },
+            "fr-FR": { "name": "Tempête" },
+            "es-ES": { "name": "Stormfront" },
+            "pt-BR": { "name": "Stormfront" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "dp6",
+          "provider": "tcgdex",
+          "abbr": "LA",
+          "releaseDate": "2008-08-20",
+          "type": "main",
+          "mainSetCount": 146,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Legends Awakened" },
+            "it-IT": { "name": "Legends Awakened" },
+            "de-DE": { "name": "Erwachte Legenden" },
+            "fr-FR": { "name": "Éveil des Légendes" },
+            "es-ES": { "name": "Legends Awakened" },
+            "pt-BR": { "name": "Legends Awakened" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "dp5",
+          "provider": "tcgdex",
+          "abbr": "MD",
+          "releaseDate": "2008-05-21",
+          "type": "main",
+          "mainSetCount": 100,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Majestic Dawn" },
+            "it-IT": { "name": "Majestic Dawn" },
+            "de-DE": { "name": "Majestätische Dämmerung" },
+            "fr-FR": { "name": "Aube Majestueuse" },
+            "es-ES": { "name": "Majestic Dawn" },
+            "pt-BR": { "name": "Majestic Dawn" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "dp4",
+          "provider": "tcgdex",
+          "abbr": "GE",
+          "releaseDate": "2008-02-13",
+          "type": "main",
+          "mainSetCount": 106,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Great Encounters" },
+            "it-IT": { "name": "Great Encounters" },
+            "de-DE": { "name": "Großartige Begegnungen" },
+            "fr-FR": { "name": "Grandes Rencontres" },
+            "es-ES": { "name": "Great Encounters" },
+            "pt-BR": { "name": "Great Encounters" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "dp3",
+          "provider": "tcgdex",
+          "abbr": "SW",
+          "releaseDate": "2007-11-07",
+          "type": "main",
+          "mainSetCount": 132,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Secret Wonders" },
+            "it-IT": { "name": "Secret Wonders" },
+            "de-DE": { "name": "Geheimnisvolle Wunder" },
+            "fr-FR": { "name": "Merveilles Secrètes" },
+            "es-ES": { "name": "Secret Wonders" },
+            "pt-BR": { "name": "Secret Wonders" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "dp2",
+          "provider": "tcgdex",
+          "abbr": "MT",
+          "releaseDate": "2007-08-22",
+          "type": "main",
+          "mainSetCount": 123,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Mysterious Treasures" },
+            "it-IT": { "name": "Mysterious Treasures" },
+            "de-DE": { "name": "Geheimnisvolle Schätze" },
+            "fr-FR": { "name": "Trésors Mystérieux" },
+            "es-ES": { "name": "Mysterious Treasures" },
+            "pt-BR": { "name": "Mysterious Treasures" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "dp1",
+          "provider": "tcgdex",
+          "abbr": "DP",
+          "releaseDate": "2007-05-23",
+          "type": "main",
+          "mainSetCount": 130,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Diamond & Pearl" },
+            "it-IT": { "name": "Diamante e Perla" },
+            "de-DE": { "name": "Diamant & Perl" },
+            "fr-FR": { "name": "Diamant & Perle" },
+            "es-ES": { "name": "Diamante y Perla" },
+            "pt-BR": { "name": "Diamante e Pérola" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "ex",
+      "names": {
+        "it-IT": "EX",
+        "en-US": "EX",
+        "de-DE": "EX",
+        "fr-FR": "EX",
+        "es-ES": "EX",
+        "pt-BR": "EX"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex16",
+          "provider": "tcgdex",
+          "abbr": "PK",
+          "releaseDate": "2007-02-14",
+          "type": "main",
+          "mainSetCount": 108,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Power Keepers" },
+            "it-IT": { "name": "Power Keepers" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex15",
+          "provider": "tcgdex",
+          "abbr": "DF",
+          "releaseDate": "2006-11-08",
+          "type": "main",
+          "mainSetCount": 101,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Dragon Frontiers" },
+            "it-IT": { "name": "Dragon Frontiers" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex14",
+          "provider": "tcgdex",
+          "abbr": "CG",
+          "releaseDate": "2006-08-30",
+          "type": "main",
+          "mainSetCount": 100,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Crystal Guardians" },
+            "it-IT": { "name": "Crystal Guardians" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex13",
+          "provider": "tcgdex",
+          "abbr": "HP",
+          "releaseDate": "2006-05-03",
+          "type": "main",
+          "mainSetCount": 110,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Holon Phantoms" },
+            "it-IT": { "name": "Holon Phantoms" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex12",
+          "provider": "tcgdex",
+          "abbr": "LM",
+          "releaseDate": "2006-02-08",
+          "type": "main",
+          "mainSetCount": 92,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Legend Maker" },
+            "it-IT": { "name": "Legend Maker" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex11",
+          "provider": "tcgdex",
+          "abbr": "DS",
+          "releaseDate": "2005-10-31",
+          "type": "main",
+          "mainSetCount": 114,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Delta Species" },
+            "it-IT": { "name": "Delta Species" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex10",
+          "provider": "tcgdex",
+          "abbr": "UF",
+          "releaseDate": "2005-08-22",
+          "type": "main",
+          "mainSetCount": 115,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Unseen Forces" },
+            "it-IT": { "name": "Unseen Forces" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex9",
+          "provider": "tcgdex",
+          "abbr": "EM",
+          "releaseDate": "2005-05-09",
+          "type": "main",
+          "mainSetCount": 107,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Emerald" },
+            "it-IT": { "name": "Smeraldo" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex8",
+          "provider": "tcgdex",
+          "abbr": "DX",
+          "releaseDate": "2005-02-14",
+          "type": "main",
+          "mainSetCount": 107,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Deoxys" },
+            "it-IT": { "name": "Deoxys" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex7",
+          "provider": "tcgdex",
+          "abbr": "TRR",
+          "releaseDate": "2004-11-08",
+          "type": "main",
+          "mainSetCount": 111,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Team Rocket Returns" },
+            "it-IT": { "name": "Team Rocket Returns" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex6",
+          "provider": "tcgdex",
+          "abbr": "FRLG",
+          "releaseDate": "2004-08-30",
+          "type": "main",
+          "mainSetCount": 116,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "FireRed & LeafGreen" },
+            "it-IT": { "name": "FireRed & LeafGreen" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex5",
+          "provider": "tcgdex",
+          "abbr": "HL",
+          "releaseDate": "2004-06-14",
+          "type": "main",
+          "mainSetCount": 101,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Hidden Legends" },
+            "it-IT": { "name": "Hidden Legends" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex4",
+          "provider": "tcgdex",
+          "abbr": "MA",
+          "releaseDate": "2004-03-15",
+          "type": "main",
+          "mainSetCount": 97,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Team Magma vs Team Aqua" },
+            "it-IT": { "name": "Team Magma contro Team Aqua" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex3",
+          "provider": "tcgdex",
+          "abbr": "DR",
+          "releaseDate": "2003-11-24",
+          "type": "main",
+          "mainSetCount": 97,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Dragon" },
+            "it-IT": { "name": "Drago" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex2",
+          "provider": "tcgdex",
+          "abbr": "SAN",
+          "releaseDate": "2003-09-18",
+          "type": "main",
+          "mainSetCount": 100,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Sandstorm" },
+            "it-IT": { "name": "Sandstorm" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ex1",
+          "provider": "tcgdex",
+          "abbr": "RS",
+          "releaseDate": "2003-07-18",
+          "type": "main",
+          "mainSetCount": 109,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Ruby & Sapphire" },
+            "it-IT": { "name": "Rubino e Zaffiro" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "e_card",
+      "names": {
+        "it-IT": "e-Card",
+        "en-US": "e-Card",
+        "de-DE": "e-Card",
+        "fr-FR": "e-Card",
+        "es-ES": "e-Card",
+        "pt-BR": "e-Card"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "ecard3",
+          "provider": "tcgdex",
+          "abbr": "SK",
+          "releaseDate": "2003-05-12",
+          "type": "main",
+          "mainSetCount": 182,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Skyridge" },
+            "it-IT": { "name": "Skyridge" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ecard2",
+          "provider": "tcgdex",
+          "abbr": "AQ",
+          "releaseDate": "2003-01-15",
+          "type": "main",
+          "mainSetCount": 186,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Aquapolis" },
+            "it-IT": { "name": "Aquapolis" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "ecard1",
+          "provider": "tcgdex",
+          "abbr": "EXP",
+          "releaseDate": "2002-09-15",
+          "type": "main",
+          "mainSetCount": 165,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Expedition Base Set" },
+            "it-IT": { "name": "Expedition Base Set" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "legendary_collection",
+      "names": {
+        "it-IT": "Legendary Collection",
+        "en-US": "Legendary Collection",
+        "de-DE": "Legendary Collection",
+        "fr-FR": "Legendary Collection",
+        "es-ES": "Legendary Collection",
+        "pt-BR": "Legendary Collection"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "lc",
+          "provider": "tcgdex",
+          "abbr": "LC",
+          "releaseDate": "2002-05-24",
+          "type": "special",
+          "mainSetCount": 110,
+          "masterSetVariants": ["reverseHolo"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Legendary Collection" },
+            "it-IT": { "name": "Legendary Collection" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "neo",
+      "names": {
+        "it-IT": "Neo",
+        "en-US": "Neo",
+        "de-DE": "Neo",
+        "fr-FR": "Néo",
+        "es-ES": "Neo",
+        "pt-BR": "Neo"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "neo4",
+          "provider": "tcgdex",
+          "abbr": "N4",
+          "releaseDate": "2002-02-28",
+          "type": "main",
+          "mainSetCount": 113,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Neo Destiny" },
+            "it-IT": { "name": "Neo Destiny" },
+            "de-DE": { "name": "Neo Destiny" },
+            "fr-FR": { "name": "Néo Destiny" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "neo3",
+          "provider": "tcgdex",
+          "abbr": "N3",
+          "releaseDate": "2001-09-21",
+          "type": "main",
+          "mainSetCount": 64,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Neo Revelation" },
+            "it-IT": { "name": "Neo Revelation" },
+            "de-DE": { "name": "Neo Revelation" },
+            "fr-FR": { "name": "Néo Révélation" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "neo2",
+          "provider": "tcgdex",
+          "abbr": "N2",
+          "releaseDate": "2001-06-01",
+          "type": "main",
+          "mainSetCount": 75,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Neo Discovery" },
+            "it-IT": { "name": "Neo Discovery" },
+            "de-DE": { "name": "Neo Discovery" },
+            "fr-FR": { "name": "Néo Discovery" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "neo1",
+          "provider": "tcgdex",
+          "abbr": "N1",
+          "releaseDate": "2000-12-16",
+          "type": "main",
+          "mainSetCount": 111,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Neo Genesis" },
+            "it-IT": { "name": "Neo Genesis" },
+            "de-DE": { "name": "Neo Genesis" },
+            "fr-FR": { "name": "Néo Genesis" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "names": {
+        "it-IT": "Base",
+        "en-US": "Base",
+        "de-DE": "Basis",
+        "fr-FR": "Base",
+        "es-ES": "Base",
+        "pt-BR": "Base"
+      },
+      "sets": [
+        {
+          "malieCode": null,
+          "tcgDexCode": "gym2",
+          "provider": "tcgdex",
+          "abbr": "G2",
+          "releaseDate": "2000-10-16",
+          "type": "main",
+          "mainSetCount": 132,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Gym Challenge" },
+            "it-IT": { "name": "Gym Challenge" },
+            "de-DE": { "name": "Pokémon-Turnierherausforderung" },
+            "fr-FR": { "name": "Gym Challenge" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "gym1",
+          "provider": "tcgdex",
+          "abbr": "G1",
+          "releaseDate": "2000-08-14",
+          "type": "main",
+          "mainSetCount": 132,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Gym Heroes" },
+            "it-IT": { "name": "Gym Heroes" },
+            "de-DE": { "name": "Pokémon-Turniermeister" },
+            "fr-FR": { "name": "Gym Heroes" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "base4",
+          "provider": "tcgdex",
+          "abbr": "TR",
+          "releaseDate": "2000-04-24",
+          "type": "main",
+          "mainSetCount": 82,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Team Rocket" },
+            "it-IT": { "name": "Team Rocket" },
+            "de-DE": { "name": "Team Rocket" },
+            "fr-FR": { "name": "Team Rocket" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "base2",
+          "provider": "tcgdex",
+          "abbr": "BS2",
+          "releaseDate": "2000-02-24",
+          "type": "main",
+          "mainSetCount": 130,
+          "masterSetVariants": [],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Base Set 2" },
+            "it-IT": { "name": "Base Set 2" },
+            "de-DE": { "name": "Basisset 2" },
+            "fr-FR": { "name": "Édition de Base 2" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "fossil",
+          "provider": "tcgdex",
+          "abbr": "FO",
+          "releaseDate": "1999-10-10",
+          "type": "main",
+          "mainSetCount": 62,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Fossil" },
+            "it-IT": { "name": "Fossili" },
+            "de-DE": { "name": "Fossil" },
+            "fr-FR": { "name": "Fossile" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "jungle",
+          "provider": "tcgdex",
+          "abbr": "JU",
+          "releaseDate": "1999-06-16",
+          "type": "main",
+          "mainSetCount": 64,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Jungle" },
+            "it-IT": { "name": "Giungla" },
+            "de-DE": { "name": "Dschungel" },
+            "fr-FR": { "name": "Jungle" }
+          }
+        },
+        {
+          "malieCode": null,
+          "tcgDexCode": "base1",
+          "provider": "tcgdex",
+          "abbr": "BS",
+          "releaseDate": "1999-01-09",
+          "type": "main",
+          "mainSetCount": 102,
+          "masterSetVariants": ["firstEdition"],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "en-US": { "name": "Base Set" },
+            "it-IT": { "name": "Set Base" },
+            "de-DE": { "name": "Basisset" },
+            "fr-FR": { "name": "Édition de Base" }
+          }
+        }
+      ]
     }
   ]
 }
