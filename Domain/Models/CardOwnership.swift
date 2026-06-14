@@ -20,3 +20,9 @@ struct CardOwnership: Codable, Hashable, Identifiable {
         self.copiesCount = max(0, copiesCount)
     }
 }
+
+extension [CardOwnership] {
+    func dictionaryByVariantID() -> [String: CardOwnership] {
+        Dictionary(uniqueKeysWithValues: map { ($0.variantID, $0) })
+    }
+}

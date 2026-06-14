@@ -65,10 +65,10 @@ struct DeckImportView: View {
                 .font(.system(.footnote, design: .monospaced))
                 .frame(minHeight: 160)
         } header: {
-            Text("Lista mazzo")
+            Text(L10n.Decks.Import.listSectionTitle)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Formati supportati:")
+                Text(verbatim: "Formati supportati:")
                     .font(.caption.weight(.semibold))
                 Text("• PTCGL / Limitless  (es. \"4 Dreepy TWM 128\")")
                 Text("• Lista italiana  (es. \"Pokémon: 23 / Allenatore: 29\")")
@@ -136,7 +136,7 @@ struct DeckImportView: View {
     private func summarySection(deck: Deck) -> some View {
         Section("Riepilogo") {
             LabeledContent("Carte risolte") {
-                Text("\(deck.totalCardsCount)/60")
+                Text(verbatim: "\(deck.totalCardsCount)/60")
                     .foregroundStyle(
                         deck.totalCardsCount == 60 && deck.unresolvedImportLines.isEmpty
                             ? Color.primary : Color.orange
@@ -184,13 +184,13 @@ struct DeckImportView: View {
 
     private func resolvedCardRow(_ resolvedLine: DeckResolvedImportLine) -> some View {
         HStack {
-            Text("\(resolvedLine.importLine.quantity)x")
+            Text(verbatim: "\(resolvedLine.importLine.quantity)x")
                 .foregroundStyle(.secondary)
                 .frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(resolvedLine.card.name)
                     .font(.subheadline)
-                Text("\(resolvedLine.card.setCode) \(resolvedLine.card.collectorNumber.full)")
+                Text(verbatim: "\(resolvedLine.card.setCode) \(resolvedLine.card.collectorNumber.full)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -199,13 +199,13 @@ struct DeckImportView: View {
 
     private func unresolvedCardRow(_ line: DeckImportLine) -> some View {
         HStack {
-            Text("\(line.quantity)x")
+            Text(verbatim: "\(line.quantity)x")
                 .foregroundStyle(.secondary)
                 .frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.name)
                     .font(.subheadline)
-                Text("\(line.setCode) \(line.collectorNumber) — non trovata")
+                Text(verbatim: "\(line.setCode) \(line.collectorNumber) — non trovata")
                     .font(.caption)
                     .foregroundStyle(.orange)
             }

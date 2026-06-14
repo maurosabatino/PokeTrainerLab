@@ -75,7 +75,7 @@ struct SearchView: View {
         ContentUnavailableView(
             "Cerca una carta",
             systemImage: "magnifyingglass",
-            description: Text("Digita il nome di una carta, una mossa, un'abilità o il codice set.")
+            description: Text(L10n.Search.idleDescription)
         )
     }
 
@@ -99,7 +99,7 @@ struct SearchView: View {
     }
 
     private var resultsCountBanner: some View {
-        Text("\(viewModel.results.count) risultati")
+        Text(verbatim: "\(viewModel.results.count) risultati")
             .font(.caption.weight(.medium))
             .foregroundStyle(PTLColors.secondaryText)
             .frame(maxWidth: .infinity)
@@ -135,7 +135,7 @@ struct SearchView: View {
             )
 
             if viewModel.activeFiltersCount > 0 {
-                Text("\(viewModel.activeFiltersCount)")
+                Text(viewModel.activeFiltersCount, format: .number)
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(width: 16, height: 16)

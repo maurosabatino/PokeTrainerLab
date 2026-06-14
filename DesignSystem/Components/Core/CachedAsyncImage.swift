@@ -37,7 +37,7 @@ struct CachedAsyncImage<Content: View>: View {
             return
         }
 
-        if cache.isCached(url: url) {
+        if await cache.isCached(url: url) {
             do {
                 let uiImage = try await cache.image(for: url)
                 phase = .success(Image(uiImage: uiImage))

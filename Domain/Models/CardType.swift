@@ -18,4 +18,13 @@ enum CardType: String, Hashable {
             self = .unknown
         }
     }
+
+    var sortPriority: Int {
+        switch self {
+        case .pokemon: 0
+        case .trainer: 1
+        case .energy: 2
+        case .unknown: 3
+        }
+    }
 }

@@ -1,7 +1,480 @@
 {
   "version": 1,
   "series": [
+
     {
+      "id": "mega_evolution",
+      "names": {
+        "it-IT": "Megaevoluzione",
+        "en-US": "Mega Evolution",
+        "de-DE": "Mega-Entwicklung",
+        "fr-FR": "Méga-Évolution",
+        "es-ES": "Megaevolución",
+        "pt-BR": "Megaevolução",
+        "es-419": "Megaevolución"
+      },
+      "sets": [
+        {
+          "malieCode": "me4",
+          "abbr": "CRI",
+          "releaseDate": "2025-06-27",
+          "type": "main",
+          "mainSetCount": 171,
+          "masterSetVariants": [
+            "reverseHolo",
+            "pokeBallHolo",
+            "masterBallHolo"
+          ],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "it-IT": {
+              "name": "Caos Nascente",
+              "maliePath": "v0.1.9.12/me4.it-IT.json",
+              "malieHash": "1cd489ac48f88f3f1de20691c0255cb8",
+              "logoURL": null
+            },
+            "en-US": {
+              "name": "Chaos Rising",
+              "maliePath": "v0.1.9.12/me4.en-US.json",
+              "malieHash": "645ea7b97859c305a9b94acc7f014448",
+              "logoURL": null
+            },
+            "de-DE": {
+              "name": "Wachsendes Chaos",
+              "maliePath": "v0.1.9.12/me4.de-DE.json",
+              "malieHash": "bb6e20618faba1e2a1c15f490e42ce59",
+              "logoURL": null
+            },
+            "fr-FR": {
+              "name": "Chaos Ascendant",
+              "maliePath": "v0.1.9.12/me4.fr-FR.json",
+              "malieHash": "e262b2eb30d53deb6776db113a5eaa05",
+              "logoURL": null
+            },
+            "es-ES": {
+              "name": "Caos Creciente",
+              "maliePath": "v0.1.9.12/me4.es-ES.json",
+              "malieHash": "804b3617f4a3ed6706f60078bfa1e9b1",
+              "logoURL": null
+            },
+            "pt-BR": {
+              "name": "Caos Ascendente",
+              "maliePath": "v0.1.9.12/me4.pt-BR.json",
+              "malieHash": "a46eb8b785a27b71b12c68e2bc0f9637",
+              "logoURL": null
+            },
+            "es-419": {
+              "name": "",
+              "maliePath": "v0.1.9.12/me4.es-419.json",
+              "malieHash": "0a03676d866d73ac2b4555ce189f9bf1",
+              "logoURL": null
+            }
+          }
+        },
+        {
+          "malieCode": "me3",
+          "abbr": "POR",
+          "releaseDate": "2025-04-04",
+          "type": "main",
+          "mainSetCount": 176,
+          "masterSetVariants": [
+            "reverseHolo",
+            "pokeBallHolo",
+            "masterBallHolo"
+          ],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "it-IT": {
+              "name": "Equilibrio Perfetto",
+              "maliePath": "v0.1.9.12/me3.it-IT.json",
+              "malieHash": "9d331685ffc3c69dc513edd170d97160",
+              "logoURL": null
+            },
+            "en-US": {
+              "name": "Perfect Order",
+              "maliePath": "v0.1.9.12/me3.en-US.json",
+              "malieHash": "cb520c330a637de0c5b75d635ac4e58e",
+              "logoURL": null
+            },
+            "de-DE": {
+              "name": "Optimale Ordnung",
+              "maliePath": "v0.1.9.12/me3.de-DE.json",
+              "malieHash": "0b0ade8d42a0a8515219a5eb30675cf2",
+              "logoURL": null
+            },
+            "fr-FR": {
+              "name": "Équilibre Parfait",
+              "maliePath": "v0.1.9.12/me3.fr-FR.json",
+              "malieHash": "c9175f808f826e21603c5092a567c429",
+              "logoURL": null
+            },
+            "es-ES": {
+              "name": "Equilibrio Perfecto",
+              "maliePath": "v0.1.9.12/me3.es-ES.json",
+              "malieHash": "60d8083f22e2bb21cec99e29e5a9a5d4",
+              "logoURL": null
+            },
+            "pt-BR": {
+              "name": "Equilíbrio Perfeito",
+              "maliePath": "v0.1.9.12/me3.pt-BR.json",
+              "malieHash": "2455573e1f3af545c3ca06c25fa701a2",
+              "logoURL": null
+            },
+            "es-419": {
+              "name": "",
+              "maliePath": "v0.1.9.12/me3.es-419.json",
+              "malieHash": "53f3e8ee6d8e2ed30720548e80711156",
+              "logoURL": null
+            }
+          }
+        },
+        {
+          "malieCode": "me2-5",
+          "abbr": "ASC",
+          "releaseDate": "2025-02-07",
+          "type": "main",
+          "mainSetCount": 559,
+          "masterSetVariants": [
+            "reverseHolo",
+            "pokeBallHolo",
+            "masterBallHolo"
+          ],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "it-IT": {
+              "name": "Ascesa Eroica",
+              "maliePath": "v0.1.9.12/me2-5.it-IT.json",
+              "malieHash": "05a00e176895864135ba7df270c298fc",
+              "logoURL": null
+            },
+            "en-US": {
+              "name": "Ascended Heroes",
+              "maliePath": "v0.1.9.12/me2-5.en-US.json",
+              "malieHash": "b60d9e6ccce80748a4cd025a32ade614",
+              "logoURL": null
+            },
+            "de-DE": {
+              "name": "Erhabene Helden",
+              "maliePath": "v0.1.9.12/me2-5.de-DE.json",
+              "malieHash": "c845641819485e4c1f1481bf77ad2975",
+              "logoURL": null
+            },
+            "fr-FR": {
+              "name": "Héros Transcendants",
+              "maliePath": "v0.1.9.12/me2-5.fr-FR.json",
+              "malieHash": "e4a09e592fc8cd5a4eaac07f9728a067",
+              "logoURL": null
+            },
+            "es-ES": {
+              "name": "Héroes Ascendentes",
+              "maliePath": "v0.1.9.12/me2-5.es-ES.json",
+              "malieHash": "15cc8304040272a8998f3321a0f06d8c",
+              "logoURL": null
+            },
+            "pt-BR": {
+              "name": "Heróis Excelsos",
+              "maliePath": "v0.1.9.12/me2-5.pt-BR.json",
+              "malieHash": "852182a9c35dd5bff90d24f7cda4c9fa",
+              "logoURL": null
+            },
+            "es-419": {
+              "name": "",
+              "maliePath": "v0.1.9.12/me2-5.es-419.json",
+              "malieHash": "21f5cced107dd83266a2e0739f61f6e7",
+              "logoURL": null
+            }
+          }
+        },
+        {
+          "malieCode": "me2",
+          "abbr": "PFL",
+          "releaseDate": "2024-11-13",
+          "type": "main",
+          "mainSetCount": 187,
+          "masterSetVariants": [
+            "reverseHolo",
+            "pokeBallHolo",
+            "masterBallHolo"
+          ],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "it-IT": {
+              "name": "Fiamme Spettrali",
+              "maliePath": "v0.1.9.12/me2.it-IT.json",
+              "malieHash": "9e42bbaa5fd97fc56edb98b4130cefad",
+              "logoURL": null
+            },
+            "en-US": {
+              "name": "Phantasmal Flames",
+              "maliePath": "v0.1.9.12/me2.en-US.json",
+              "malieHash": "2740eec2c194524cb15771b52e11e28d",
+              "logoURL": null
+            },
+            "de-DE": {
+              "name": "Fatale Flammen",
+              "maliePath": "v0.1.9.12/me2.de-DE.json",
+              "malieHash": "b4b338adb4589a666391d9f516e41a0e",
+              "logoURL": null
+            },
+            "fr-FR": {
+              "name": "Flammes Fantasmagoriques",
+              "maliePath": "v0.1.9.12/me2.fr-FR.json",
+              "malieHash": "b4c532430b78aa614af4abf566aa7639",
+              "logoURL": null
+            },
+            "es-ES": {
+              "name": "Fuegos Fantasmales",
+              "maliePath": "v0.1.9.12/me2.es-ES.json",
+              "malieHash": "cb3fefd4de582cc3b0caff192731dd21",
+              "logoURL": null
+            },
+            "pt-BR": {
+              "name": "Fogo Fantasmagórico",
+              "maliePath": "v0.1.9.12/me2.pt-BR.json",
+              "malieHash": "109f032862339bc4e23852515fa70402",
+              "logoURL": null
+            },
+            "es-419": {
+              "name": "",
+              "maliePath": "v0.1.9.12/me2.es-419.json",
+              "malieHash": "09f82ec30e72d04e5a6697d1f3629c38",
+              "logoURL": null
+            }
+          }
+        },
+        {
+          "malieCode": "me1",
+          "abbr": "MEG",
+          "releaseDate": "2024-09-13",
+          "type": "main",
+          "mainSetCount": 286,
+          "masterSetVariants": [
+            "reverseHolo",
+            "pokeBallHolo",
+            "masterBallHolo"
+          ],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "it-IT": {
+              "name": "Megaevoluzione",
+              "maliePath": "v0.1.9.12/me1.it-IT.json",
+              "malieHash": "f9176fd38f38971359e0ad3eb1eb8ee1",
+              "logoURL": null
+            },
+            "en-US": {
+              "name": "Mega Evolution",
+              "maliePath": "v0.1.9.12/me1.en-US.json",
+              "malieHash": "1b8056eb7a4c5aae3934460527257f7a",
+              "logoURL": null
+            },
+            "de-DE": {
+              "name": "Mega-Entwicklung",
+              "maliePath": "v0.1.9.12/me1.de-DE.json",
+              "malieHash": "6c9486a0660e32cc3d49a4249ec722ea",
+              "logoURL": null
+            },
+            "fr-FR": {
+              "name": "Méga-Évolution",
+              "maliePath": "v0.1.9.12/me1.fr-FR.json",
+              "malieHash": "905c69ef0e578d04b6a454c70c8b6685",
+              "logoURL": null
+            },
+            "es-ES": {
+              "name": "Megaevolución",
+              "maliePath": "v0.1.9.12/me1.es-ES.json",
+              "malieHash": "10e8f41f87e2119ddfb53aa256258e67",
+              "logoURL": null
+            },
+            "pt-BR": {
+              "name": "Megaevolução",
+              "maliePath": "v0.1.9.12/me1.pt-BR.json",
+              "malieHash": "ffac1ad910f8d9cadb0d2b418b126137",
+              "logoURL": null
+            },
+            "es-419": {
+              "name": "",
+              "maliePath": "v0.1.9.12/me1.es-419.json",
+              "malieHash": "4987a1fc1fccf109e8167b7871460d7f",
+              "logoURL": null
+            }
+          }
+        },
+        {
+          "malieCode": "mebsp",
+          "abbr": "MEP",
+          "releaseDate": "2024-09-13",
+          "type": "promo",
+          "mainSetCount": 60,
+          "masterSetVariants": [
+            "reverseHolo"
+          ],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "it-IT": {
+              "name": "Carte Promo Stella Nera",
+              "maliePath": "v0.1.9.12/mebsp.it-IT.json",
+              "malieHash": "2701f5a6ab13d273ae1e500dee904954",
+              "logoURL": null
+            },
+            "en-US": {
+              "name": "Black Star Promos",
+              "maliePath": "v0.1.9.12/mebsp.en-US.json",
+              "malieHash": "862883d7ba4962117f940e0bd95ee09d",
+              "logoURL": null
+            },
+            "de-DE": {
+              "name": "Black Star Promos",
+              "maliePath": "v0.1.9.12/mebsp.de-DE.json",
+              "malieHash": "4162bb630da965290b0bad4c0a12add9",
+              "logoURL": null
+            },
+            "fr-FR": {
+              "name": "Cartes Promo Étoile Noire",
+              "maliePath": "v0.1.9.12/mebsp.fr-FR.json",
+              "malieHash": "ee6453bea13dc9fd6724b14715a65ea0",
+              "logoURL": null
+            },
+            "es-ES": {
+              "name": "Promos Estrella Negra",
+              "maliePath": "v0.1.9.12/mebsp.es-ES.json",
+              "malieHash": "b957e9eae1ea3afd5d61756512edcb69",
+              "logoURL": null
+            },
+            "pt-BR": {
+              "name": "Cartas Promo Estrela Preta",
+              "maliePath": "v0.1.9.12/mebsp.pt-BR.json",
+              "malieHash": "3585097fc3b56bd4b06445651e7c14bf",
+              "logoURL": null
+            },
+            "es-419": {
+              "name": "",
+              "maliePath": "v0.1.9.12/mebsp.es-419.json",
+              "malieHash": "f91159b7cfa30d00aa2c60b508af9397",
+              "logoURL": null
+            }
+          }
+        },
+        {
+          "malieCode": "mealt",
+          "abbr": "MEALT",
+          "releaseDate": "2024-09-13",
+          "type": "other",
+          "mainSetCount": 7,
+          "masterSetVariants": [
+            "reverseHolo"
+          ],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "it-IT": {
+              "name": "Carte Alternative",
+              "maliePath": "v0.1.9.12/mealt.it-IT.json",
+              "malieHash": "60a43d6907ec2c1895f0046fdd18a98c",
+              "logoURL": null
+            },
+            "en-US": {
+              "name": "Alt Arts",
+              "maliePath": "v0.1.9.12/mealt.en-US.json",
+              "malieHash": "8f040fc16c8bceeda3bbe683f95ffcb8",
+              "logoURL": null
+            },
+            "de-DE": {
+              "name": "Alt Arts",
+              "maliePath": "v0.1.9.12/mealt.de-DE.json",
+              "malieHash": "4280bb6b76ed86150a01128acd6d17d4",
+              "logoURL": null
+            },
+            "fr-FR": {
+              "name": "Arts Alternatifs",
+              "maliePath": "v0.1.9.12/mealt.fr-FR.json",
+              "malieHash": "497fb37c5155457ac9a9155f6c8df1e9",
+              "logoURL": null
+            },
+            "es-ES": {
+              "name": "Arte Alternativo",
+              "maliePath": "v0.1.9.12/mealt.es-ES.json",
+              "malieHash": "1dafdb5c9cde24e202fe012b91999d9e",
+              "logoURL": null
+            },
+            "pt-BR": {
+              "name": "Arte Alternativa",
+              "maliePath": "v0.1.9.12/mealt.pt-BR.json",
+              "malieHash": "dd608cf04caa78fbef30c826c7281d6b",
+              "logoURL": null
+            },
+            "es-419": {
+              "name": "",
+              "maliePath": "v0.1.9.12/mealt.es-419.json",
+              "malieHash": "42b1f5a0f8b9cf8f960c5a59461c3e05",
+              "logoURL": null
+            }
+          }
+        },
+        {
+          "malieCode": "mee",
+          "abbr": "MEE",
+          "releaseDate": "2024-09-13",
+          "type": "other",
+          "mainSetCount": 16,
+          "masterSetVariants": [
+            "reverseHolo"
+          ],
+          "isPrerelease": false,
+          "symbol": null,
+          "languages": {
+            "it-IT": {
+              "name": "Energie",
+              "maliePath": "v0.1.9.12/mee.it-IT.json",
+              "malieHash": "d2a6a76433fcdc0a3e1b65dacae7a724",
+              "logoURL": null
+            },
+            "en-US": {
+              "name": "Energies",
+              "maliePath": "v0.1.9.12/mee.en-US.json",
+              "malieHash": "333178897cc1c29271c6ebc0deee021b",
+              "logoURL": null
+            },
+            "de-DE": {
+              "name": "Energien",
+              "maliePath": "v0.1.9.12/mee.de-DE.json",
+              "malieHash": "03c867a0d9ccef45ce8f4132eba3f66e",
+              "logoURL": null
+            },
+            "fr-FR": {
+              "name": "Énergies",
+              "maliePath": "v0.1.9.12/mee.fr-FR.json",
+              "malieHash": "97d9139802a07242c143302d793d1e72",
+              "logoURL": null
+            },
+            "es-ES": {
+              "name": "Energías",
+              "maliePath": "v0.1.9.12/mee.es-ES.json",
+              "malieHash": "cf7e0c42c77e43607a65b43f953a5ca3",
+              "logoURL": null
+            },
+            "pt-BR": {
+              "name": "Energias",
+              "maliePath": "v0.1.9.12/mee.pt-BR.json",
+              "malieHash": "da19df0c25d06b9a029e85ddda3c9854",
+              "logoURL": null
+            },
+            "es-419": {
+              "name": "",
+              "maliePath": "v0.1.9.12/mee.es-419.json",
+              "malieHash": "51d165b8923b82ffcdb863244b0dfa4b",
+              "logoURL": null
+            }
+          }
+        }
+      ]
+    },
+        {
       "id": "scarlet_violet",
       "names": {
         "it-IT": "Scarlatto e Violetto",
@@ -723,13 +1196,13 @@
               "name": "151",
               "maliePath": "v0.1.9.12/sv3-5.it-IT.json",
               "malieHash": "61237ad593f9eba5bbf1468f02140a3a",
-              "logoURL": null
+              "logoURL": "https://www.pokemon.com/static-assets/content-assets/cms2-it-it/img/trading-card-game/series/sv_series/sv035/sv035_logo_169_it.png"
             },
             "en-US": {
               "name": "151",
               "maliePath": "v0.1.9.12/sv3-5.en-US.json",
               "malieHash": "2e1461b1fbd419d74a06bfdd5afdac85",
-              "logoURL": null
+              "logoURL": "https://www.pokemon.com/static-assets/content-assets/cms2/img/trading-card-game/series/sv_series/sv035/sv035_logo_169_en.png"
             },
             "de-DE": {
               "name": "151",
@@ -1101,536 +1574,6 @@
               "name": "",
               "maliePath": "v0.1.9.12/sve.es-419.json",
               "malieHash": "a8555f146800e140abbc45b44143a926",
-              "logoURL": null
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": "mega_evolution",
-      "names": {
-        "it-IT": "Megaevoluzione",
-        "en-US": "Mega Evolution",
-        "de-DE": "Mega-Entwicklung",
-        "fr-FR": "Méga-Évolution",
-        "es-ES": "Megaevolución",
-        "pt-BR": "Megaevolução",
-        "es-419": "Megaevolución"
-      },
-      "sets": [
-        {
-          "malieCode": "me5",
-          "abbr": "",
-          "releaseDate": "2025-09-05",
-          "type": "main",
-          "mainSetCount": 0,
-          "masterSetVariants": [
-            "reverseHolo",
-            "pokeBallHolo",
-            "masterBallHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Mega Evolution 5",
-              "maliePath": "v0.1.9.12/me5.it-IT.json",
-              "malieHash": "d751713988987e9331980363e24189ce",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Mega Evolution 5",
-              "maliePath": "v0.1.9.12/me5.en-US.json",
-              "malieHash": "d751713988987e9331980363e24189ce",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Mega Evolution 5",
-              "maliePath": "v0.1.9.12/me5.de-DE.json",
-              "malieHash": "d751713988987e9331980363e24189ce",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Mega Evolution 5",
-              "maliePath": "v0.1.9.12/me5.fr-FR.json",
-              "malieHash": "d751713988987e9331980363e24189ce",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Mega Evolution 5",
-              "maliePath": "v0.1.9.12/me5.es-ES.json",
-              "malieHash": "d751713988987e9331980363e24189ce",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Mega Evolution 5",
-              "maliePath": "v0.1.9.12/me5.pt-BR.json",
-              "malieHash": "d751713988987e9331980363e24189ce",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/me5.es-419.json",
-              "malieHash": "d751713988987e9331980363e24189ce",
-              "logoURL": null
-            }
-          }
-        },
-        {
-          "malieCode": "me4",
-          "abbr": "CRI",
-          "releaseDate": "2025-06-27",
-          "type": "main",
-          "mainSetCount": 171,
-          "masterSetVariants": [
-            "reverseHolo",
-            "pokeBallHolo",
-            "masterBallHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Caos Nascente",
-              "maliePath": "v0.1.9.12/me4.it-IT.json",
-              "malieHash": "1cd489ac48f88f3f1de20691c0255cb8",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Chaos Rising",
-              "maliePath": "v0.1.9.12/me4.en-US.json",
-              "malieHash": "645ea7b97859c305a9b94acc7f014448",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Wachsendes Chaos",
-              "maliePath": "v0.1.9.12/me4.de-DE.json",
-              "malieHash": "bb6e20618faba1e2a1c15f490e42ce59",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Chaos Ascendant",
-              "maliePath": "v0.1.9.12/me4.fr-FR.json",
-              "malieHash": "e262b2eb30d53deb6776db113a5eaa05",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Caos Creciente",
-              "maliePath": "v0.1.9.12/me4.es-ES.json",
-              "malieHash": "804b3617f4a3ed6706f60078bfa1e9b1",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Caos Ascendente",
-              "maliePath": "v0.1.9.12/me4.pt-BR.json",
-              "malieHash": "a46eb8b785a27b71b12c68e2bc0f9637",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/me4.es-419.json",
-              "malieHash": "0a03676d866d73ac2b4555ce189f9bf1",
-              "logoURL": null
-            }
-          }
-        },
-        {
-          "malieCode": "me3",
-          "abbr": "POR",
-          "releaseDate": "2025-04-04",
-          "type": "main",
-          "mainSetCount": 176,
-          "masterSetVariants": [
-            "reverseHolo",
-            "pokeBallHolo",
-            "masterBallHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Equilibrio Perfetto",
-              "maliePath": "v0.1.9.12/me3.it-IT.json",
-              "malieHash": "9d331685ffc3c69dc513edd170d97160",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Perfect Order",
-              "maliePath": "v0.1.9.12/me3.en-US.json",
-              "malieHash": "cb520c330a637de0c5b75d635ac4e58e",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Optimale Ordnung",
-              "maliePath": "v0.1.9.12/me3.de-DE.json",
-              "malieHash": "0b0ade8d42a0a8515219a5eb30675cf2",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Équilibre Parfait",
-              "maliePath": "v0.1.9.12/me3.fr-FR.json",
-              "malieHash": "c9175f808f826e21603c5092a567c429",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Equilibrio Perfecto",
-              "maliePath": "v0.1.9.12/me3.es-ES.json",
-              "malieHash": "60d8083f22e2bb21cec99e29e5a9a5d4",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Equilíbrio Perfeito",
-              "maliePath": "v0.1.9.12/me3.pt-BR.json",
-              "malieHash": "2455573e1f3af545c3ca06c25fa701a2",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/me3.es-419.json",
-              "malieHash": "53f3e8ee6d8e2ed30720548e80711156",
-              "logoURL": null
-            }
-          }
-        },
-        {
-          "malieCode": "me2-5",
-          "abbr": "ASC",
-          "releaseDate": "2025-02-07",
-          "type": "main",
-          "mainSetCount": 559,
-          "masterSetVariants": [
-            "reverseHolo",
-            "pokeBallHolo",
-            "masterBallHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Ascesa Eroica",
-              "maliePath": "v0.1.9.12/me2-5.it-IT.json",
-              "malieHash": "05a00e176895864135ba7df270c298fc",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Ascended Heroes",
-              "maliePath": "v0.1.9.12/me2-5.en-US.json",
-              "malieHash": "b60d9e6ccce80748a4cd025a32ade614",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Erhabene Helden",
-              "maliePath": "v0.1.9.12/me2-5.de-DE.json",
-              "malieHash": "c845641819485e4c1f1481bf77ad2975",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Héros Transcendants",
-              "maliePath": "v0.1.9.12/me2-5.fr-FR.json",
-              "malieHash": "e4a09e592fc8cd5a4eaac07f9728a067",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Héroes Ascendentes",
-              "maliePath": "v0.1.9.12/me2-5.es-ES.json",
-              "malieHash": "15cc8304040272a8998f3321a0f06d8c",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Heróis Excelsos",
-              "maliePath": "v0.1.9.12/me2-5.pt-BR.json",
-              "malieHash": "852182a9c35dd5bff90d24f7cda4c9fa",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/me2-5.es-419.json",
-              "malieHash": "21f5cced107dd83266a2e0739f61f6e7",
-              "logoURL": null
-            }
-          }
-        },
-        {
-          "malieCode": "me2",
-          "abbr": "PFL",
-          "releaseDate": "2024-11-13",
-          "type": "main",
-          "mainSetCount": 187,
-          "masterSetVariants": [
-            "reverseHolo",
-            "pokeBallHolo",
-            "masterBallHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Fiamme Spettrali",
-              "maliePath": "v0.1.9.12/me2.it-IT.json",
-              "malieHash": "9e42bbaa5fd97fc56edb98b4130cefad",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Phantasmal Flames",
-              "maliePath": "v0.1.9.12/me2.en-US.json",
-              "malieHash": "2740eec2c194524cb15771b52e11e28d",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Fatale Flammen",
-              "maliePath": "v0.1.9.12/me2.de-DE.json",
-              "malieHash": "b4b338adb4589a666391d9f516e41a0e",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Flammes Fantasmagoriques",
-              "maliePath": "v0.1.9.12/me2.fr-FR.json",
-              "malieHash": "b4c532430b78aa614af4abf566aa7639",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Fuegos Fantasmales",
-              "maliePath": "v0.1.9.12/me2.es-ES.json",
-              "malieHash": "cb3fefd4de582cc3b0caff192731dd21",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Fogo Fantasmagórico",
-              "maliePath": "v0.1.9.12/me2.pt-BR.json",
-              "malieHash": "109f032862339bc4e23852515fa70402",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/me2.es-419.json",
-              "malieHash": "09f82ec30e72d04e5a6697d1f3629c38",
-              "logoURL": null
-            }
-          }
-        },
-        {
-          "malieCode": "me1",
-          "abbr": "MEG",
-          "releaseDate": "2024-09-13",
-          "type": "main",
-          "mainSetCount": 286,
-          "masterSetVariants": [
-            "reverseHolo",
-            "pokeBallHolo",
-            "masterBallHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Megaevoluzione",
-              "maliePath": "v0.1.9.12/me1.it-IT.json",
-              "malieHash": "f9176fd38f38971359e0ad3eb1eb8ee1",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Mega Evolution",
-              "maliePath": "v0.1.9.12/me1.en-US.json",
-              "malieHash": "1b8056eb7a4c5aae3934460527257f7a",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Mega-Entwicklung",
-              "maliePath": "v0.1.9.12/me1.de-DE.json",
-              "malieHash": "6c9486a0660e32cc3d49a4249ec722ea",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Méga-Évolution",
-              "maliePath": "v0.1.9.12/me1.fr-FR.json",
-              "malieHash": "905c69ef0e578d04b6a454c70c8b6685",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Megaevolución",
-              "maliePath": "v0.1.9.12/me1.es-ES.json",
-              "malieHash": "10e8f41f87e2119ddfb53aa256258e67",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Megaevolução",
-              "maliePath": "v0.1.9.12/me1.pt-BR.json",
-              "malieHash": "ffac1ad910f8d9cadb0d2b418b126137",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/me1.es-419.json",
-              "malieHash": "4987a1fc1fccf109e8167b7871460d7f",
-              "logoURL": null
-            }
-          }
-        },
-        {
-          "malieCode": "mebsp",
-          "abbr": "MEP",
-          "releaseDate": "2024-09-13",
-          "type": "promo",
-          "mainSetCount": 60,
-          "masterSetVariants": [
-            "reverseHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Carte Promo Stella Nera",
-              "maliePath": "v0.1.9.12/mebsp.it-IT.json",
-              "malieHash": "2701f5a6ab13d273ae1e500dee904954",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Black Star Promos",
-              "maliePath": "v0.1.9.12/mebsp.en-US.json",
-              "malieHash": "862883d7ba4962117f940e0bd95ee09d",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Black Star Promos",
-              "maliePath": "v0.1.9.12/mebsp.de-DE.json",
-              "malieHash": "4162bb630da965290b0bad4c0a12add9",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Cartes Promo Étoile Noire",
-              "maliePath": "v0.1.9.12/mebsp.fr-FR.json",
-              "malieHash": "ee6453bea13dc9fd6724b14715a65ea0",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Promos Estrella Negra",
-              "maliePath": "v0.1.9.12/mebsp.es-ES.json",
-              "malieHash": "b957e9eae1ea3afd5d61756512edcb69",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Cartas Promo Estrela Preta",
-              "maliePath": "v0.1.9.12/mebsp.pt-BR.json",
-              "malieHash": "3585097fc3b56bd4b06445651e7c14bf",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/mebsp.es-419.json",
-              "malieHash": "f91159b7cfa30d00aa2c60b508af9397",
-              "logoURL": null
-            }
-          }
-        },
-        {
-          "malieCode": "mealt",
-          "abbr": "MEALT",
-          "releaseDate": "2024-09-13",
-          "type": "other",
-          "mainSetCount": 7,
-          "masterSetVariants": [
-            "reverseHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Carte Alternative",
-              "maliePath": "v0.1.9.12/mealt.it-IT.json",
-              "malieHash": "60a43d6907ec2c1895f0046fdd18a98c",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Alt Arts",
-              "maliePath": "v0.1.9.12/mealt.en-US.json",
-              "malieHash": "8f040fc16c8bceeda3bbe683f95ffcb8",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Alt Arts",
-              "maliePath": "v0.1.9.12/mealt.de-DE.json",
-              "malieHash": "4280bb6b76ed86150a01128acd6d17d4",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Arts Alternatifs",
-              "maliePath": "v0.1.9.12/mealt.fr-FR.json",
-              "malieHash": "497fb37c5155457ac9a9155f6c8df1e9",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Arte Alternativo",
-              "maliePath": "v0.1.9.12/mealt.es-ES.json",
-              "malieHash": "1dafdb5c9cde24e202fe012b91999d9e",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Arte Alternativa",
-              "maliePath": "v0.1.9.12/mealt.pt-BR.json",
-              "malieHash": "dd608cf04caa78fbef30c826c7281d6b",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/mealt.es-419.json",
-              "malieHash": "42b1f5a0f8b9cf8f960c5a59461c3e05",
-              "logoURL": null
-            }
-          }
-        },
-        {
-          "malieCode": "mee",
-          "abbr": "MEE",
-          "releaseDate": "2024-09-13",
-          "type": "other",
-          "mainSetCount": 16,
-          "masterSetVariants": [
-            "reverseHolo"
-          ],
-          "isPrerelease": false,
-          "symbol": null,
-          "languages": {
-            "it-IT": {
-              "name": "Energie",
-              "maliePath": "v0.1.9.12/mee.it-IT.json",
-              "malieHash": "d2a6a76433fcdc0a3e1b65dacae7a724",
-              "logoURL": null
-            },
-            "en-US": {
-              "name": "Energies",
-              "maliePath": "v0.1.9.12/mee.en-US.json",
-              "malieHash": "333178897cc1c29271c6ebc0deee021b",
-              "logoURL": null
-            },
-            "de-DE": {
-              "name": "Energien",
-              "maliePath": "v0.1.9.12/mee.de-DE.json",
-              "malieHash": "03c867a0d9ccef45ce8f4132eba3f66e",
-              "logoURL": null
-            },
-            "fr-FR": {
-              "name": "Énergies",
-              "maliePath": "v0.1.9.12/mee.fr-FR.json",
-              "malieHash": "97d9139802a07242c143302d793d1e72",
-              "logoURL": null
-            },
-            "es-ES": {
-              "name": "Energías",
-              "maliePath": "v0.1.9.12/mee.es-ES.json",
-              "malieHash": "cf7e0c42c77e43607a65b43f953a5ca3",
-              "logoURL": null
-            },
-            "pt-BR": {
-              "name": "Energias",
-              "maliePath": "v0.1.9.12/mee.pt-BR.json",
-              "malieHash": "da19df0c25d06b9a029e85ddda3c9854",
-              "logoURL": null
-            },
-            "es-419": {
-              "name": "",
-              "maliePath": "v0.1.9.12/mee.es-419.json",
-              "malieHash": "51d165b8923b82ffcdb863244b0dfa4b",
               "logoURL": null
             }
           }

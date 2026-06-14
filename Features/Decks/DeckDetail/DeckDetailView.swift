@@ -48,7 +48,7 @@ struct DeckDetailView: View {
         }
         .overlay(alignment: .bottom) {
             if showCopiedFeedback {
-                Text("Copiato!")
+                Text(L10n.Decks.Detail.copied)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
@@ -67,7 +67,7 @@ struct DeckDetailView: View {
     private var headerSection: some View {
         Section {
             LabeledContent("Carte totali") {
-                Text("\(viewModel.deck.totalCardsCount)/60")
+                Text(verbatim: "\(viewModel.deck.totalCardsCount)/60")
                     .foregroundStyle(
                         viewModel.deck.totalCardsCount == 60 ? Color.primary : Color.orange
                     )
@@ -160,7 +160,7 @@ struct DeckDetailView: View {
         if let analysis = viewModel.gapAnalysis, analysis.missingCount > 0, !viewModel.isLoading {
             Section {
                 LabeledContent("Carte possedute") {
-                    Text("\(analysis.totalOwned)/\(analysis.totalRequired)")
+                    Text(verbatim: "\(analysis.totalOwned)/\(analysis.totalRequired)")
                         .foregroundStyle(.orange)
                 }
 
@@ -168,7 +168,7 @@ struct DeckDetailView: View {
                     gapRow(gap)
                 }
             } header: {
-                Text("Carte mancanti")
+                Text(L10n.Decks.Detail.missingCardsHeader)
             }
         }
     }
@@ -177,12 +177,12 @@ struct DeckDetailView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(gap.name)
-                Text("Hai \(gap.owned), ne servono \(gap.required)")
+                Text(verbatim: "Hai \(gap.owned), ne servono \(gap.required)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Text("−\(gap.missing)")
+            Text(verbatim: "−\(gap.missing)")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.orange)
         }
@@ -197,12 +197,12 @@ struct DeckDetailView: View {
             Section("Non risolte (\(unresolved.count))") {
                 ForEach(Array(unresolved.enumerated()), id: \.offset) { _, line in
                     HStack {
-                        Text("\(line.quantity)x")
+                        Text(verbatim: "\(line.quantity)x")
                             .foregroundStyle(.secondary)
                             .frame(width: 28, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.name)
-                            Text("\(line.setCode) \(line.collectorNumber)")
+                            Text(verbatim: "\(line.setCode) \(line.collectorNumber)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -229,18 +229,18 @@ struct DeckDetailView: View {
 
     private func cardRow(_ deckCard: DeckCard) -> some View {
         HStack {
-            Text("\(deckCard.quantity)x")
+            Text(verbatim: "\(deckCard.quantity)x")
                 .foregroundStyle(.secondary)
                 .frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.cardName(deckCard))
-                Text("\(viewModel.setCode(deckCard)) \(viewModel.collectorNumber(deckCard))")
+                Text(verbatim: "\(viewModel.setCode(deckCard)) \(viewModel.collectorNumber(deckCard))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             if viewModel.isIllegalInCurrentFormat(deckCard) {
                 Spacer()
-                Text("Illegale")
+                Text(L10n.Decks.Detail.illegal)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)

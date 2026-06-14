@@ -1,6 +1,6 @@
 import Foundation
 
-struct BuildCardCollectionSlotOwnershipSummaryUseCase {
+struct CardSlotOwnershipSummaryUseCase {
     func execute(
         slot: CardCollectionSlot,
         ownershipsByVariantID: [String: CardOwnership]

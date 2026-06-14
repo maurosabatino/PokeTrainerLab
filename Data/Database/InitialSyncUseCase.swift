@@ -4,6 +4,13 @@ import GRDB
 struct InitialSyncResult {
     let totalSets: Int
     let failedSets: [String]
+    let skippedCards: Int
+}
+
+private struct SetDownloadResult {
+    let failedSetName: String?
+    let setName: String
+    let skippedCards: Int
 }
 
 struct InitialSyncUseCase {
@@ -11,6 +18,8 @@ struct InitialSyncUseCase {
     let expansionLoader: MalieRemoteExpansionLoader
     let syncStateRepository: SyncStateRepository
     let logger: AppLogger?
+
+    private static let decoder = JSONDecoder()
 
     func execute(
         language: CardLanguage,
@@ -31,20 +40,22 @@ struct InitialSyncUseCase {
         let setsToSync = buildSetsForLanguage(catalog: catalog, language: language)
         var failedSets: [String] = []
         var completedCount = 0
+        var totalSkipped = 0
 
-        await withTaskGroup(of: (String?, String).self) { group in
+        await withTaskGroup(of: SetDownloadResult.self) { group in
             let maxConcurrency = 4
             var activeTasks = 0
 
             func collectOne() async {
-                guard let (failedName, setName) = await group.next() else { return }
+                guard let result = await group.next() else { return }
                 completedCount += 1
                 activeTasks -= 1
-                if let name = failedName { failedSets.append(name) }
+                totalSkipped += result.skippedCards
+                if let name = result.failedSetName { failedSets.append(name) }
                 await onProgress(InitialSyncProgress(
                     totalSets: setsToSync.count,
                     completedSets: completedCount,
-                    currentSetName: setName,
+                    currentSetName: result.setName,
                     phase: .downloadingCards
                 ))
             }
@@ -59,13 +70,14 @@ struct InitialSyncUseCase {
                 activeTasks += 1
             }
 
-            for await (failedName, setName) in group {
+            for await result in group {
                 completedCount += 1
-                if let name = failedName { failedSets.append(name) }
+                totalSkipped += result.skippedCards
+                if let name = result.failedSetName { failedSets.append(name) }
                 await onProgress(InitialSyncProgress(
                     totalSets: setsToSync.count,
                     completedSets: completedCount,
-                    currentSetName: setName,
+                    currentSetName: result.setName,
                     phase: .downloadingCards
                 ))
             }
@@ -82,7 +94,7 @@ struct InitialSyncUseCase {
         if succeededCount > 0 {
             syncStateRepository.markSyncCompleted(version: catalog.version)
         }
-        return InitialSyncResult(totalSets: setsToSync.count, failedSets: failedSets)
+        return InitialSyncResult(totalSets: setsToSync.count, failedSets: failedSets, skippedCards: totalSkipped)
     }
 
     // MARK: - Private
@@ -92,7 +104,7 @@ struct InitialSyncUseCase {
             throw InitialSyncError.catalogNotFound
         }
         let data = try Data(contentsOf: url)
-        return try JSONDecoder().decode(SetMetadataCatalogDTO.self, from: data)
+        return try Self.decoder.decode(SetMetadataCatalogDTO.self, from: data)
     }
 
     private func populateMetadata(catalog: SetMetadataCatalogDTO) async throws {
@@ -100,13 +112,13 @@ struct InitialSyncUseCase {
             for (seriesIndex, series) in catalog.series.enumerated() {
                 let namesJSON = (try? JSONSerialization.data(withJSONObject: series.names))
                     .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-                var seriesRecord = SeriesRecord(id: series.id, namesJSON: namesJSON, sortOrder: seriesIndex)
+                let seriesRecord = SeriesRecord(id: series.id, namesJSON: namesJSON, sortOrder: seriesIndex)
                 try seriesRecord.upsert(db)
 
                 for (setIndex, setDTO) in series.sets.enumerated() {
                     let masterVariantsJSON = (try? JSONSerialization.data(withJSONObject: setDTO.masterSetVariants))
                         .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-                    var setRecord = CardSetRecord(
+                    let setRecord = CardSetRecord(
                         code: setDTO.malieCode,
                         seriesID: series.id,
                         abbr: setDTO.abbr,
@@ -122,7 +134,7 @@ struct InitialSyncUseCase {
                     try setRecord.upsert(db)
 
                     for (langCode, langDTO) in setDTO.languages {
-                        var langRecord = CardSetLanguageRecord(
+                        let langRecord = CardSetLanguageRecord(
                             setCode: setDTO.malieCode,
                             language: langCode,
                             name: langDTO.name,
@@ -174,54 +186,53 @@ struct InitialSyncUseCase {
     private func downloadAndSave(
         cardSet: CardSet,
         setDTO: SetMetadataDTO
-    ) async -> (failedSetName: String?, setName: String) {
+    ) async -> SetDownloadResult {
         do {
             let data = try await expansionLoader.loadRawData(set: cardSet)
-            let dtos = try JSONDecoder().decode([MalieCardDTO].self, from: data)
+            let dtos = try Self.decoder.decode([MalieCardDTO].self, from: data)
             guard let jsonArray = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
                 throw InitialSyncError.invalidSetJSON(setCode: cardSet.code)
             }
 
             let batchSize = 50
+            var totalSkipped = 0
             for startIndex in stride(from: 0, to: dtos.count, by: batchSize) {
                 let endIndex = min(startIndex + batchSize, dtos.count)
                 let dtoBatch = Array(dtos[startIndex..<endIndex])
                 let jsonBatch = Array(jsonArray[startIndex..<endIndex])
 
-                var records: [PokemonCardRecord] = []
-                for (dto, dict) in zip(dtoBatch, jsonBatch) {
-                    let card = MalieCardMapper.map(dto)
-                    guard let jsonData = try? JSONSerialization.data(withJSONObject: dict),
-                          let cardDataJSON = String(data: jsonData, encoding: .utf8) else {
-                        logger?.warning("Skipping card \(card.identity.variantID): JSON serialization failed")
-                        continue
+                let skipped = try await database.dbWriter.write { db -> Int in
+                    var skippedCount = 0
+                    for (dto, dict) in zip(dtoBatch, jsonBatch) {
+                        let card = MalieCardMapper.map(dto)
+                        guard let jsonData = try? JSONSerialization.data(withJSONObject: dict),
+                              let cardDataJSON = String(data: jsonData, encoding: .utf8) else {
+                            skippedCount += 1
+                            continue
+                        }
+                        try PokemonCardRecord(
+                            id: card.identity.variantID,
+                            setCode: card.setCode,
+                            language: card.language.identifier,
+                            deckLimitID: card.identity.deckLimitID,
+                            name: card.name,
+                            cardType: card.cardType.rawValue,
+                            regulationMark: card.regulationMark,
+                            foilType: card.foil?.type,
+                            foilMask: card.foil?.mask,
+                            cardDataJSON: cardDataJSON
+                        ).upsert(db)
                     }
-                    records.append(PokemonCardRecord(
-                        id: card.identity.variantID,
-                        setCode: card.setCode,
-                        language: card.language.identifier,
-                        deckLimitID: card.identity.deckLimitID,
-                        name: card.name,
-                        cardType: card.cardType.rawValue,
-                        regulationMark: card.regulationMark,
-                        foilType: card.foil?.type,
-                        foilMask: card.foil?.mask,
-                        cardDataJSON: cardDataJSON
-                    ))
+                    return skippedCount
                 }
-
-                try await database.dbWriter.write { db in
-                    for record in records {
-                        try record.upsert(db)
-                    }
-                }
+                totalSkipped += skipped
             }
 
-            logger?.info("Synced set \(cardSet.code): \(dtos.count) cards")
-            return (nil, cardSet.name)
+            logger?.info("Synced set \(cardSet.code): \(dtos.count) cards, skipped: \(totalSkipped)")
+            return SetDownloadResult(failedSetName: nil, setName: cardSet.name, skippedCards: totalSkipped)
         } catch {
             logger?.error("Failed syncing set \(cardSet.code): \(error)")
-            return (cardSet.name, cardSet.name)
+            return SetDownloadResult(failedSetName: cardSet.name, setName: cardSet.name, skippedCards: 0)
         }
     }
 }

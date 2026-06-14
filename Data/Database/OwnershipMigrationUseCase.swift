@@ -13,7 +13,7 @@ struct OwnershipMigrationUseCase {
         let ownerships = try await source.ownerships()
         try await database.dbWriter.write { db in
             for ownership in ownerships {
-                var record = CardOwnershipRecord(
+                let record = CardOwnershipRecord(
                     variantID: ownership.variantID,
                     regularCount: ownership.copiesCount,
                     foilCount: 0,

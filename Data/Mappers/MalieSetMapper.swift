@@ -43,15 +43,14 @@ enum MalieSetMapper {
     }
 
     private static func sanitizeDisplayName(_ name: String) -> String {
-        name
-            .replacingOccurrences(of: "<i>", with: "")
-            .replacingOccurrences(of: "</i>", with: "")
-            .replacingOccurrences(of: "<em>", with: "")
-            .replacingOccurrences(of: "</em>", with: "")
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .replacingOccurrences(of: "&apos;", with: "'")
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#39;", with: "'")
+        let replacements: [(String, String)] = [
+            ("<i>", ""), ("</i>", ""),
+            ("<em>", ""), ("</em>", ""),
+            ("&amp;", "&"), ("&apos;", "'"),
+            ("&quot;", "\""), ("&#39;", "'")
+        ]
+        return replacements
+            .reduce(name) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

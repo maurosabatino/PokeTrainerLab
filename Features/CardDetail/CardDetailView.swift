@@ -1,5 +1,14 @@
+// swiftlint:disable file_length
 import CoreMotion
 import SwiftUI
+
+private enum CardTiltConfiguration {
+    static let maxDegrees: Double = 15.0
+    static let motionUpdateInterval: Double = 1.0 / 60
+    static let motionDeadzone: Double = 0.3
+    static let dragMaxWidth: Double = 300
+    static let dragMaxHeight: Double = 420
+}
 
 struct CardDetailView: View {
     @State private var viewModel: CardDetailViewModel
@@ -72,11 +81,12 @@ struct CardDetailView: View {
 
             Divider()
 
-            Picker("", selection: $selectedTab) {
+            Picker("Sezione", selection: $selectedTab) {
                 ForEach(DetailTab.allCases, id: \.self) { tab in
                     Text(tab.rawValue).tag(tab)
                 }
             }
+            .labelsHidden()
             .pickerStyle(.segmented)
             .padding(.horizontal, PTLSpacing.md)
             .padding(.vertical, PTLSpacing.sm)
@@ -170,7 +180,7 @@ struct CardDetailView: View {
             HStack(spacing: 4) {
                 ForEach(weakness.types, id: \.self) { EnergyCircle(type: $0, size: 20) }
                 if let op = weakness.operatorSymbol, let amount = weakness.amount {
-                    Text("\(op)\(amount)")
+                    Text(verbatim: "\(op)\(amount)")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(PTLColors.primaryText)
                 }
@@ -247,7 +257,7 @@ struct CardDetailView: View {
         ContentUnavailableView(
             "Prossimamente",
             systemImage: "rectangle.stack.badge.play",
-            description: Text("Vedrai qui i mazzi che contengono questa carta.")
+            description: Text(verbatim: "Vedrai qui i mazzi che contengono questa carta.")
         )
         .padding(.top, PTLSpacing.xl)
     }
@@ -270,21 +280,32 @@ private struct CardDetailFullscreenSheet: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color.black
+        ZStack {
+            Color.black
 
-                backgroundBlur(geo: geo)
-
-                foilCardStack
-                    .frame(width: cardWidth(geo), height: cardHeight(geo))
-                    .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0))
-                    .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0))
-                    .scaleEffect(scale * pinchScale)
-                    .gesture(magnificationGesture)
-                    .simultaneousGesture(tiltDragGesture)
-                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            if let url = card.images.front {
+                CachedAsyncImage(url: url) { phase in
+                    if case let .success(img) = phase {
+                        img
+                            .resizable()
+                            .scaledToFill()
+                            .blur(radius: 40)
+                            .saturation(1.5)
+                            .opacity(0.5)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
             }
+
+            foilCardStack
+                .aspectRatio(63.0 / 88.0, contentMode: .fit)
+                .padding(.horizontal, PTLSpacing.lg)
+                .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0))
+                .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0))
+                .scaleEffect(scale * pinchScale)
+                .gesture(magnificationGesture)
+                .simultaneousGesture(tiltDragGesture)
         }
         .ignoresSafeArea()
         .presentationDetents([.large])
@@ -295,32 +316,6 @@ private struct CardDetailFullscreenSheet: View {
             startMotionTracking()
         }
         .onDisappear { stopMotionTracking() }
-    }
-
-    private func cardWidth(_ geo: GeometryProxy) -> CGFloat {
-        geo.size.width - 2 * PTLSpacing.lg
-    }
-
-    private func cardHeight(_ geo: GeometryProxy) -> CGFloat {
-        cardWidth(geo) * 7.0 / 5.0
-    }
-
-    @ViewBuilder
-    private func backgroundBlur(geo: GeometryProxy) -> some View {
-        if let url = card.images.front {
-            CachedAsyncImage(url: url) { phase in
-                if case let .success(img) = phase {
-                    img
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .blur(radius: 40)
-                        .saturation(1.5)
-                        .opacity(0.5)
-                        .clipped()
-                }
-            }
-        }
     }
 
     // MARK: - Card stack
@@ -437,13 +432,14 @@ private struct CardDetailFullscreenSheet: View {
         guard hasFoilEffect else { return }
         #if !targetEnvironment(simulator)
         guard motionManager.isDeviceMotionAvailable else { return }
-        motionManager.deviceMotionUpdateInterval = 1.0 / 60
+        motionManager.deviceMotionUpdateInterval = CardTiltConfiguration.motionUpdateInterval
         motionManager.startDeviceMotionUpdates(to: .main) { motion, _ in
             guard let motion else { return }
-            let maxDeg = 15.0
+            let maxDeg = CardTiltConfiguration.maxDegrees
             let newX = max(-maxDeg, min(maxDeg, motion.gravity.y * maxDeg))
             let newY = max(-maxDeg, min(maxDeg, -motion.gravity.x * maxDeg))
-            guard abs(newX - tiltX) > 0.3 || abs(newY - tiltY) > 0.3 else { return }
+            guard abs(newX - tiltX) > CardTiltConfiguration.motionDeadzone
+                || abs(newY - tiltY) > CardTiltConfiguration.motionDeadzone else { return }
             tiltX = newX
             tiltY = newY
         }
@@ -469,10 +465,9 @@ private struct CardDetailFullscreenSheet: View {
     private var tiltDragGesture: some Gesture {
         DragGesture()
             .onChanged { value in
-                let maxW: Double = 300
-                let maxH: Double = 420
-                tiltY = max(-15, min(15, Double(value.translation.width) / maxW * 15))
-                tiltX = max(-15, min(15, -Double(value.translation.height) / maxH * 15))
+                let maxDeg = CardTiltConfiguration.maxDegrees
+                tiltY = max(-maxDeg, min(maxDeg, Double(value.translation.width) / CardTiltConfiguration.dragMaxWidth * maxDeg))
+                tiltX = max(-maxDeg, min(maxDeg, -Double(value.translation.height) / CardTiltConfiguration.dragMaxHeight * maxDeg))
             }
             .onEnded { _ in
                 #if targetEnvironment(simulator)

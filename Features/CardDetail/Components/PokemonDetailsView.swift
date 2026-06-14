@@ -5,7 +5,7 @@ struct PokemonDetailsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Dettagli Pokémon")
+            Text(verbatim: "Dettagli Pokémon")
                 .font(.headline)
 
             if let stage = details.stage {

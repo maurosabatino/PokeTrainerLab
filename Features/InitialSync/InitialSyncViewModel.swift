@@ -6,6 +6,7 @@ import Observation
 final class InitialSyncViewModel {
     private(set) var progress: InitialSyncProgress?
     private(set) var failedSets: [String] = []
+    private(set) var skippedCards: Int = 0
     private(set) var error: String?
     private(set) var isCompleted: Bool = false
 
@@ -44,6 +45,7 @@ final class InitialSyncViewModel {
             )
             try await ownershipMigrationUseCase.executeIfNeeded()
             failedSets = result.failedSets
+            skippedCards = result.skippedCards
             isCompleted = true
             if result.failedSets.count < result.totalSets {
                 onCompleted()

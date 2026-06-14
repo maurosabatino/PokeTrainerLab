@@ -19,7 +19,7 @@ struct PTLExpansionHeaderCard: View {
                 HStack(spacing: PTLSpacing.xs) {
                     PTLBadge(abbreviation)
 
-                    Text("\(recordsCount) record")
+                    Text(verbatim: "\(recordsCount) record")
                         .font(.subheadline)
                         .foregroundStyle(PTLColors.secondaryText)
                 }

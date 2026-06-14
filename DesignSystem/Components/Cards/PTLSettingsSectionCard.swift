@@ -55,8 +55,9 @@ struct PTLSettingsSectionCard<Content: View>: View {
         subtitle: "Scegli come leggere il raccoglitore di questa espansione."
     ) {
         Picker("Vista", selection: .constant(CollectionDisplayMode.regular)) {
-            Text("Regular").tag(CollectionDisplayMode.regular)
-            Text("Master").tag(CollectionDisplayMode.master)
+            ForEach(CollectionDisplayMode.allCases, id: \.self) { mode in
+                Text(mode.title).tag(mode)
+            }
         }
         .pickerStyle(.segmented)
     }

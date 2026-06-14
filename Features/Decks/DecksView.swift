@@ -69,7 +69,7 @@ struct DecksView: View {
         ContentUnavailableView {
             Label("Nessun mazzo", systemImage: "rectangle.stack.badge.plus")
         } description: {
-            Text("Importa un mazzo dal formato PTCGL per iniziare.")
+            Text(L10n.Decks.emptyDescription)
         } actions: {
             Button("Importa mazzo") {
                 isImportPresented = true
@@ -107,9 +107,7 @@ struct DecksView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(deck.name)
                 .font(.headline)
-            Text(
-                "\(deck.totalCardsCount) carte · P:\(deck.pokemonCount) T:\(deck.trainerCount) E:\(deck.energyCount)"
-            )
+            Text(verbatim: "\(deck.totalCardsCount) carte · P:\(deck.pokemonCount) T:\(deck.trainerCount) E:\(deck.energyCount)")
             .font(.caption)
             .foregroundStyle(.secondary)
         }

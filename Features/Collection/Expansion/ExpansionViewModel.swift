@@ -62,25 +62,28 @@ final class ExpansionViewModel {
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let filterCardsUseCase: FilterCardsUseCase
+    private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase
     private let buildExpansionMetadataUseCase: BuildExpansionMetadataUseCase
     private let buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase
-    private let buildSlotOwnershipSummaryUseCase: BuildCardCollectionSlotOwnershipSummaryUseCase
+    private let buildSlotOwnershipSummaryUseCase: CardSlotOwnershipSummaryUseCase
     private let preferencesStore: ExpansionViewPreferencesStore?
     private let logger: AppLogger?
     private let addCardsToCollectionUseCase: AddCardsToCollectionUseCase
 
     private var ownershipsByVariantID: [String: CardOwnership] = [:]
+    private var cardSearchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
 
     init(
         set: CardSet,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
+        buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase = BuildCollectionSlotsUseCase(),
         buildExpansionMetadataUseCase: BuildExpansionMetadataUseCase = BuildExpansionMetadataUseCase(),
         buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase = BuildExpansionOwnershipSummaryUseCase(),
-        buildSlotOwnershipSummaryUseCase: BuildCardCollectionSlotOwnershipSummaryUseCase = BuildCardCollectionSlotOwnershipSummaryUseCase(),
+        buildSlotOwnershipSummaryUseCase: CardSlotOwnershipSummaryUseCase = CardSlotOwnershipSummaryUseCase(),
         preferencesStore: ExpansionViewPreferencesStore? = nil,
         logger: AppLogger? = nil,
         addCardsToCollectionUseCase: AddCardsToCollectionUseCase = AddCardsToCollectionUseCase()
@@ -89,6 +92,7 @@ final class ExpansionViewModel {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.filterCardsUseCase = filterCardsUseCase
+        self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.buildCollectionSlotsUseCase = buildCollectionSlotsUseCase
         self.buildExpansionMetadataUseCase = buildExpansionMetadataUseCase
         self.buildExpansionOwnershipSummaryUseCase = buildExpansionOwnershipSummaryUseCase
@@ -118,14 +122,8 @@ final class ExpansionViewModel {
             let ownerships = try await ownershipsTask
 
             allCards = cards
-            ownershipsByVariantID = Dictionary(
-                uniqueKeysWithValues: ownerships.map { ownership in
-                    (
-                        ownership.variantID,
-                        ownership
-                    )
-                }
-            )
+            ownershipsByVariantID = ownerships.dictionaryByVariantID()
+            cardSearchIndex = buildCardSearchIndexUseCase.execute(cards: cards)
 
             rebuildExpansionOwnershipSummary()
             applyFilters()
@@ -216,14 +214,7 @@ final class ExpansionViewModel {
 
             let ownerships = try await cardOwnershipRepository.ownerships()
 
-            ownershipsByVariantID = Dictionary(
-                uniqueKeysWithValues: ownerships.map { ownership in
-                    (
-                        ownership.variantID,
-                        ownership
-                    )
-                }
-            )
+            ownershipsByVariantID = ownerships.dictionaryByVariantID()
 
             rebuildExpansionOwnershipSummary()
             applyFilters()
@@ -246,14 +237,7 @@ final class ExpansionViewModel {
         do {
             let ownerships = try await cardOwnershipRepository.ownerships()
 
-            ownershipsByVariantID = Dictionary(
-                uniqueKeysWithValues: ownerships.map { ownership in
-                    (
-                        ownership.variantID,
-                        ownership
-                    )
-                }
-            )
+            ownershipsByVariantID = ownerships.dictionaryByVariantID()
 
             rebuildExpansionOwnershipSummary()
             rebuildSlotOwnershipSummaries()
@@ -282,6 +266,7 @@ final class ExpansionViewModel {
     private func applyFilters() {
         filteredCards = filterCardsUseCase.execute(
             cards: allCards,
+            index: cardSearchIndex,
             filter: CardFilter(
                 query: searchText,
                 cardTypes: selectedCardType.map { [$0] } ?? [],
@@ -330,29 +315,13 @@ final class ExpansionViewModel {
                     return collectorSortValue(lhs) < collectorSortValue(rhs)
                 }
 
-                return cardTypePriority(lhs.representativeCard.cardType) < cardTypePriority(rhs.representativeCard.cardType)
+                return lhs.representativeCard.cardType.sortPriority < rhs.representativeCard.cardType.sortPriority
             }
         }
     }
 
     private func collectorSortValue(_ slot: CardCollectionSlot) -> Int {
         slot.representativeCard.collectorNumber.numeric ?? Int.max
-    }
-
-    private func cardTypePriority(_ cardType: CardType) -> Int {
-        switch cardType {
-        case .pokemon:
-            0
-
-        case .trainer:
-            1
-
-        case .energy:
-            2
-
-        case .unknown:
-            3
-        }
     }
 
     private func persistPreferences() {

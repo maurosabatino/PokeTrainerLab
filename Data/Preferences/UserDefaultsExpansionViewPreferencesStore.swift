@@ -1,6 +1,6 @@
 import Foundation
 
-final class UserDefaultsExpansionViewPreferencesStore: ExpansionViewPreferencesStore {
+final class ExpansionViewPrefsStore: ExpansionViewPreferencesStore {
     private enum Constants {
         static let key = "pokeTrainerLab.expansionViewPreferences"
     }

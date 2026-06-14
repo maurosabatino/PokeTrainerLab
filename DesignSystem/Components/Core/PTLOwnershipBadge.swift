@@ -8,7 +8,7 @@ struct PTLOwnershipBadge: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.caption2.weight(.bold))
 
-            Text("\(copiesCount)")
+            Text(copiesCount, format: .number)
                 .font(.caption.weight(.bold))
         }
         .foregroundStyle(.white)

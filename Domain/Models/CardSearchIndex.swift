@@ -25,4 +25,3 @@ struct CardSearchIndex: Hashable {
         return normalizedText.contains(normalizedQuery)
     }
 }
-

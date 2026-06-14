@@ -151,16 +151,8 @@ final class CardDetailViewModel {
 
     private func sortedVariants(_ variants: [PokemonCard]) -> [PokemonCard] {
         variants.sorted { lhs, rhs in
-            variantPriority(lhs) < variantPriority(rhs)
+            (lhs.foil?.sortPriority ?? 0) < (rhs.foil?.sortPriority ?? 0)
         }
-    }
-
-    private func variantPriority(_ card: PokemonCard) -> Int {
-        if card.foil?.isReverse == true {
-            return 1
-        }
-
-        return 0
     }
 }
 

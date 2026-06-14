@@ -54,7 +54,7 @@ struct CardDetailHeroView: View {
                 .font(.title3.bold())
                 .foregroundStyle(PTLColors.primaryText)
                 .lineLimit(2)
-            Text("\(card.setCode.uppercased()) · \(card.collectorNumber.full)")
+            Text(verbatim: "\(card.setCode.uppercased()) · \(card.collectorNumber.full)")
                 .font(.caption)
                 .foregroundStyle(PTLColors.secondaryText)
             badgesRow
@@ -113,7 +113,7 @@ struct CardDetailHeroView: View {
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(PTLColors.secondaryText)
-            Text("\(count)")
+            Text(count, format: .number)
                 .font(.caption.monospacedDigit().bold())
                 .foregroundStyle(count > 0 ? PTLColors.primaryText : PTLColors.secondaryText)
         }

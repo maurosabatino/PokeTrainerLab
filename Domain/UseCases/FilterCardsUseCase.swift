@@ -12,15 +12,22 @@ struct FilterCardsUseCase {
         filter: CardFilter
     ) -> [PokemonCard] {
         let indexes = buildCardSearchIndexUseCase.execute(cards: cards)
+        return execute(cards: cards, index: indexes, filter: filter)
+    }
 
-        return cards.filter { card in
-            guard let index = indexes[card.id] else {
+    func execute(
+        cards: [PokemonCard],
+        index: [PokemonCard.ID: CardSearchIndex],
+        filter: CardFilter
+    ) -> [PokemonCard] {
+        cards.filter { card in
+            guard let cardIndex = index[card.id] else {
                 return false
             }
 
             return matches(
                 card: card,
-                index: index,
+                index: cardIndex,
                 filter: filter
             )
         }

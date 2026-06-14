@@ -13,24 +13,24 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Poké TrainerLab")
+                    Text(verbatim: "Poké TrainerLab")
                         .font(.largeTitle)
                         .fontWeight(.bold)
 
-                    Text("Organizza le tue carte. Costruisci il tuo prossimo mazzo.")
+                    Text(verbatim: "Organizza le tue carte. Costruisci il tuo prossimo mazzo.")
                         .font(.body)
                         .foregroundStyle(.secondary)
 
                     Divider()
 
-                    Text("Record caricati da Malie")
+                    Text(verbatim: "Record caricati da Malie")
                         .font(.headline)
 
-                    Text("\(viewModel.cardsCount)")
+                    Text(viewModel.cardsCount, format: .number)
                         .font(.system(size: 48, weight: .bold, design: .rounded))
 
                     if let sampleCardName = viewModel.sampleCardName {
-                        Text("Prima carta: \(sampleCardName)")
+                        Text(verbatim: "Prima carta: \(sampleCardName)")
                             .foregroundStyle(.secondary)
                     }
 
@@ -79,7 +79,7 @@ struct HomeView: View {
 
             Spacer()
 
-            Text("\(value)")
+            Text(value, format: .number)
                 .fontWeight(.bold)
         }
     }

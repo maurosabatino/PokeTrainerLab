@@ -33,7 +33,10 @@ struct ImagePrefetchUseCase {
             allURLs.append(contentsOf: cards.compactMap { $0.images.front })
         }
 
-        let pending = allURLs.filter { !imageCache.isCached(url: $0) }
+        var pending: [URL] = []
+        for url in allURLs {
+            if await !imageCache.isCached(url: url) { pending.append(url) } // swiftlint:disable:this for_where
+        }
         let total = pending.count
         guard total > 0 else {
             logger?.info("Image prefetch: all \(allURLs.count) images already cached")

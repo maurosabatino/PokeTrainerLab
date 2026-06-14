@@ -27,7 +27,7 @@ struct AppDependencyContainer {
             expansionMetadataCacheStore = nil
         }
 
-        expansionViewPreferencesStore = UserDefaultsExpansionViewPreferencesStore()
+        expansionViewPreferencesStore = ExpansionViewPrefsStore()
         syncStateRepository = UserDefaultsSyncStateRepository()
         userProfileRepository = UserDefaultsUserProfileRepository()
 
@@ -85,7 +85,7 @@ struct AppDependencyContainer {
                 let db = try AppDatabase.makeShared()
                 appDatabase = db
                 cardSetRepository = GRDBCardSetRepository(database: db)
-                cardRepository = GRDBCardRepository(database: db, userProfileRepository: userProfileRepository)
+                cardRepository = GRDBCardRepository(database: db, userProfileRepository: userProfileRepository, logger: logger)
             } catch {
                 logger.warning("AppDatabase init failed, falling back to Malie remote: \(error)")
                 do {
@@ -118,7 +118,7 @@ struct AppDependencyContainer {
         cardOwnershipRepository: CardOwnershipRepository = InMemoryCardOwnershipRepository(),
         deckRepository: DeckRepository = InMemoryDeckRepository(),
         expansionMetadataCacheStore: ExpansionMetadataCacheStore? = nil,
-        expansionViewPreferencesStore: ExpansionViewPreferencesStore = UserDefaultsExpansionViewPreferencesStore(),
+        expansionViewPreferencesStore: ExpansionViewPreferencesStore = ExpansionViewPrefsStore(),
         syncStateRepository: SyncStateRepository = UserDefaultsSyncStateRepository(),
         userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
         imageDiskCache: ImageDiskCache? = nil,

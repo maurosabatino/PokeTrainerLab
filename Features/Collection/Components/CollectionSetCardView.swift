@@ -66,11 +66,11 @@ struct CollectionSetCardView: View {
            let totalSlotsCount = summary.metadata?.regularSlotsCount {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Possedute")
+                    Text(L10n.Collection.progressOwned)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text("\(ownedSlotsCount)/\(totalSlotsCount)")
+                    Text(verbatim: "\(ownedSlotsCount)/\(totalSlotsCount)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

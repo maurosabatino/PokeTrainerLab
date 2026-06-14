@@ -5,11 +5,11 @@ struct CardRulesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Testo carta")
+            Text(verbatim: "Testo carta")
                 .font(.headline)
 
             if rules.isEmpty {
-                Text("Nessun testo disponibile.")
+                Text(verbatim: "Nessun testo disponibile.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {

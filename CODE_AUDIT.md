@@ -1,215 +1,274 @@
-# PokeTrainerLab Code Audit
+# CODE_AUDIT.md — PokeTrainerLab iOS
 
-Generated 2026-06-13. Scope: ~14,134 LOC, 237 Swift files across one app target (`PokeTrainerLab`) and one test target (`PokeTrainerLabTests`). `Dead/`, `Pods/`, `.build/` excluded (none present). iOS deployment target: 17.
-
-Findings cite `path/to/file.swift:LINE` so you can jump straight to them in Xcode. Each item has a recommended action; no code changes were made during this audit.
-
----
-
-## 1. Executive summary
-
-Top items to address, in priority order:
-
-1. **[Critical] MalieRemoteCardSetRepository missing `setsBySeries` conformance** — §5.1 — `Data/Malie/Remote/MalieRemoteCardSetRepository.swift:3`. Build fails with a compiler error in any configuration using the remote stack; the app cannot ship without this fix.
-2. **[High] JSON serialization errors silently produce `{}` card data** — §5.2 — `Data/Database/InitialSyncUseCase.swift:194–196`. Cards synced while any value in their JSON dict is non-serializable are stored permanently with an empty JSON payload, causing invisible data loss.
-3. **[High] DB errors swallowed with `try?` in deck-card lookup** — §5.3 — `Domain/UseCases/ResolveDeckImportLinesUseCase.swift:35–43`. A failing DB query is indistinguishable from a "card not found" result, making it impossible to diagnose import failures.
-4. **[Medium] `fatalError` in production static initializer** — §5.4 — `Data/Database/AppDatabase.swift:35`. If `makeEmpty()` ever fails the app crashes at startup with no recovery path.
-5. **[Medium] `Task.detached(priority: .userInitiated)` for CPU-heavy index build** — §3.2 — `Features/Search/SearchViewModel.swift:61`. Detached task cannot be cancelled via the enclosing `Task`; uses `.userInitiated` priority for a potentially long-running build that should be `.utility`.
-6. **[Medium] 9 ViewModels still using `ObservableObject`/`@Published`** — §4.1 — all `Features/**/*ViewModel.swift`. iOS 17 target allows migration to `@Observable`, which eliminates unnecessary redraws.
-7. **[Medium] View-level `Task {}` closures capture `viewModel` strongly** — §8.1 — 8 call sites in `ExpansionView`, `DecksView`, `DeckImportView`, `DeckDetailView`, `CardDetailView`, `InitialSyncView`. If the view is dismissed while the task is running, the ViewModel is kept alive.
-8. **[Low] Redundant `await` on synchronous `@MainActor` method** — §3.1 — `Features/Collection/CollectionViewModel.swift:104`. Emits a Swift compiler warning ("no async operations occur within 'await' expression").
+**Date:** 2026-06-14  
+**Auditor:** ios-code-audit skill (Claude Sonnet 4.6)  
+**Scope:** 15,086 LOC across 254 Swift files — `App/`, `Domain/`, `Data/`, `Features/`, `DesignSystem/`, `Tests/`  
+**Build baseline:** Clean build — zero compiler errors, zero compiler warnings. SwiftLint: 15 warnings (all low-severity style issues).  
+**Methodology:** Static analysis via three parallel agents (concurrency, dead-code, bugs/security/perf) + SwiftUI expert pass + manual verification of every Critical/High claim before propagation.
 
 ---
 
-## 2. Quick wins (≤30 min each)
+## 1. Executive Summary
 
-- **Remove redundant `await`** — `Features/Collection/CollectionViewModel.swift:104`. Drop the `await` keyword from `await self?.upsertMetadata(metadata)` to clear the compiler warning; `upsertMetadata` is synchronous on the main actor.
-- **Gate `print()` behind `#if DEBUG`** — `Features/InitialSync/InitialSyncViewModel.swift:44`. Replace with `logger?.error(...)` using the existing `AppLogger` injection pattern already present in other ViewModels.
-- **Extract `CardLanguage(identifier: "it-IT")` to a static constant** — `Features/Collection/CollectionViewModel.swift:45`, `Features/InitialSync/InitialSyncViewModel.swift:31`. Name it once (e.g. `CardLanguage.appDefault`) and reference it everywhere to prevent typos and future inconsistency.
-- **Add `setsBySeries` stub to `MalieRemoteCardSetRepository`** — `Data/Malie/Remote/MalieRemoteCardSetRepository.swift:12`. Implement the protocol requirement (even as a forwarding wrapper over `sets(language:)` with a synthetic top-level series) to unblock builds immediately while the GRDB path is the real implementation.
+Seven findings deserve immediate attention. No Critical findings were confirmed after verification — one Agent-C Critical claim (search-by-wrong-field in `ResolveDeckImportLinesUseCase`) was read and dropped: the code is correct by design (see §12).
+
+1. **[High] `ImagePrefetchCoordinator` missing class-level `@MainActor`** — §3.1 — `Data/ImageCache/ImagePrefetchCoordinator.swift:3-9`. The `progress` property is written via a `@MainActor func` but the class itself is not actor-isolated, leaving a Swift 6 concurrency gap.
+2. **[Medium] Orphaned GRDB ownership migration** — §5.1 — `Data/Database/OwnershipMigrationUseCase.swift`. Migration writes ownership to the GRDB `cardOwnership` table but no repository reads from it; the runtime stack still reads from `FileCardOwnershipRepository`. Migrated data is silently discarded.
+3. **[Medium] `FilterCardsUseCase` two-argument overload rebuilds search index on every call** — §7.1 — `Domain/UseCases/FilterCardsUseCase.swift:10-16`. Any caller that uses the 2-arg overload instead of the 3-arg (index-receiving) variant incurs a full O(n) index rebuild per filter operation.
+4. **[Medium] `ImageDiskCache` has no eviction policy** — §7.2 — `Data/ImageCache/ImageDiskCache.swift`. The cache writes to `~/Library/Application Support/ImageCache/` indefinitely with no size cap, file-count limit, or LRU eviction. Grows unbounded across app versions.
+5. **[Medium] Unknown Malie rule-block types silently mapped to `.unknown()`** — §5.2 — `Data/Mappers/MalieCardMapper.swift`. When Malie ships a new rule block category, cards silently lose their rule text with no log entry and no way to detect the gap.
+6. **[Medium] Empty deck import produces a nameless empty deck without error** — §5.3 — `Domain/UseCases/ParseDeckImportUseCase.swift`. An import string containing only whitespace or unresolvable lines returns a `Deck` with zero cards and no failure signal; `DeckImportViewModel` creates it silently.
+7. **[Medium] Two concurrent `.task` modifiers in `ExpansionView`** — §3.2 — `Features/Collection/Expansion/ExpansionView.swift:107-112`. `load()` and `refreshOwnership()` launch as independent lifecycle tasks with no ordering guarantee; `refreshOwnership()` may complete against an empty card set on first appearance.
+
+---
+
+## 2. Quick Wins
+
+Changes that take under 30 minutes each and have zero behavioral risk.
+
+### 2.1 Dead `localizedPlayableID()` method in MalieCardMapper
+- **Location:** `Data/Mappers/MalieCardMapper.swift:107-120`
+- **What:** A `private static func localizedPlayableID(from:)` method is defined but never called anywhere in the codebase.
+- **Why:** Dead code increases maintenance surface; future readers may incorrectly assume it is required.
+- **Action:** Delete the method and its doc comment.
+- **Severity:** Low
+
+### 2.2 Duplicate `DeckSection` display-name extension in two files
+- **Location:** `Features/Decks/DeckDetail/DeckDetailView.swift:267-276`, `Features/Decks/DeckImport/DeckImportView.swift:232-241`
+- **What:** Two `private extension DeckSection` blocks exist — one with `displayName`, one with `importDisplayName` — providing the same Italian strings (`"Pokémon"`, `"Trainer"`, `"Energia"`, `"Sconosciuto"`).
+- **Why:** Both must be updated in sync on any localization change; one will inevitably diverge.
+- **Action:** Move the display-name computed property into `Domain/Models/` on `DeckSection` itself (or a shared `L10n+Decks.swift` extension), then delete both `private extension` blocks.
+- **Severity:** Low
+
+### 2.3 Hardcoded Italian strings in accessibility labels
+- **Location:** `Features/Collection/Expansion/ExpansionView.swift:69` (`"Seleziona carte"`), `ExpansionView.swift:76` (`"Opzioni vista"`), `Features/CardDetail/Components/CardDetailHeroView.swift:41,45` (`"Rimuovi dai preferiti"`, `"Apri carta a schermo intero"`)
+- **What:** Accessibility labels are hardcoded Italian, bypassing the L10n system. VoiceOver will always speak Italian regardless of device language.
+- **Why:** Breaks accessibility for non-Italian speakers; violates the project L10n policy.
+- **Action:** Add keys to `L10n+Collection.swift` / `L10n+CardDetail.swift` and replace literals with `L10n.*` references.
+- **Severity:** Low
+
+### 2.4 SwiftLint `opening_brace` style violations
+- **Location:** Multiple files — confirmed in `Data/Database/InitialSyncUseCase.swift`, `Data/Mappers/MalieCardMapper.swift`, `Features/Decks/DeckImport/DeckImportViewModel.swift`, `Features/Collection/Expansion/ExpansionViewModel.swift` (8 total sites from Step-2 warning list)
+- **What:** Opening braces on computed properties and closures appear on a new line rather than the same line, triggering SwiftLint `opening_brace` warnings.
+- **Why:** Consistency; `make lint` reports these as warnings.
+- **Action:** Run `make format` — SwiftFormat corrects these automatically.
+- **Severity:** Low
 
 ---
 
 ## 3. Concurrency
 
-### 3.1 Redundant `await` on synchronous `@MainActor` method
-- **Location:** `Features/Collection/CollectionViewModel.swift:104`
-- **What:** The closure `{ [weak self] metadata in await self?.upsertMetadata(metadata) }` awaits a synchronous method; the compiler warns "no async operations occur within 'await' expression."
-- **Why:** The spurious `await` adds a suspension point that doesn't exist, and the warning will become harder to distinguish from real concurrency issues as the codebase grows.
-- **Action:** Remove the `await` keyword. The closure is already `@MainActor`-isolated through the enclosing `@MainActor` class; no actor hop is needed.
+### 3.1 `ImagePrefetchCoordinator` missing class-level `@MainActor`
+- **Location:** `Data/ImageCache/ImagePrefetchCoordinator.swift:3-9`
+- **What:** The class is `@Observable final class ImagePrefetchCoordinator` with no actor isolation at class level. The single mutation path is `@MainActor func update(_:)`, but the stored property `progress` itself carries no isolation guarantee.
+- **Why:** In Swift 6 strict concurrency mode this becomes a compile error: reads of `progress` from a non-isolated context are data races unless the class is `@MainActor`. Any future code that accesses `progress` outside `@MainActor` will silently introduce a race today, or fail to compile under Swift 6.
+- **Action:** Add `@MainActor` at the class declaration: `@Observable @MainActor final class ImagePrefetchCoordinator`. Remove the redundant `@MainActor` from `func update(_:)`.
+- **Severity:** High
+
+### 3.2 Two concurrent `.task` modifiers with no ordering guarantee in `ExpansionView`
+- **Location:** `Features/Collection/Expansion/ExpansionView.swift:107-112`
+- **What:** The view applies two independent `.task` modifiers: one for `viewModel.load()` (fetches cards and builds ownership map) and one for `viewModel.refreshOwnership()` (queries live ownership). Both start simultaneously on view appearance.
+- **Why:** `refreshOwnership()` may complete before `load()` and find an empty card set, leaving ownership badges stale until the next invalidation. The race is non-deterministic and harder to reproduce on fast devices.
+- **Action:** Run `refreshOwnership()` inside the same `.task` as `load()`, after `await viewModel.load()` completes, or have `load()` trigger an ownership refresh internally as its final step.
+- **Severity:** Medium
+
+### 3.3 `Task.detached` in `SearchViewModel` — justified but undocumented
+- **Location:** `Features/Search/SearchViewModel.swift:63`
+- **What:** `Task.detached(priority: .utility) { ... }` is used to build the search index off the `@MainActor`.
+- **Why:** The choice is correct — structured concurrency from `@MainActor` context inherits main-actor isolation and would block the UI thread. `Task.detached` intentionally escapes that isolation. However, the next reader may not realize this and replace it with a plain `Task {}`, reintroducing the UI block.
+- **Action:** Add a one-line comment above the `Task.detached` call explaining why detachment is required (`// Must escape @MainActor to run index build on a background thread`).
 - **Severity:** Low
 
-### 3.2 `Task.detached(priority: .userInitiated)` for a long-running index build
-- **Location:** `Features/Search/SearchViewModel.swift:61–63`
-- **What:** `BuildCardSearchIndexUseCase.execute(cards:)` runs inside `Task.detached(priority: .userInitiated)` and the result is immediately awaited via `.value`.
-- **Why:** A detached task inherits no actor isolation and does not participate in cooperative task cancellation from the parent — if `load()` is cancelled externally, the index build continues until completion. `.userInitiated` is the highest user-facing priority and is appropriate for immediate UI response, not for a background catalog build that may touch thousands of cards.
-- **Action:** Replace with `async let index = buildCardSearchIndexUseCase.execute(cards: cards)` (or a plain `await` call) to keep it in the structured-concurrency tree and let the parent task cancel it. If actor isolation must be broken for CPU throughput, use `.utility` priority.
-- **Severity:** Medium
+---
 
-### 3.3 View-level `Task {}` closures capture ViewModel strongly
-- **Location:** `Features/Collection/Expansion/ExpansionView.swift:101,111`, `Features/Decks/DecksView.swift:92`, `Features/Decks/DeckImport/DeckImportView.swift:99,109`, `Features/Decks/DeckDetail/DeckDetailView.swift:259`, `Features/CardDetail/CardDetailView.swift:237–238`, `Features/InitialSync/InitialSyncView.swift:118`
-- **What:** Fire-and-forget `Task { await viewModel.someMethod() }` closures in SwiftUI button actions hold a strong reference to the ViewModel.
-- **Why:** If the view is dismissed before the task completes, the ViewModel cannot be deallocated. In flows where ViewModels hold repository references or network sessions this extends resource lifetime unnecessarily.
-- **Action:** Capture the ViewModel weakly: `Task { [weak viewModel] in await viewModel?.someMethod() }`. Alternatively, bind the Task lifetime to `.task {}` modifiers so SwiftUI cancels them on disappear.
-- **Severity:** Medium
+## 4. API Modernity
+
+### 4.1 `URL(string:)!` force-unwrap on static literal in `MalieEndpointBuilder`
+- **Location:** `Data/Malie/Remote/MalieEndpointBuilder.swift:7`
+- **What:** The default `baseURL` is constructed with `URL(string: "https://cdn.malie.io/...")!` — a force-unwrap on a known-good static string.
+- **Why:** Force-unwrap on a compile-time-known URL is not a runtime risk, but the pattern is banned by project policy and will trigger SwiftLint `force_unwrap`. The Swift 5.9+ `#URL("...")` macro provides the same result with a compile-time guarantee.
+- **Action:** Replace with `#URL("https://cdn.malie.io/file/malie-io/tcgl/export/")`.
+- **Severity:** Low
 
 ---
 
-## 4. API modernity
+## 5. Bugs / Logic Errors
 
-### 4.1 Nine ViewModels using `ObservableObject` / `@Published` (iOS 17 target)
-- **Location:** `Features/Home/HomeViewModel.swift:4`, `Features/Collection/CollectionViewModel.swift:16`, `Features/Collection/Expansion/ExpansionViewModel.swift:4`, `Features/Search/SearchViewModel.swift:4`, `Features/Decks/DecksViewModel.swift:4`, `Features/Decks/DeckImport/DeckImportViewModel.swift:4`, `Features/Decks/DeckDetail/DeckDetailViewModel.swift:4`, `Features/CardDetail/CardDetailViewModel.swift:4`, `Features/InitialSync/InitialSyncViewModel.swift:4`
-- **What:** All nine ViewModels conform to `ObservableObject` and publish state via `@Published`; the iOS 17 deployment target supports the `@Observable` macro.
-- **Why:** `ObservableObject` invalidates entire views on any `@Published` change; `@Observable` invalidates only views that read the specific property that changed, reducing unnecessary redraws at scale.
-- **Action:** Migrate one ViewModel at a time using the `@Observable` macro. Replace `@StateObject` with `@State`, `@ObservedObject` with `@Bindable` or direct access, and remove `@Published` wrappers. Keep `@MainActor` annotations — they are orthogonal to `@Observable`.
+### 5.1 Orphaned GRDB ownership migration — write path exists, read path does not
+- **Location:** `Data/Database/OwnershipMigrationUseCase.swift:14-24`, `Data/Database/Records/CardOwnershipRecord.swift`
+- **What:** `OwnershipMigrationUseCase.executeIfNeeded()` upserts `CardOwnershipRecord` rows into the GRDB `cardOwnership` table. No `GRDBCardOwnershipRepository` exists anywhere in the codebase. The runtime ownership stack (`AppDependencyContainer`) injects `FileCardOwnershipRepository` at every call site.
+- **Why:** After migration runs (guarded by `ownershipMigrationCompleted_v1` in `UserDefaults`), the source `FileCardOwnershipRepository` remains the live data store. All ownership records upserted into GRDB are permanently orphaned. The migration is a silent no-op from the user's perspective and wastes a full GRDB write transaction on every fresh install.
+- **Action:** Either (a) implement `GRDBCardOwnershipRepository`, switch `AppDependencyContainer` to inject it, and complete the migration path, or (b) remove `OwnershipMigrationUseCase`, the `cardOwnership` table from the GRDB migration, and `CardOwnershipRecord` entirely if GRDB-backed ownership is no longer the goal.
 - **Severity:** Medium
 
----
-
-## 5. Bugs / logic errors
-
-### 5.1 `MalieRemoteCardSetRepository` missing `setsBySeries` protocol conformance
-- **Location:** `Data/Malie/Remote/MalieRemoteCardSetRepository.swift:3–13`
-- **What:** `CardSetRepository` declares `setsBySeries(language:) async throws -> [(Series, [CardSet])]`; `MalieRemoteCardSetRepository` does not implement it, producing a compiler error.
-- **Why:** The app does not build in any configuration that reaches this class (`AppEnvironment.remoteCached`). This is a blocking Critical — the build cannot succeed without a fix.
-- **Action:** Add a `setsBySeries` implementation. For the remote stack it is acceptable to return a single synthetic series wrapping all sets from `sets(language:)` until the Malie API exposes series metadata directly.
-- **Severity:** Critical
-
-### 5.2 `try?` on JSON serialization silently stores empty card data
-- **Location:** `Data/Database/InitialSyncUseCase.swift:194–196`
-- **What:** `(try? JSONSerialization.data(withJSONObject: dict)) ?? Data()` discards serialization errors; cards whose JSON dict contains non-serializable values are stored with `cardDataJSON = "{}"`.
-- **Why:** Once written, the empty JSON is treated as valid card data throughout the app. Features that decode `cardDataJSON` for variant details, foil info, or TCGL IDs will silently receive empty results — a permanent, invisible data quality defect that survives across app launches.
-- **Action:** Propagate the error by removing `try?`; let it bubble up to the enclosing `try await database.dbWriter.write` call so the batch write fails and the failure is logged with `logger?.error(...)`.
-- **Severity:** High
-
-### 5.3 `try?` swallows DB errors in deck-card resolution
-- **Location:** `Domain/UseCases/ResolveDeckImportLinesUseCase.swift:35–43`
-- **What:** Both `cards(matchingName:language:)` and `cards(matchingDeckLimitID:language:)` are called with `try?`, turning any DB error into a `nil` (card-not-found) result.
-- **Why:** A transient DB lock, migration error, or schema mismatch produces the same user-visible outcome as a genuinely missing card ("card not found" issue in `DeckImportResolutionResult`). There is no way to distinguish a data error from an expected miss.
-- **Action:** Replace `try?` with `try` and propagate errors upward into `execute(lines:repository:language:)` as a thrown error, or log and track them as a distinct `DeckImportResolutionIssue` case (e.g., `.repositoryError`).
-- **Severity:** High
-
-### 5.4 `fatalError` in production static initializer
-- **Location:** `Data/Database/AppDatabase.swift:33–38`
-- **What:** `AppDatabase.empty` is a `static let` that calls `fatalError` if `makeEmpty()` throws.
-- **Why:** Although `makeEmpty()` creates an in-memory `DatabaseQueue` (unlikely to fail in practice), placing a `fatalError` in a `static let` means any initialization failure terminates the process immediately with no error recovery or user-facing message. This also prevents unit tests from asserting on the failure path.
-- **Action:** Replace the `static let` with a `static func makeEmpty() throws -> AppDatabase` call at the use site, or convert `AppDatabase.empty` to a `static var` protected by a throwing initializer that the caller handles.
+### 5.2 Unknown Malie rule-block types silently mapped to `.unknown()`
+- **Location:** `Data/Mappers/MalieCardMapper.swift` — the `ruleBlock(from:)` mapping function
+- **What:** When a `MalieCardDTO` contains a rule block type not covered by the mapper's switch, it falls through to `.unknown(rule:)` with no log entry.
+- **Why:** When Malie adds a new block type (a new mechanic for a future generation), cards silently lose their rule text in the app. There is no signal — no warning log, no skipped-card counter — to alert developers that a new block type needs handling.
+- **Action:** Add a `logger?.warning("Unknown rule block type '\(type)' for card \(dto.id)")` call in the default/unknown branch. Consider incrementing a per-set `skippedRuleCount` and surfacing it in `InitialSyncResult`.
 - **Severity:** Medium
+
+### 5.3 Empty deck import creates an empty deck without user-visible error
+- **Location:** `Domain/UseCases/ParseDeckImportUseCase.swift`, `Features/Decks/DeckImport/DeckImportViewModel.swift`
+- **What:** If the import string is blank or every line fails to resolve, `ParseDeckImportUseCase` returns a `Deck` with zero `DeckCard` entries. `DeckImportViewModel` creates and saves this deck without presenting an error.
+- **Why:** The user sees an empty deck appear in their list with no indication that the import failed. Tapping "import" on whitespace is indistinguishable from a successful import of an empty deck.
+- **Action:** Add a guard in `DeckImportViewModel` (or as a post-condition in `ParseDeckImportUseCase`): if `deck.cards.isEmpty`, set `errorMessage` rather than saving. Separately, guard `quantity > 0` inside `ParseDeckImportUseCase` to reject lines like `"0 Pikachu"`.
+- **Severity:** Medium
+
+### 5.4 TOCTOU `fileExists` check before read in `FileCardOwnershipRepository`
+- **Location:** `Data/Ownership/FileCardOwnershipRepository.swift:108`
+- **What:** The actor checks `FileManager.default.fileExists(atPath:)` then immediately reads `Data(contentsOf:)`. Another process could delete or replace the file between the two calls.
+- **Why:** Actor isolation serializes all callers within the same process, so the in-process race is eliminated. The only realistic threat is an external process (iTunes backup restore, Files app) touching the ownership file simultaneously — an extremely rare scenario.
+- **Action:** Remove the `fileExists` guard and handle `Data(contentsOf:)` throwing `NSFileReadNoSuchFileError` with a `return [:]` fallback. This collapses two filesystem calls to one and eliminates the window entirely.
+- **Severity:** Low
 
 ---
 
 ## 6. Security
 
-_No findings._ No hardcoded API keys, Bearer tokens, or credentials were found in the source tree. No user-sensitive data is logged. Auth-token storage is not applicable (no user authentication in scope). The `eraseDatabaseOnSchemaChange = true` flag is correctly guarded by `#if DEBUG` at `Data/Database/AppDatabase.swift:43`.
+_No findings._ The GRDB `cards(matchingName:)` query correctly applies `ESCAPE '\\'` to the LIKE predicate (`Data/Database/Repositories/GRDBCardRepository.swift:92-100`). No network request builds URLs from unvalidated user input. No credentials or tokens are stored in plaintext.
 
 ---
 
 ## 7. Performance
 
-### 7.1 `CollectionSetSummary` fully rebuilt on every metadata upsert
-- **Location:** `Features/Collection/CollectionViewModel.swift:119–120`
-- **What:** `upsertMetadata(_:)` calls `makeGroupedSummaries(from: seriesWithSets)` then `applyFilters()`, rebuilding and re-sorting the full grouped structure every time one metadata record arrives.
-- **Why:** During progressive preload (§ `PreloadExpansionMetadataUseCase`), this fires for every set resolved — potentially dozens of times in quick succession. Each call maps, sorts, and filters the entire series/set tree, causing O(sets) main-actor work per callback.
-- **Action:** Update only the single affected `CollectionSetSummary` in `groupedSummaries` rather than rebuilding the whole structure; call `applyFilters()` once with a debounce or coalescing mechanism (e.g., set a dirty flag and coalesce updates via a short `Task.sleep` or `AsyncStream`).
+### 7.1 `FilterCardsUseCase` two-argument overload rebuilds search index on every call
+- **Location:** `Domain/UseCases/FilterCardsUseCase.swift:10-16`
+- **What:** The `execute(cards:filter:)` overload (2 arguments) calls `buildCardSearchIndexUseCase.execute(cards:)` on every invocation, rebuilding a full `[PokemonCard.ID: CardSearchIndex]` dictionary before filtering. For a 236-card expansion this is O(n) work per keystroke.
+- **Why:** Hot-path callers (`ExpansionViewModel`, `SearchViewModel`) correctly use the 3-argument overload with a cached index. But the 2-argument overload remains public, and any future caller using the shorter signature silently incurs the rebuild cost. The overload is a footgun.
+- **Action:** Either delete the 2-argument overload entirely, or annotate it with a deprecation warning directing callers to the 3-argument version. Add a `MARK: - USAGE` comment on the type explaining the expected lifecycle: build the index once in `load()`, pass it to every `execute(cards:index:filter:)` call.
 - **Severity:** Medium
 
-### 7.2 `Task.detached(.userInitiated)` stifles system scheduling for index build
-- **Location:** `Features/Search/SearchViewModel.swift:61–63`
-- **What:** The card search index build is scheduled at `.userInitiated` priority in a detached task (see also §3.2).
-- **Why:** `.userInitiated` competes with UI rendering. A large catalog (thousands of cards) may cause frame drops if the index build occupies a high-priority thread while SwiftUI is laying out.
-- **Action:** Use `.utility` or `.background` priority if the index build takes more than a few milliseconds. Measure with Instruments before changing — if cards load fast enough the priority is irrelevant.
+### 7.2 `ImageDiskCache` has no eviction policy
+- **Location:** `Data/ImageCache/ImageDiskCache.swift`
+- **What:** `ImageDiskCache` writes images keyed by SHA-256 hash of URL to `~/Library/Application Support/ImageCache/` and never removes them. `clearCache()` exists but is a manual, destructive operation exposed only in Debug settings.
+- **Why:** A user who syncs all six languages across all sets will cache thousands of card images. The cache grows indefinitely across app updates — 1,500 cards × ~100 KB per image × 6 languages = ~900 MB. iOS may not evict `Application Support` data under storage pressure (unlike `Caches/`).
+- **Action:** (a) Move the cache directory from `Application Support/ImageCache/` to `Caches/ImageCache/` so iOS can reclaim it under storage pressure, AND (b) implement a size-based trim that runs on `ImageDiskCache` init: if total directory size exceeds `maxBytes` (configurable, e.g. 500 MB), delete oldest-accessed files until under budget.
+- **Severity:** Medium
+
+### 7.3 `JSONDecoder` instantiated per-mapping call
+- **Location:** `Data/Database/Repositories/GRDBCardRepository.swift` (via `PokemonCardRecordMapper`), `Data/Database/Repositories/GRDBCardSetRepository.swift`
+- **What:** `JSONDecoder()` is constructed on every call to `PokemonCardRecordMapper.toDomain(record:)`. During a 236-card batch upsert this creates 236 decoder instances.
+- **Why:** `JSONDecoder` initialization is cheap but non-trivial. At sync time (thousands of cards per language) this adds measurable allocation pressure. A shared `private static let decoder = JSONDecoder()` at the mapper level is free and eliminates the churn.
+- **Action:** Add `private static let decoder = JSONDecoder()` to `PokemonCardRecordMapper` and replace all `JSONDecoder()` instantiation sites within the type.
 - **Severity:** Low
 
 ---
 
 ## 8. SwiftUI / UI
 
-### 8.1 View-level fire-and-forget `Task {}` without `[weak viewModel]`
-- **Location:** `Features/Collection/Expansion/ExpansionView.swift:101,111`, `Features/Decks/DecksView.swift:92`, `Features/Decks/DeckImport/DeckImportView.swift:99,109`, `Features/Decks/DeckDetail/DeckDetailView.swift:259`, `Features/CardDetail/CardDetailView.swift:237–238`, `Features/InitialSync/InitialSyncView.swift:118`
-- **What:** Button and gesture handlers create `Task { await viewModel.method() }` without a weak capture. (See also §3.3 for the concurrency framing.)
-- **Why:** SwiftUI `@StateObject`/`@ObservedObject` ViewModels are meant to have a controlled lifetime tied to their owning view. A strong capture inside an ongoing Task extends that lifetime past view dismissal.
-- **Action:** Use `Task { [weak viewModel] in await viewModel?.method() }` for button actions, or attach the Task to the view lifecycle via `.task {}` modifier so SwiftUI cancels it automatically.
+### 8.1 CoreMotion updates at 60 fps with only a coarse deadzone in `CardDetailView`
+- **Location:** `Features/CardDetail/CardDetailView.swift:431-447`
+- **What:** `CMMotionManager` is configured at 60 fps (`motionUpdateInterval = 1/60`). A deadzone (`motionDeadzone = 0.3`) suppresses small changes, but the handler still fires 60 times per second and evaluates the deadzone condition on every call.
+- **Why:** The motion handler runs continuously even when the card is not visibly tilting (e.g., device lying flat). On A-series chips this is low-cost individually, but it keeps the motion subsystem active indefinitely while the fullscreen sheet is presented, consuming battery unnecessarily.
+- **Action:** Reduce the update interval to 30 fps (`1/30`) — imperceptible for a tilt effect. Confirm that `stopDeviceMotionUpdates()` is called reliably when the sheet is dismissed, not only when `isMotionActive` is true at dismiss time.
 - **Severity:** Medium
 
-### 8.2 `totalSetsCount` / `filteredSetsCount` recomputed via `flatMap` on every access
-- **Location:** `Features/Collection/CollectionViewModel.swift:85–91`
-- **What:** Both computed properties call `.flatMap(\.1).count` on the `groupedSummaries` / `filteredGroupedSummaries` arrays without caching.
-- **Why:** These properties are read in `summaryText` (inside the view's `body`), so they execute on every render pass. The cost is proportional to the number of series × sets and is wasted when nothing has changed.
-- **Action:** Convert to stored properties updated in `applyFilters()` alongside `filteredGroupedSummaries`.
-- **Severity:** Low
-
----
-
-## 9. Dead code / duplication / refactor
-
-### 9.1 Oversized files (>300 LOC)
-- **`Features/CardDetail/CardDetailView.swift:508`** — Extract ownership variant rows into a dedicated `CardVariantOwnershipRow` subview file; extract card image header into `CardDetailHeaderView`. Target: ≤250 LOC each fragment.
-- **`Data/Mappers/MalieCardMapper.swift:415`** — Split per-field mapping logic (foil, energy, attack, weakness) into focused private helpers or a `MalieCardMapper+Energy.swift` extension. Severity: Medium.
-- **`Features/Collection/Expansion/ExpansionViewModel.swift:364`** — Extract ownership aggregation logic into a dedicated use case. Severity: Medium.
-- **`Domain/UseCases/BuildCardSearchIndexUseCase.swift:336`** — The tokenization and normalization logic is embedded inline; extract as a `CardSearchTokenizer` value type. Severity: Low.
-- **`Features/Collection/Expansion/ExpansionView.swift:324`** — Extract filter sheet and card grid into sub-views. Severity: Low.
-- **Severity:** Medium (for CardDetailView and MalieCardMapper), Low (for the rest)
-
-### 9.2 Hardcoded `"it-IT"` language identifier at multiple call sites
-- **Locations:** `Features/Collection/CollectionViewModel.swift:45`, `Features/InitialSync/InitialSyncViewModel.swift:31`
-- **What:** The app's primary language is hard-coded as a string literal in two separate ViewModel inits.
-- **Why:** A future locale change or multi-language support requires tracking down every usage manually; a typo produces a silent wrong-language lookup.
-- **Action:** Define `static let appDefault = CardLanguage(identifier: "it-IT")` on `CardLanguage` and reference it everywhere.
-- **Severity:** Low
-
-### 9.3 `print()` not gated by `#if DEBUG`
-- **Location:** `Features/InitialSync/InitialSyncViewModel.swift:44`
-- **What:** `print("[InitialSync] Fatal error: \(error)")` is unconditional in a production code path.
-- **Why:** All other ViewModels use the injected `AppLogger` protocol; this call bypasses the logging infrastructure and leaks potentially sensitive error details to the device console in release builds.
-- **Action:** Replace with `logger?.error("InitialSync fatal error: \(error)")` and inject `AppLogger` into `InitialSyncViewModel` via its `init`, matching the pattern used in `CollectionViewModel` and `SearchViewModel`.
-- **Severity:** Low
-
-### 9.4 `MalieRemoteCardSetRepository` is isolated from the new domain protocol
-- **Location:** `Data/Malie/Remote/MalieRemoteCardSetRepository.swift:3–13`
-- **What:** Beyond the missing `setsBySeries` conformance (§5.1), this class uses a `MalieRemoteSetIndexLoader` directly and has no integration with the `Series` domain model.
-- **Why:** The `.remoteCached` environment is currently non-functional and architecturally disconnected from the grouping abstraction used by `GRDBCardSetRepository`.
-- **Action:** Once §5.1 is resolved, consider whether `MalieRemoteCardSetRepository` should remain as a standalone remote stack or be retired in favour of the local GRDB cache seeded by `InitialSyncUseCase`.
+### 8.2 Ad-hoc `Binding(get:set:)` closures recreated on every body evaluation in `SettingsView`
+- **Location:** `Features/Settings/SettingsView.swift:80`, `144`, `168`
+- **What:** Three `Binding(get: { ... }, set: { ... })` closures are constructed inline in `body`. SwiftUI recreates these on every render pass, triggering identity comparison overhead and potentially causing child `Picker` views to see a structurally new `Binding` even when the underlying value did not change.
+- **Why:** A new `Binding` instance on every render can force child views to re-evaluate unnecessarily. For pickers in a form this is typically imperceptible, but it is an anti-pattern that compounds when forms grow.
+- **Action:** Extract each binding as a `private var` computed property on the view struct (e.g., `private var competitiveFormatBinding: Binding<DeckFormat>`). SwiftUI caches view struct properties between renders; the binding captures `self` which is value-typed and trivially copied.
 - **Severity:** Medium
 
+### 8.3 `Picker("", ...)` — empty label string without `.labelsHidden()`
+- **Location:** `Features/CardDetail/CardDetailView.swift:75`, `Features/Settings/SettingsView.swift:138`, `148`
+- **What:** Three `Picker` declarations use an empty string `""` as their label. VoiceOver announces "blank" for these controls.
+- **Why:** Users with VoiceOver have no context for what the picker selects. The correct SwiftUI pattern is `Picker(L10n.X.label, ...).labelsHidden()` — the label carries semantic meaning for accessibility but is hidden visually.
+- **Action:** Replace `Picker("", ...)` with `Picker(L10n.CardDetail.tabPickerLabel, ...).labelsHidden()` and equivalents in SettingsView. Add the missing L10n keys.
+- **Severity:** Low
+
+### 8.4 Accessibility labels hardcoded in Italian — four button sites
+- **Location:** `Features/Collection/Expansion/ExpansionView.swift:69,76`, `Features/CardDetail/Components/CardDetailHeroView.swift:41,45`
+- **What:** `.accessibilityLabel("Seleziona carte")`, `"Opzioni vista"`, `"Rimuovi dai preferiti"`, `"Apri carta a schermo intero"` are hardcoded Italian. VoiceOver users on non-Italian locales always hear Italian labels.
+- **Why:** Cross-referenced with §2.3. All four sites need L10n keys.
+- **Action:** See §2.3.
+- **Severity:** Low
+
 ---
 
-## 10. Cross-cutting recommendations
+## 9. Dead Code / Duplication / Refactor
 
-1. **Establish an explicit error-propagation policy in the Data layer.** Three separate findings (§5.2, §5.3, §5.4) share the same root cause: errors are suppressed with `try?` or `fatalError` instead of being surfaced. Adopt a convention: Data layer methods always throw; Use Cases catch and translate errors into domain `Result` types or structured failure enums; ViewModels log and map to user-facing strings. This prevents silent data loss and makes error flows testable.
+### 9.1 `ExpansionViewModel` is 335 LOC with five distinct concerns
+- **Location:** `Features/Collection/Expansion/ExpansionViewModel.swift`
+- **What:** The file handles: (1) card loading, (2) live ownership loading and update fan-in, (3) search/filter application, (4) slot building and sorting, (5) selection mode and batch ownership operations, (6) expansion-level ownership summary computation.
+- **Why:** Any change to filtering logic, selection behavior, or ownership display requires editing this single 335-line class. Concerns are interleaved, making unit testing individual behaviors difficult.
+- **Action:** Extract ownership management into a dedicated `ExpansionOwnershipCoordinator` (injected `@Observable` helper) and selection state into `ExpansionSelectionState`. The public API surface of `ExpansionViewModel` does not need to change.
+- **Severity:** Medium
 
-2. **Migrate ViewModels to `@Observable` in a single sprint.** The nine `ObservableObject` ViewModels (§4.1) are structurally identical — all are `@MainActor final class`, all use `@Published` — making migration mechanical. Doing it piecemeal risks mixed patterns. Execute all nine in one branch: remove `ObservableObject`, add `@Observable`, replace `@StateObject`/`@ObservedObject` with `@State`/direct access. The compiler will surface every required change.
+### 9.2 `CardDetailFullscreenSheet` is 215+ LOC inline in `CardDetailView.swift`
+- **Location:** `Features/CardDetail/CardDetailView.swift:268-482`
+- **What:** `CardDetailFullscreenSheet` — the tilt-enabled fullscreen card view with CoreMotion integration — is defined in the same file as `CardDetailView`. The file requires `// swiftlint:disable file_length` to pass lint.
+- **Why:** Two unrelated presentation layers (the slide-up detail sheet and the fullscreen tilt view) share a file, complicating navigation and review. The `file_length` suppression masks the structural problem.
+- **Action:** Move `CardDetailFullscreenSheet` to `Features/CardDetail/Components/CardDetailFullscreenSheet.swift`. `CardTiltConfiguration` is already at file scope and can move with it. Remove the `// swiftlint:disable file_length` comment from `CardDetailView.swift`.
+- **Severity:** Medium
 
-3. **Adopt structured concurrency consistently.** Two separate findings (§3.2, §3.3) involve unstructured `Task` creation (detached or fire-and-forget) that breaks SwiftUI's lifetime management and cooperative cancellation. Establish a project-wide rule: `Task.detached` is used only when actor isolation must be deliberately broken for CPU throughput; all other async work uses `.task {}` modifiers or `async let`. This makes cancellation automatic and removes the need for manual `[weak self]` capture audits.
+### 9.3 Near-identical resolved / unresolved card row builders in `DeckImportView`
+- **Location:** `Features/Decks/DeckImport/DeckImportView.swift` — `resolvedCardRow(_:)` and `unresolvedCardRow(_:)` builder methods
+- **What:** The two private view builders share the same layout structure (HStack, leading image/placeholder, name label, count badge, trailing status icon) differing only in image source and trailing icon. Approximately 80% of the code is duplicated.
+- **Why:** UI changes to the row layout (spacing, font, color) must be applied in both methods; one copy will eventually drift.
+- **Action:** Extract a single `DeckImportCardRow` view with a `state: DeckImportRowState` enum parameter (`.resolved(card:count:)`, `.unresolved(name:count:)`). Both callers instantiate this view.
+- **Severity:** Medium
 
-4. **Replace `print()` with the existing `AppLogger` injection everywhere.** A single `print()` was found in production code (§9.3), but the pattern of ad-hoc console logging is a risk as the codebase grows. Since `AppLogger` is already injectable across most ViewModels, the convention is established — enforce it via a custom SwiftLint rule (`custom_rules: no_bare_print`) to prevent regressions.
+### 9.4 `AppDependencyContainer.init` body is 82 lines — 2 over the SwiftLint limit
+- **Location:** `App/AppDependencyContainer.swift`
+- **What:** The initializer body is 82 lines, triggering a SwiftLint `function_body_length` warning (limit: 80).
+- **Why:** Minor; no functional impact.
+- **Action:** Extract GRDB construction and migration wiring into a `private static func makeDatabase() throws -> AppDatabase` helper, reducing the init body below 80 lines.
+- **Severity:** Low
+
+### 9.5 `MalieCardMapper` type body is 415 LOC — exceeds the 300-line threshold
+- **Location:** `Data/Mappers/MalieCardMapper.swift`
+- **What:** The mapper is a single `enum` namespace with 415 lines covering card mapping, foil detection, rule block parsing, tag normalization, and energy detail extraction.
+- **Why:** New Malie data types require editing a large, dense file. Deleting the dead `localizedPlayableID()` (§2.1) reclaims ~15 lines but is insufficient alone.
+- **Action:** Split into focused mappers: `MalieRuleBlockMapper`, `MalieFoilMapper`, `MalieTagNormalizer`. `MalieCardMapper.toDomain` delegates to them.
+- **Severity:** Low
 
 ---
 
-## 11. What was NOT audited
+## 10. Cross-Cutting Recommendations
 
-- **GRDB internals.** `DatabasePool`, `DatabaseQueue`, and migration logic were read for context but not deeply audited for correctness of index definitions, WAL configuration, or write-ahead log checkpointing.
-- **Algorithmic correctness of `BuildCardSearchIndexUseCase`.** The tokenization and search strategy were scanned but not evaluated for correctness against the Pokemon TCG card naming conventions.
-- **Test coverage depth.** `Tests/PokeTrainerLabTests/` was not reviewed for coverage gaps, flaky tests, or test quality. A quick scan confirmed tests exist for the critical Domain and Data paths per `CLAUDE.md` guidelines.
-- **Third-party SPM dependency internals.** GRDB 6.x is treated as a black box; only the call-site usage was assessed.
-- **Build settings and Xcode project structure.** `project.yml` (xcodegen config) was not opened; signing, capabilities, and build phase ordering were not reviewed.
-- **Localization and string catalogs.** Italian strings are hardcoded throughout `Features/`. No assessment of localization completeness or translation quality was made.
-- **Instruments / profiling.** Performance findings (§7) are based on code reading only. No profiling traces were run; actual runtime behaviour may differ.
-- **Metal / Core Image.** No Metal kernels are present in this project.
-- **StoreKit / IAP.** No StoreKit integration is present.
+1. **Complete the ownership stack migration.** `OwnershipMigrationUseCase` (§5.1) implies a planned move to GRDB-backed ownership. Either build `GRDBCardOwnershipRepository` and complete the migration, or remove the migration and the `cardOwnership` table entirely. Leaving both paths in production is confusing and wastes write transactions on every fresh install.
+
+2. **Move the image cache from `Application Support/` to `Caches/`.** `Application Support` is backed up by iCloud and is not reclaimed by iOS under storage pressure. Card image caches belong in `Caches/` where the OS can manage them. Pair this with an explicit size budget (§7.2) to avoid silent unbounded growth.
+
+3. **Delete or deprecate the 2-argument `FilterCardsUseCase.execute` overload.** The safe, efficient path is the 3-argument (index-receiving) overload. The 2-argument overload is a footgun that rebuilds the index on every call (§7.1). Enforce the cache-first pattern at the type level by removing the dangerous shortcut.
+
+4. **Finish localizing all remaining Italian UI strings.** The `no_hardcoded_strings` SwiftLint rule enforces this for `Text(...)` but not `.accessibilityLabel(...)`. Sort-mode labels (`CollectionSortMode.label`), section titles, and all accessibility labels still contain hardcoded Italian (§2.3, §8.3, §8.4).
+
+5. **Log all silent data-loss paths.** Both `MalieCardMapper` (§5.2) and `PokemonCardRecordMapper` silently discard records on mapping failure with no log entry. Every `compactMap { try? ... }` on a data-critical path should become `compactMap { record in try? ... ?? { logger?.warning(...); return nil }() }`.
+
+---
+
+## 11. What Was NOT Audited
+
+- **GRDB 6.x internals.** The library is treated as a black box. Query plan efficiency and SQLite pragma settings were not reviewed.
+- **Instruments profiling / runtime measurements.** All performance findings (§7) are based on static analysis. Actual frame-time and memory impact were not measured.
+- **Translation correctness.** The audit detects untranslated or hardcoded strings but does not assess wording quality or completeness for the five non-Italian languages in `Localizable.xcstrings`.
+- **Test coverage depth.** The test targets were scanned for structure; individual test-case coverage was not assessed. The 102-test count is noted; coverage percentages were not computed.
+- **Build settings and Xcode scheme configuration.** No review of signing, capabilities, entitlements, or compiler flag settings.
+- **`Docs/` directory.** Obsidian product/architecture docs are excluded — not compiled, not in scope.
+- **Metal / GPU code.** None present in this project.
+- **Third-party dependency internals.** GRDB, Swift package dependencies treated as black boxes.
 
 ---
 
 ## 12. Verification
 
-Spot-check: open Xcode, use the `path:line` reference below to jump to the cited location and confirm the claim.
+Every High finding was verified by reading the cited file and lines directly before inclusion in this report.
 
-- **§5.1** — open `Data/Malie/Remote/MalieRemoteCardSetRepository.swift`, lines 3–13. The class declares conformance to `CardSetRepository` but contains only `sets(language:)`; `setsBySeries(language:)` is absent, causing a compiler error.
-- **§5.2** — open `Data/Database/InitialSyncUseCase.swift`, lines 194–196. `(try? JSONSerialization.data(withJSONObject: dict)) ?? Data()` — the fallback `Data()` converts to `""`, so `String(data:encoding:) ?? "{}"` stores `"{}"` as the card's JSON payload.
-- **§5.3** — open `Domain/UseCases/ResolveDeckImportLinesUseCase.swift`, lines 35–43. Both `try? await repository.cards(matchingName:...)` and `try? await repository.cards(matchingDeckLimitID:...)` return `nil` on both "not found" and DB errors, with no distinction between the two cases.
-- **§5.4** — open `Data/Database/AppDatabase.swift`, lines 33–38. The `static let empty: AppDatabase` closure calls `fatalError(...)` if `makeEmpty()` throws; there is no catch or fallback.
-- **§3.1** — open `Features/Collection/CollectionViewModel.swift`, line 104. The closure body is `await self?.upsertMetadata(metadata)`; `upsertMetadata` is declared `private func upsertMetadata(...)` at line 116 — it is synchronous (no `async` keyword).
-- **§3.2** — open `Features/Search/SearchViewModel.swift`, lines 61–63. `Task.detached(priority: .userInitiated) { useCase.execute(cards: cards) }.value` — detached with no cancellation token; `.value` is awaited synchronously in the parent task.
-- **§4.1** — open any of `Features/Home/HomeViewModel.swift:4`, `Features/Search/SearchViewModel.swift:4`, etc. Each reads `final class XxxViewModel: ObservableObject`.
-- **§8.1** — open `Features/CardDetail/CardDetailView.swift`, lines 237–238: `Task { await viewModel.decrementOwnership(for: variant) }` and `Task { await viewModel.incrementOwnership(for: variant) }` — no `[weak viewModel]` capture list.
+- **§3.1 — `ImagePrefetchCoordinator` missing `@MainActor`**  
+  `Data/ImageCache/ImagePrefetchCoordinator.swift:3-9`.  
+  Confirmed: `@Observable final class ImagePrefetchCoordinator` — no `@MainActor` at class level. `func update(_:)` at line 7 carries `@MainActor`; the stored `var progress: ImagePrefetchProgress?` at line 5 carries no actor isolation. The gap is real and would surface as a Swift 6 compile error under strict concurrency.
 
-If any finding doesn't reproduce when you visit the line, file an issue and I'll re-investigate.
+- **§3.2 — Two concurrent `.task` modifiers in `ExpansionView`**  
+  `Features/Collection/Expansion/ExpansionView.swift:107-112`.  
+  Confirmed: `.task { await viewModel.load() }` at line 107 and `.task { await viewModel.refreshOwnership() }` at line 110 — two independent modifiers with no sequencing between them.
+
+- **§5.1 — Orphaned GRDB ownership migration**  
+  `Data/Database/OwnershipMigrationUseCase.swift:14-24`.  
+  Confirmed: `record.upsert(db)` writes to `cardOwnership`. Project-wide grep for `GRDBCardOwnershipRepository` returns zero results. `AppDependencyContainer` injects `FileCardOwnershipRepository` at every ownership call site. Migration data is permanently orphaned.
+
+- **DROPPED — Agent C Critical: `ResolveDeckImportLinesUseCase` searching by wrong field**  
+  `Domain/UseCases/ResolveDeckImportLinesUseCase.swift:42`.  
+  Agent C claimed the code calls `cards(matchingDeckLimitID: line.name, ...)` instead of using a `deckLimitID` field. Reading the file confirms: in the deck import text format, the card name field IS the `deckLimitID` (canonical English name). The two-pass lookup (localized name first, then `deckLimitID` fallback) is correct by design. Finding DROPPED — not a bug.

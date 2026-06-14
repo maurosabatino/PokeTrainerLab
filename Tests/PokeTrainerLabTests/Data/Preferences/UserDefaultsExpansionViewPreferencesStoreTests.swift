@@ -1,14 +1,14 @@
 import XCTest
 @testable import PokeTrainerLab
 
-final class UserDefaultsExpansionViewPreferencesStoreTests: XCTestCase {
+final class ExpansionViewPrefsStoreTests: XCTestCase {
     private var suiteName: String!
     private var userDefaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
 
-        suiteName = "UserDefaultsExpansionViewPreferencesStoreTests-\(UUID().uuidString)"
+        suiteName = "ExpansionViewPrefsStoreTests-\(UUID().uuidString)"
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
     }
@@ -22,7 +22,7 @@ final class UserDefaultsExpansionViewPreferencesStoreTests: XCTestCase {
     }
 
     func test_load_returnsDefaultWhenNoPreferencesWereSaved() {
-        let sut = UserDefaultsExpansionViewPreferencesStore(
+        let sut = ExpansionViewPrefsStore(
             userDefaults: userDefaults
         )
 
@@ -32,7 +32,7 @@ final class UserDefaultsExpansionViewPreferencesStoreTests: XCTestCase {
     }
 
     func test_load_returnsSavedPreferences() {
-        let sut = UserDefaultsExpansionViewPreferencesStore(
+        let sut = ExpansionViewPrefsStore(
             userDefaults: userDefaults
         )
 
@@ -54,7 +54,7 @@ final class UserDefaultsExpansionViewPreferencesStoreTests: XCTestCase {
             forKey: "pokeTrainerLab.expansionViewPreferences"
         )
 
-        let sut = UserDefaultsExpansionViewPreferencesStore(
+        let sut = ExpansionViewPrefsStore(
             userDefaults: userDefaults
         )
 

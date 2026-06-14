@@ -33,7 +33,6 @@ struct PokeTrainerLabApp: App {
                 }
             }
             .environment(\.imageDiskCache, dependencyContainer.imageDiskCache)
-            .environmentObject(dependencyContainer.imagePrefetchCoordinator)
             .task(id: isSyncComplete, priority: .background) {
                 guard isSyncComplete else { return }
                 guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }

@@ -68,7 +68,8 @@ struct ParseDeckImportUseCase {
             .map(String.init)
 
         guard components.count >= 4,
-              let quantity = Int(components[0])
+              let quantity = Int(components[0]),
+              quantity > 0
         else {
             return nil
         }

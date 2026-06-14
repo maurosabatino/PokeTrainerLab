@@ -12,7 +12,7 @@ struct ExpansionSelectionActionBar: View {
                     .font(.headline)
                     .foregroundStyle(PTLColors.primaryText)
 
-                Text("Aggiungi una copia regular per ogni carta selezionata.")
+                Text(L10n.Collection.selectionInstruction)
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
             }

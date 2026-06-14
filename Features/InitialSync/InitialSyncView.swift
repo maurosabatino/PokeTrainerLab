@@ -23,6 +23,10 @@ struct InitialSyncView: View {
                     failedSetsBanner
                 }
 
+                if viewModel.skippedCards > 0, viewModel.isCompleted {
+                    skippedCardsBanner
+                }
+
                 if let errorMessage = viewModel.error {
                     errorSection(message: errorMessage)
                 }
@@ -65,7 +69,7 @@ struct InitialSyncView: View {
                 .frame(width: 280)
 
             if let progress = viewModel.progress {
-                Text("\(progress.completedSets)/\(progress.totalSets) set")
+                Text(verbatim: "\(progress.completedSets)/\(progress.totalSets) set")
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
             }
@@ -98,12 +102,24 @@ struct InitialSyncView: View {
     private var failedSetsBanner: some View {
         HStack(spacing: PTLSpacing.xs) {
             Image(systemName: "exclamationmark.triangle.fill")
-            Text("\(viewModel.failedSets.count) set non scaricati, disponibili al prossimo aggiornamento.")
+            Text(verbatim: "\(viewModel.failedSets.count) set non scaricati, disponibili al prossimo aggiornamento.")
                 .font(.caption)
         }
         .foregroundStyle(PTLColors.deepInk)
         .padding(PTLSpacing.sm)
         .background(PTLColors.amber.opacity(0.2))
+        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
+    }
+
+    private var skippedCardsBanner: some View {
+        HStack(spacing: PTLSpacing.xs) {
+            Image(systemName: "exclamationmark.circle.fill")
+            Text(verbatim: "\(viewModel.skippedCards) carte saltate per dati non validi.")
+                .font(.caption)
+        }
+        .foregroundStyle(PTLColors.deepInk)
+        .padding(PTLSpacing.sm)
+        .background(PTLColors.amber.opacity(0.15))
         .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
     }
 

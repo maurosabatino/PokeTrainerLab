@@ -4,15 +4,16 @@ import UIKit
 actor ImageDiskCache {
     let directory: URL
 
-    private let session: URLSession = {
+    private let session: URLSession
+
+    init(directory: URL, session: URLSession = {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 30
         return URLSession(configuration: config)
-    }()
-
-    init(directory: URL) {
+    }()) {
         self.directory = directory
+        self.session = session
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
@@ -38,11 +39,11 @@ actor ImageDiskCache {
         }
     }
 
-    nonisolated func isCached(url: URL) -> Bool {
+    func isCached(url: URL) -> Bool {
         FileManager.default.fileExists(atPath: cacheFile(for: url).path)
     }
 
-    nonisolated var cachedCount: Int {
+    var cachedCount: Int {
         (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.count ?? 0
     }
 

@@ -2,13 +2,56 @@
   "sourceLanguage" : "it",
   "strings" : {
     "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
-        "it" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
-        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "PokeTrainerLab"
+          }
+        }
       }
     }
   },

@@ -22,8 +22,9 @@ struct CardOwnershipCounterRow: View {
             .buttonStyle(.plain)
             .foregroundStyle(copiesCount > 0 ? PTLColors.accent : PTLColors.secondaryText.opacity(0.35))
             .disabled(copiesCount == 0 || isUpdating)
+            .accessibilityLabel("Rimuovi copia di \(title)")
 
-            Text("\(copiesCount)")
+            Text(copiesCount, format: .number)
                 .font(.headline.monospacedDigit())
                 .foregroundStyle(PTLColors.primaryText)
                 .frame(minWidth: 28)
@@ -35,6 +36,7 @@ struct CardOwnershipCounterRow: View {
             .buttonStyle(.plain)
             .foregroundStyle(PTLColors.accent)
             .disabled(isUpdating)
+            .accessibilityLabel("Aggiungi copia di \(title)")
         }
         .padding(.vertical, PTLSpacing.xs)
     }

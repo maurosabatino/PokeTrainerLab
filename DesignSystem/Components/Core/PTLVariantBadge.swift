@@ -8,7 +8,7 @@ struct PTLVariantBadge: View {
             Image(systemName: "sparkles")
                 .font(.caption2.weight(.bold))
 
-            Text("\(count)")
+            Text(count, format: .number)
                 .font(.caption.weight(.bold))
         }
         .foregroundStyle(PTLColors.variantBadgeText)

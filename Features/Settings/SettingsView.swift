@@ -70,7 +70,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle(L10n.Settings.title)
-            .task { cachedImageCount = imageCache?.cachedCount ?? 0 }
+            .task { cachedImageCount = await imageCache?.cachedCount ?? 0 }
             .task { await userProfileViewModel.loadDownloadedLanguages() }
             .alert(L10n.Settings.Database.alreadyUpdatedTitle, isPresented: $showAlreadyUpdatedAlert) {
                 Button(L10n.Common.ok) {}
@@ -104,7 +104,13 @@ struct SettingsView: View {
                 titleVisibility: .visible
             ) {
                 Button(L10n.Settings.Debug.clearImageCacheDialogButton, role: .destructive) {
-                    handleImageCacheClear()
+                    Task {
+                        do {
+                            try await handleImageCacheClear()
+                        } catch {
+                            errorMessage = "Impossibile svuotare la cache: \(error.localizedDescription)"
+                        }
+                    }
                 }
             } message: {
                 Text(L10n.Settings.Debug.clearImageCacheDialogMessage)
@@ -135,7 +141,7 @@ struct SettingsView: View {
             }
 
             LabeledContent(L10n.Settings.Profile.competitiveFormatLabel) {
-                Picker("", selection: Binding(
+                Picker(L10n.Settings.Profile.competitiveFormatLabel, selection: Binding(
                     get: { userProfileViewModel.profile.competitiveFormat },
                     set: { userProfileViewModel.selectCompetitiveFormat($0) }
                 )) {
@@ -143,6 +149,7 @@ struct SettingsView: View {
                         Text(format.rawValue.capitalized).tag(format)
                     }
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
@@ -158,7 +165,7 @@ struct SettingsView: View {
 
     private var languagePicker: some View {
         LabeledContent(L10n.Settings.Profile.cardLanguageLabel) {
-            Picker("", selection: Binding(
+            Picker(L10n.Settings.Profile.cardLanguageLabel, selection: Binding(
                 get: { userProfileViewModel.profile.cardLanguage },
                 set: { selected in
                     if userProfileViewModel.downloadedLanguages.contains(selected) {
@@ -173,6 +180,7 @@ struct SettingsView: View {
                     Text(lang.displayName).tag(lang)
                 }
             }
+            .labelsHidden()
             .pickerStyle(.menu)
         }
     }
@@ -219,13 +227,9 @@ struct SettingsView: View {
         }
     }
 
-    private func handleImageCacheClear() {
-        do {
-            try imageCache?.clearCache()
-            cachedImageCount = imageCache?.cachedCount ?? 0
-        } catch {
-            errorMessage = "Impossibile svuotare la cache: \(error.localizedDescription)"
-        }
+    private func handleImageCacheClear() async throws {
+        try await imageCache?.clearCache()
+        cachedImageCount = await imageCache?.cachedCount ?? 0
     }
 
     private func handleDatabaseReset() {

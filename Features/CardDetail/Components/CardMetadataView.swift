@@ -5,7 +5,7 @@ struct CardMetadataView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Informazioni")
+            Text(L10n.CardDetail.metadataTitle)
                 .font(.headline)
 
             metadataRow(title: "Tipo", value: card.cardType.localizedName)

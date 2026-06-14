@@ -21,7 +21,7 @@ struct SearchResultRowView: View {
                         .foregroundStyle(PTLColors.secondaryText)
 
                     if let rarity = card.rarity?.designation {
-                        Text("· \(rarity)")
+                        Text(verbatim: "· \(rarity)")
                             .font(.caption)
                             .foregroundStyle(PTLColors.secondaryText)
                             .lineLimit(1)

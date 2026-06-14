@@ -56,7 +56,7 @@ struct ExpansionView: View {
 
                 ToolbarItem(placement: .topBarTrailing) {
                     if viewModel.isSelectionModeEnabled {
-                        Text("\(viewModel.selectedSlotIDs.count)")
+                        Text(viewModel.selectedSlotIDs.count, format: .number)
                             .font(.headline)
                             .foregroundStyle(PTLColors.secondaryText)
                     } else {
@@ -107,10 +107,8 @@ struct ExpansionView: View {
             .task {
                 await viewModel.load()
             }
-            .onAppear {
-                Task { [weak viewModel] in
-                    await viewModel?.refreshOwnership()
-                }
+            .task {
+                await viewModel.refreshOwnership()
             }
     }
 
@@ -122,26 +120,7 @@ struct ExpansionView: View {
                 .foregroundStyle(viewModel.activeFiltersCount > 0 ? PTLColors.accent : PTLColors.primaryText)
 
             if viewModel.activeFiltersCount > 0 {
-                Text("\(viewModel.activeFiltersCount)")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 16, height: 16)
-                    .background(PTLColors.accent)
-                    .clipShape(Circle())
-                    .offset(x: 7, y: -7)
-            }
-        }
-    }
-
-    private var filterToolbarIcon: some View {
-        ZStack(alignment: .topTrailing) {
-            Image(systemName: viewModel
-                .activeFiltersCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                .font(.title3)
-                .foregroundStyle(viewModel.activeFiltersCount > 0 ? PTLColors.accent : PTLColors.primaryText)
-
-            if viewModel.activeFiltersCount > 0 {
-                Text("\(viewModel.activeFiltersCount)")
+                Text(viewModel.activeFiltersCount, format: .number)
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(width: 16, height: 16)
@@ -181,7 +160,7 @@ struct ExpansionView: View {
             ContentUnavailableView(
                 "Nessuna carta trovata",
                 systemImage: "magnifyingglass",
-                description: Text("Prova a modificare ricerca o filtri.")
+                description: Text(verbatim: "Prova a modificare ricerca o filtri.")
             )
             .padding(.top, PTLSpacing.lg)
         } else {
@@ -209,22 +188,6 @@ struct ExpansionView: View {
             }
             .padding(.horizontal, PTLSpacing.xs)
         }
-    }
-
-    private var filtersSubtitle: String {
-        if viewModel.activeFiltersCount == 0 {
-            return "Raffina carte, mosse e archetipi"
-        }
-
-        return "\(viewModel.filteredSlots.count) slot filtrati"
-    }
-
-    private var filtersBadgeText: String? {
-        guard viewModel.activeFiltersCount > 0 else {
-            return nil
-        }
-
-        return "\(viewModel.activeFiltersCount) attivi"
     }
 
     private var summaryText: String {

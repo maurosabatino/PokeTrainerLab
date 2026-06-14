@@ -6,7 +6,7 @@ struct SetsView: View {
             ContentUnavailableView(
                 "Set",
                 systemImage: "square.grid.2x2",
-                description: Text("Qui visualizzeremo i set disponibili e il completamento.")
+                description: Text(verbatim: "Qui visualizzeremo i set disponibili e il completamento.")
             )
             .navigationTitle("Set")
         }

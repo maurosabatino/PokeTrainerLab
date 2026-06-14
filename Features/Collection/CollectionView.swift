@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CollectionView: View {
     @State private var viewModel: CollectionViewModel
-    @EnvironmentObject private var imagePrefetchCoordinator: ImagePrefetchCoordinator
+    private let imagePrefetchCoordinator: ImagePrefetchCoordinator
 
     private let cardRepository: CardRepository
     private let logger: AppLogger?
@@ -15,12 +15,14 @@ struct CollectionView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore? = nil,
+        imagePrefetchCoordinator: ImagePrefetchCoordinator = ImagePrefetchCoordinator(),
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.expansionViewPreferencesStore = expansionViewPreferencesStore
+        self.imagePrefetchCoordinator = imagePrefetchCoordinator
         self.logger = logger
 
         _viewModel = State(
@@ -88,7 +90,7 @@ struct CollectionView: View {
                     ContentUnavailableView(
                         "Nessuna espansione trovata",
                         systemImage: "magnifyingglass",
-                        description: Text("Prova a modificare la ricerca.")
+                        description: Text(verbatim: "Prova a modificare la ricerca.")
                     )
                     .padding(.top, PTLSpacing.lg)
                 } else {
@@ -110,7 +112,7 @@ struct CollectionView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-            Text("Espansioni")
+            Text(verbatim: "Espansioni")
                 .font(.title2.weight(.bold))
 
             Text(summaryText)
@@ -129,7 +131,7 @@ struct CollectionView: View {
                     HStack {
                         PTLInlineLoadingText(text: "Download immagini")
                         Spacer()
-                        Text("\(progress.completed)/\(progress.total)")
+                        Text(verbatim: "\(progress.completed)/\(progress.total)")
                             .font(.caption)
                             .foregroundStyle(PTLColors.secondaryText)
                     }
@@ -192,7 +194,6 @@ struct CollectionView: View {
         cardRepository: MockCardRepository(),
         cardSetRepository: MockCardSetRepository()
     )
-    .environmentObject(ImagePrefetchCoordinator())
 }
 
 #Preview("Dark") {
@@ -200,6 +201,5 @@ struct CollectionView: View {
         cardRepository: MockCardRepository(),
         cardSetRepository: MockCardSetRepository()
     )
-    .environmentObject(ImagePrefetchCoordinator())
     .preferredColorScheme(.dark)
 }

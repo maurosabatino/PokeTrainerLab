@@ -29,32 +29,8 @@ struct BuildCollectionSlotsUseCase {
 
     private func sortVariants(_ variants: [PokemonCard]) -> [PokemonCard] {
         variants.sorted { lhs, rhs in
-            variantPriority(lhs) < variantPriority(rhs)
+            (lhs.foil?.sortPriority ?? 0) < (rhs.foil?.sortPriority ?? 0)
         }
-    }
-
-    private func variantPriority(_ card: PokemonCard) -> Int {
-        guard let foil = card.foil else {
-            return 0
-        }
-
-        if foil.isReverse {
-            return 10
-        }
-
-        if foil.isEtched {
-            return 20
-        }
-
-        if foil.isRainbow {
-            return 30
-        }
-
-        if foil.isAceFoil {
-            return 40
-        }
-
-        return 50
     }
 
     private func sortKey(for card: PokemonCard) -> String {

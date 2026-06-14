@@ -327,7 +327,7 @@ enum MalieCardMapper {
             normalizedName.contains("special energy") ||
             normalizedName.contains("energia-speciale") ||
             normalizedName.contains("energia speciale") ||
-            sourceMetadata.rawTags.contains("ACE_SPEC") ||
+            normalizedTags.contains("ace_spec") ||
             dto.rarity?.designation == "ACE_SPEC_RARE" ||
             dto.foil?.type == "ACE_FOIL"
         {

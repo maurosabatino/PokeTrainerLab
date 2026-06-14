@@ -5,7 +5,7 @@ struct TrainerDetailsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Dettagli Trainer")
+            Text(L10n.CardDetail.trainerDetailsTitle)
                 .font(.headline)
 
             row(title: "Sottotipo", value: details.subtype.localizedName)

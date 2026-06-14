@@ -13,11 +13,12 @@ struct RootView: View {
                 cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
                 preloadExpansionMetadataUseCase: dependencyContainer.makePreloadExpansionMetadataUseCase(),
                 expansionViewPreferencesStore: dependencyContainer.expansionViewPreferencesStore,
+                imagePrefetchCoordinator: dependencyContainer.imagePrefetchCoordinator,
                 language: dependencyContainer.userProfileRepository.load().cardLanguage,
                 logger: dependencyContainer.logger
             )
             .tabItem {
-                Label("Collection", systemImage: "rectangle.stack")
+                Label(L10n.Common.Tab.collection, systemImage: "rectangle.stack")
             }
 
             DecksView(
@@ -28,7 +29,7 @@ struct RootView: View {
                 logger: dependencyContainer.logger
             )
             .tabItem {
-                Label("Decks", systemImage: "square.stack.3d.up")
+                Label(L10n.Common.Tab.decks, systemImage: "square.stack.3d.up")
             }
 
             SearchView(
@@ -37,7 +38,7 @@ struct RootView: View {
                 logger: dependencyContainer.logger
             )
             .tabItem {
-                Label("Cerca", systemImage: "magnifyingglass")
+                Label(L10n.Common.Tab.search, systemImage: "magnifyingglass")
             }
 
             SettingsView(
@@ -54,7 +55,7 @@ struct RootView: View {
                 onResyncRequested: onResyncRequested
             )
             .tabItem {
-                Label("Impostazioni", systemImage: "gearshape")
+                Label(L10n.Common.Tab.settings, systemImage: "gearshape")
             }
         }
     }
