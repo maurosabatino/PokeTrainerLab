@@ -15,7 +15,7 @@ struct CollectionView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore? = nil,
-        imagePrefetchCoordinator: ImagePrefetchCoordinator = ImagePrefetchCoordinator(),
+        imagePrefetchCoordinator: ImagePrefetchCoordinator,
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
@@ -193,14 +193,16 @@ struct CollectionView: View {
 #Preview("Light") {
     CollectionView(
         cardRepository: MockCardRepository(),
-        cardSetRepository: MockCardSetRepository()
+        cardSetRepository: MockCardSetRepository(),
+        imagePrefetchCoordinator: ImagePrefetchCoordinator()
     )
 }
 
 #Preview("Dark") {
     CollectionView(
         cardRepository: MockCardRepository(),
-        cardSetRepository: MockCardSetRepository()
+        cardSetRepository: MockCardSetRepository(),
+        imagePrefetchCoordinator: ImagePrefetchCoordinator()
     )
     .preferredColorScheme(.dark)
 }

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct PokeTrainerLabApp: App {
     private let dependencyContainer = AppDependencyContainer(environment: .remoteCached)
+    private let imagePrefetchCoordinator = ImagePrefetchCoordinator()
     @State private var isSyncComplete: Bool
     @State private var languageEpoch = UUID()
 
@@ -16,6 +17,7 @@ struct PokeTrainerLabApp: App {
                 if isSyncComplete {
                     RootView(
                         dependencyContainer: dependencyContainer,
+                        imagePrefetchCoordinator: imagePrefetchCoordinator,
                         onResyncRequested: { isSyncComplete = false },
                         onLanguageChanged: { languageEpoch = UUID() }
                     )
@@ -37,7 +39,7 @@ struct PokeTrainerLabApp: App {
                 guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }
                 let language = dependencyContainer.userProfileRepository.load().cardLanguage
                 let sets = await (try? dependencyContainer.cardSetRepository.sets(language: language)) ?? []
-                let coordinator = dependencyContainer.imagePrefetchCoordinator
+                let coordinator = imagePrefetchCoordinator
                 await useCase.execute(sets: sets, language: language) { progress in
                     Task { @MainActor in coordinator.update(progress) }
                 }

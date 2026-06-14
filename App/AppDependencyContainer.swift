@@ -11,7 +11,6 @@ struct AppDependencyContainer {
     let userProfileRepository: any UserProfileRepository
     let logger: AppLogger
     let imageDiskCache: ImageDiskCache?
-    let imagePrefetchCoordinator: ImagePrefetchCoordinator
 
     private let appDatabase: AppDatabase
     private let malieCacheStore: FileMalieCacheStore?
@@ -44,8 +43,6 @@ struct AppDependencyContainer {
             logger.warning("FileDeckRepository init failed, using in-memory: \(error)")
             deckRepository = InMemoryDeckRepository()
         }
-
-        imagePrefetchCoordinator = ImagePrefetchCoordinator()
 
         let cachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
 
@@ -140,7 +137,6 @@ struct AppDependencyContainer {
             preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
         }
         malieCacheStore = nil
-        imagePrefetchCoordinator = ImagePrefetchCoordinator()
     }
 
     func makePreloadExpansionMetadataUseCase() -> PreloadExpansionMetadataUseCase {

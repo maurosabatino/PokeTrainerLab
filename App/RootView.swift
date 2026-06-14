@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     let dependencyContainer: AppDependencyContainer
+    let imagePrefetchCoordinator: ImagePrefetchCoordinator
     let onResyncRequested: () -> Void
     let onLanguageChanged: () -> Void
 
@@ -13,7 +14,7 @@ struct RootView: View {
                 cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
                 preloadExpansionMetadataUseCase: dependencyContainer.makePreloadExpansionMetadataUseCase(),
                 expansionViewPreferencesStore: dependencyContainer.expansionViewPreferencesStore,
-                imagePrefetchCoordinator: dependencyContainer.imagePrefetchCoordinator,
+                imagePrefetchCoordinator: imagePrefetchCoordinator,
                 language: dependencyContainer.userProfileRepository.load().cardLanguage,
                 logger: dependencyContainer.logger
             )
@@ -64,6 +65,7 @@ struct RootView: View {
 #Preview("Light") {
     RootView(
         dependencyContainer: AppDependencyContainer(environment: .bundled),
+        imagePrefetchCoordinator: ImagePrefetchCoordinator(),
         onResyncRequested: {},
         onLanguageChanged: {}
     )
@@ -72,6 +74,7 @@ struct RootView: View {
 #Preview("Dark") {
     RootView(
         dependencyContainer: AppDependencyContainer(environment: .bundled),
+        imagePrefetchCoordinator: ImagePrefetchCoordinator(),
         onResyncRequested: {},
         onLanguageChanged: {}
     )

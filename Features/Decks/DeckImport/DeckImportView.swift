@@ -126,7 +126,7 @@ struct DeckImportView: View {
 
         if !issues.isEmpty {
             Section("Avvisi (\(issues.count))") {
-                ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+                ForEach(issues, id: \.self) { issue in
                     nameMismatchRow(issue)
                 }
             }
@@ -174,7 +174,7 @@ struct DeckImportView: View {
                         resolvedCardRow(line)
                     }
 
-                    ForEach(Array(unresolved.enumerated()), id: \.offset) { _, line in
+                    ForEach(unresolved, id: \.self) { line in
                         unresolvedCardRow(line)
                     }
                 }

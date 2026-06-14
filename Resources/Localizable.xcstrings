@@ -14,6 +14,7 @@
 
     },
     "card_detail.accessibility.add_favorites" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54,6 +55,7 @@
       }
     },
     "card_detail.accessibility.open_fullscreen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -94,6 +96,7 @@
       }
     },
     "card_detail.accessibility.remove_favorites" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -175,6 +178,7 @@
       }
     },
     "card_detail.section_picker_label" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -215,6 +219,7 @@
       }
     },
     "card_detail.tab.decks" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -255,6 +260,7 @@
       }
     },
     "card_detail.tab.info" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -295,6 +301,7 @@
       }
     },
     "card_detail.tab.variants" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -540,6 +547,7 @@
       }
     },
     "collection.accessibility.select_cards" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -580,6 +588,7 @@
       }
     },
     "collection.accessibility.view_options" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1112,6 +1121,7 @@
       }
     },
     "decks.section.energy" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1152,6 +1162,7 @@
       }
     },
     "decks.section.pokemon" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1192,6 +1203,7 @@
       }
     },
     "decks.section.trainer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1232,6 +1244,7 @@
       }
     },
     "decks.section.unknown" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

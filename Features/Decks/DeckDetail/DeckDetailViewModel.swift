@@ -20,13 +20,10 @@ final class DeckDetailViewModel {
         validationIssues.isEmpty
     }
 
-    var cardsBySection: [(section: DeckSection, cards: [DeckCard])] {
-        let sectionOrder: [DeckSection] = [.pokemon, .trainer, .energy, .unknown]
-        return sectionOrder.compactMap { section in
-            let cards = deck.cards.filter { $0.section == section }
-            guard !cards.isEmpty else { return nil }
-            return (section: section, cards: cards.sorted { cardName($0) < cardName($1) })
-        }
+    private(set) var cardsBySection: [(section: DeckSection, cards: [DeckCard])] = []
+
+    var relevantGaps: [CardGap] {
+        gapAnalysis?.gaps.filter { $0.missing > 0 } ?? []
     }
 
     private let cardRepository: CardRepository
@@ -52,6 +49,7 @@ final class DeckDetailViewModel {
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
         self.exportDeckUseCase = exportDeckUseCase
         self.logger = logger
+        updateCardsBySection()
     }
 
     func load() async {
@@ -72,6 +70,7 @@ final class DeckDetailViewModel {
                 ownerships: ownerships,
                 cardsByVariantID: cardsByVariantID
             )
+            updateCardsBySection()
         } catch {
             logger?.error("Failed loading catalog for deck \(deck.id): \(error)")
             errorMessage = "Non riesco a caricare le carte del mazzo."
@@ -108,5 +107,14 @@ final class DeckDetailViewModel {
         guard !cardsByVariantID.isEmpty else { return }
         let catalog = Array(cardsByVariantID.values)
         validationIssues = validateDeckUseCase.execute(deck: deck, catalog: catalog, format: format)
+    }
+
+    private func updateCardsBySection() {
+        let sectionOrder: [DeckSection] = [.pokemon, .trainer, .energy, .unknown]
+        cardsBySection = sectionOrder.compactMap { section in
+            let cards = deck.cards.filter { $0.section == section }
+            guard !cards.isEmpty else { return nil }
+            return (section: section, cards: cards.sorted { cardName($0) < cardName($1) })
+        }
     }
 }

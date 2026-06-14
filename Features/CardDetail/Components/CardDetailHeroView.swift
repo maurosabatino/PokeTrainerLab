@@ -102,7 +102,7 @@ struct CardDetailHeroView: View {
     private var ownershipSummaryRow: some View {
         HStack(spacing: PTLSpacing.sm) {
             ownershipCell(label: "Totali", count: totalCopies)
-            ForEach(Array(variants.enumerated()), id: \.offset) { _, variant in
+            ForEach(variants) { variant in
                 ownershipCell(label: variantTitle(variant), count: copiesCount(variant))
             }
         }

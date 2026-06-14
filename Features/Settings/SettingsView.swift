@@ -77,10 +77,7 @@ struct SettingsView: View {
             } message: {
                 Text(L10n.Settings.Database.alreadyUpdatedMessage)
             }
-            .alert(L10n.Common.errorTitle, isPresented: Binding(
-                get: { errorMessage != nil },
-                set: { if !$0 { errorMessage = nil } }
-            )) {
+            .alert(L10n.Common.errorTitle, isPresented: errorAlertBinding) {
                 Button(L10n.Common.ok) { errorMessage = nil }
             } message: {
                 Text(errorMessage ?? "")
@@ -157,6 +154,13 @@ struct SettingsView: View {
                     .multilineTextAlignment(.trailing)
             }
         }
+    }
+
+    private var errorAlertBinding: Binding<Bool> {
+        Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )
     }
 
     private var competitiveFormatBinding: Binding<DeckFormat> {

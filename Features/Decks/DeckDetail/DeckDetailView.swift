@@ -94,10 +94,7 @@ struct DeckDetailView: View {
                     Label("Mazzo valido", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
                 } else {
-                    ForEach(
-                        Array(viewModel.validationIssues.enumerated()),
-                        id: \.offset
-                    ) { _, issue in
+                    ForEach(viewModel.validationIssues, id: \.self) { issue in
                         validationIssueRow(issue)
                     }
                 }
@@ -164,7 +161,7 @@ struct DeckDetailView: View {
                         .foregroundStyle(.orange)
                 }
 
-                ForEach(analysis.gaps.filter { $0.missing > 0 }, id: \.deckLimitID) { gap in
+                ForEach(viewModel.relevantGaps, id: \.deckLimitID) { gap in
                     gapRow(gap)
                 }
             } header: {
@@ -195,7 +192,7 @@ struct DeckDetailView: View {
         let unresolved = viewModel.deck.unresolvedImportLines
         if !unresolved.isEmpty {
             Section("Non risolte (\(unresolved.count))") {
-                ForEach(Array(unresolved.enumerated()), id: \.offset) { _, line in
+                ForEach(unresolved, id: \.self) { line in
                     HStack {
                         Text(verbatim: "\(line.quantity)x")
                             .foregroundStyle(.secondary)

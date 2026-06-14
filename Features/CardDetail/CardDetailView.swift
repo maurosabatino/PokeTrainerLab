@@ -225,7 +225,7 @@ struct CardDetailView: View {
     private var variantsContent: some View {
         PTLCardContainer {
             VStack(spacing: 0) {
-                ForEach(Array(viewModel.variants.enumerated()), id: \.offset) { index, variant in
+                ForEach(Array(viewModel.variants.enumerated()), id: \.element.id) { index, variant in
                     if index > 0 { Divider().padding(.leading, 68) }
                     variantRow(variant)
                 }

@@ -15,7 +15,11 @@ struct CardDetailFullscreenSheet: View {
     @State private var tiltX: Double = 0
     @State private var tiltY: Double = 0
     @State private var isEffectActive = false
-    @State private var motionManager = CMMotionManager()
+    @State private var motionManager: CMMotionManager = {
+        let m = CMMotionManager()
+        m.deviceMotionUpdateInterval = CardTiltConfiguration.motionUpdateInterval
+        return m
+    }()
     @State private var scale: CGFloat = 1.0
     @GestureState private var pinchScale: CGFloat = 1.0
 
@@ -176,7 +180,6 @@ struct CardDetailFullscreenSheet: View {
         guard hasFoilEffect else { return }
         #if !targetEnvironment(simulator)
         guard motionManager.isDeviceMotionAvailable else { return }
-        motionManager.deviceMotionUpdateInterval = CardTiltConfiguration.motionUpdateInterval
         motionManager.startDeviceMotionUpdates(to: .main) { motion, _ in
             guard let motion else { return }
             let maxDeg = CardTiltConfiguration.maxDegrees
