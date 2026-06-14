@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "it",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Poké TrainerLab" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

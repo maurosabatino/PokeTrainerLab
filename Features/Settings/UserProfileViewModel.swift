@@ -52,7 +52,7 @@ final class UserProfileViewModel {
             profile = userProfileRepository.load()
             downloadedLanguages.insert(language)
         } catch {
-            self.error = "Errore durante il download: \(error.localizedDescription)"
+            self.error = L10n.Settings.Profile.downloadError(error.localizedDescription)
         }
 
         isChangingLanguage = false

@@ -43,82 +43,82 @@ struct SettingsView: View {
             List {
                 profiloSection
 
-                Section("Database") {
-                    Button("Aggiorna database") {
+                Section(L10n.Settings.Database.sectionTitle) {
+                    Button(L10n.Settings.Database.updateButton) {
                         handleDatabaseUpdate()
                     }
                     .foregroundStyle(PTLColors.binderBlue)
 
                     if let version = syncStateRepository.syncedVersion {
-                        LabeledContent("Versione database", value: "\(version)")
+                        LabeledContent(L10n.Settings.Database.versionLabel, value: "\(version)")
                             .font(.caption)
                             .foregroundStyle(PTLColors.secondaryText)
                     }
                 }
 
-                Section("Debug") {
-                    LabeledContent("Immagini in cache", value: "\(cachedImageCount)")
+                Section(L10n.Settings.Debug.sectionTitle) {
+                    LabeledContent(L10n.Settings.Debug.imageCacheLabel, value: "\(cachedImageCount)")
                         .foregroundStyle(PTLColors.secondaryText)
 
-                    Button("Svuota cache immagini", role: .destructive) {
+                    Button(L10n.Settings.Debug.clearImageCacheButton, role: .destructive) {
                         showImageCacheClearConfirmation = true
                     }
 
-                    Button("Reset totale database", role: .destructive) {
+                    Button(L10n.Settings.Debug.resetDatabaseButton, role: .destructive) {
                         showDatabaseResetConfirmation = true
                     }
                 }
             }
-            .navigationTitle("Impostazioni")
+            .navigationTitle(L10n.Settings.title)
             .task { cachedImageCount = imageCache?.cachedCount ?? 0 }
             .task { await userProfileViewModel.loadDownloadedLanguages() }
-            .alert("Database aggiornato", isPresented: $showAlreadyUpdatedAlert) {
-                Button("OK") {}
+            .alert(L10n.Settings.Database.alreadyUpdatedTitle, isPresented: $showAlreadyUpdatedAlert) {
+                Button(L10n.Common.ok) {}
             } message: {
-                Text("Il database è già aggiornato alla versione corrente.")
+                Text(L10n.Settings.Database.alreadyUpdatedMessage)
             }
-            .alert("Errore", isPresented: Binding(
+            .alert(L10n.Common.errorTitle, isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
             )) {
-                Button("OK") { errorMessage = nil }
+                Button(L10n.Common.ok) { errorMessage = nil }
             } message: {
                 Text(errorMessage ?? "")
             }
             .alert(
-                "Scarica \(pendingLanguage?.displayName ?? "")",
+                L10n.Settings.Profile.downloadConfirmTitle(pendingLanguage?.displayName ?? ""),
                 isPresented: $showLanguageDownloadAlert
             ) {
-                Button("Scarica") {
+                Button(L10n.Settings.Profile.downloadConfirmButtonConfirm) {
                     if let lang = pendingLanguage {
                         handleLanguageChange(lang)
                     }
                 }
-                Button("Annulla", role: .cancel) { pendingLanguage = nil }
+                Button(L10n.Settings.Profile.downloadConfirmButtonCancel, role: .cancel) { pendingLanguage = nil }
             } message: {
-                Text("Le carte in \(pendingLanguage?.displayName ?? "") non sono ancora nel database. Vuoi scaricarle ora?")
+                Text(L10n.Settings.Profile.downloadConfirmMessage(pendingLanguage?.displayName ?? ""))
             }
             .confirmationDialog(
-                "Svuota cache immagini",
+                L10n.Settings.Debug.clearImageCacheDialogTitle,
                 isPresented: $showImageCacheClearConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Svuota", role: .destructive) {
+                Button(L10n.Settings.Debug.clearImageCacheDialogButton, role: .destructive) {
                     handleImageCacheClear()
                 }
             } message: {
-                Text("Tutte le immagini scaricate verranno eliminate e riscaricate al prossimo utilizzo.")
+                Text(L10n.Settings.Debug.clearImageCacheDialogMessage)
             }
             .confirmationDialog(
-                "Reset database",
+                L10n.Settings.Debug.resetDatabaseDialogTitle,
                 isPresented: $showDatabaseResetConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Reset e risincronizza", role: .destructive) {
+                Button(L10n.Settings.Debug.resetDatabaseDialogButton, role: .destructive) {
                     handleDatabaseReset()
                 }
             } message: {
-                Text("Tutte le carte nel database verranno eliminate e riscaricate. L'operazione non può essere annullata.")
+                Text(L10n.Settings.Debug.resetDatabaseDialogMessage)
             }
         }
     }
@@ -127,14 +127,14 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var profiloSection: some View {
-        Section("Profilo") {
+        Section(L10n.Settings.Profile.sectionTitle) {
             if userProfileViewModel.isChangingLanguage {
                 languageDownloadProgress
             } else {
                 languagePicker
             }
 
-            LabeledContent("Formato competitivo") {
+            LabeledContent(L10n.Settings.Profile.competitiveFormatLabel) {
                 Picker("", selection: Binding(
                     get: { userProfileViewModel.profile.competitiveFormat },
                     set: { userProfileViewModel.selectCompetitiveFormat($0) }
@@ -147,8 +147,8 @@ struct SettingsView: View {
                 .fixedSize()
             }
 
-            LabeledContent("Lingua app") {
-                Text("Impostata nelle Preferenze di sistema")
+            LabeledContent(L10n.Settings.Profile.appLanguageLabel) {
+                Text(L10n.Settings.Profile.appLanguageNote)
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
                     .multilineTextAlignment(.trailing)
@@ -157,7 +157,7 @@ struct SettingsView: View {
     }
 
     private var languagePicker: some View {
-        LabeledContent("Lingua carte") {
+        LabeledContent(L10n.Settings.Profile.cardLanguageLabel) {
             Picker("", selection: Binding(
                 get: { userProfileViewModel.profile.cardLanguage },
                 set: { selected in
@@ -181,10 +181,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             let progress = userProfileViewModel.languageChangeProgress
             HStack {
-                PTLInlineLoadingText(text: "Download carte in corso")
+                PTLInlineLoadingText(text: L10n.Settings.Profile.downloading)
                 Spacer()
                 if let prog = progress {
-                    Text("\(prog.completedSets)/\(prog.totalSets)")
+                    Text(L10n.Settings.Profile.progress(completed: prog.completedSets, total: prog.totalSets))
                         .font(.caption)
                         .foregroundStyle(PTLColors.secondaryText)
                 }

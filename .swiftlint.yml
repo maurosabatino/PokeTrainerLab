@@ -64,3 +64,13 @@ cyclomatic_complexity:
 force_cast: error
 force_try: error
 force_unwrapping: warning
+
+custom_rules:
+  no_hardcoded_strings:
+    name: "No Hardcoded Strings"
+    regex: 'Text\(\s*"[^"]{3,}"\s*\)'
+    message: "Use L10n keys instead of hardcoded strings in Text views"
+    severity: warning
+    excluded_match_kinds:
+      - comment
+      - doccomment

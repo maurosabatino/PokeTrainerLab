@@ -1,0 +1,546 @@
+{
+  "sourceLanguage" : "it",
+  "strings" : {
+    "card_type_energy" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Energie" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Energy" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Energía" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Énergie" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Energia" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Energia" } }
+      }
+    },
+    "card_type_pokemon" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon" } }
+      }
+    },
+    "card_type_trainer" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Trainer" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Trainer" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Entrenador" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dresseur" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Trainer" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Treinador" } }
+      }
+    },
+    "card_type_unknown" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Unbekannt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Unknown" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Desconocido" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Inconnu" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Sconosciuto" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Desconhecido" } }
+      }
+    },
+    "collection.empty.subtitle" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Synchronisiere die Datenbank, um Karten anzuzeigen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sync the database to display cards." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sincroniza la base de datos para mostrar las cartas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Synchronisez la base de données pour afficher les cartes." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Sincronizza il database per visualizzare le carte." } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Sincronize a base de dados para mostrar as cartas." } }
+      }
+    },
+    "collection.empty.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Keine Erweiterungen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No expansions" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sin expansiones" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucune extension" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Nessuna espansione" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Sem expansões" } }
+      }
+    },
+    "common.error.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Fehler" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Error" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Error" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Erreur" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Errore" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Erro" } }
+      }
+    },
+    "common.ok" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "OK" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "OK" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "OK" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "OK" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "OK" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "OK" } }
+      }
+    },
+    "deck.import.error.card_not_found" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Karte nicht gefunden" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Card not found" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Carta no encontrada" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Carte introuvable" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Carta non trovata" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Carta não encontrada" } }
+      }
+    },
+    "rule_mark_ace_spec" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "ASS-TAKTIKER" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "ACE SPEC" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "AS ESPECIAL" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "AS SPÉCIAL" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "ASSO TATTICO" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "ASSO ESPECIAL" } }
+      }
+    },
+    "rule_mark_ancient" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Antik" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ancient" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Antiguo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ancien" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Antico" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Antigo" } }
+      }
+    },
+    "rule_mark_future" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Zukunft" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Future" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Futuro" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Futur" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Futuro" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Futuro" } }
+      }
+    },
+    "rule_mark_mega_pokemon_ex" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Mega Pokémon-ex" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mega Pokémon-ex" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Mega Pokémon ex" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Méga Pokémon-ex" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Mega Pokémon-ex" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Mega Pokémon-ex" } }
+      }
+    },
+    "rule_mark_pokemon_ex" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-ex" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon ex" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon ex" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-ex" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-ex" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-ex" } }
+      }
+    },
+    "rule_mark_pokemon_gx" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-GX" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-GX" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-GX" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-GX" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-GX" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-GX" } }
+      }
+    },
+    "rule_mark_pokemon_v" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon V" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon V" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon V" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon V" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon V" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon V" } }
+      }
+    },
+    "rule_mark_pokemon_vmax" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VMAX" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VMAX" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VMAX" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VMAX" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VMAX" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VMAX" } }
+      }
+    },
+    "rule_mark_pokemon_vstar" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon V ASTRO" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VSTAR" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VSTAR" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VSTAR" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon V ASTRO" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon VSTAR" } }
+      }
+    },
+    "rule_mark_prism_star" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Prismastern" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Prism Star" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Estrella Prisma" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Étoile Prisme" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Prisma Stella" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Estrela Prisma" } }
+      }
+    },
+    "rule_mark_radiant" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Strahlendes Pokémon" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Radiant Pokémon" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon Radiante" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon Radieux" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon Lucente" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon Radiante" } }
+      }
+    },
+    "settings.database.already_updated.alert.message" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Datenbank ist bereits auf dem aktuellen Stand." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The database is already at the current version." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La base de datos ya está en la versión actual." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "La base de données est déjà à la version actuelle." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Il database è già aggiornato alla versione corrente." } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "A base de dados já está na versão atual." } }
+      }
+    },
+    "settings.database.already_updated.alert.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datenbank aktuell" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Database up to date" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Base de datos actualizada" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Base de données à jour" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Database aggiornato" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Base de dados atualizada" } }
+      }
+    },
+    "settings.database.section.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datenbank" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Database" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Base de datos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Base de données" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Database" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Base de dados" } }
+      }
+    },
+    "settings.database.update.button" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datenbank aktualisieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Update database" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Actualizar base de datos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mettre à jour la base de données" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Aggiorna database" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Atualizar base de dados" } }
+      }
+    },
+    "settings.database.version.label" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datenbankversion" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Database version" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Versión de la base de datos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Version de la base de données" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Versione database" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Versão da base de dados" } }
+      }
+    },
+    "settings.debug.clear_image_cache.button" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bild-Cache leeren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear image cache" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vaciar caché de imágenes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vider le cache d'images" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Svuota cache immagini" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Limpar cache de imagens" } }
+      }
+    },
+    "settings.debug.clear_image_cache.dialog.button" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Leeren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vaciar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vider" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Svuota" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Limpar" } }
+      }
+    },
+    "settings.debug.clear_image_cache.dialog.message" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle heruntergeladenen Bilder werden gelöscht und beim nächsten Gebrauch erneut geladen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All downloaded images will be deleted and re-downloaded on next use." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Todas las imágenes descargadas se eliminarán y se volverán a descargar en el siguiente uso." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Toutes les images téléchargées seront supprimées et re-téléchargées à la prochaine utilisation." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Tutte le immagini scaricate verranno eliminate e riscaricate al prossimo utilizzo." } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Todas as imagens baixadas serão apagadas e transferidas novamente no próximo uso." } }
+      }
+    },
+    "settings.debug.clear_image_cache.dialog.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bild-Cache leeren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear image cache" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vaciar caché de imágenes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vider le cache d'images" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Svuota cache immagini" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Limpar cache de imagens" } }
+      }
+    },
+    "settings.debug.image_cache.label" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bilder im Cache" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cached images" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Imágenes en caché" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Images en cache" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Immagini in cache" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Imagens em cache" } }
+      }
+    },
+    "settings.debug.reset_database.button" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datenbank zurücksetzen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reset database" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Restablecer base de datos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réinitialiser la base de données" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Reset totale database" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Redefinir base de dados" } }
+      }
+    },
+    "settings.debug.reset_database.dialog.button" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Zurücksetzen und neu synchronisieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reset and resync" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Restablecer y resincronizar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réinitialiser et resynchroniser" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Reset e risincronizza" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Redefinir e ressincronizar" } }
+      }
+    },
+    "settings.debug.reset_database.dialog.message" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle Karten in der Datenbank werden gelöscht und erneut geladen. Dieser Vorgang kann nicht rückgängig gemacht werden." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All cards in the database will be deleted and re-downloaded. This cannot be undone." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Todas las cartas de la base de datos se eliminarán y se volverán a descargar. Esta operación no se puede deshacer." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Toutes les cartes de la base de données seront supprimées et re-téléchargées. Cette opération est irréversible." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Tutte le carte nel database verranno eliminate e riscaricate. L'operazione non può essere annullata." } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Todas as cartas na base de dados serão apagadas e transferidas novamente. Esta operação não pode ser anulada." } }
+      }
+    },
+    "settings.debug.reset_database.dialog.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datenbank zurücksetzen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reset database" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Restablecer base de datos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réinitialiser la base de données" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Reset database" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Redefinir base de dados" } }
+      }
+    },
+    "settings.debug.section.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Debug" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Debug" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Debug" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Debug" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Debug" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Debug" } }
+      }
+    },
+    "settings.profile.app_language.label" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "App-Sprache" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "App language" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Idioma de la app" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Langue de l'app" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Lingua app" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Idioma da app" } }
+      }
+    },
+    "settings.profile.app_language.note" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "In den Systemeinstellungen festgelegt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Set in System Preferences" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Definido en Preferencias del Sistema" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Définie dans les Préférences Système" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Impostata nelle Preferenze di sistema" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Definido nas Preferências do Sistema" } }
+      }
+    },
+    "settings.profile.card_language.download_confirm.button.cancel" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Abbrechen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cancelar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Annuler" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Annulla" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Cancelar" } }
+      }
+    },
+    "settings.profile.card_language.download_confirm.button.confirm" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Herunterladen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Download" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Descargar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Télécharger" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Scarica" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Baixar" } }
+      }
+    },
+    "settings.profile.card_language.download_confirm.message" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Karten in %@ sind noch nicht in der Datenbank. Jetzt herunterladen?" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cards in %@ are not in the database yet. Download them now?" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las cartas en %@ no están aún en la base de datos. ¿Descargarlas ahora?" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les cartes en %@ ne sont pas encore dans la base de données. Les télécharger maintenant ?" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Le carte in %@ non sono ancora nel database. Vuoi scaricarle ora?" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "As cartas em %@ ainda não estão na base de dados. Baixar agora?" } }
+      }
+    },
+    "settings.profile.card_language.download_confirm.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%@ herunterladen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Download %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Descargar %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Télécharger %@" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Scarica %@" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Baixar %@" } }
+      }
+    },
+    "settings.profile.card_language.label" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Kartensprache" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Card language" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Idioma de cartas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Langue des cartes" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Lingua carte" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Idioma das cartas" } }
+      }
+    },
+    "settings.profile.competitive_format.label" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wettbewerbsformat" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Competitive format" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Formato competitivo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Format compétitif" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Formato competitivo" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Formato competitivo" } }
+      }
+    },
+    "settings.profile.language.downloading" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Karten werden heruntergeladen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Downloading cards" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Descargando cartas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Téléchargement des cartes" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Download carte in corso" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "A baixar cartas" } }
+      }
+    },
+    "settings.profile.language.error" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Download-Fehler: %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Download error: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Error de descarga: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Erreur de téléchargement : %@" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Errore durante il download: %@" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Erro no download: %@" } }
+      }
+    },
+    "settings.profile.language.progress" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%d/%d" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%d/%d" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%d/%d" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%d/%d" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "%d/%d" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "%d/%d" } }
+      }
+    },
+    "settings.profile.section.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Profil" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Profile" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Perfil" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Profil" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Profilo" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Perfil" } }
+      }
+    },
+    "settings.title" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Einstellungen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Settings" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ajustes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réglages" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Impostazioni" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Definições" } }
+      }
+    },
+    "trainer_subtype_item" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Item" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Item" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Objeto" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Objet" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Strumento" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Item" } }
+      }
+    },
+    "trainer_subtype_stadium" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Stadion" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stadium" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Estadio" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Stade" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Stadio" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Estádio" } }
+      }
+    },
+    "trainer_subtype_supporter" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Unterstützer" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Supporter" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Colaborador" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Supporter" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Aiuto" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Apoiante" } }
+      }
+    },
+    "trainer_subtype_technical_machine" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Technische Maschine" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Technical Machine" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Máquina Técnica" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Machine Technique" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Macchina Tecnica" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Máquina Técnica" } }
+      }
+    },
+    "trainer_subtype_tool" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon-Item" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pokémon Tool" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Herramienta Pokémon" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Outil Pokémon" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Oggetto Pokémon" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Ferramenta Pokémon" } }
+      }
+    },
+    "trainer_subtype_unknown" : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Trainer" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Trainer" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Entrenador" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dresseur" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Trainer" } },
+        "pt" : { "stringUnit" : { "state" : "translated", "value" : "Treinador" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

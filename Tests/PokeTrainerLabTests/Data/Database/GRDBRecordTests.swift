@@ -1,3 +1,4 @@
+import GRDB
 import XCTest
 @testable import PokeTrainerLab
 
@@ -28,7 +29,11 @@ final class GRDBRecordTests: XCTestCase {
 
         try database.dbWriter.write { try record.insert($0) }
 
-        let fetched = try database.dbWriter.read { try PokemonCardRecord.fetchOne($0, key: "variant_001") }
+        let fetched = try database.dbWriter.read {
+            try PokemonCardRecord
+                .filter(Column("id") == "variant_001" && Column("language") == "it-IT")
+                .fetchOne($0)
+        }
         XCTAssertEqual(fetched?.id, "variant_001")
         XCTAssertEqual(fetched?.deckLimitID, "Pikachu")
         XCTAssertEqual(fetched?.cardDataJSON, #"{"stub":"data"}"#)
