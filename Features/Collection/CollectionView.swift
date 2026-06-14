@@ -15,6 +15,7 @@ struct CollectionView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore? = nil,
+        language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
@@ -26,6 +27,7 @@ struct CollectionView: View {
             initialValue: CollectionViewModel(
                 cardSetRepository: cardSetRepository,
                 preloadExpansionMetadataUseCase: preloadExpansionMetadataUseCase,
+                language: language,
                 logger: logger
             )
         )

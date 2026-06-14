@@ -1,6 +1,6 @@
 import Foundation
 
-enum DeckFormat: String, CaseIterable, Hashable {
+enum DeckFormat: String, CaseIterable, Codable, Hashable {
     case standard
     case expanded
     case unlimited

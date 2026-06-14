@@ -71,7 +71,7 @@ final class AppDatabase {
             }
 
             try db.create(table: "pokemonCard") { td in
-                td.primaryKey("id", .text)
+                td.column("id", .text).notNull()
                 td.column("set_code", .text).notNull().references("cardSet", onDelete: .cascade)
                 td.column("language", .text).notNull()
                 td.column("deck_limit_id", .text).notNull()
@@ -81,6 +81,7 @@ final class AppDatabase {
                 td.column("foil_type", .text)
                 td.column("foil_mask", .text)
                 td.column("card_data_json", .text).notNull()
+                td.primaryKey(["id", "language"])
             }
             try db.create(
                 index: "pokemonCard_set_code_language",
@@ -105,6 +106,7 @@ final class AppDatabase {
                 td.column("etched_count", .integer).notNull().defaults(to: 0)
             }
         }
+
         return dbMigrator
     }
 }

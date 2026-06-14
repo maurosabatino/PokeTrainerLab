@@ -4,6 +4,7 @@ import SwiftUI
 struct PokeTrainerLabApp: App {
     private let dependencyContainer = AppDependencyContainer(environment: .remoteCached)
     @State private var isSyncComplete: Bool
+    @State private var languageEpoch = UUID()
 
     init() {
         _isSyncComplete = State(initialValue: dependencyContainer.syncStateRepository.isSyncCompleted)
@@ -15,13 +16,16 @@ struct PokeTrainerLabApp: App {
                 if isSyncComplete {
                     RootView(
                         dependencyContainer: dependencyContainer,
-                        onResyncRequested: { isSyncComplete = false }
+                        onResyncRequested: { isSyncComplete = false },
+                        onLanguageChanged: { languageEpoch = UUID() }
                     )
+                    .id(languageEpoch)
                 } else {
                     InitialSyncView(
                         viewModel: InitialSyncViewModel(
                             useCase: dependencyContainer.makeInitialSyncUseCase(),
                             ownershipMigrationUseCase: dependencyContainer.makeOwnershipMigrationUseCase(),
+                            userProfileRepository: dependencyContainer.userProfileRepository,
                             onCompleted: { isSyncComplete = true },
                             logger: dependencyContainer.logger
                         )
@@ -33,7 +37,7 @@ struct PokeTrainerLabApp: App {
             .task(id: isSyncComplete, priority: .background) {
                 guard isSyncComplete else { return }
                 guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }
-                let language = CardLanguage.appDefault
+                let language = dependencyContainer.userProfileRepository.load().cardLanguage
                 let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
                 let coordinator = dependencyContainer.imagePrefetchCoordinator
                 await useCase.execute(sets: sets, language: language) { progress in

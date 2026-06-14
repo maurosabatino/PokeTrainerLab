@@ -9,6 +9,7 @@ struct DeckImportView: View {
     init(
         cardRepository: CardRepository,
         deckRepository: DeckRepository,
+        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
         logger: AppLogger? = nil,
         onDeckImported: @escaping (Deck) -> Void
     ) {
@@ -16,6 +17,7 @@ struct DeckImportView: View {
             initialValue: DeckImportViewModel(
                 cardRepository: cardRepository,
                 deckRepository: deckRepository,
+                userProfileRepository: userProfileRepository,
                 logger: logger
             )
         )

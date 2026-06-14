@@ -3,16 +3,20 @@ import GRDB
 
 final class GRDBCardRepository: CardRepository {
     private let database: AppDatabase
+    private let userProfileRepository: any UserProfileRepository
 
-    init(database: AppDatabase) {
+    init(database: AppDatabase, userProfileRepository: any UserProfileRepository) {
         self.database = database
+        self.userProfileRepository = userProfileRepository
     }
 
     func cards() async throws -> [PokemonCard] {
-        try await database.dbWriter.read { db in
-            try PokemonCardRecord.fetchAll(db).compactMap { record in
-                try? PokemonCardRecordMapper.toDomain(record: record)
-            }
+        let language = userProfileRepository.load().cardLanguage
+        return try await database.dbWriter.read { db in
+            try PokemonCardRecord
+                .filter(Column("language") == language.identifier)
+                .fetchAll(db)
+                .compactMap { record in try? PokemonCardRecordMapper.toDomain(record: record) }
         }
     }
 
@@ -26,8 +30,12 @@ final class GRDBCardRepository: CardRepository {
     }
 
     func card(id: PokemonCard.ID) async throws -> PokemonCard {
+        let language = userProfileRepository.load().cardLanguage
         guard let card: PokemonCard = try await database.dbWriter.read({ db in
-            guard let record = try PokemonCardRecord.fetchOne(db, key: id) else { return nil }
+            guard let record = try PokemonCardRecord
+                .filter(Column("id") == id && Column("language") == language.identifier)
+                .fetchOne(db)
+            else { return nil }
             return try? PokemonCardRecordMapper.toDomain(record: record)
         }) else {
             throw GRDBCardRepositoryError.cardNotFound(id: id)

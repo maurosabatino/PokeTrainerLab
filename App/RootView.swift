@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     let dependencyContainer: AppDependencyContainer
     let onResyncRequested: () -> Void
+    let onLanguageChanged: () -> Void
 
     var body: some View {
         TabView {
@@ -12,6 +13,7 @@ struct RootView: View {
                 cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
                 preloadExpansionMetadataUseCase: dependencyContainer.makePreloadExpansionMetadataUseCase(),
                 expansionViewPreferencesStore: dependencyContainer.expansionViewPreferencesStore,
+                language: dependencyContainer.userProfileRepository.load().cardLanguage,
                 logger: dependencyContainer.logger
             )
             .tabItem {
@@ -22,6 +24,7 @@ struct RootView: View {
                 cardRepository: dependencyContainer.cardRepository,
                 cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
                 deckRepository: dependencyContainer.deckRepository,
+                userProfileRepository: dependencyContainer.userProfileRepository,
                 logger: dependencyContainer.logger
             )
             .tabItem {
@@ -40,6 +43,9 @@ struct RootView: View {
             SettingsView(
                 syncStateRepository: dependencyContainer.syncStateRepository,
                 imageCache: dependencyContainer.imageDiskCache,
+                userProfileRepository: dependencyContainer.userProfileRepository,
+                changeLanguageUseCase: dependencyContainer.makeChangeLanguageUseCase(),
+                onLanguageChanged: onLanguageChanged,
                 onDatabaseReset: {
                     try dependencyContainer.eraseDatabase()
                     dependencyContainer.syncStateRepository.resetSync()
@@ -57,14 +63,16 @@ struct RootView: View {
 #Preview("Light") {
     RootView(
         dependencyContainer: AppDependencyContainer(environment: .bundled),
-        onResyncRequested: {}
+        onResyncRequested: {},
+        onLanguageChanged: {}
     )
 }
 
 #Preview("Dark") {
     RootView(
         dependencyContainer: AppDependencyContainer(environment: .bundled),
-        onResyncRequested: {}
+        onResyncRequested: {},
+        onLanguageChanged: {}
     )
     .preferredColorScheme(.dark)
 }

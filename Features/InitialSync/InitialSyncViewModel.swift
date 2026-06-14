@@ -11,17 +11,20 @@ final class InitialSyncViewModel {
 
     private let useCase: InitialSyncUseCase
     private let ownershipMigrationUseCase: OwnershipMigrationUseCase
+    private let userProfileRepository: any UserProfileRepository
     private let onCompleted: () -> Void
     private let logger: AppLogger?
 
     init(
         useCase: InitialSyncUseCase,
         ownershipMigrationUseCase: OwnershipMigrationUseCase,
+        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
         onCompleted: @escaping () -> Void,
         logger: AppLogger? = nil
     ) {
         self.useCase = useCase
         self.ownershipMigrationUseCase = ownershipMigrationUseCase
+        self.userProfileRepository = userProfileRepository
         self.onCompleted = onCompleted
         self.logger = logger
     }
@@ -33,7 +36,7 @@ final class InitialSyncViewModel {
 
         do {
             let result = try await useCase.execute(
-                language: CardLanguage.appDefault,
+                language: userProfileRepository.load().cardLanguage,
                 onProgress: { [weak self] syncProgress in
                     guard let self else { return }
                     await MainActor.run { self.progress = syncProgress }

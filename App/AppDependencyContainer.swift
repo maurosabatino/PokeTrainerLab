@@ -8,6 +8,7 @@ struct AppDependencyContainer {
     let expansionMetadataCacheStore: ExpansionMetadataCacheStore?
     let expansionViewPreferencesStore: ExpansionViewPreferencesStore
     let syncStateRepository: SyncStateRepository
+    let userProfileRepository: any UserProfileRepository
     let logger: AppLogger
     let imageDiskCache: ImageDiskCache?
     let imagePrefetchCoordinator: ImagePrefetchCoordinator
@@ -28,6 +29,7 @@ struct AppDependencyContainer {
 
         expansionViewPreferencesStore = UserDefaultsExpansionViewPreferencesStore()
         syncStateRepository = UserDefaultsSyncStateRepository()
+        userProfileRepository = UserDefaultsUserProfileRepository()
 
         do {
             cardOwnershipRepository = try FileCardOwnershipRepository()
@@ -83,7 +85,7 @@ struct AppDependencyContainer {
                 let db = try AppDatabase.makeShared()
                 appDatabase = db
                 cardSetRepository = GRDBCardSetRepository(database: db)
-                cardRepository = GRDBCardRepository(database: db)
+                cardRepository = GRDBCardRepository(database: db, userProfileRepository: userProfileRepository)
             } catch {
                 logger.warning("AppDatabase init failed, falling back to Malie remote: \(error)")
                 do {
@@ -118,6 +120,7 @@ struct AppDependencyContainer {
         expansionMetadataCacheStore: ExpansionMetadataCacheStore? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore = UserDefaultsExpansionViewPreferencesStore(),
         syncStateRepository: SyncStateRepository = UserDefaultsSyncStateRepository(),
+        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
         imageDiskCache: ImageDiskCache? = nil,
         logger: AppLogger = ConsoleAppLogger()
     ) {
@@ -128,15 +131,16 @@ struct AppDependencyContainer {
         self.expansionMetadataCacheStore = expansionMetadataCacheStore
         self.expansionViewPreferencesStore = expansionViewPreferencesStore
         self.syncStateRepository = syncStateRepository
+        self.userProfileRepository = userProfileRepository
         self.imageDiskCache = imageDiskCache
         self.logger = logger
         do {
-            self.appDatabase = try AppDatabase.makeEmpty()
+            appDatabase = try AppDatabase.makeEmpty()
         } catch {
             preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
         }
-        self.malieCacheStore = nil
-        self.imagePrefetchCoordinator = ImagePrefetchCoordinator()
+        malieCacheStore = nil
+        imagePrefetchCoordinator = ImagePrefetchCoordinator()
     }
 
     func makePreloadExpansionMetadataUseCase() -> PreloadExpansionMetadataUseCase {
@@ -164,6 +168,14 @@ struct AppDependencyContainer {
             ),
             syncStateRepository: syncStateRepository,
             logger: logger
+        )
+    }
+
+    func makeChangeLanguageUseCase() -> ChangeLanguageUseCase {
+        ChangeLanguageUseCase(
+            database: appDatabase,
+            initialSyncUseCase: makeInitialSyncUseCase(),
+            userProfileRepository: userProfileRepository
         )
     }
 

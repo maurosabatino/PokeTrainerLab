@@ -21,6 +21,7 @@ final class DeckImportViewModel {
     private let parseDeckImportUseCase: ParseDeckImportUseCase
     private let resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase
     private let buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase
+    private let userProfileRepository: any UserProfileRepository
     private let logger: AppLogger?
 
     var canImport: Bool {
@@ -34,6 +35,7 @@ final class DeckImportViewModel {
         parseDeckImportUseCase: ParseDeckImportUseCase = ParseDeckImportUseCase(),
         resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase = ResolveDeckImportLinesUseCase(),
         buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase = BuildDeckFromResolvedImportUseCase(),
+        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
@@ -41,6 +43,7 @@ final class DeckImportViewModel {
         self.parseDeckImportUseCase = parseDeckImportUseCase
         self.resolveDeckImportLinesUseCase = resolveDeckImportLinesUseCase
         self.buildDeckFromResolvedImportUseCase = buildDeckFromResolvedImportUseCase
+        self.userProfileRepository = userProfileRepository
         self.logger = logger
     }
 
@@ -57,7 +60,7 @@ final class DeckImportViewModel {
             let resolution = try await resolveDeckImportLinesUseCase.execute(
                 lines: parseResult.lines,
                 repository: cardRepository,
-                language: CardLanguage.appDefault
+                language: userProfileRepository.load().cardLanguage
             )
 
             let unresolvedLines = resolution.issues.compactMap { issue -> DeckImportLine? in
