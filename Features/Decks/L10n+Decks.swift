@@ -11,5 +11,23 @@ extension L10n {
         enum Import {
             static let listSectionTitle = String(localized: "decks.import.list_section_title")
         }
+
+        enum Section {
+            static let pokemon = String(localized: "decks.section.pokemon")
+            static let trainer = String(localized: "decks.section.trainer")
+            static let energy = String(localized: "decks.section.energy")
+            static let unknown = String(localized: "decks.section.unknown")
+        }
+    }
+}
+
+extension DeckSection {
+    var displayName: String {
+        switch self {
+        case .pokemon: L10n.Decks.Section.pokemon
+        case .trainer: L10n.Decks.Section.trainer
+        case .energy: L10n.Decks.Section.energy
+        case .unknown: L10n.Decks.Section.unknown
+        }
     }
 }

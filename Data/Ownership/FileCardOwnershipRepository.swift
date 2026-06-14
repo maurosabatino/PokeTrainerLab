@@ -105,25 +105,18 @@ actor FileCardOwnershipRepository: CardOwnershipRepository {
     }
 
     private func loadEnvelope() throws -> CardOwnershipStorageEnvelope {
-        guard fileManager.fileExists(atPath: fileURL.path) else {
-            return CardOwnershipStorageEnvelope(
-                ownerships: []
-            )
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let envelope = try decoder.decode(CardOwnershipStorageEnvelope.self, from: data)
+            guard envelope.version == 1 else {
+                throw FileCardOwnershipRepositoryError.unsupportedVersion(envelope.version)
+            }
+            return envelope
+        } catch let error as NSError
+            where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError
+        {
+            return CardOwnershipStorageEnvelope(ownerships: [])
         }
-
-        let data = try Data(contentsOf: fileURL)
-        let envelope = try decoder.decode(
-            CardOwnershipStorageEnvelope.self,
-            from: data
-        )
-
-        guard envelope.version == 1 else {
-            throw FileCardOwnershipRepositoryError.unsupportedVersion(
-                envelope.version
-            )
-        }
-
-        return envelope
     }
 
     private func saveEnvelope(_ envelope: CardOwnershipStorageEnvelope) throws {

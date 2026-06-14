@@ -60,6 +60,8 @@ final class SearchViewModel {
         do {
             let cards = try await cardRepository.cards()
             let useCase = buildCardSearchIndexUseCase
+            // Must escape @MainActor to build the index on a background thread.
+            // A plain Task {} would inherit MainActor isolation and block the UI.
             let index = await Task.detached(priority: .utility) {
                 useCase.execute(cards: cards)
             }.value

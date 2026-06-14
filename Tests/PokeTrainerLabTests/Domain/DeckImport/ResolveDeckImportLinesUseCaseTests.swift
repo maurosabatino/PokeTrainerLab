@@ -111,7 +111,9 @@ private final class CatalogStubCardRepository: CardRepository {
         self.catalog = catalog
     }
 
-    func cards() async throws -> [PokemonCard] { catalog }
+    func cards() async throws -> [PokemonCard] {
+        catalog
+    }
 
     func cards(set: CardSet) async throws -> [PokemonCard] {
         catalog.filter { $0.setCode == set.code }
@@ -124,11 +126,11 @@ private final class CatalogStubCardRepository: CardRepository {
         return card
     }
 
-    func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard] {
+    func cards(matchingDeckLimitID deckLimitID: String, language _: CardLanguage) async throws -> [PokemonCard] {
         catalog.filter { $0.identity.deckLimitID == deckLimitID }
     }
 
-    func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard] {
+    func cards(matchingName name: String, language _: CardLanguage) async throws -> [PokemonCard] {
         catalog.filter { $0.name == name }
     }
 

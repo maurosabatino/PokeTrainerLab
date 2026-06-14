@@ -131,7 +131,6 @@ struct SettingsView: View {
 
     // MARK: - Profilo section
 
-    @ViewBuilder
     private var profiloSection: some View {
         Section(L10n.Settings.Profile.sectionTitle) {
             if userProfileViewModel.isChangingLanguage {
@@ -141,10 +140,7 @@ struct SettingsView: View {
             }
 
             LabeledContent(L10n.Settings.Profile.competitiveFormatLabel) {
-                Picker(L10n.Settings.Profile.competitiveFormatLabel, selection: Binding(
-                    get: { userProfileViewModel.profile.competitiveFormat },
-                    set: { userProfileViewModel.selectCompetitiveFormat($0) }
-                )) {
+                Picker(L10n.Settings.Profile.competitiveFormatLabel, selection: competitiveFormatBinding) {
                     ForEach(DeckFormat.allCases, id: \.self) { format in
                         Text(format.rawValue.capitalized).tag(format)
                     }
@@ -163,19 +159,30 @@ struct SettingsView: View {
         }
     }
 
+    private var competitiveFormatBinding: Binding<DeckFormat> {
+        Binding(
+            get: { userProfileViewModel.profile.competitiveFormat },
+            set: { userProfileViewModel.selectCompetitiveFormat($0) }
+        )
+    }
+
+    private var cardLanguageBinding: Binding<CardLanguage> {
+        Binding(
+            get: { userProfileViewModel.profile.cardLanguage },
+            set: { selected in
+                if userProfileViewModel.downloadedLanguages.contains(selected) {
+                    handleLanguageChange(selected)
+                } else {
+                    pendingLanguage = selected
+                    showLanguageDownloadAlert = true
+                }
+            }
+        )
+    }
+
     private var languagePicker: some View {
         LabeledContent(L10n.Settings.Profile.cardLanguageLabel) {
-            Picker(L10n.Settings.Profile.cardLanguageLabel, selection: Binding(
-                get: { userProfileViewModel.profile.cardLanguage },
-                set: { selected in
-                    if userProfileViewModel.downloadedLanguages.contains(selected) {
-                        handleLanguageChange(selected)
-                    } else {
-                        pendingLanguage = selected
-                        showLanguageDownloadAlert = true
-                    }
-                }
-            )) {
+            Picker(L10n.Settings.Profile.cardLanguageLabel, selection: cardLanguageBinding) {
                 ForEach(userProfileViewModel.availableCardLanguages, id: \.identifier) { lang in
                     Text(lang.displayName).tag(lang)
                 }

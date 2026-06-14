@@ -24,7 +24,6 @@ struct PokeTrainerLabApp: App {
                     InitialSyncView(
                         viewModel: InitialSyncViewModel(
                             useCase: dependencyContainer.makeInitialSyncUseCase(),
-                            ownershipMigrationUseCase: dependencyContainer.makeOwnershipMigrationUseCase(),
                             userProfileRepository: dependencyContainer.userProfileRepository,
                             onCompleted: { isSyncComplete = true },
                             logger: dependencyContainer.logger
@@ -37,7 +36,7 @@ struct PokeTrainerLabApp: App {
                 guard isSyncComplete else { return }
                 guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }
                 let language = dependencyContainer.userProfileRepository.load().cardLanguage
-                let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
+                let sets = await (try? dependencyContainer.cardSetRepository.sets(language: language)) ?? []
                 let coordinator = dependencyContainer.imagePrefetchCoordinator
                 await useCase.execute(sets: sets, language: language) { progress in
                     Task { @MainActor in coordinator.update(progress) }

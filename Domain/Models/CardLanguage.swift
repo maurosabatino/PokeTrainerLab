@@ -8,13 +8,13 @@ struct CardLanguage: Codable, Hashable {
 
     var displayName: String {
         switch identifier {
-        case "it-IT": return "Italiano"
-        case "en-US": return "English"
-        case "de-DE": return "Deutsch"
-        case "fr-FR": return "Français"
-        case "es-ES": return "Español"
-        case "pt-BR": return "Português (BR)"
-        default: return identifier
+        case "it-IT": "Italiano"
+        case "en-US": "English"
+        case "de-DE": "Deutsch"
+        case "fr-FR": "Français"
+        case "es-ES": "Español"
+        case "pt-BR": "Português (BR)"
+        default: identifier
         }
     }
 }

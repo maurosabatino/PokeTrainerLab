@@ -7,6 +7,17 @@ struct FilterCardsUseCase {
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
     }
 
+    // MARK: - USAGE: pre-build the search index with BuildCardSearchIndexUseCase
+
+    /// and pass it to execute(cards:index:filter:) on every call.
+    /// This overload rebuilds the full index on every invocation — O(n) per filter.
+    /// Use only when an index is not available (e.g., one-off filtering of a small set).
+    @available(
+        *,
+        deprecated,
+        renamed: "execute(cards:index:filter:)",
+        message: "Pre-build the index with BuildCardSearchIndexUseCase and pass it to avoid per-call rebuilding."
+    )
     func execute(
         cards: [PokemonCard],
         filter: CardFilter

@@ -38,11 +38,11 @@ struct CardDetailHeroView: View {
                 }
                 .buttonStyle(.plain)
                 .offset(x: -4, y: 4)
-                .accessibilityLabel(isFavorite ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti")
+                .accessibilityLabel(isFavorite ? L10n.CardDetail.removeFromFavorites : L10n.CardDetail.addToFavorites)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Apri carta a schermo intero")
+        .accessibilityLabel(L10n.CardDetail.openFullscreen)
     }
 
     // MARK: - Card info

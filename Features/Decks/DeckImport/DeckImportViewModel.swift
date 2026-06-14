@@ -81,6 +81,11 @@ final class DeckImportViewModel {
                 unresolvedLines: unresolvedLines
             )
 
+            guard !deck.cards.isEmpty else {
+                state = .error("Nessuna carta riconosciuta. Controlla il formato del testo e riprova.")
+                return
+            }
+
             state = .resolved(deck, resolvedLines: resolution.resolvedLines, issues: nameMismatchIssues)
         } catch {
             logger?.error("Failed importing deck: \(error)")

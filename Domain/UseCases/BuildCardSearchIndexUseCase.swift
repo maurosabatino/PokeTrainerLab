@@ -142,7 +142,6 @@ struct BuildCardSearchIndexUseCase {
         .joined(separator: " ")
         .normalizedForSearch
     }
-
 }
 
 // MARK: - CardRuleBlock helpers

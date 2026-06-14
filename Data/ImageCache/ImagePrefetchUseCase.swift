@@ -23,14 +23,14 @@ struct ImagePrefetchUseCase {
 
     func execute(
         sets: [CardSet],
-        language: CardLanguage,
+        language _: CardLanguage,
         onProgress: ((ImagePrefetchProgress) -> Void)? = nil
     ) async {
         var allURLs: [URL] = []
         for set in sets {
             guard !Task.isCancelled else { return }
-            let cards = (try? await cardRepository.cards(set: set)) ?? []
-            allURLs.append(contentsOf: cards.compactMap { $0.images.front })
+            let cards = await (try? cardRepository.cards(set: set)) ?? []
+            allURLs.append(contentsOf: cards.compactMap(\.images.front))
         }
 
         var pending: [URL] = []

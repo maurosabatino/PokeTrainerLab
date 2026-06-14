@@ -96,8 +96,10 @@ final class GRDBCardRepository: CardRepository {
         let log = logger
         return try await database.dbWriter.read { db in
             try PokemonCardRecord
-                .filter(sql: "name LIKE ? ESCAPE '\\' AND language = ?",
-                        arguments: ["%\(safeName)%", language.identifier])
+                .filter(
+                    sql: "name LIKE ? ESCAPE '\\' AND language = ?",
+                    arguments: ["%\(safeName)%", language.identifier]
+                )
                 .fetchAll(db)
                 .compactMap { record in
                     do {

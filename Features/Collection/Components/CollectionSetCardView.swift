@@ -17,7 +17,7 @@ struct CollectionSetCardView: View {
                     .foregroundStyle(PTLColors.primaryText)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                
+
                 progressIndicator
 
                 HStack(spacing: PTLSpacing.xs) {
@@ -63,7 +63,8 @@ struct CollectionSetCardView: View {
     @ViewBuilder
     private var progressIndicator: some View {
         if let ownedSlotsCount = summary.ownershipSummary?.ownedRegularSlotsCount,
-           let totalSlotsCount = summary.metadata?.regularSlotsCount {
+           let totalSlotsCount = summary.metadata?.regularSlotsCount
+        {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(L10n.Collection.progressOwned)
@@ -79,7 +80,7 @@ struct CollectionSetCardView: View {
             }
         }
     }
-    
+
     private var cardBackground: some ShapeStyle {
         LinearGradient(
             colors: [

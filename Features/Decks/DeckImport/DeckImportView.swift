@@ -169,7 +169,7 @@ struct DeckImportView: View {
             let unresolved = unresolvedLines.filter { $0.section == section }
 
             if !resolved.isEmpty || !unresolved.isEmpty {
-                Section(section.importDisplayName) {
+                Section(section.displayName) {
                     ForEach(resolved, id: \.card.id) { line in
                         resolvedCardRow(line)
                     }
@@ -225,17 +225,6 @@ struct DeckImportView: View {
             )
             .foregroundStyle(.secondary)
             .font(.footnote)
-        }
-    }
-}
-
-private extension DeckSection {
-    var importDisplayName: String {
-        switch self {
-        case .pokemon: "Pokémon"
-        case .trainer: "Trainer"
-        case .energy: "Energia"
-        case .unknown: "Sconosciuto"
         }
     }
 }

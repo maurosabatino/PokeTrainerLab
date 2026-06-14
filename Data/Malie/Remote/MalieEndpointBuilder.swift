@@ -4,7 +4,7 @@ struct MalieEndpointBuilder {
     private let baseURL: URL
 
     init(
-        baseURL: URL = URL(string: "https://cdn.malie.io/file/malie-io/tcgl/export/")!
+        baseURL: URL = #URL("https://cdn.malie.io/file/malie-io/tcgl/export/")
     ) {
         self.baseURL = baseURL
     }

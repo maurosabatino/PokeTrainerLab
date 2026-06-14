@@ -7,8 +7,8 @@ enum CollectionSortMode: CaseIterable {
 
     var label: String {
         switch self {
-        case .releaseDate: return "Data di uscita"
-        case .name: return "Nome"
+        case .releaseDate: "Data di uscita"
+        case .name: "Nome"
         }
     }
 }
@@ -39,7 +39,7 @@ final class CollectionViewModel {
 
     private var seriesWithSets: [(Series, [CardSet])] = []
     private var metadataBySetID: [CardSet.ID: ExpansionComputedMetadata] = [:]
-    @ObservationIgnored nonisolated(unsafe) private var preloadTask: Task<Void, Never>?
+    @ObservationIgnored private nonisolated(unsafe) var preloadTask: Task<Void, Never>?
 
     init(
         cardSetRepository: CardSetRepository,
@@ -152,13 +152,13 @@ final class CollectionViewModel {
     private func applySortMode(to grouped: [(Series, [CollectionSetSummary])]) -> [(Series, [CollectionSetSummary])] {
         switch sortMode {
         case .releaseDate:
-            return grouped
+            grouped
                 .sorted { $0.0.sortOrder < $1.0.sortOrder }
                 .map { series, summaries in
                     (series, summaries.sorted { $0.cardSet.sortOrder < $1.cardSet.sortOrder })
                 }
         case .name:
-            return grouped
+            grouped
                 .sorted { $0.0.name.localizedStandardCompare($1.0.name) == .orderedAscending }
                 .map { series, summaries in
                     (series, summaries.sorted { $0.cardSet.name.localizedStandardCompare($1.cardSet.name) == .orderedAscending })

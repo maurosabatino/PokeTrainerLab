@@ -185,7 +185,7 @@ struct InitialSyncUseCase {
 
     private func downloadAndSave(
         cardSet: CardSet,
-        setDTO: SetMetadataDTO
+        setDTO _: SetMetadataDTO
     ) async -> SetDownloadResult {
         do {
             let data = try await expansionLoader.loadRawData(set: cardSet)
@@ -198,15 +198,16 @@ struct InitialSyncUseCase {
             var totalSkipped = 0
             for startIndex in stride(from: 0, to: dtos.count, by: batchSize) {
                 let endIndex = min(startIndex + batchSize, dtos.count)
-                let dtoBatch = Array(dtos[startIndex..<endIndex])
-                let jsonBatch = Array(jsonArray[startIndex..<endIndex])
+                let dtoBatch = Array(dtos[startIndex ..< endIndex])
+                let jsonBatch = Array(jsonArray[startIndex ..< endIndex])
 
                 let skipped = try await database.dbWriter.write { db -> Int in
                     var skippedCount = 0
                     for (dto, dict) in zip(dtoBatch, jsonBatch) {
                         let card = MalieCardMapper.map(dto)
                         guard let jsonData = try? JSONSerialization.data(withJSONObject: dict),
-                              let cardDataJSON = String(data: jsonData, encoding: .utf8) else {
+                              let cardDataJSON = String(data: jsonData, encoding: .utf8)
+                        else {
                             skippedCount += 1
                             continue
                         }

@@ -47,7 +47,7 @@ struct AppDependencyContainer {
 
         imagePrefetchCoordinator = ImagePrefetchCoordinator()
 
-        let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        let cachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
 
         switch environment {
         case .bundled:
@@ -71,11 +71,11 @@ struct AppDependencyContainer {
             }
             malieCacheStore = cacheStore
 
-            if let imageDir = appSupportURL?.appendingPathComponent("ImageCache", isDirectory: true) {
+            if let imageDir = cachesURL?.appendingPathComponent("ImageCache", isDirectory: true) {
                 imageDiskCache = ImageDiskCache(directory: imageDir)
             } else {
                 imageDiskCache = nil
-                logger.warning("ImageDiskCache: cannot resolve application support directory")
+                logger.warning("ImageDiskCache: cannot resolve caches directory")
             }
 
             let httpClient = URLSessionMalieHTTPClient()
@@ -186,13 +186,5 @@ struct AppDependencyContainer {
 
     func eraseDatabase() throws {
         try appDatabase.resetAndRemigrate()
-    }
-
-    func makeOwnershipMigrationUseCase() -> OwnershipMigrationUseCase {
-        OwnershipMigrationUseCase(
-            source: cardOwnershipRepository,
-            database: appDatabase,
-            userDefaults: .standard
-        )
     }
 }

@@ -66,14 +66,14 @@ struct ExpansionView: View {
                             } label: {
                                 Image(systemName: "checkmark.circle")
                             }
-                            .accessibilityLabel("Seleziona carte")
+                            .accessibilityLabel(L10n.Collection.selectCardsAccessibility)
 
                             Button {
                                 isViewOptionsPresented = true
                             } label: {
                                 viewOptionsToolbarIcon
                             }
-                            .accessibilityLabel("Opzioni vista")
+                            .accessibilityLabel(L10n.Collection.viewOptionsAccessibility)
                         }
                     }
                 }
@@ -106,8 +106,6 @@ struct ExpansionView: View {
             }
             .task {
                 await viewModel.load()
-            }
-            .task {
                 await viewModel.refreshOwnership()
             }
     }

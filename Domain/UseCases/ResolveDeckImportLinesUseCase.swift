@@ -34,7 +34,8 @@ struct ResolveDeckImportLinesUseCase {
 
         if let card = try await repository
             .cards(matchingName: line.name, language: language)
-            .first(where: { $0.setCode.normalizedForSearch == normalizedSetCode }) {
+            .first(where: { $0.setCode.normalizedForSearch == normalizedSetCode })
+        {
             return card
         }
 

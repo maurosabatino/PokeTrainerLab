@@ -1,6 +1,8 @@
 import Foundation
+import OSLog
 
 enum MalieCardMapper {
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "MalieCardMapper")
     static func map(_ dto: MalieCardDTO) -> PokemonCard {
         let cardType = CardType(rawValue: dto.cardType)
         let tcgl = dto.ext?.tcgl
@@ -97,18 +99,6 @@ enum MalieCardMapper {
     ) -> String {
         [
             "decklimit",
-            cardType.rawValue,
-            normalizedPlayableName(dto.name),
-            dto.language ?? "unknown"
-        ]
-        .joined(separator: "_")
-    }
-
-    private static func localizedPlayableID(
-        dto: MalieCardDTO,
-        cardType: CardType
-    ) -> String {
-        [
             cardType.rawValue,
             normalizedPlayableName(dto.name),
             dto.language ?? "unknown"
@@ -356,7 +346,7 @@ enum MalieCardMapper {
     private static func mapRule(_ dto: MalieCardTextDTO) -> CardRuleBlock {
         switch dto.kind {
         case "ATTACK":
-            .attack(
+            return .attack(
                 CardAttack(
                     name: dto.name ?? "",
                     text: dto.text,
@@ -366,7 +356,7 @@ enum MalieCardMapper {
             )
 
         case "ABILITY":
-            .ability(
+            return .ability(
                 CardAbility(
                     name: dto.name ?? "",
                     text: dto.text
@@ -374,7 +364,7 @@ enum MalieCardMapper {
             )
 
         case "TEXT_BOX":
-            .textBox(
+            return .textBox(
                 CardTextBox(
                     kind: dto.kind,
                     name: dto.name,
@@ -383,7 +373,7 @@ enum MalieCardMapper {
             )
 
         case "REMINDER":
-            .reminder(
+            return .reminder(
                 CardTextBox(
                     kind: dto.kind,
                     name: dto.name,
@@ -392,7 +382,8 @@ enum MalieCardMapper {
             )
 
         default:
-            .unknown(
+            logger.warning("Unknown rule block type '\(dto.kind, privacy: .public)' — update MalieCardMapper.mapRule to handle it")
+            return .unknown(
                 CardTextBox(
                     kind: dto.kind,
                     name: dto.name,

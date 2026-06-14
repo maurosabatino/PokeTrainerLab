@@ -98,13 +98,6 @@ final class AppDatabase {
                 on: "pokemonCard",
                 columns: ["name"]
             )
-
-            try db.create(table: "cardOwnership") { td in
-                td.primaryKey("variant_id", .text)
-                td.column("regular_count", .integer).notNull().defaults(to: 0)
-                td.column("foil_count", .integer).notNull().defaults(to: 0)
-                td.column("etched_count", .integer).notNull().defaults(to: 0)
-            }
         }
 
         return dbMigrator

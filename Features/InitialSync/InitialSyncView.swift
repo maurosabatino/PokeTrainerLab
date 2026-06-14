@@ -47,7 +47,7 @@ struct InitialSyncView: View {
 
     private var pulsingCircles: some View {
         HStack(spacing: PTLSpacing.sm) {
-            ForEach(0..<3) { index in
+            ForEach(0 ..< 3) { index in
                 PhaseAnimator([false, true], trigger: animationPhase) { isExpanded in
                     Circle()
                         .fill(PTLColors.binderBlue)

@@ -195,11 +195,11 @@ private final class StubCardRepository: CardRepository {
         return card
     }
 
-    func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard] {
+    func cards(matchingDeckLimitID deckLimitID: String, language _: CardLanguage) async throws -> [PokemonCard] {
         cardsBySetID.values.flatMap { cards in cards }.filter { $0.identity.deckLimitID == deckLimitID }
     }
 
-    func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard] {
+    func cards(matchingName name: String, language _: CardLanguage) async throws -> [PokemonCard] {
         cardsBySetID.values.flatMap { cards in cards }.filter { $0.name == name }
     }
 }

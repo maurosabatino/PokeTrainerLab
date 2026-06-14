@@ -35,7 +35,7 @@ struct PreloadExpansionMetadataUseCase {
                 let nextSet = sets[nextIndex]
                 nextIndex += 1
                 group.addTask {
-                    await self.resolveMetadata(for: nextSet)
+                    await resolveMetadata(for: nextSet)
                 }
             }
 
@@ -44,7 +44,7 @@ struct PreloadExpansionMetadataUseCase {
                     let nextSet = sets[nextIndex]
                     nextIndex += 1
                     group.addTask {
-                        await self.resolveMetadata(for: nextSet)
+                        await resolveMetadata(for: nextSet)
                     }
                 }
 

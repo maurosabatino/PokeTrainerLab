@@ -108,8 +108,8 @@ struct DecksView: View {
             Text(deck.name)
                 .font(.headline)
             Text(verbatim: "\(deck.totalCardsCount) carte · P:\(deck.pokemonCount) T:\(deck.trainerCount) E:\(deck.energyCount)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
     }

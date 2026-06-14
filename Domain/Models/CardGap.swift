@@ -6,7 +6,9 @@ struct CardGap: Hashable {
     let required: Int
     let owned: Int
 
-    var missing: Int { max(0, required - owned) }
+    var missing: Int {
+        max(0, required - owned)
+    }
 }
 
 struct DeckGapAnalysis {

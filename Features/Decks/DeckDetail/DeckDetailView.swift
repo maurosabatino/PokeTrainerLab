@@ -262,14 +262,3 @@ struct DeckDetailView: View {
         }
     }
 }
-
-private extension DeckSection {
-    var displayName: String {
-        switch self {
-        case .pokemon: "Pokémon"
-        case .trainer: "Trainer"
-        case .energy: "Energia"
-        case .unknown: "Sconosciuto"
-        }
-    }
-}

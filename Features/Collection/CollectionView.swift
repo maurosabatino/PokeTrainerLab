@@ -77,7 +77,8 @@ struct CollectionView: View {
                 header
 
                 if let errorMessage = viewModel.errorMessage,
-                   viewModel.groupedSummaries.isEmpty {
+                   viewModel.groupedSummaries.isEmpty
+                {
                     ContentUnavailableView(
                         "Non riesco a caricare le espansioni",
                         systemImage: "wifi.exclamationmark",

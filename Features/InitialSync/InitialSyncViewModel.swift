@@ -11,20 +11,17 @@ final class InitialSyncViewModel {
     private(set) var isCompleted: Bool = false
 
     private let useCase: InitialSyncUseCase
-    private let ownershipMigrationUseCase: OwnershipMigrationUseCase
     private let userProfileRepository: any UserProfileRepository
     private let onCompleted: () -> Void
     private let logger: AppLogger?
 
     init(
         useCase: InitialSyncUseCase,
-        ownershipMigrationUseCase: OwnershipMigrationUseCase,
         userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
         onCompleted: @escaping () -> Void,
         logger: AppLogger? = nil
     ) {
         self.useCase = useCase
-        self.ownershipMigrationUseCase = ownershipMigrationUseCase
         self.userProfileRepository = userProfileRepository
         self.onCompleted = onCompleted
         self.logger = logger
@@ -43,7 +40,6 @@ final class InitialSyncViewModel {
                     await MainActor.run { self.progress = syncProgress }
                 }
             )
-            try await ownershipMigrationUseCase.executeIfNeeded()
             failedSets = result.failedSets
             skippedCards = result.skippedCards
             isCompleted = true
