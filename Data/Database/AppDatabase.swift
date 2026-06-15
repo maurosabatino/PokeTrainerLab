@@ -51,6 +51,100 @@ final class AppDatabase {
         }
     }
 
+    // MARK: - Diagnostics
+
+    struct DiagnosticSetRow: Hashable {
+        let setCode: String
+        let setName: String
+        let abbreviation: String
+        let seriesID: String
+        let language: String
+        let expectedCount: Int
+        let actualCount: Int
+        let hasLogo: Bool
+        let hasSymbol: Bool
+    }
+
+    func cardCountByLanguage() async throws -> [String: Int] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: "SELECT language, COUNT(*) AS cnt FROM pokemonCard GROUP BY language"
+            )
+            return rows.reduce(into: [:]) { $0[$1["language"]] = $1["cnt"] }
+        }
+    }
+
+    func cardCountByProvider(language: String) async throws -> [String: Int] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT source_provider AS provider, COUNT(*) AS cnt
+                FROM pokemonCard WHERE language = ? GROUP BY source_provider
+                """,
+                arguments: [language]
+            )
+            return rows.reduce(into: [:]) { $0[$1["provider"]] = $1["cnt"] }
+        }
+    }
+
+    func seriesCount() async throws -> Int {
+        try await dbWriter.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM series") ?? 0 }
+    }
+
+    func setsCount(language: String) async throws -> Int {
+        try await dbWriter.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM cardSetLanguage WHERE language = ?",
+                arguments: [language]
+            ) ?? 0
+        }
+    }
+
+    // Joins cardSet + cardSetLanguage + COUNT(pokemonCard) for the requested language.
+    // Used by the Home diagnostic dashboard to verify ingestion coverage per set.
+    func diagnosticSetRows(language: String) async throws -> [DiagnosticSetRow] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT
+                    cs.code AS code,
+                    csl.name AS name,
+                    cs.abbr AS abbr,
+                    cs.series_id AS series_id,
+                    cs.main_set_count AS expected,
+                    cs.symbol_url AS symbol_url,
+                    csl.logo_url AS logo_url,
+                    (
+                        SELECT COUNT(*) FROM pokemonCard pc
+                        WHERE pc.set_code = cs.code AND pc.language = csl.language
+                    ) AS actual
+                FROM cardSet cs
+                JOIN cardSetLanguage csl ON csl.set_code = cs.code
+                WHERE csl.language = ?
+                ORDER BY cs.sort_order DESC
+                """,
+                arguments: [language]
+            )
+            return rows.map { row in
+                DiagnosticSetRow(
+                    setCode: row["code"],
+                    setName: row["name"],
+                    abbreviation: row["abbr"],
+                    seriesID: row["series_id"],
+                    language: language,
+                    expectedCount: row["expected"] ?? 0,
+                    actualCount: row["actual"] ?? 0,
+                    hasLogo: (row["logo_url"] as String?)?.isEmpty == false,
+                    hasSymbol: (row["symbol_url"] as String?)?.isEmpty == false
+                )
+            }
+        }
+    }
+
     private var migrator: DatabaseMigrator {
         var dbMigrator = DatabaseMigrator()
         #if DEBUG

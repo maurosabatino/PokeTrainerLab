@@ -111,6 +111,7 @@ struct SetCardDownloadUseCase {
                 totalSkipped += skipped
             }
 
+            try await ensureMainSetCount(setCode: cardSet.code, downloaded: dtos.count)
             logger?.info("Synced Malie set \(cardSet.code): \(dtos.count) cards, skipped: \(totalSkipped)")
             return SetCardDownloadResult(
                 setCode: cardSet.code, setName: cardSet.name,
@@ -166,7 +167,7 @@ struct SetCardDownloadUseCase {
                             id: variant.variantID,
                             setCode: cardSet.code,
                             language: language.identifier,
-                            deckLimitID: variant.variantID,
+                            deckLimitID: card.identity.deckLimitID,
                             name: card.name,
                             cardType: card.cardType.rawValue,
                             regulationMark: card.regulationMark,
@@ -187,6 +188,7 @@ struct SetCardDownloadUseCase {
                 logoURL: loadResult.logoURL,
                 symbolURL: loadResult.symbolURL
             )
+            try await ensureMainSetCount(setCode: cardSet.code, downloaded: loadResult.variants.count)
 
             logger?.info("Synced TCGDex set \(tcgDexCode): \(loadResult.variants.count) variants, skipped: \(totalSkipped)")
             return SetCardDownloadResult(
@@ -198,6 +200,19 @@ struct SetCardDownloadUseCase {
             return SetCardDownloadResult(
                 setCode: cardSet.code, setName: cardSet.name,
                 cardCount: 0, failed: true, skippedCards: 0
+            )
+        }
+    }
+
+    // Backfills cardSet.main_set_count when the catalog couldn't resolve a count
+    // (e.g. set absent from /v2/en/sets). Never reduces an existing positive value, so
+    // the authoritative count from the catalog is preserved across syncs.
+    private func ensureMainSetCount(setCode: String, downloaded: Int) async throws {
+        guard downloaded > 0 else { return }
+        try await database.dbWriter.write { db in
+            try db.execute(
+                sql: "UPDATE cardSet SET main_set_count = MAX(main_set_count, ?) WHERE code = ?",
+                arguments: [downloaded, setCode]
             )
         }
     }

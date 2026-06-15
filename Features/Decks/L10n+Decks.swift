@@ -6,10 +6,19 @@ extension L10n {
             static let copied = String(localized: "decks.detail.copied")
             static let missingCardsHeader = String(localized: "decks.detail.missing_cards_header")
             static let illegal = String(localized: "decks.detail.illegal")
+            static let totalCards = String(localized: "decks.detail.total_cards")
+            static let pokemon = String(localized: "decks.detail.pokemon")
+            static let trainer = String(localized: "decks.detail.trainer")
+            static let energy = String(localized: "decks.detail.energy")
+            static let validationSection = String(localized: "decks.detail.validation_section")
+            static let validDeck = String(localized: "decks.detail.valid_deck")
         }
 
         enum Import {
             static let listSectionTitle = String(localized: "decks.import.list_section_title")
+            static let supportedFormatsTitle = String(localized: "decks.import.supported_formats_title")
+            static let formatPtcgl = String(localized: "decks.import.format_ptcgl")
+            static let formatItalian = String(localized: "decks.import.format_italian")
         }
 
         enum Section {

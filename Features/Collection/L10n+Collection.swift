@@ -4,5 +4,16 @@ extension L10n {
         static let selectionInstruction = String(localized: "collection.selection_instruction")
         static let selectCardsAccessibility = String(localized: "collection.accessibility.select_cards")
         static let viewOptionsAccessibility = String(localized: "collection.accessibility.view_options")
+        static let loadError = String(localized: "collection.load_error")
+
+        enum Sort {
+            static let releaseDate = String(localized: "collection.sort.release_date")
+            static let name = String(localized: "collection.sort.name")
+        }
+
+        enum Expansion {
+            static let loadError = String(localized: "collection.expansion.load_error")
+            static let updateError = String(localized: "collection.expansion.update_error")
+        }
     }
 }

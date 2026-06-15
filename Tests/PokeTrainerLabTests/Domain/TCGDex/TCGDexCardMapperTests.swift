@@ -39,10 +39,24 @@ struct TCGDexCardMapperTests {
         #expect(card.id == "base1_4")
     }
 
-    @Test func deckLimitIDEqualsVariantID() {
-        let dto = makeDTO()
+    @Test func deckLimitIDDerivedFromLocalizedName() {
+        let dto = makeDTO(name: "Charizard")
         let card = TCGDexCardMapper.map(dto, variantID: "base1_4", setCode: "base1")
-        #expect(card.identity.deckLimitID == "base1_4")
+        #expect(card.identity.deckLimitID == "decklimit_pokemon_charizard_en-US")
+    }
+
+    @Test func deckLimitIDIsStableAcrossFoilVariants() {
+        // Two foil variants of the same printing must collapse to the same deck-limit bucket
+        // so 4-copy deck rules are enforced correctly. Regression guard for §5.1.
+        let dto = makeDTO(name: "Charizard")
+        let regular = TCGDexCardMapper.map(dto, variantID: "base1_4", setCode: "base1")
+        let holo = TCGDexCardMapper.map(
+            dto,
+            variantID: "base1_4_rv",
+            setCode: "base1",
+            foil: CardFoil(type: "holo", mask: nil)
+        )
+        #expect(regular.identity.deckLimitID == holo.identity.deckLimitID)
     }
 
     @Test func archetypeIDIsNil() {

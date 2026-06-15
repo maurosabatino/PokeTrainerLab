@@ -66,15 +66,15 @@ struct DeckDetailView: View {
 
     private var headerSection: some View {
         Section {
-            LabeledContent("Carte totali") {
+            LabeledContent(L10n.Decks.Detail.totalCards) {
                 Text(verbatim: "\(viewModel.deck.totalCardsCount)/60")
                     .foregroundStyle(
                         viewModel.deck.totalCardsCount == 60 ? Color.primary : Color.orange
                     )
             }
-            LabeledContent("Pokémon", value: "\(viewModel.deck.pokemonCount)")
-            LabeledContent("Trainer", value: "\(viewModel.deck.trainerCount)")
-            LabeledContent("Energia", value: "\(viewModel.deck.energyCount)")
+            LabeledContent(L10n.Decks.Detail.pokemon, value: "\(viewModel.deck.pokemonCount)")
+            LabeledContent(L10n.Decks.Detail.trainer, value: "\(viewModel.deck.trainerCount)")
+            LabeledContent(L10n.Decks.Detail.energy, value: "\(viewModel.deck.energyCount)")
 
             Picker("Formato", selection: Bindable(viewModel).format) {
                 ForEach(DeckFormat.allCases, id: \.self) { format in
@@ -89,9 +89,9 @@ struct DeckDetailView: View {
     @ViewBuilder
     private var validationSection: some View {
         if !viewModel.isLoading {
-            Section("Validazione") {
+            Section(L10n.Decks.Detail.validationSection) {
                 if viewModel.isValid {
-                    Label("Mazzo valido", systemImage: "checkmark.seal.fill")
+                    Label(L10n.Decks.Detail.validDeck, systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
                 } else {
                     ForEach(viewModel.validationIssues, id: \.self) { issue in

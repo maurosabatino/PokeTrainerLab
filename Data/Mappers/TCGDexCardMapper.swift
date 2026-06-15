@@ -11,11 +11,12 @@ enum TCGDexCardMapper {
     ) -> PokemonCard {
         let cardType = resolveCardType(dto.category)
         let localizedNameKey = makeLocalizedNameKey(name: dto.name, cardType: cardType, language: language)
+        let deckLimitID = makeDeckLimitID(name: dto.name, cardType: cardType, language: language)
 
         let identity = CardIdentity(
             variantID: variantID,
             functionalCardID: functionalID(from: variantID),
-            deckLimitID: variantID,
+            deckLimitID: deckLimitID,
             localizedNameKey: localizedNameKey,
             archetypeID: nil
         )
@@ -62,11 +63,20 @@ enum TCGDexCardMapper {
     }
 
     private static func makeLocalizedNameKey(name: String, cardType: CardType, language: CardLanguage) -> String {
-        let normalized = name
-            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        ["localized", cardType.rawValue, normalizedPlayableName(name), language.identifier].joined(separator: "_")
+    }
+
+    // Mirrors MalieCardMapper.deckLimitID so the same card mapped from either source
+    // ends up in the same deck-copy-limit bucket. See §5.1 in CODE_AUDIT.md.
+    private static func makeDeckLimitID(name: String, cardType: CardType, language: CardLanguage) -> String {
+        ["decklimit", cardType.rawValue, normalizedPlayableName(name), language.identifier].joined(separator: "_")
+    }
+
+    private static func normalizedPlayableName(_ name: String) -> String {
+        name
+            .normalizedForSearch
             .replacingOccurrences(of: " ", with: "-")
-            .replacingOccurrences(of: "'", with: "'")
-        return ["localized", cardType.rawValue, normalized, language.identifier].joined(separator: "_")
+            .replacingOccurrences(of: "’", with: "'")
     }
 
     private static func functionalID(from variantID: String) -> String {

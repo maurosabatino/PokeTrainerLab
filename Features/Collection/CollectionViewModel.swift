@@ -7,8 +7,8 @@ enum CollectionSortMode: CaseIterable {
 
     var label: String {
         switch self {
-        case .releaseDate: "Data di uscita"
-        case .name: "Nome"
+        case .releaseDate: L10n.Collection.Sort.releaseDate
+        case .name: L10n.Collection.Sort.name
         }
     }
 }
@@ -32,22 +32,30 @@ final class CollectionViewModel {
         didSet { applyFilters() }
     }
 
+    private let cardRepository: CardRepository
     private let cardSetRepository: CardSetRepository
+    private let cardOwnershipRepository: CardOwnershipRepository?
     private let preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase?
     private let language: CardLanguage
     private let logger: AppLogger?
 
     private var seriesWithSets: [(Series, [CardSet])] = []
     private var metadataBySetID: [CardSet.ID: ExpansionComputedMetadata] = [:]
+    private var ownershipBySetID: [CardSet.ID: ExpansionOwnershipSummary] = [:]
     @ObservationIgnored private nonisolated(unsafe) var preloadTask: Task<Void, Never>?
+    @ObservationIgnored private nonisolated(unsafe) var ownershipTask: Task<Void, Never>?
 
     init(
+        cardRepository: CardRepository,
         cardSetRepository: CardSetRepository,
+        cardOwnershipRepository: CardOwnershipRepository? = nil,
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         language: CardLanguage = CardLanguage.appDefault,
         logger: AppLogger? = nil
     ) {
+        self.cardRepository = cardRepository
         self.cardSetRepository = cardSetRepository
+        self.cardOwnershipRepository = cardOwnershipRepository
         self.preloadExpansionMetadataUseCase = preloadExpansionMetadataUseCase
         self.language = language
         self.logger = logger
@@ -55,16 +63,19 @@ final class CollectionViewModel {
 
     deinit {
         preloadTask?.cancel()
+        ownershipTask?.cancel()
     }
 
     func load() async {
         preloadTask?.cancel()
+        ownershipTask?.cancel()
 
         isLoading = true
         isPreloadingMetadata = false
         metadataLoadedCount = 0
         metadataFailuresCount = 0
         errorMessage = nil
+        ownershipBySetID = [:]
 
         do {
             let loaded = try await cardSetRepository.setsBySeries(language: language)
@@ -78,7 +89,7 @@ final class CollectionViewModel {
             seriesWithSets = []
             groupedSummaries = []
             filteredGroupedSummaries = []
-            errorMessage = "Non riesco a caricare le espansioni. Riprova tra poco."
+            errorMessage = L10n.Collection.loadError
         }
 
         isLoading = false
@@ -93,7 +104,10 @@ final class CollectionViewModel {
     }
 
     private func startMetadataPreload(for sets: [CardSet]) {
-        guard let preloadExpansionMetadataUseCase else { return }
+        guard let preloadExpansionMetadataUseCase else {
+            startOwnershipTask(for: sets)
+            return
+        }
 
         isPreloadingMetadata = true
 
@@ -103,7 +117,7 @@ final class CollectionViewModel {
             let result = await preloadExpansionMetadataUseCase.execute(
                 sets: sets
             ) { [weak self] metadata in
-                self?.upsertMetadata(metadata)
+                await MainActor.run { self?.upsertMetadata(metadata) }
             }
 
             metadataFailuresCount = result.failures.count
@@ -111,6 +125,52 @@ final class CollectionViewModel {
 
             if !result.failures.isEmpty {
                 logger?.warning("Expansion metadata preload completed with \(result.failures.count) failures")
+            }
+
+            startOwnershipTask(for: sets)
+        }
+    }
+
+    private func startOwnershipTask(for sets: [CardSet]) {
+        guard let cardOwnershipRepository else { return }
+
+        ownershipTask = Task { [weak self] in
+            guard let self else { return }
+
+            do {
+                let ownerships = try await cardOwnershipRepository.ownerships()
+                let localMeta = metadataBySetID
+                let localRepo = cardRepository
+
+                await withTaskGroup(of: (CardSet.ID, ExpansionOwnershipSummary?).self) { group in
+                    for set in sets {
+                        guard let metadata = localMeta[set.id] else { continue }
+                        group.addTask {
+                            do {
+                                let cards = try await localRepo.cards(set: set)
+                                return (set.id, BuildExpansionOwnershipSummaryUseCase().execute(
+                                    set: set,
+                                    cards: cards,
+                                    metadata: metadata,
+                                    ownerships: ownerships
+                                ))
+                            } catch {
+                                return (set.id, nil)
+                            }
+                        }
+                    }
+
+                    for await (setID, summary) in group {
+                        guard !Task.isCancelled else { return }
+                        if let summary {
+                            self.ownershipBySetID[setID] = summary
+                            self.groupedSummaries = self.makeGroupedSummaries(from: self.seriesWithSets)
+                            self.applyFilters()
+                        }
+                    }
+                }
+            } catch {
+                logger?.warning("Failed loading ownerships for collection overview: \(error)")
             }
         }
     }
@@ -125,7 +185,11 @@ final class CollectionViewModel {
     private func makeGroupedSummaries(from seriesWithSets: [(Series, [CardSet])]) -> [(Series, [CollectionSetSummary])] {
         seriesWithSets.map { series, sets in
             (series, sets.map { cardSet in
-                CollectionSetSummary(cardSet: cardSet, metadata: metadataBySetID[cardSet.id])
+                CollectionSetSummary(
+                    cardSet: cardSet,
+                    metadata: metadataBySetID[cardSet.id],
+                    ownershipSummary: ownershipBySetID[cardSet.id]
+                )
             })
         }
     }

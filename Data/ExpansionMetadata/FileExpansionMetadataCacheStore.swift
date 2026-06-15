@@ -44,11 +44,12 @@ final class FileExpansionMetadataCacheStore: ExpansionMetadataCacheStore {
             return nil
         }
 
-        let data = try Data(contentsOf: url)
-        let metadata = try decoder.decode(
-            ExpansionComputedMetadata.self,
-            from: data
-        )
+        guard let data = try? Data(contentsOf: url),
+              let metadata = try? decoder.decode(ExpansionComputedMetadata.self, from: data)
+        else {
+            try? fileManager.removeItem(at: url)
+            return nil
+        }
 
         guard metadata.setHash == set.hash else {
             return nil

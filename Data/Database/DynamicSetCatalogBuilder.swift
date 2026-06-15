@@ -1,5 +1,13 @@
 import Foundation
 
+// Per-language TCGDex set metadata extracted from `/<lang>/series/{id}` stubs.
+// `logo` and `symbol` are base URLs (caller appends `.png`).
+struct TCGDexLocalizedSetData {
+    let name: String
+    let logo: String?
+    let symbol: String?
+}
+
 struct DynamicSetCatalogBuilder {
     let malieSetIndexLoader: MalieRemoteSetIndexLoader
     let httpClient: HTTPDataClient
@@ -136,8 +144,8 @@ struct DynamicSetCatalogBuilder {
         logger?.info("DynamicCatalog: \(tcgDexSeries.count) TCGDex series, \(setsList.positions.count) ordered sets")
 
         let seriesIDs = tcgDexSeries.map(\.id)
-        // Localized names for TCGDex-only sets; failures fall back to English — never throws.
-        let localizedNames = (try? await fetchLocalizedSetNames(seriesIDs: seriesIDs)) ?? [:]
+        // Localized data (name + logo + symbol) for TCGDex-only sets; failures fall back to English — never throws.
+        let localizedData = (try? await fetchLocalizedSetData(seriesIDs: seriesIDs)) ?? [:]
 
         // Key: Malie set code (e.g. "sv1", "me2-5") → lang → entry
         let malieByCode = buildMalieByCode(from: malieIndex)
@@ -146,7 +154,7 @@ struct DynamicSetCatalogBuilder {
         addSetsFromTCGDex(
             tcgDexSeries: tcgDexSeries,
             malieByCode: malieByCode,
-            localizedNames: localizedNames,
+            localizedData: localizedData,
             cardCountMap: setsList.cardCounts,
             into: &seriesBuckets
         )
@@ -170,7 +178,7 @@ struct DynamicSetCatalogBuilder {
     private func addSetsFromTCGDex(
         tcgDexSeries: [TCGDexSeriesDetailDTO],
         malieByCode: [String: [String: MalieSetIndexEntryDTO]],
-        localizedNames: [String: [String: String]],
+        localizedData: [String: [String: TCGDexLocalizedSetData]],
         cardCountMap: [String: Int],
         into buckets: inout [String: [SetMetadataDTO]]
     ) {
@@ -184,7 +192,7 @@ struct DynamicSetCatalogBuilder {
                     stub: stub,
                     malieCode: malieCode,
                     malieEntries: malieByCode[malieCode],
-                    localizedNames: localizedNames[stub.id],
+                    localizedData: localizedData[stub.id],
                     cardCountMap: cardCountMap
                 )
                 buckets[series.id, default: []].append(setDTO)
@@ -197,10 +205,12 @@ struct DynamicSetCatalogBuilder {
         stub: TCGDexSeriesSetStubDTO,
         malieCode: String,
         malieEntries: [String: MalieSetIndexEntryDTO]?,
-        localizedNames: [String: String]?,
+        localizedData: [String: TCGDexLocalizedSetData]?,
         cardCountMap: [String: Int]
     ) -> SetMetadataDTO {
-        let logoURL = stub.logo.map { "\($0).png" }
+        // English logo from the default `/series/{id}` fetch; per-language logos come from
+        // `/<lang>/series/{id}` and override when present. Symbol is language-independent in TCGDex.
+        let englishLogoURL = stub.logo.map { "\($0).png" }
         let symbolURL = stub.symbol.map { "\($0).png" }
         // /v2/en/sets is authoritative for card counts (series stubs may omit cardCount).
         let cardCount = cardCountMap[stub.id]
@@ -208,15 +218,25 @@ struct DynamicSetCatalogBuilder {
             ?? stub.cardCount?.total
             ?? 0
 
+        func logoURL(for language: String) -> String? {
+            if let localizedLogo = localizedData?[language]?.logo {
+                return "\(localizedLogo).png"
+            }
+            return englishLogoURL
+        }
+
         if let malieEntries = malieEntries {
             // Display metadata (name, abbr, counts) always from TCGDex — single source of truth for UI.
             // Malie entries retained only for maliePath/malieHash, used internally during card download.
             var languages: [String: SetLanguageMetadataDTO] = [:]
             for lang in Self.supportedLanguages {
-                let name = localizedNames?[lang] ?? stub.name
+                let name = localizedData?[lang]?.name ?? stub.name
                 let malieEntry = malieEntries[lang]
                 languages[lang] = SetLanguageMetadataDTO(
-                    name: name, maliePath: malieEntry?.path, malieHash: malieEntry?.hash, logoURL: logoURL
+                    name: name,
+                    maliePath: malieEntry?.path,
+                    malieHash: malieEntry?.hash,
+                    logoURL: logoURL(for: lang)
                 )
             }
             let abbr = malieEntries["en-US"]?.abbr ?? stub.abbreviation ?? stub.id.uppercased()
@@ -238,9 +258,12 @@ struct DynamicSetCatalogBuilder {
             // Use TCGDex localized name fetched per-language; fall back to English stub name.
             var languages: [String: SetLanguageMetadataDTO] = [:]
             for lang in Self.supportedLanguages {
-                let name = localizedNames?[lang] ?? stub.name
+                let name = localizedData?[lang]?.name ?? stub.name
                 languages[lang] = SetLanguageMetadataDTO(
-                    name: name, maliePath: nil, malieHash: nil, logoURL: logoURL
+                    name: name,
+                    maliePath: nil,
+                    malieHash: nil,
+                    logoURL: logoURL(for: lang)
                 )
             }
             return SetMetadataDTO(
@@ -309,21 +332,21 @@ private extension DynamicSetCatalogBuilder {
     ]
 
     // Fetches series details in all non-English supported languages.
-    // Returns: tcgDexSetID → [langCode → localizedName]
+    // Returns: tcgDexSetID → [langCode → TCGDexLocalizedSetData] (name + optional logo + optional symbol)
     // Failures per-language are logged and skipped; callers fall back to English.
-    func fetchLocalizedSetNames(seriesIDs: [String]) async throws -> [String: [String: String]] {
-        typealias LangPairs = (langCode: String, pairs: [(setID: String, name: String)])?
+    func fetchLocalizedSetData(seriesIDs: [String]) async throws -> [String: [String: TCGDexLocalizedSetData]] {
+        typealias LangEntries = (langCode: String, entries: [(setID: String, data: TCGDexLocalizedSetData)])?
 
-        return try await withThrowingTaskGroup(of: LangPairs.self) { group in
+        return try await withThrowingTaskGroup(of: LangEntries.self) { group in
             let maxConcurrency = 8
             var active = 0
-            var nameMap: [String: [String: String]] = [:]
+            var dataMap: [String: [String: TCGDexLocalizedSetData]] = [:]
 
             func collect() async throws {
                 guard let result = try await group.next() else { return }
                 active -= 1
-                if let (langCode, pairs) = result {
-                    for (setID, name) in pairs { nameMap[setID, default: [:]][langCode] = name }
+                if let (langCode, entries) = result {
+                    for (setID, data) in entries { dataMap[setID, default: [:]][langCode] = data }
                 }
             }
 
@@ -336,10 +359,16 @@ private extension DynamicSetCatalogBuilder {
                             let key = DataCacheKey.tcgDexSeries(id: seriesID, language: langPath)
                             let data = try await self.fetchCached(url: url, cacheKey: key)
                             let detail = try Self.decoder.decode(TCGDexSeriesDetailDTO.self, from: data)
-                            let pairs = (detail.sets ?? []).compactMap { stub -> (String, String)? in
-                                stub.name.isEmpty ? nil : (stub.id, stub.name)
+                            let entries = (detail.sets ?? []).compactMap {
+                                stub -> (String, TCGDexLocalizedSetData)? in
+                                guard !stub.name.isEmpty else { return nil }
+                                return (stub.id, TCGDexLocalizedSetData(
+                                    name: stub.name,
+                                    logo: stub.logo,
+                                    symbol: stub.symbol
+                                ))
                             }
-                            return (langCode, pairs)
+                            return (langCode, entries)
                         } catch {
                             self.logger?.warning("DynamicCatalog: \(seriesID)/\(langPath) names: \(error)")
                             return nil
@@ -350,12 +379,12 @@ private extension DynamicSetCatalogBuilder {
             }
 
             for try await result in group {
-                if let (langCode, pairs) = result {
-                    for (setID, name) in pairs { nameMap[setID, default: [:]][langCode] = name }
+                if let (langCode, entries) = result {
+                    for (setID, data) in entries { dataMap[setID, default: [:]][langCode] = data }
                 }
             }
 
-            return nameMap
+            return dataMap
         }
     }
 

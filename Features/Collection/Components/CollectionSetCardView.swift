@@ -54,7 +54,9 @@ struct CollectionSetCardView: View {
         }
 
         guard let metadata = summary.metadata else {
-            return "\(cardSet.recordsCount) record"
+            // Show a placeholder while metadata preload is in flight or when the catalog
+            // never resolved a count for this set; "0 record" would be misleading.
+            return cardSet.recordsCount > 0 ? "\(cardSet.recordsCount) record" : "—"
         }
 
         return "\(metadata.regularSlotsCount) slot · \(metadata.masterVariantsCount) varianti"
@@ -76,6 +78,7 @@ struct CollectionSetCardView: View {
                         .foregroundStyle(.secondary)
                 }
                 ProgressView(value: Double(ownedSlotsCount), total: Double(totalSlotsCount))
+                    .progressViewStyle(.linear)
                     .tint(PTLColors.accent)
             }
         }

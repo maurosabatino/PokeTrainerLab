@@ -7,12 +7,6 @@
     "·" : {
 
     },
-    "• Lista italiana  (es. \"Pokémon: 23 / Allenatore: 29\")" : {
-
-    },
-    "• PTCGL / Limitless  (es. \"4 Dreepy TWM 128\")" : {
-
-    },
     "card_detail.accessibility.add_favorites" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -173,6 +167,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Informações"
+          }
+        }
+      }
+    },
+    "card_detail.pokemon_details_title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokémon details"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dettagli Pokémon"
           }
         }
       }
@@ -710,6 +721,57 @@
         }
       }
     },
+    "collection.expansion.load_error" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load this expansion. Please try again shortly."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non riesco a caricare questa espansione. Riprova tra poco."
+          }
+        }
+      }
+    },
+    "collection.expansion.update_error" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't update your collection. Please try again shortly."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non riesco ad aggiornare la collezione. Riprova tra poco."
+          }
+        }
+      }
+    },
+    "collection.load_error" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load expansions. Please try again shortly."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non riesco a caricare le espansioni. Riprova tra poco."
+          }
+        }
+      }
+    },
     "collection.progress_owned" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -788,6 +850,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicione uma cópia regular para cada carta selecionada."
+          }
+        }
+      }
+    },
+    "collection.sort.name" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome"
+          }
+        }
+      }
+    },
+    "collection.sort.release_date" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release date"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data di uscita"
           }
         }
       }
@@ -956,6 +1052,23 @@
         }
       }
     },
+    "decks.detail.energy" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energia"
+          }
+        }
+      }
+    },
     "decks.detail.illegal" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1038,6 +1151,91 @@
         }
       }
     },
+    "decks.detail.pokemon" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokémon"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokémon"
+          }
+        }
+      }
+    },
+    "decks.detail.total_cards" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total cards"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte totali"
+          }
+        }
+      }
+    },
+    "decks.detail.trainer" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainer"
+          }
+        }
+      }
+    },
+    "decks.detail.valid_deck" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deck is legal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mazzo valido"
+          }
+        }
+      }
+    },
+    "decks.detail.validation_section" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validazione"
+          }
+        }
+      }
+    },
     "decks.empty_description" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1079,6 +1277,40 @@
         }
       }
     },
+    "decks.import.format_italian" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• Italian list  (e.g. \"Pokémon: 23 / Trainer: 29\")"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• Lista italiana  (es. \"Pokémon: 23 / Allenatore: 29\")"
+          }
+        }
+      }
+    },
+    "decks.import.format_ptcgl" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• PTCGL / Limitless  (e.g. \"4 Dreepy TWM 128\")"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• PTCGL / Limitless  (es. \"4 Dreepy TWM 128\")"
+          }
+        }
+      }
+    },
     "decks.import.list_section_title" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1116,6 +1348,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lista de cartas"
+          }
+        }
+      }
+    },
+    "decks.import.supported_formats_title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supported formats:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formati supportati:"
           }
         }
       }
@@ -1280,6 +1529,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desconhecido"
+          }
+        }
+      }
+    },
+    "home.records_header" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records loaded from Malie"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record caricati da Malie"
+          }
+        }
+      }
+    },
+    "home.subtitle" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organize your cards. Build your next deck."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organizza le tue carte. Costruisci il tuo prossimo mazzo."
+          }
+        }
+      }
+    },
+    "home.title" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab"
           }
         }
       }
@@ -3002,6 +3302,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Decks"
+          }
+        }
+      }
+    },
+    "tab.home" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accueil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Início"
           }
         }
       }

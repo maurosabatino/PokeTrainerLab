@@ -49,13 +49,22 @@ struct InitialSyncUseCase {
                     let code = setDTO.resolvedCode
                     let masterVariantsJSON = (try? JSONSerialization.data(withJSONObject: setDTO.masterSetVariants))
                         .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+                    // Preserve a previously-backfilled count when the catalog has none for this set.
+                    // ensureMainSetCount() in SetCardDownloadUseCase may have raised this value
+                    // based on the actual download size — re-applying the catalog's 0 would erase it.
+                    let existingCount = try Int.fetchOne(
+                        db,
+                        sql: "SELECT main_set_count FROM cardSet WHERE code = ?",
+                        arguments: [code]
+                    ) ?? 0
+                    let effectiveCount = setDTO.mainSetCount > 0 ? setDTO.mainSetCount : existingCount
                     let setRecord = CardSetRecord(
                         code: code,
                         seriesID: series.id,
                         abbr: setDTO.abbr,
                         releaseDate: setDTO.releaseDate,
                         type: setDTO.type,
-                        mainSetCount: setDTO.mainSetCount,
+                        mainSetCount: effectiveCount,
                         masterSetVariantsJSON: masterVariantsJSON,
                         isPrerelease: setDTO.isPrerelease,
                         symbolURL: setDTO.symbol,

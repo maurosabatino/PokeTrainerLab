@@ -135,7 +135,7 @@ final class ExpansionViewModel {
             filteredSlots = []
             slotOwnershipSummariesByID = [:]
             ownershipSummary = nil
-            errorMessage = "Non riesco a caricare questa espansione. Riprova tra poco."
+            errorMessage = L10n.Collection.Expansion.loadError
         }
 
         isLoading = false
@@ -221,7 +221,7 @@ final class ExpansionViewModel {
             exitSelectionMode()
         } catch {
             logger?.error("Failed adding selected slots to collection for set \(set.code): \(error)")
-            errorMessage = "Non riesco ad aggiornare la collezione. Riprova tra poco."
+            errorMessage = L10n.Collection.Expansion.updateError
         }
 
         isApplyingBulkOwnership = false
@@ -243,7 +243,7 @@ final class ExpansionViewModel {
             rebuildSlotOwnershipSummaries()
         } catch {
             logger?.error("Failed refreshing ownership for set \(set.code): \(error)")
-            errorMessage = "Non riesco ad aggiornare la collezione. Riprova tra poco."
+            errorMessage = L10n.Collection.Expansion.updateError
         }
     }
 

@@ -16,9 +16,9 @@ struct CardDetailFullscreenSheet: View {
     @State private var tiltY: Double = 0
     @State private var isEffectActive = false
     @State private var motionManager: CMMotionManager = {
-        let m = CMMotionManager()
-        m.deviceMotionUpdateInterval = CardTiltConfiguration.motionUpdateInterval
-        return m
+        let manager = CMMotionManager()
+        manager.deviceMotionUpdateInterval = CardTiltConfiguration.motionUpdateInterval
+        return manager
     }()
     @State private var scale: CGFloat = 1.0
     @GestureState private var pinchScale: CGFloat = 1.0
@@ -180,15 +180,19 @@ struct CardDetailFullscreenSheet: View {
         guard hasFoilEffect else { return }
         #if !targetEnvironment(simulator)
         guard motionManager.isDeviceMotionAvailable else { return }
+        // Callback runs on .main OperationQueue; MainActor.assumeIsolated makes the
+        // @State mutations explicit under Swift 6 strict isolation.
         motionManager.startDeviceMotionUpdates(to: .main) { motion, _ in
             guard let motion else { return }
-            let maxDeg = CardTiltConfiguration.maxDegrees
-            let newX = max(-maxDeg, min(maxDeg, motion.gravity.y * maxDeg))
-            let newY = max(-maxDeg, min(maxDeg, -motion.gravity.x * maxDeg))
-            guard abs(newX - tiltX) > CardTiltConfiguration.motionDeadzone
-                || abs(newY - tiltY) > CardTiltConfiguration.motionDeadzone else { return }
-            tiltX = newX
-            tiltY = newY
+            MainActor.assumeIsolated {
+                let maxDeg = CardTiltConfiguration.maxDegrees
+                let newX = max(-maxDeg, min(maxDeg, motion.gravity.y * maxDeg))
+                let newY = max(-maxDeg, min(maxDeg, -motion.gravity.x * maxDeg))
+                guard abs(newX - tiltX) > CardTiltConfiguration.motionDeadzone
+                    || abs(newY - tiltY) > CardTiltConfiguration.motionDeadzone else { return }
+                tiltX = newX
+                tiltY = newY
+            }
         }
         #endif
     }

@@ -68,10 +68,10 @@ struct DeckImportView: View {
             Text(L10n.Decks.Import.listSectionTitle)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: "Formati supportati:")
+                Text(L10n.Decks.Import.supportedFormatsTitle)
                     .font(.caption.weight(.semibold))
-                Text("• PTCGL / Limitless  (es. \"4 Dreepy TWM 128\")")
-                Text("• Lista italiana  (es. \"Pokémon: 23 / Allenatore: 29\")")
+                Text(L10n.Decks.Import.formatPtcgl)
+                Text(L10n.Decks.Import.formatItalian)
 
                 pasteButton
                     .padding(.top, 4)

@@ -37,7 +37,14 @@ struct CardSyncProgress {
         }
 
         let incompleteSets = setsToSync.filter { cardSet, setDTO in
-            (countsBySetCode[cardSet.code] ?? 0) < setDTO.mainSetCount
+            let downloaded = countsBySetCode[cardSet.code] ?? 0
+            // When the catalog knows the expected count, redownload until DB matches.
+            if setDTO.mainSetCount > 0 {
+                return downloaded < setDTO.mainSetCount
+            }
+            // Catalog couldn't resolve a card count (set missing from /v2/en/sets);
+            // download once so the user gets *some* data instead of an empty tile.
+            return downloaded == 0
         }
 
         guard !incompleteSets.isEmpty else {

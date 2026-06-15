@@ -9,6 +9,15 @@ struct RootView: View {
 
     var body: some View {
         TabView {
+            HomeView(
+                cardRepository: dependencyContainer.cardRepository,
+                database: dependencyContainer.database,
+                userProfileRepository: dependencyContainer.userProfileRepository
+            )
+            .tabItem {
+                Label(L10n.Common.Tab.home, systemImage: "house")
+            }
+
             CollectionView(
                 cardRepository: dependencyContainer.cardRepository,
                 cardSetRepository: dependencyContainer.cardSetRepository,

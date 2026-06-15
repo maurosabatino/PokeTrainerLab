@@ -4,6 +4,7 @@ extension L10n {
         static let ok = String(localized: "common.ok")
 
         enum Tab {
+            static let home = String(localized: "tab.home")
             static let collection = String(localized: "tab.collection")
             static let decks = String(localized: "tab.decks")
             static let search = String(localized: "tab.search")

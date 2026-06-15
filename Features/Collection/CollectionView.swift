@@ -30,7 +30,9 @@ struct CollectionView: View {
 
         _viewModel = State(
             initialValue: CollectionViewModel(
+                cardRepository: cardRepository,
                 cardSetRepository: cardSetRepository,
+                cardOwnershipRepository: cardOwnershipRepository,
                 preloadExpansionMetadataUseCase: preloadExpansionMetadataUseCase,
                 language: language,
                 logger: logger
