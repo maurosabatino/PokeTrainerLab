@@ -30,4 +30,5 @@ struct TCGDexSetCardCountDTO: Decodable {
 // Returned by GET /v2/en/sets — ordered chronologically oldest-first.
 struct TCGDexSetListEntryDTO: Decodable {
     let id: String
+    let cardCount: TCGDexSetCardCountDTO?
 }

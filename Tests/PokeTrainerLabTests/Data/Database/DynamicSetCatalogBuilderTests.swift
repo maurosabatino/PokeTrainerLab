@@ -235,6 +235,28 @@ final class DynamicSetCatalogBuilderTests: XCTestCase {
         XCTAssertEqual(sets[2].tcgDexCode, "sv01", "sv01 (oldest, pos=0) must be last")
     }
 
+    // mainSetCount comes from /v2/en/sets (authoritative), not from series-detail stubs.
+    // Series stubs may omit cardCount entirely; the sets list always includes it.
+    func test_build_mainSetCountFromSetsListNotSeriesStub() async throws {
+        // Series stub has total=100; global sets list has official=236.
+        let setsListJSON = #"[{"id":"sv10","cardCount":{"official":236,"total":250}}]"#
+        let builder = makeBuilder(
+            malieIndexJSON: #"{}"#,
+            seriesListJSON: #"[{"id":"sv","name":"Scarlet & Violet"}]"#,
+            seriesDetailByID: ["sv": """
+            {"id":"sv","name":"Scarlet & Violet","sets":[
+                {"id":"sv10","name":"Destined Rivals","cardCount":{"total":100}}
+            ]}
+            """],
+            setsListJSON: setsListJSON
+        )
+
+        let catalog = try await builder.build()
+
+        let set = try XCTUnwrap(catalog.series.first { $0.id == "sv" }?.sets.first)
+        XCTAssertEqual(set.mainSetCount, 236, "official count from /v2/en/sets must take priority")
+    }
+
     // HTML tags and entities in Malie names are stripped/decoded.
     func test_build_malieNameWithHTMLTagsIsStripped() async throws {
         let malieJSON = #"{"en-US":[{"path":"v1/me01.en-US.json","name":"<i>Mega Evolution</i>","num":132,"hash":"abc","abbr":"MEG"}]}"#

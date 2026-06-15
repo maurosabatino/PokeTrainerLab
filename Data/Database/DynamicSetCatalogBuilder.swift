@@ -129,11 +129,11 @@ struct DynamicSetCatalogBuilder {
     func build() async throws -> SetMetadataCatalogDTO {
         async let malieIndexTask = malieSetIndexLoader.loadIndex()
         async let tcgDexSeriesTask = fetchAllTCGDexSeries()
-        // GET /v2/en/sets: ordered list oldest→newest; used as sort-order source.
-        async let setsOrderTask = fetchSetPositionMap()
+        // GET /v2/en/sets: ordered list oldest→newest + card counts per set.
+        async let setsListTask = fetchSetsListData()
 
-        let (malieIndex, tcgDexSeries, setsPositionMap) = try await (malieIndexTask, tcgDexSeriesTask, setsOrderTask)
-        logger?.info("DynamicCatalog: \(tcgDexSeries.count) TCGDex series, \(setsPositionMap.count) ordered sets")
+        let (malieIndex, tcgDexSeries, setsList) = try await (malieIndexTask, tcgDexSeriesTask, setsListTask)
+        logger?.info("DynamicCatalog: \(tcgDexSeries.count) TCGDex series, \(setsList.positions.count) ordered sets")
 
         let seriesIDs = tcgDexSeries.map(\.id)
         // Localized names for TCGDex-only sets; failures fall back to English — never throws.
@@ -147,10 +147,11 @@ struct DynamicSetCatalogBuilder {
             tcgDexSeries: tcgDexSeries,
             malieByCode: malieByCode,
             localizedNames: localizedNames,
+            cardCountMap: setsList.cardCounts,
             into: &seriesBuckets
         )
 
-        let series = assembleSeries(from: seriesBuckets, positionMap: setsPositionMap)
+        let series = assembleSeries(from: seriesBuckets, positionMap: setsList.positions)
         logger?.info("DynamicCatalog: built \(series.count) series")
         return SetMetadataCatalogDTO(version: 1, series: series)
     }
@@ -170,6 +171,7 @@ struct DynamicSetCatalogBuilder {
         tcgDexSeries: [TCGDexSeriesDetailDTO],
         malieByCode: [String: [String: MalieSetIndexEntryDTO]],
         localizedNames: [String: [String: String]],
+        cardCountMap: [String: Int],
         into buckets: inout [String: [SetMetadataDTO]]
     ) {
         for series in tcgDexSeries {
@@ -182,7 +184,8 @@ struct DynamicSetCatalogBuilder {
                     stub: stub,
                     malieCode: malieCode,
                     malieEntries: malieByCode[malieCode],
-                    localizedNames: localizedNames[stub.id]
+                    localizedNames: localizedNames[stub.id],
+                    cardCountMap: cardCountMap
                 )
                 buckets[series.id, default: []].append(setDTO)
             }
@@ -194,11 +197,16 @@ struct DynamicSetCatalogBuilder {
         stub: TCGDexSeriesSetStubDTO,
         malieCode: String,
         malieEntries: [String: MalieSetIndexEntryDTO]?,
-        localizedNames: [String: String]?
+        localizedNames: [String: String]?,
+        cardCountMap: [String: Int]
     ) -> SetMetadataDTO {
         let logoURL = stub.logo.map { "\($0).png" }
         let symbolURL = stub.symbol.map { "\($0).png" }
-        let cardCount = stub.cardCount?.official ?? stub.cardCount?.total ?? 0
+        // /v2/en/sets is authoritative for card counts (series stubs may omit cardCount).
+        let cardCount = cardCountMap[stub.id]
+            ?? stub.cardCount?.official
+            ?? stub.cardCount?.total
+            ?? 0
 
         if let malieEntries = malieEntries {
             // Display metadata (name, abbr, counts) always from TCGDex — single source of truth for UI.
@@ -276,16 +284,22 @@ struct DynamicSetCatalogBuilder {
 
 private extension DynamicSetCatalogBuilder {
 
-    // Fetches /v2/en/sets — ordered oldest→newest — and returns [tcgDexID: position].
-    // A higher position means a more recent set. Falls back to empty map on failure.
-    func fetchSetPositionMap() async -> [String: Int] {
+    // Fetches /v2/en/sets — ordered oldest→newest.
+    // Returns position map (higher = more recent) and card-count map (official ?? total ?? 0).
+    // Falls back to empty maps on failure.
+    func fetchSetsListData() async -> (positions: [String: Int], cardCounts: [String: Int]) {
         do {
             let data = try await fetchCached(url: endpointBuilder.setsListURL(), cacheKey: .tcgDexSetsList)
             let entries = try DynamicSetCatalogBuilder.decoder.decode([TCGDexSetListEntryDTO].self, from: data)
-            return Dictionary(uniqueKeysWithValues: entries.enumerated().map { ($1.id, $0) })
+            let positions = Dictionary(uniqueKeysWithValues: entries.enumerated().map { ($1.id, $0) })
+            let cardCounts = entries.reduce(into: [String: Int]()) { map, entry in
+                let count = entry.cardCount?.official ?? entry.cardCount?.total ?? 0
+                if count > 0 { map[entry.id] = count }
+            }
+            return (positions, cardCounts)
         } catch {
-            logger?.warning("DynamicCatalog: failed to fetch sets list for ordering: \(error)")
-            return [:]
+            logger?.warning("DynamicCatalog: failed to fetch sets list: \(error)")
+            return ([:], [:])
         }
     }
 
