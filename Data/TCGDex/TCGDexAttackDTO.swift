@@ -10,7 +10,7 @@ struct TCGDexAttackDTO: Codable {
 extension TCGDexAttackDTO {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        name = try container.decode(String.self, forKey: .name)
+        name = (try container.decodeIfPresent(String.self, forKey: .name)) ?? ""
         cost = try container.decodeIfPresent([String].self, forKey: .cost)
         effect = try container.decodeIfPresent(String.self, forKey: .effect)
 

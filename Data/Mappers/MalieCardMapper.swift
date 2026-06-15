@@ -364,6 +364,23 @@ enum MalieCardMapper {
                 )
             )
 
+        case "EFFECT":
+            return .ability(
+                CardAbility(
+                    name: dto.name ?? "",
+                    text: dto.text
+                )
+            )
+
+        case "RULE_BOX":
+            return .textBox(
+                CardTextBox(
+                    kind: dto.kind,
+                    name: dto.name,
+                    text: dto.text
+                )
+            )
+
         case "TEXT_BOX":
             return .textBox(
                 CardTextBox(
