@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     let dependencyContainer: AppDependencyContainer
     let imagePrefetchCoordinator: ImagePrefetchCoordinator
+    let cardSyncCoordinator: CardSyncCoordinator
     let onResyncRequested: () -> Void
     let onLanguageChanged: () -> Void
 
@@ -15,6 +16,7 @@ struct RootView: View {
                 preloadExpansionMetadataUseCase: dependencyContainer.makePreloadExpansionMetadataUseCase(),
                 expansionViewPreferencesStore: dependencyContainer.expansionViewPreferencesStore,
                 imagePrefetchCoordinator: imagePrefetchCoordinator,
+                cardSyncCoordinator: cardSyncCoordinator,
                 language: dependencyContainer.userProfileRepository.load().cardLanguage,
                 logger: dependencyContainer.logger
             )
@@ -66,6 +68,7 @@ struct RootView: View {
     RootView(
         dependencyContainer: AppDependencyContainer(environment: .bundled),
         imagePrefetchCoordinator: ImagePrefetchCoordinator(),
+        cardSyncCoordinator: CardSyncCoordinator(),
         onResyncRequested: {},
         onLanguageChanged: {}
     )
@@ -75,6 +78,7 @@ struct RootView: View {
     RootView(
         dependencyContainer: AppDependencyContainer(environment: .bundled),
         imagePrefetchCoordinator: ImagePrefetchCoordinator(),
+        cardSyncCoordinator: CardSyncCoordinator(),
         onResyncRequested: {},
         onLanguageChanged: {}
     )

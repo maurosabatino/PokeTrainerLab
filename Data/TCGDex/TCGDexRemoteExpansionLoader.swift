@@ -15,18 +15,19 @@ struct TCGDexLoadResult {
 
 struct TCGDexRemoteExpansionLoader {
     private let endpointBuilder: TCGDexEndpointBuilder
-    private let httpClient: MalieHTTPClient
-    private let cacheStore: MalieCacheStore?
+    private let httpClient: HTTPDataClient
+    private let cacheStore: DataCacheStore?
     private let logger: AppLogger?
 
     private static let decoder = JSONDecoder()
-    private static let maxConcurrency = 20
+    private static let maxConcurrency = 8
+    private static let maxRetries = 2
     private static let englishLanguage = CardLanguage(identifier: "en-US")
 
     init(
         endpointBuilder: TCGDexEndpointBuilder = TCGDexEndpointBuilder(),
-        httpClient: MalieHTTPClient,
-        cacheStore: MalieCacheStore? = nil,
+        httpClient: HTTPDataClient,
+        cacheStore: DataCacheStore? = nil,
         logger: AppLogger? = nil
     ) {
         self.endpointBuilder = endpointBuilder
@@ -128,7 +129,7 @@ struct TCGDexRemoteExpansionLoader {
 
     private func fetchSetResponse(setCode: String, language: CardLanguage) async throws -> TCGDexSetResponseDTO {
         let langID = language.identifier
-        let cacheKey = MalieCacheKey.tcgDexSetCardList(setCode: setCode, language: langID)
+        let cacheKey = DataCacheKey.tcgDexSetCardList(setCode: setCode, language: langID)
 
         if let cached = try await cacheStore?.data(for: cacheKey),
            let response = try? Self.decoder.decode(TCGDexSetResponseDTO.self, from: cached),
@@ -165,7 +166,7 @@ struct TCGDexRemoteExpansionLoader {
         localId: String,
         language: CardLanguage
     ) async throws -> (TCGDexCardDTO, Data) {
-        let cacheKey = MalieCacheKey.tcgDexCard(id: cardID, language: language.identifier)
+        let cacheKey = DataCacheKey.tcgDexCard(id: cardID, language: language.identifier)
 
         if let cached = try await cacheStore?.data(for: cacheKey) {
             let dto = try Self.decoder.decode(TCGDexCardDTO.self, from: cached)
@@ -173,11 +174,24 @@ struct TCGDexRemoteExpansionLoader {
         }
 
         let url = endpointBuilder.cardURL(setCode: setCode, localId: localId, language: language)
-        let data = try await httpClient.data(from: url)
-        let dto = try Self.decoder.decode(TCGDexCardDTO.self, from: data)
-
-        try? await cacheStore?.save(data, for: cacheKey)
-        return (dto, data)
+        var lastError: Error = URLError(.timedOut)
+        for attempt in 0 ... Self.maxRetries {
+            do {
+                if attempt > 0 {
+                    try? await Task.sleep(nanoseconds: UInt64(attempt) * 500_000_000)
+                }
+                let data = try await httpClient.data(from: url)
+                let dto = try Self.decoder.decode(TCGDexCardDTO.self, from: data)
+                try? await cacheStore?.save(data, for: cacheKey)
+                return (dto, data)
+            } catch {
+                lastError = error
+                if attempt < Self.maxRetries {
+                    logger?.warning("TCGDex: card \(cardID) attempt \(attempt + 1) failed, retrying: \(error)")
+                }
+            }
+        }
+        throw lastError
     }
 
     private func expandVariants(

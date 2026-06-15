@@ -34,6 +34,23 @@ final class AppDatabase {
         try migrator.migrate(dbWriter)
     }
 
+    func cardCountBySetCode(language: String) async throws -> [String: Int] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: "SELECT set_code, COUNT(*) AS cnt FROM pokemonCard WHERE language = ? GROUP BY set_code",
+                arguments: [language]
+            )
+            var result: [String: Int] = [:]
+            for row in rows {
+                let code: String = row["set_code"]
+                let count: Int = row["cnt"]
+                result[code] = count
+            }
+            return result
+        }
+    }
+
     private var migrator: DatabaseMigrator {
         var dbMigrator = DatabaseMigrator()
         #if DEBUG

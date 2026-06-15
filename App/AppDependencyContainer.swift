@@ -12,8 +12,8 @@ struct AppDependencyContainer {
     let logger: AppLogger
     let imageDiskCache: ImageDiskCache?
 
-    private let appDatabase: AppDatabase
-    private let malieCacheStore: FileMalieCacheStore?
+    let database: AppDatabase
+    private let dataCacheStore: FileDataCacheStore?
 
     init(environment: AppEnvironment = .bundled) {
         let logger = ConsoleAppLogger()
@@ -48,10 +48,10 @@ struct AppDependencyContainer {
 
         switch environment {
         case .bundled:
-            malieCacheStore = nil
+            dataCacheStore = nil
             imageDiskCache = nil
             do {
-                appDatabase = try AppDatabase.makeEmpty()
+                database = try AppDatabase.makeEmpty()
             } catch {
                 preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
             }
@@ -59,14 +59,14 @@ struct AppDependencyContainer {
             cardSetRepository = MockCardSetRepository()
 
         case .remoteCached:
-            let cacheStore: FileMalieCacheStore?
+            let cacheStore: FileDataCacheStore?
             do {
-                cacheStore = try FileMalieCacheStore()
+                cacheStore = try FileDataCacheStore()
             } catch {
-                logger.warning("FileMalieCacheStore init failed, remote data will not be cached: \(error)")
+                logger.warning("FileDataCacheStore init failed, remote data will not be cached: \(error)")
                 cacheStore = nil
             }
-            malieCacheStore = cacheStore
+            dataCacheStore = cacheStore
 
             if let imageDir = cachesURL?.appendingPathComponent("ImageCache", isDirectory: true) {
                 imageDiskCache = ImageDiskCache(directory: imageDir)
@@ -75,36 +75,13 @@ struct AppDependencyContainer {
                 logger.warning("ImageDiskCache: cannot resolve caches directory")
             }
 
-            let httpClient = URLSessionMalieHTTPClient()
-            let endpointBuilder = MalieEndpointBuilder()
-
             do {
                 let db = try AppDatabase.makeShared()
-                appDatabase = db
+                database = db
                 cardSetRepository = GRDBCardSetRepository(database: db)
                 cardRepository = GRDBCardRepository(database: db, userProfileRepository: userProfileRepository, logger: logger)
             } catch {
-                logger.warning("AppDatabase init failed, falling back to Malie remote: \(error)")
-                do {
-                    appDatabase = try AppDatabase.makeEmpty()
-                } catch let emptyError {
-                    preconditionFailure("Cannot create in-memory AppDatabase: \(emptyError)")
-                }
-                cardSetRepository = MalieRemoteCardSetRepository(
-                    loader: MalieRemoteSetIndexLoader(
-                        endpointBuilder: endpointBuilder,
-                        httpClient: httpClient,
-                        cacheStore: cacheStore
-                    )
-                )
-                cardRepository = MalieRemoteCardRepository(
-                    expansionLoader: MalieRemoteExpansionLoader(
-                        endpointBuilder: endpointBuilder,
-                        httpClient: httpClient,
-                        cacheStore: cacheStore,
-                        logger: logger
-                    )
-                )
+                preconditionFailure("Cannot create AppDatabase: \(error)")
             }
         }
     }
@@ -132,11 +109,11 @@ struct AppDependencyContainer {
         self.imageDiskCache = imageDiskCache
         self.logger = logger
         do {
-            appDatabase = try AppDatabase.makeEmpty()
+            database = try AppDatabase.makeEmpty()
         } catch {
             preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
         }
-        malieCacheStore = nil
+        dataCacheStore = nil
     }
 
     func makePreloadExpansionMetadataUseCase() -> PreloadExpansionMetadataUseCase {
@@ -153,29 +130,56 @@ struct AppDependencyContainer {
         ResolveExpansionMetadataUseCase(cacheStore: expansionMetadataCacheStore)
     }
 
+    func makeCatalogBuilder() -> DynamicSetCatalogBuilder {
+        let httpClient = URLSessionHTTPDataClient()
+        let malieEndpointBuilder = MalieEndpointBuilder()
+        return DynamicSetCatalogBuilder(
+            malieSetIndexLoader: MalieRemoteSetIndexLoader(
+                endpointBuilder: malieEndpointBuilder,
+                httpClient: httpClient,
+                cacheStore: dataCacheStore
+            ),
+            httpClient: httpClient,
+            endpointBuilder: TCGDexEndpointBuilder(),
+            cacheStore: dataCacheStore,
+            logger: logger
+        )
+    }
+
     func makeInitialSyncUseCase() -> InitialSyncUseCase {
         InitialSyncUseCase(
-            database: appDatabase,
+            database: database,
+            catalogBuilder: makeCatalogBuilder(),
+            syncStateRepository: syncStateRepository,
+            logger: logger
+        )
+    }
+
+    func makeSetCardDownloadUseCase() -> SetCardDownloadUseCase {
+        let httpClient = URLSessionHTTPDataClient()
+        let malieEndpointBuilder = MalieEndpointBuilder()
+        return SetCardDownloadUseCase(
+            database: database,
             expansionLoader: MalieRemoteExpansionLoader(
-                endpointBuilder: MalieEndpointBuilder(),
-                httpClient: URLSessionMalieHTTPClient(),
-                cacheStore: malieCacheStore,
+                endpointBuilder: malieEndpointBuilder,
+                httpClient: httpClient,
+                cacheStore: dataCacheStore,
                 logger: logger
             ),
             tcgDexLoader: TCGDexRemoteExpansionLoader(
-                httpClient: URLSessionMalieHTTPClient(),
-                cacheStore: malieCacheStore,
+                httpClient: httpClient,
+                cacheStore: dataCacheStore,
                 logger: logger
             ),
-            syncStateRepository: syncStateRepository,
             logger: logger
         )
     }
 
     func makeChangeLanguageUseCase() -> ChangeLanguageUseCase {
         ChangeLanguageUseCase(
-            database: appDatabase,
-            initialSyncUseCase: makeInitialSyncUseCase(),
+            database: database,
+            catalogBuilder: makeCatalogBuilder(),
+            setCardDownloadUseCase: makeSetCardDownloadUseCase(),
             userProfileRepository: userProfileRepository
         )
     }
@@ -186,6 +190,6 @@ struct AppDependencyContainer {
     }
 
     func eraseDatabase() throws {
-        try appDatabase.resetAndRemigrate()
+        try database.resetAndRemigrate()
     }
 }

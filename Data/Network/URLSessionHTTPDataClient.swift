@@ -1,6 +1,6 @@
 import Foundation
 
-struct URLSessionMalieHTTPClient: MalieHTTPClient {
+struct URLSessionHTTPDataClient: HTTPDataClient {
     private let session: URLSession
 
     init(session: URLSession = .shared) {
@@ -15,7 +15,7 @@ struct URLSessionMalieHTTPClient: MalieHTTPClient {
         }
 
         guard (200 ..< 300).contains(httpResponse.statusCode) else {
-            throw MalieRemoteError.invalidStatusCode(httpResponse.statusCode)
+            throw HTTPDataClientError.invalidStatusCode(httpResponse.statusCode)
         }
 
         return response.0

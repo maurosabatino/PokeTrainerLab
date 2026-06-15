@@ -229,13 +229,10 @@ struct SettingsView: View {
     }
 
     private func handleDatabaseUpdate() {
-        let bundleVersion = loadBundleVersion()
-        if let saved = syncStateRepository.syncedVersion, saved >= bundleVersion {
-            showAlreadyUpdatedAlert = true
-        } else {
-            syncStateRepository.resetSync()
-            onResyncRequested()
-        }
+        // With a dynamic catalog there is no static bundle version to compare.
+        // Always trigger a fresh resync so new sets fetched from the CDN are picked up.
+        syncStateRepository.resetSync()
+        onResyncRequested()
     }
 
     private func handleImageCacheClear() async throws {
@@ -250,14 +247,6 @@ struct SettingsView: View {
             errorMessage = "Impossibile resettare il database: \(error.localizedDescription)"
         }
     }
-
-    private func loadBundleVersion() -> Int {
-        guard let url = Bundle.main.url(forResource: "sets_metadata", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let catalog = try? JSONDecoder().decode(SetMetadataCatalogDTO.self, from: data)
-        else { return 0 }
-        return catalog.version
-    }
 }
 
 #Preview {
@@ -266,21 +255,33 @@ struct SettingsView: View {
     let db = { () -> AppDatabase in
         do { return try AppDatabase.makeEmpty() } catch { fatalError("Preview AppDatabase: \(error)") }
     }()
+    let httpClient = URLSessionHTTPDataClient()
+    let malieEndpointBuilder = MalieEndpointBuilder()
     let useCase = ChangeLanguageUseCase(
         database: db,
-        initialSyncUseCase: InitialSyncUseCase(
+        catalogBuilder: DynamicSetCatalogBuilder(
+            malieSetIndexLoader: MalieRemoteSetIndexLoader(
+                endpointBuilder: malieEndpointBuilder,
+                httpClient: httpClient,
+                cacheStore: nil
+            ),
+            httpClient: httpClient,
+            endpointBuilder: TCGDexEndpointBuilder(),
+            cacheStore: nil,
+            logger: nil
+        ),
+        setCardDownloadUseCase: SetCardDownloadUseCase(
             database: db,
             expansionLoader: MalieRemoteExpansionLoader(
-                endpointBuilder: MalieEndpointBuilder(),
-                httpClient: URLSessionMalieHTTPClient(),
+                endpointBuilder: malieEndpointBuilder,
+                httpClient: httpClient,
                 cacheStore: nil,
                 logger: nil
             ),
             tcgDexLoader: TCGDexRemoteExpansionLoader(
-                httpClient: URLSessionMalieHTTPClient(),
+                httpClient: httpClient,
                 logger: nil
             ),
-            syncStateRepository: UserDefaultsSyncStateRepository(),
             logger: nil
         ),
         userProfileRepository: userProfileRepository

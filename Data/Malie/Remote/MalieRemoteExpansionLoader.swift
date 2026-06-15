@@ -2,14 +2,14 @@ import Foundation
 
 struct MalieRemoteExpansionLoader {
     private let endpointBuilder: MalieEndpointBuilder
-    private let httpClient: MalieHTTPClient
-    private let cacheStore: MalieCacheStore?
+    private let httpClient: HTTPDataClient
+    private let cacheStore: DataCacheStore?
     private let logger: AppLogger?
 
     init(
         endpointBuilder: MalieEndpointBuilder = MalieEndpointBuilder(),
-        httpClient: MalieHTTPClient,
-        cacheStore: MalieCacheStore? = nil,
+        httpClient: HTTPDataClient,
+        cacheStore: DataCacheStore? = nil,
         logger: AppLogger? = nil
     ) {
         self.endpointBuilder = endpointBuilder
@@ -41,7 +41,7 @@ struct MalieRemoteExpansionLoader {
     }
 
     func loadRawData(set: CardSet) async throws -> Data {
-        let cacheKey = MalieCacheKey.set(
+        let cacheKey = DataCacheKey.set(
             resourcePath: set.resourcePath,
             hash: set.hash
         )

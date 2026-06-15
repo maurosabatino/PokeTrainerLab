@@ -223,6 +223,7 @@ struct TCGDexCardMapperTests {
             localId: localId,
             name: name,
             image: image,
+            effect: nil,
             category: category,
             hp: hp,
             types: types,

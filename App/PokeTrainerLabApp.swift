@@ -4,8 +4,10 @@ import SwiftUI
 struct PokeTrainerLabApp: App {
     private let dependencyContainer = AppDependencyContainer(environment: .remoteCached)
     private let imagePrefetchCoordinator = ImagePrefetchCoordinator()
+    private let cardSyncCoordinator = CardSyncCoordinator()
     @State private var isSyncComplete: Bool
     @State private var languageEpoch = UUID()
+    @State private var syncedCatalog: SetMetadataCatalogDTO?
 
     init() {
         _isSyncComplete = State(initialValue: dependencyContainer.syncStateRepository.isSyncCompleted)
@@ -18,6 +20,7 @@ struct PokeTrainerLabApp: App {
                     RootView(
                         dependencyContainer: dependencyContainer,
                         imagePrefetchCoordinator: imagePrefetchCoordinator,
+                        cardSyncCoordinator: cardSyncCoordinator,
                         onResyncRequested: { isSyncComplete = false },
                         onLanguageChanged: { languageEpoch = UUID() }
                     )
@@ -26,8 +29,10 @@ struct PokeTrainerLabApp: App {
                     InitialSyncView(
                         viewModel: InitialSyncViewModel(
                             useCase: dependencyContainer.makeInitialSyncUseCase(),
-                            userProfileRepository: dependencyContainer.userProfileRepository,
-                            onCompleted: { isSyncComplete = true },
+                            onCompleted: { catalog in
+                                syncedCatalog = catalog
+                                isSyncComplete = true
+                            },
                             logger: dependencyContainer.logger
                         )
                     )
@@ -44,6 +49,23 @@ struct PokeTrainerLabApp: App {
                     Task { @MainActor in coordinator.update(progress) }
                 }
                 Task { @MainActor in coordinator.update(nil) }
+            }
+            .task(id: isSyncComplete, priority: .background) {
+                guard isSyncComplete else { return }
+                let language = dependencyContainer.userProfileRepository.load().cardLanguage
+                let catalog: SetMetadataCatalogDTO?
+                if let already = syncedCatalog {
+                    catalog = already
+                } else {
+                    catalog = try? await dependencyContainer.makeCatalogBuilder().build()
+                }
+                guard let catalog else { return }
+                await cardSyncCoordinator.start(
+                    catalog: catalog,
+                    downloadUseCase: dependencyContainer.makeSetCardDownloadUseCase(),
+                    database: dependencyContainer.database,
+                    language: language
+                )
             }
         }
     }

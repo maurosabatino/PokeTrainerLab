@@ -17,8 +17,8 @@ final class MalieRemoteSetIndexLoaderTests: XCTestCase {
         }
         """
 
-        let cache = InMemoryMalieCacheStore()
-        let client = MockMalieHTTPClient(
+        let cache = InMemoryDataCacheStore()
+        let client = MockHTTPDataClient(
             result: .success(Data(json.utf8))
         )
 
@@ -51,14 +51,14 @@ final class MalieRemoteSetIndexLoaderTests: XCTestCase {
         }
         """
 
-        let cache = InMemoryMalieCacheStore()
+        let cache = InMemoryDataCacheStore()
         try cache.save(
             Data(json.utf8),
             for: .index
         )
 
-        let client = MockMalieHTTPClient(
-            result: .failure(MalieRemoteError.invalidStatusCode(500))
+        let client = MockHTTPDataClient(
+            result: .failure(HTTPDataClientError.invalidStatusCode(500))
         )
 
         let sut = MalieRemoteSetIndexLoader(

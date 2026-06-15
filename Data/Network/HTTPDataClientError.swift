@@ -1,6 +1,6 @@
 import Foundation
 
-enum MalieRemoteError: Error, Equatable {
+enum HTTPDataClientError: Error, Equatable {
     case invalidStatusCode(Int)
     case invalidResponse
 }

@@ -1,7 +1,7 @@
 import Foundation
 @testable import PokeTrainerLab
 
-final class MockMalieHTTPClient: MalieHTTPClient {
+final class MockHTTPDataClient: HTTPDataClient {
     var result: Result<Data, Error>
 
     init(result: Result<Data, Error>) {

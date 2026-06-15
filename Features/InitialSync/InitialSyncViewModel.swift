@@ -5,24 +5,19 @@ import Observation
 @MainActor
 final class InitialSyncViewModel {
     private(set) var progress: InitialSyncProgress?
-    private(set) var failedSets: [String] = []
-    private(set) var skippedCards: Int = 0
     private(set) var error: String?
     private(set) var isCompleted: Bool = false
 
     private let useCase: InitialSyncUseCase
-    private let userProfileRepository: any UserProfileRepository
-    private let onCompleted: () -> Void
+    private let onCompleted: (SetMetadataCatalogDTO) -> Void
     private let logger: AppLogger?
 
     init(
         useCase: InitialSyncUseCase,
-        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
-        onCompleted: @escaping () -> Void,
+        onCompleted: @escaping (SetMetadataCatalogDTO) -> Void,
         logger: AppLogger? = nil
     ) {
         self.useCase = useCase
-        self.userProfileRepository = userProfileRepository
         self.onCompleted = onCompleted
         self.logger = logger
     }
@@ -30,22 +25,14 @@ final class InitialSyncViewModel {
     func startSync() async {
         error = nil
         isCompleted = false
-        failedSets = []
 
         do {
-            let result = try await useCase.execute(
-                language: userProfileRepository.load().cardLanguage,
-                onProgress: { [weak self] syncProgress in
-                    guard let self else { return }
-                    await MainActor.run { self.progress = syncProgress }
-                }
-            )
-            failedSets = result.failedSets
-            skippedCards = result.skippedCards
-            isCompleted = true
-            if result.failedSets.count < result.totalSets {
-                onCompleted()
+            let catalog = try await useCase.executeMetadataSync { [weak self] syncProgress in
+                guard let self else { return }
+                await MainActor.run { self.progress = syncProgress }
             }
+            isCompleted = true
+            onCompleted(catalog)
         } catch {
             logger?.error("InitialSync fatal error: \(error)")
             self.error = "Sync fallito: \(error.localizedDescription)"

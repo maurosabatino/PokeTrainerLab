@@ -11,6 +11,7 @@ struct ExpansionView: View {
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let preferencesStore: ExpansionViewPreferencesStore?
+    private let cardSyncCoordinator: CardSyncCoordinator?
     private let logger: AppLogger?
 
     init(
@@ -18,11 +19,13 @@ struct ExpansionView: View {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         preferencesStore: ExpansionViewPreferencesStore? = nil,
+        cardSyncCoordinator: CardSyncCoordinator? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.preferencesStore = preferencesStore
+        self.cardSyncCoordinator = cardSyncCoordinator
         self.logger = logger
 
         _viewModel = State(
@@ -108,6 +111,10 @@ struct ExpansionView: View {
                 await viewModel.load()
                 await viewModel.refreshOwnership()
             }
+            .task(id: cardSyncCoordinator?.downloadedSetCodes.contains(viewModel.set.code)) {
+                guard cardSyncCoordinator?.downloadedSetCodes.contains(viewModel.set.code) == true else { return }
+                await viewModel.load()
+            }
     }
 
     private var viewOptionsToolbarIcon: some View {
@@ -154,6 +161,8 @@ struct ExpansionView: View {
                 description: Text(errorMessage)
             )
             .padding(.top, PTLSpacing.lg)
+        } else if viewModel.filteredSlots.isEmpty, cardSyncCoordinator?.isRunning == true {
+            downloadingPlaceholder
         } else if viewModel.filteredSlots.isEmpty {
             ContentUnavailableView(
                 "Nessuna carta trovata",
@@ -164,6 +173,22 @@ struct ExpansionView: View {
         } else {
             cardsGrid
         }
+    }
+
+    private var downloadingPlaceholder: some View {
+        VStack(spacing: PTLSpacing.md) {
+            PTLInlineLoadingText(text: "Carte in download...")
+            if let progress = cardSyncCoordinator?.progress {
+                ProgressView(value: progress.fraction)
+                    .tint(PTLColors.accent)
+                    .frame(maxWidth: 280)
+                Text(verbatim: "\(progress.completedSets)/\(progress.totalSets) set")
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, PTLSpacing.lg)
     }
 
     private var expansionHeader: some View {

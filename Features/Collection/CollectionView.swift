@@ -3,6 +3,7 @@ import SwiftUI
 struct CollectionView: View {
     @State private var viewModel: CollectionViewModel
     private let imagePrefetchCoordinator: ImagePrefetchCoordinator
+    private let cardSyncCoordinator: CardSyncCoordinator?
 
     private let cardRepository: CardRepository
     private let logger: AppLogger?
@@ -16,6 +17,7 @@ struct CollectionView: View {
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore? = nil,
         imagePrefetchCoordinator: ImagePrefetchCoordinator,
+        cardSyncCoordinator: CardSyncCoordinator? = nil,
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
@@ -23,6 +25,7 @@ struct CollectionView: View {
         self.cardOwnershipRepository = cardOwnershipRepository
         self.expansionViewPreferencesStore = expansionViewPreferencesStore
         self.imagePrefetchCoordinator = imagePrefetchCoordinator
+        self.cardSyncCoordinator = cardSyncCoordinator
         self.logger = logger
 
         _viewModel = State(
@@ -127,6 +130,21 @@ struct CollectionView: View {
                 .padding(.top, PTLSpacing.xxs)
             }
 
+            if let progress = cardSyncCoordinator?.progress {
+                VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                    HStack {
+                        PTLInlineLoadingText(text: "Download carte")
+                        Spacer()
+                        Text(verbatim: "\(progress.completedSets)/\(progress.totalSets) set")
+                            .font(.caption)
+                            .foregroundStyle(PTLColors.secondaryText)
+                    }
+                    ProgressView(value: progress.fraction)
+                        .tint(PTLColors.accent)
+                }
+                .padding(.top, PTLSpacing.xxs)
+            }
+
             if let progress = imagePrefetchCoordinator.progress {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     HStack {
@@ -168,6 +186,7 @@ struct CollectionView: View {
                                     cardRepository: cardRepository,
                                     cardOwnershipRepository: cardOwnershipRepository,
                                     preferencesStore: expansionViewPreferencesStore,
+                                    cardSyncCoordinator: cardSyncCoordinator,
                                     logger: logger
                                 )
                             } label: {

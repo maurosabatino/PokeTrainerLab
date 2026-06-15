@@ -2,13 +2,13 @@ import Foundation
 
 struct MalieRemoteSetIndexLoader {
     private let endpointBuilder: MalieEndpointBuilder
-    private let httpClient: MalieHTTPClient
-    private let cacheStore: MalieCacheStore?
+    private let httpClient: HTTPDataClient
+    private let cacheStore: DataCacheStore?
 
     init(
         endpointBuilder: MalieEndpointBuilder = MalieEndpointBuilder(),
-        httpClient: MalieHTTPClient,
-        cacheStore: MalieCacheStore? = nil
+        httpClient: HTTPDataClient,
+        cacheStore: DataCacheStore? = nil
     ) {
         self.endpointBuilder = endpointBuilder
         self.httpClient = httpClient
