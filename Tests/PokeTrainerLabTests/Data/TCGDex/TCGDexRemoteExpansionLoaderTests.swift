@@ -111,6 +111,32 @@ final class TCGDexRemoteExpansionLoaderTests: XCTestCase {
         XCTAssertTrue(variantIDs.contains("swsh1_2"))
     }
 
+    // TCGDex sometimes sends damage as Int (120) instead of String ("120+").
+    // The card must decode successfully in both cases.
+    func test_load_decodesAttackWithIntegerDamage() async throws {
+        let setCode = "A2b"
+        let setListJSON = """
+        {"cards":[{"id":"A2b-107","localId":"107"}],"logo":null,"symbol":null}
+        """
+        let cardJSON = """
+        {"id":"A2b-107","localId":"107","name":"Pikachu","category":"Pokemon",
+         "attacks":[{"name":"Thunder Shock","damage":30,"cost":["Lightning"]}],
+         "variants":{"normal":true,"reverse":false}}
+        """
+
+        let client = URLMapMockHTTPDataClient()
+        client.responses[endpointBuilder.setURL(setCode: setCode, language: english).absoluteString] =
+            .success(Data(setListJSON.utf8))
+        client.responses[endpointBuilder.cardURL(setCode: setCode, localId: "107", language: english).absoluteString] =
+            .success(Data(cardJSON.utf8))
+
+        let sut = TCGDexRemoteExpansionLoader(httpClient: client, cacheStore: nil)
+        let result = try await sut.load(setCode: setCode, language: english)
+
+        XCTAssertEqual(result.variants.count, 1, "card must not be dropped due to Int damage")
+        XCTAssertEqual(result.variants.first?.dto.attacks?.first?.damage, "30")
+    }
+
     // Logo/symbol URLs are returned in the result.
     func test_load_returnsLogoAndSymbolURL() async throws {
         let setCode = "swsh1"
