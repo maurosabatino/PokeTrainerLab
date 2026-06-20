@@ -32,6 +32,14 @@ check-file-map:
 check-file-map-strict:
 	@tools/check-file-map.sh --strict-only
 
+.PHONY: verify-l10n
+verify-l10n:
+	@tools/verify-l10n.sh
+
+.PHONY: verify-l10n-strict
+verify-l10n-strict:
+	@tools/verify-l10n.sh --strict-only
+
 .PHONY: clean
 clean:
 	rm -rf $(PROJECT_NAME).xcodeproj
