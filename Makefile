@@ -20,7 +20,17 @@ lint:
 
 .PHONY: format
 format:
-	swiftformat App DesignSystem Domain Data Features Tests
+	swiftformat App DesignSystem Domain Data Features Tests \
+		PokeTrainerLabDomain/Sources PokeTrainerLabDomain/Tests \
+		PokeTrainerLabData/Sources PokeTrainerLabData/Tests
+
+.PHONY: check-file-map
+check-file-map:
+	@tools/check-file-map.sh
+
+.PHONY: check-file-map-strict
+check-file-map-strict:
+	@tools/check-file-map.sh --strict-only
 
 .PHONY: clean
 clean:

@@ -128,12 +128,26 @@ PokeTrainerLabDomain:
   Tests:
     TestCardFactory.swift: card builder with defaults for every field
     InMemoryRepositories.swift: domain-only test doubles (no GRDB)
+    Cards/BuildCardSearchIndexUseCaseTests.swift: tests for BuildCardSearchIndexUseCase
+    Cards/FilterCardsUseCaseTests.swift: tests for FilterCardsUseCase
+    Collection/BuildCollectionSlotsUseCaseTests.swift: tests for BuildCollectionSlotsUseCase
+    Collection/OwnershipUseCaseTests.swift: tests for UpdateCardOwnershipUseCase + summaries
+    Decks/AnalyzeDeckGapUseCaseTests.swift: tests for AnalyzeDeckGapUseCase
+    Decks/BuildDeckFromResolvedImportUseCaseTests.swift: tests for BuildDeckFromResolvedImportUseCase
+    Decks/DetectDeckRotationUseCaseTests.swift: tests for DetectDeckRotationUseCase
+    Decks/ExportDeckUseCaseTests.swift: tests for ExportDeckUseCase
+    Decks/ParseDeckImportUseCaseTests.swift: tests for ParseDeckImportUseCase
+    Decks/ResolveDeckImportLinesUseCaseTests.swift: tests for ResolveDeckImportLinesUseCase
+    Decks/ValidateDeckUseCaseTests.swift: tests for ValidateDeckUseCase
+    Matches/MatchupAndNotesTests.swift: tests for UpdateMatchupAssessment + UpdateDeckNote
+    Matches/RecordMatchUseCaseTests.swift: tests for RecordMatchUseCase
+    Stats/ComputeMatchStatisticsUseCaseTests.swift: tests for ComputeMatchStatisticsUseCase
 
 # --------------------------------------------------------------------------
 # Data package (PokeTrainerLabData)
 # --------------------------------------------------------------------------
 PokeTrainerLabData:
-  Package.swift: SPM manifest — depends on GRDB.swift 6+ and PokeTrainerLabDomain
+  Package.swift: SPM manifest — depends on GRDB 6+ and PokeTrainerLabDomain
   DataSources/Protocols:
     CardDataSource.swift: fetchSeries/fetchSets/fetchCards + providerID
     HTTPDataClient.swift: minimal HTTP wrapper used by data sources
@@ -173,7 +187,8 @@ PokeTrainerLabData:
     URL+StaticString.swift: URL(staticString:) helper
   Tests:
     FixtureLoader.swift: load Fixtures/*.json as test bundle resources
-    Mappers/{Malie,TCGDex}MapperTests.swift: DTO → Domain mapping
+    Mappers/MalieMapperTests.swift: Malie DTOs → Domain mapping
+    Mappers/TCGDexMapperTests.swift: TCGDex DTOs → Domain mapping
     Persistence/RepositoryTests.swift: GRDB integration with in-memory DB
     Sync/SyncOrchestratorTests.swift: orchestrator behaviour + delta strategy
     Sync/CloudSyncTests.swift: CloudSyncProvider
@@ -201,15 +216,68 @@ Domain (app-only leftover):
   Repositories/ExpansionViewPreferencesStore.swift: protocol for the UI-only prefs store
 
 Features:
-  Home: HomeView + HomeViewModel + L10n+Home — landing dashboard
-  Collection: CollectionView + CollectionViewModel + Components/ + Expansion/ — set grid + expansion drill-down
-  Collection/Expansion: ExpansionView + ExpansionViewModel + Preload/Resolve use cases (app-level)
-  Search: SearchView + SearchViewModel + Components/SearchFilterSheet, SearchResultRowView
-  Decks: DecksView + DecksViewModel + DeckDetail/ + DeckImport/
-  CardDetail: CardDetailView + CardDetailViewModel + Components/ (hero, rules, ownership, etc.)
-  Settings: SettingsView + UserProfileViewModel
-  InitialSync: InitialSyncView + InitialSyncViewModel — startup-blocking screen
-  Sets: SetsView (placeholder)
+  Home:
+    HomeView.swift: landing dashboard
+    HomeViewModel.swift: aggregates diagnostics across cards/sets/types/assets
+    L10n+Home.swift: localized strings for Home
+  Collection:
+    CollectionView.swift: top-level set grid
+    CollectionViewModel.swift: drives the grid; orchestrates per-set sync
+    CollectionDisplayMode.swift: grid vs list switch
+    L10n+Collection.swift: localized strings for Collection
+    Components/CardThumbnailView.swift: thumbnail used inside Expansion
+    Components/CollectionFilterBar.swift: filter bar above the grid
+    Components/CollectionModePicker.swift: master-set / regular toggle
+    Components/CollectionSetCardView.swift: set-card tile (logo + counts)
+    Components/CollectionSlotThumbnailView.swift: slot tile in master-set grid
+    Expansion/ExpansionView.swift: per-expansion drill-down
+    Expansion/ExpansionViewModel.swift: loads cards + ownership for one set
+    Expansion/ExpansionSortMode.swift: enum for sort options
+    Expansion/ExpansionSelectionActionBar.swift: multi-select action bar
+    Expansion/ExpansionViewOptionsSheet.swift: sort / display options sheet
+    Expansion/ExpansionViewPreferences.swift: persisted UI prefs for the expansion view
+    Expansion/PreloadExpansionMetadataUseCase.swift: warm metadata cache for visible sets
+    Expansion/ResolveExpansionMetadataUseCase.swift: read-through metadata cache lookup
+  Search:
+    SearchView.swift: search root
+    SearchViewModel.swift: query + filter state
+    L10n+Search.swift: localized strings for Search
+    Components/SearchFilterSheet.swift: filter sheet
+    Components/SearchResultRowView.swift: result row
+  Decks:
+    DecksView.swift: deck list root
+    DecksViewModel.swift: load + delete decks
+    L10n+Decks.swift: localized strings for Decks
+    DeckDetail/DeckDetailView.swift: single deck detail
+    DeckDetail/DeckDetailViewModel.swift: load + validate + export
+    DeckImport/DeckImportView.swift: paste-to-import UI
+    DeckImport/DeckImportViewModel.swift: parse + resolve + build
+  CardDetail:
+    CardDetailView.swift: card detail root
+    CardDetailViewModel.swift: load card + ownership counts
+    CardDetailStringMapper.swift: domain types → display strings
+    L10n+CardDetail.swift: localized strings for CardDetail
+    Components/AbilityRuleView.swift: renders a CardRuleBlock.ability
+    Components/AttackRuleView.swift: renders a CardRuleBlock.attack
+    Components/TextBoxRuleView.swift: renders a CardRuleBlock.textBox
+    Components/CardRuleBlockView.swift: dispatcher for the three rule kinds
+    Components/CardRulesView.swift: stacked list of rule blocks
+    Components/CardDetailHeroView.swift: large card image hero
+    Components/CardDetailFullscreenSheet.swift: full-screen image presenter
+    Components/CardMetadataView.swift: set + collector number + rarity
+    Components/PokemonDetailsView.swift: hp, retreat, weaknesses
+    Components/TrainerDetailsView.swift: trainer subtype + rules
+    Components/CardOwnershipSectionView.swift: ownership section wrapper
+    Components/CardOwnershipCounterRow.swift: +/- copies row
+  Settings:
+    SettingsView.swift: settings root
+    UserProfileViewModel.swift: user profile + language + reset DB
+    L10n+Settings.swift: localized strings for Settings
+  InitialSync:
+    InitialSyncView.swift: startup-blocking screen
+    InitialSyncViewModel.swift: drives SyncOrchestrator.syncMetadata
+  Sets:
+    SetsView.swift: placeholder for the future sets browser
 
 DesignSystem:
   Tokens: PTLColors, PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow
