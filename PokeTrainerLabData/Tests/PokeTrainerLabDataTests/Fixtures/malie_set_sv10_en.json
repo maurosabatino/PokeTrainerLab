@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Bulbasaur",
+    "card_type": "Pokemon",
+    "lang": "en-US",
+    "regulation_mark": "I",
+    "stage": "basic",
+    "stage_text": "Basic",
+    "hp": 70,
+    "retreat": 1,
+    "types": ["Grass"],
+    "collector_number": { "full": "001/236", "numerator": "001", "denominator": "236" },
+    "rarity": { "designation": "Common", "icon": null },
+    "images": { "front": "https://malie.io/cdn/sv10/en/001.png", "foil": null, "etch": null },
+    "ext": { "tcgl": { "card_id": "sv10_1", "archetype_id": "bulbasaur_arch", "key": "sv10" } },
+    "text": [
+      { "type": "attack", "name": "Vine Whip", "value": "Does 30 damage.", "cost": ["Grass", "Colorless"], "damage": "30" }
+    ]
+  },
+  {
+    "name": "Pikachu",
+    "card_type": "Pokemon",
+    "lang": "en-US",
+    "regulation_mark": "I",
+    "stage": "basic",
+    "hp": 60,
+    "retreat": 1,
+    "types": ["Lightning"],
+    "collector_number": { "full": "025/236", "numerator": "025", "denominator": "236" },
+    "rarity": { "designation": "Common", "icon": null },
+    "ext": { "tcgl": { "card_id": "sv10_25", "archetype_id": "pikachu_arch", "key": "sv10" } },
+    "text": [
+      { "type": "attack", "name": "Thunder Shock", "value": "Flip a coin. If heads, the Defending Pokemon is now Paralyzed.", "cost": ["Lightning"], "damage": "20" },
+      { "type": "ability", "name": "Static", "value": "If this Pokemon is in your hand at the start of your turn, you may attach it to your bench." }
+    ]
+  }
+]

@@ -1,14 +1,17 @@
 import SwiftUI
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 struct CollectionView: View {
     @State private var viewModel: CollectionViewModel
     private let imagePrefetchCoordinator: ImagePrefetchCoordinator
-    private let cardSyncCoordinator: CardSyncCoordinator?
 
     private let cardRepository: CardRepository
     private let logger: AppLogger?
     private let expansionViewPreferencesStore: ExpansionViewPreferencesStore?
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let syncOrchestrator: SyncOrchestrator?
+    private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator?
 
     init(
         cardRepository: CardRepository,
@@ -17,7 +20,8 @@ struct CollectionView: View {
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore? = nil,
         imagePrefetchCoordinator: ImagePrefetchCoordinator,
-        cardSyncCoordinator: CardSyncCoordinator? = nil,
+        syncOrchestrator: SyncOrchestrator? = nil,
+        backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator? = nil,
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
@@ -25,7 +29,8 @@ struct CollectionView: View {
         self.cardOwnershipRepository = cardOwnershipRepository
         self.expansionViewPreferencesStore = expansionViewPreferencesStore
         self.imagePrefetchCoordinator = imagePrefetchCoordinator
-        self.cardSyncCoordinator = cardSyncCoordinator
+        self.syncOrchestrator = syncOrchestrator
+        self.backgroundCardSyncCoordinator = backgroundCardSyncCoordinator
         self.logger = logger
 
         _viewModel = State(
@@ -132,13 +137,18 @@ struct CollectionView: View {
                 .padding(.top, PTLSpacing.xxs)
             }
 
-            if let progress = cardSyncCoordinator?.progress {
+            if let progress = backgroundCardSyncCoordinator?.progress {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     HStack {
-                        PTLInlineLoadingText(text: "Download carte")
+                        PTLInlineLoadingText(text: "Sincronizzazione carte")
                         Spacer()
-                        Text(verbatim: "\(progress.completedSets)/\(progress.totalSets) set")
+                        Text(verbatim: "\(progress.completed)/\(progress.total) set")
                             .font(.caption)
+                            .foregroundStyle(PTLColors.secondaryText)
+                    }
+                    if !progress.currentSetName.isEmpty {
+                        Text(verbatim: progress.currentSetName)
+                            .font(.caption2)
                             .foregroundStyle(PTLColors.secondaryText)
                     }
                     ProgressView(value: progress.fraction)
@@ -187,8 +197,8 @@ struct CollectionView: View {
                                     set: summary.cardSet,
                                     cardRepository: cardRepository,
                                     cardOwnershipRepository: cardOwnershipRepository,
+                                    syncOrchestrator: syncOrchestrator,
                                     preferencesStore: expansionViewPreferencesStore,
-                                    cardSyncCoordinator: cardSyncCoordinator,
                                     logger: logger
                                 )
                             } label: {
@@ -211,19 +221,3 @@ struct CollectionView: View {
     }
 }
 
-#Preview("Light") {
-    CollectionView(
-        cardRepository: MockCardRepository(),
-        cardSetRepository: MockCardSetRepository(),
-        imagePrefetchCoordinator: ImagePrefetchCoordinator()
-    )
-}
-
-#Preview("Dark") {
-    CollectionView(
-        cardRepository: MockCardRepository(),
-        cardSetRepository: MockCardSetRepository(),
-        imagePrefetchCoordinator: ImagePrefetchCoordinator()
-    )
-    .preferredColorScheme(.dark)
-}

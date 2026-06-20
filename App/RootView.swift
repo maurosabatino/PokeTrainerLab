@@ -1,9 +1,11 @@
 import SwiftUI
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 struct RootView: View {
     let dependencyContainer: AppDependencyContainer
     let imagePrefetchCoordinator: ImagePrefetchCoordinator
-    let cardSyncCoordinator: CardSyncCoordinator
+    let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator
     let onResyncRequested: () -> Void
     let onLanguageChanged: () -> Void
 
@@ -25,7 +27,8 @@ struct RootView: View {
                 preloadExpansionMetadataUseCase: dependencyContainer.makePreloadExpansionMetadataUseCase(),
                 expansionViewPreferencesStore: dependencyContainer.expansionViewPreferencesStore,
                 imagePrefetchCoordinator: imagePrefetchCoordinator,
-                cardSyncCoordinator: cardSyncCoordinator,
+                syncOrchestrator: dependencyContainer.makeSyncOrchestrator(),
+                backgroundCardSyncCoordinator: backgroundCardSyncCoordinator,
                 language: dependencyContainer.userProfileRepository.load().cardLanguage,
                 logger: dependencyContainer.logger
             )
@@ -54,15 +57,14 @@ struct RootView: View {
             }
 
             SettingsView(
-                syncStateRepository: dependencyContainer.syncStateRepository,
-                imageCache: dependencyContainer.imageDiskCache,
-                userProfileRepository: dependencyContainer.userProfileRepository,
-                changeLanguageUseCase: dependencyContainer.makeChangeLanguageUseCase(),
+                container: dependencyContainer,
                 onLanguageChanged: onLanguageChanged,
                 onDatabaseReset: {
-                    try dependencyContainer.eraseDatabase()
-                    dependencyContainer.syncStateRepository.resetSync()
-                    onResyncRequested()
+                    Task {
+                        try? await dependencyContainer.eraseDatabase()
+                        dependencyContainer.syncStateRepository.resetSync()
+                        onResyncRequested()
+                    }
                 },
                 onResyncRequested: onResyncRequested
             )
@@ -71,25 +73,4 @@ struct RootView: View {
             }
         }
     }
-}
-
-#Preview("Light") {
-    RootView(
-        dependencyContainer: AppDependencyContainer(environment: .bundled),
-        imagePrefetchCoordinator: ImagePrefetchCoordinator(),
-        cardSyncCoordinator: CardSyncCoordinator(),
-        onResyncRequested: {},
-        onLanguageChanged: {}
-    )
-}
-
-#Preview("Dark") {
-    RootView(
-        dependencyContainer: AppDependencyContainer(environment: .bundled),
-        imagePrefetchCoordinator: ImagePrefetchCoordinator(),
-        cardSyncCoordinator: CardSyncCoordinator(),
-        onResyncRequested: {},
-        onLanguageChanged: {}
-    )
-    .preferredColorScheme(.dark)
 }

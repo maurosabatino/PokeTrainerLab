@@ -1,0 +1,196 @@
+import Foundation
+import GRDB
+import PokeTrainerLabDomain
+
+// GRDB implementations of the Domain repository protocols. Domain types only —
+// records and Database APIs never leak out.
+
+public struct GRDBSeriesRepository: Sendable {
+    let database: AppDatabase
+
+    public func upsert(_ series: [Series]) async throws {
+        try await database.dbWriter.write { db in
+            for entry in series {
+                try RecordMappers.record(from: entry).upsert(db)
+            }
+        }
+    }
+
+    public func all() async throws -> [Series] {
+        // DESC so newest series appears at the top — TCGDex returns series
+        // oldest-first in `/series`, but UI expects most-recent-first.
+        try await database.dbWriter.read { db in
+            try SeriesRecord.order(Column("sort_order").desc).fetchAll(db).map(RecordMappers.domain(from:))
+        }
+    }
+
+    public func series(id: String) async throws -> Series? {
+        try await database.dbWriter.read { db in
+            try SeriesRecord.fetchOne(db, key: id).map(RecordMappers.domain(from:))
+        }
+    }
+}
+
+struct GRDBCardSetRepository: CardSetRepository {
+    let database: AppDatabase
+
+    func sets(language: CardLanguage) async throws -> [CardSet] {
+        // Newest-first: TCGDex sets list is oldest→newest so we just flip
+        // the order at read-time rather than rewriting sort_order on every sync.
+        try await database.dbWriter.read { db in
+            try CardSetRecord
+                .filter(Column("language") == language.identifier)
+                .order(Column("sort_order").desc)
+                .fetchAll(db)
+                .map(RecordMappers.domain(from:))
+        }
+    }
+
+    func setsBySeries(language: CardLanguage) async throws -> [(Series, [CardSet])] {
+        try await database.dbWriter.read { db in
+            let seriesRecords = try SeriesRecord.order(Column("sort_order").desc).fetchAll(db)
+            let setRecords = try CardSetRecord
+                .filter(Column("language") == language.identifier)
+                .order(Column("sort_order").asc)
+                .fetchAll(db)
+            return seriesRecords.compactMap { seriesRecord -> (Series, [CardSet])? in
+                let matchingSets = setRecords
+                    .filter { $0.seriesID == seriesRecord.id }
+                    .map(RecordMappers.domain(from:))
+                return matchingSets.isEmpty ? nil : (RecordMappers.domain(from: seriesRecord), matchingSets)
+            }
+        }
+    }
+
+    // Convenience for callers that want to upsert sets directly (used by SyncOrchestrator).
+    func upsert(_ sets: [CardSet]) async throws {
+        try await database.dbWriter.write { db in
+            for entry in sets {
+                try RecordMappers.record(from: entry).upsert(db)
+            }
+        }
+    }
+}
+
+struct GRDBCardRepository: CardRepository {
+    let database: AppDatabase
+
+    func cards() async throws -> [PokemonCard] {
+        try await database.dbWriter.read { db in
+            try PokemonCardRecord.fetchAll(db).map(RecordMappers.domain(from:))
+        }
+    }
+
+    func cards(set: CardSet) async throws -> [PokemonCard] {
+        try await database.dbWriter.read { db in
+            try PokemonCardRecord
+                .filter(Column("set_code") == set.code && Column("language") == set.language.identifier)
+                .fetchAll(db)
+                .map(RecordMappers.domain(from:))
+        }
+    }
+
+    func card(id: PokemonCard.ID) async throws -> PokemonCard {
+        try await database.dbWriter.read { db in
+            // PK is composite (id, language) — fetch by id only and pick the first.
+            // Callers expecting a specific language should use `cards(set:)` instead.
+            guard let record = try PokemonCardRecord
+                .filter(Column("id") == id)
+                .fetchOne(db)
+            else {
+                throw CardRepositoryError.cardNotFound(id: id)
+            }
+            return RecordMappers.domain(from: record)
+        }
+    }
+
+    func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard] {
+        try await database.dbWriter.read { db in
+            try PokemonCardRecord
+                .filter(Column("deck_limit_id") == deckLimitID && Column("language") == language.identifier)
+                .fetchAll(db)
+                .map(RecordMappers.domain(from:))
+        }
+    }
+
+    func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard] {
+        let safeName = name
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "%", with: "\\%")
+            .replacingOccurrences(of: "_", with: "\\_")
+        return try await database.dbWriter.read { db in
+            try PokemonCardRecord
+                .filter(sql: "name LIKE ? ESCAPE '\\' AND language = ?",
+                        arguments: ["%\(safeName)%", language.identifier])
+                .fetchAll(db)
+                .map(RecordMappers.domain(from:))
+        }
+    }
+
+    func cards(
+        setAbbreviation: String,
+        collectorNumber: String,
+        language: CardLanguage
+    ) async throws -> [PokemonCard] {
+        try await database.dbWriter.read { db in
+            // 1. Validate the abbreviation exists for this language.
+            guard let setCode = try String.fetchOne(
+                db,
+                sql: "SELECT code FROM card_set WHERE abbreviation = ? AND language = ? LIMIT 1",
+                arguments: [setAbbreviation, language.identifier]
+            ) else {
+                throw CardRepositoryError.setNotInCatalog(abbreviation: setAbbreviation)
+            }
+            // 2. Return every card whose collector-number numerator matches.
+            return try PokemonCardRecord
+                .filter(Column("set_code") == setCode
+                        && Column("language") == language.identifier
+                        && Column("collector_number_numerator") == collectorNumber)
+                .fetchAll(db)
+                .map(RecordMappers.domain(from:))
+        }
+    }
+
+    // Used by SyncOrchestrator; not part of the Domain protocol surface.
+    func upsert(_ cards: [PokemonCard]) async throws {
+        try await database.dbWriter.write { db in
+            for card in cards {
+                try RecordMappers.record(from: card).upsert(db)
+            }
+        }
+    }
+
+    func cardCount() async throws -> Int {
+        try await database.dbWriter.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM pokemon_card") ?? 0
+        }
+    }
+}
+
+struct GRDBCardOwnershipRepository: CardOwnershipRepository {
+    let database: AppDatabase
+
+    func ownerships() async throws -> [CardOwnership] {
+        try await database.dbWriter.read { db in
+            try CardOwnershipRecord.fetchAll(db).map(RecordMappers.domain(from:))
+        }
+    }
+
+    func ownership(for variantID: String) async throws -> CardOwnership? {
+        try await database.dbWriter.read { db in
+            try CardOwnershipRecord.fetchOne(db, key: variantID).map(RecordMappers.domain(from:))
+        }
+    }
+
+    func save(_ ownership: CardOwnership) async throws {
+        try await database.dbWriter.write { db in
+            try RecordMappers.record(from: ownership).upsert(db)
+        }
+    }
+
+    func deleteOwnership(for variantID: String) async throws {
+        try await database.dbWriter.write { db in
+            _ = try CardOwnershipRecord.deleteOne(db, key: variantID)
+        }
+    }
+}

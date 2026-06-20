@@ -1,45 +1,54 @@
 import Foundation
 import Observation
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 @Observable
 @MainActor
 final class InitialSyncViewModel {
-    private(set) var progress: InitialSyncProgress?
     private(set) var error: String?
     private(set) var isCompleted: Bool = false
+    private(set) var isRunning: Bool = false
+    private(set) var lastResult: SyncResult?
 
-    private let useCase: InitialSyncUseCase
-    private let onCompleted: (SetMetadataCatalogDTO) -> Void
+    private let orchestrator: SyncOrchestrator
+    private let languages: [CardLanguage]
+    private let syncStateRepository: SyncStateRepository
+    private let onCompleted: () -> Void
     private let logger: AppLogger?
 
     init(
-        useCase: InitialSyncUseCase,
-        onCompleted: @escaping (SetMetadataCatalogDTO) -> Void,
+        orchestrator: SyncOrchestrator,
+        languages: [CardLanguage],
+        syncStateRepository: SyncStateRepository,
+        onCompleted: @escaping () -> Void,
         logger: AppLogger? = nil
     ) {
-        self.useCase = useCase
+        self.orchestrator = orchestrator
+        self.languages = languages
+        self.syncStateRepository = syncStateRepository
         self.onCompleted = onCompleted
         self.logger = logger
     }
 
     func startSync() async {
         error = nil
-        isCompleted = false
+        isRunning = true
+        defer { isRunning = false }
 
-        do {
-            let catalog = try await useCase.executeMetadataSync { [weak self] syncProgress in
-                guard let self else { return }
-                await MainActor.run { self.progress = syncProgress }
-            }
-            isCompleted = true
-            onCompleted(catalog)
-        } catch {
-            logger?.error("InitialSync fatal error: \(error)")
-            self.error = "Sync fallito: \(error.localizedDescription)"
+        // Metadata only (series + sets). Card downloads happen on-demand when
+        // the user opens a set — see ExpansionViewModel.load.
+        let result = await orchestrator.syncMetadata(languages: languages)
+        lastResult = result
+        if !result.failures.isEmpty {
+            logger?.warning("InitialSync completed with \(result.failures.count) failures")
         }
+        // Mark complete even with per-language failures — partial catalogue is
+        // better than blocking the user on UI. Failures are surfaced via lastResult.
+        syncStateRepository.markSyncCompleted(version: 1)
+        isCompleted = true
+        onCompleted()
     }
 
-    func retry() async {
-        await startSync()
-    }
+    func retry() async { await startSync() }
 }

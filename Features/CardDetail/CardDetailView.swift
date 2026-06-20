@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct CardDetailView: View {
     @State private var viewModel: CardDetailViewModel
@@ -261,23 +262,3 @@ struct CardDetailView: View {
     }
 }
 
-#Preview("Light") {
-    NavigationStack {
-        CardDetailView(
-            cardID: TestPreviewFactory.card().id,
-            cardRepository: MockCardRepository(),
-            cardOwnershipRepository: InMemoryCardOwnershipRepository()
-        )
-    }
-}
-
-#Preview("Dark") {
-    NavigationStack {
-        CardDetailView(
-            cardID: TestPreviewFactory.card().id,
-            cardRepository: MockCardRepository(),
-            cardOwnershipRepository: InMemoryCardOwnershipRepository()
-        )
-    }
-    .preferredColorScheme(.dark)
-}

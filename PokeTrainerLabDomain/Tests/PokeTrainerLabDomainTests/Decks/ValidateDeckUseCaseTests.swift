@@ -1,0 +1,158 @@
+import XCTest
+@testable import PokeTrainerLabDomain
+
+final class ValidateDeckUseCaseTests: XCTestCase {
+
+    private let useCase = ValidateDeckUseCase()
+
+    private func deckCard(_ card: PokemonCard, quantity: Int) -> DeckCard {
+        DeckCard(
+            variantID: card.id,
+            functionalCardID: card.identity.functionalCardID,
+            deckLimitID: card.identity.deckLimitID,
+            section: section(for: card.cardType),
+            quantity: quantity
+        )
+    }
+
+    private func section(for type: CardType) -> DeckSection {
+        switch type {
+        case .pokemon: .pokemon
+        case .trainer: .trainer
+        case .energy: .energy
+        case .unknown: .unknown
+        }
+    }
+
+    private func legalSixtyCardDeck() -> (Deck, [PokemonCard]) {
+        let pokemon = TestCardFactory.make(.init(id: "p1", name: "Pokemon1"))
+        let trainer = TestCardFactory.make(.init(
+            id: "t1", name: "Trainer1", cardType: .trainer, trainerSubtype: .item
+        ))
+        let energy = TestCardFactory.make(.init(
+            id: "e1", name: "Energy1", cardType: .energy, energyKind: .basic
+        ))
+        let cards = [pokemon, trainer, energy]
+        let deck = Deck(
+            name: "Test",
+            cards: [
+                deckCard(pokemon, quantity: 4),
+                deckCard(trainer, quantity: 4),
+                deckCard(energy, quantity: 52)
+            ]
+        )
+        return (deck, cards)
+    }
+
+    func test_happyPath_returnsNoIssues() {
+        let (deck, catalog) = legalSixtyCardDeck()
+        XCTAssertTrue(useCase.execute(deck: deck, catalog: catalog).isEmpty)
+    }
+
+    func test_invalidTotalCards_flagged() {
+        let pokemon = TestCardFactory.make(.init(id: "p1", name: "X"))
+        let deck = Deck(name: "Short", cards: [deckCard(pokemon, quantity: 1)])
+        let issues = useCase.execute(deck: deck, catalog: [pokemon])
+        XCTAssertTrue(issues.contains(DeckValidationIssue.invalidTotalCards(current: 1, expected: 60)))
+    }
+
+    func test_tooManyCopies_flaggedForNonBasicEnergy() {
+        let pokemon = TestCardFactory.make(.init(id: "p1", name: "X"))
+        let trainer = TestCardFactory.make(.init(
+            id: "t1", name: "Trainer", cardType: .trainer, trainerSubtype: .item
+        ))
+        // 5 copies of the trainer; max is 4.
+        let deck = Deck(name: "TooMany", cards: [
+            deckCard(pokemon, quantity: 0),
+            deckCard(trainer, quantity: 5)
+        ])
+        let issues = useCase.execute(deck: deck, catalog: [pokemon, trainer])
+        XCTAssertTrue(issues.contains(where: {
+            if case let .tooManyCopies(_, quantity, maximum) = $0 {
+                return quantity == 5 && maximum == 4
+            }
+            return false
+        }))
+    }
+
+    func test_unlimitedBasicEnergy_doesNotTriggerCopyLimit() {
+        let energy = TestCardFactory.make(.init(
+            id: "e1", name: "Energy1", cardType: .energy, energyKind: .basic
+        ))
+        let deck = Deck(name: "Energy", cards: [deckCard(energy, quantity: 20)])
+        let issues = useCase.execute(deck: deck, catalog: [energy])
+        XCTAssertFalse(issues.contains(where: {
+            if case .tooManyCopies = $0 { return true }
+            return false
+        }))
+    }
+
+    func test_specialEnergy_limitedToFour() {
+        let special = TestCardFactory.make(.init(
+            id: "se1", name: "SpecialEnergy", cardType: .energy, energyKind: .special
+        ))
+        let deck = Deck(name: "X", cards: [deckCard(special, quantity: 5)])
+        let issues = useCase.execute(deck: deck, catalog: [special])
+        XCTAssertTrue(issues.contains(where: {
+            if case let .tooManyCopies(_, quantity, maximum) = $0 {
+                return quantity == 5 && maximum == 4
+            }
+            return false
+        }))
+    }
+
+    func test_aceSpec_maxOne() {
+        let ace = TestCardFactory.make(.init(
+            id: "a1", name: "Ace", cardType: .trainer,
+            ruleMarks: [.aceSpec],
+            trainerSubtype: .item
+        ))
+        let deck = Deck(name: "X", cards: [deckCard(ace, quantity: 2)])
+        let issues = useCase.execute(deck: deck, catalog: [ace])
+        XCTAssertTrue(issues.contains(DeckValidationIssue.tooManyAceSpec(quantity: 2, maximum: 1)))
+    }
+
+    func test_radiant_maxOne() {
+        let rad = TestCardFactory.make(.init(id: "r1", name: "Rad", ruleMarks: [.radiant]))
+        let deck = Deck(name: "X", cards: [deckCard(rad, quantity: 2)])
+        let issues = useCase.execute(deck: deck, catalog: [rad])
+        XCTAssertTrue(issues.contains(DeckValidationIssue.tooManyRadiant(quantity: 2, maximum: 1)))
+    }
+
+    func test_unresolvedVariant_flagged() {
+        let pokemon = TestCardFactory.make(.init(id: "p1", name: "X"))
+        let unresolved = DeckCard(
+            variantID: "missing-id", functionalCardID: "fn", deckLimitID: "dl",
+            section: .pokemon, quantity: 1
+        )
+        let deck = Deck(name: "X", cards: [deckCard(pokemon, quantity: 59), unresolved])
+        let issues = useCase.execute(deck: deck, catalog: [pokemon])
+        XCTAssertTrue(issues.contains(DeckValidationIssue.unresolvedVariant(variantID: "missing-id")))
+    }
+
+    func test_illegalInStandard_flagged() {
+        let illegal = TestCardFactory.make(.init(
+            id: "old1", name: "Old", regulationMark: "E"
+        ))
+        let deck = Deck(name: "Old", cards: [deckCard(illegal, quantity: 4)])
+        let issues = useCase.execute(deck: deck, catalog: [illegal], format: .standard)
+        XCTAssertTrue(issues.contains(where: {
+            if case let .illegalInFormat(name, mark) = $0 {
+                return name == "Old" && mark == "E"
+            }
+            return false
+        }))
+    }
+
+    func test_illegalInExpanded_notFlagged() {
+        let illegal = TestCardFactory.make(.init(
+            id: "old1", name: "Old", regulationMark: "E"
+        ))
+        let deck = Deck(name: "Old", cards: [deckCard(illegal, quantity: 4)])
+        let issues = useCase.execute(deck: deck, catalog: [illegal], format: .expanded)
+        XCTAssertFalse(issues.contains(where: {
+            if case .illegalInFormat = $0 { return true }
+            return false
+        }))
+    }
+}

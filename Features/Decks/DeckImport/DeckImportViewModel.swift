@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 @Observable
 @MainActor

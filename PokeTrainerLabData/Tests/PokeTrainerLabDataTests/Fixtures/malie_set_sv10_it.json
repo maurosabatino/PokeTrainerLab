@@ -1,0 +1,36 @@
+[
+  {
+    "name": "Bulbasaur",
+    "card_type": "Pokemon",
+    "lang": "it-IT",
+    "regulation_mark": "I",
+    "stage": "base",
+    "stage_text": "Base",
+    "hp": 70,
+    "retreat": 1,
+    "types": ["Erba"],
+    "collector_number": { "full": "001/236", "numerator": "001", "denominator": "236" },
+    "rarity": { "designation": "Comune", "icon": null },
+    "ext": { "tcgl": { "card_id": "sv10_1", "archetype_id": "bulbasaur_arch", "key": "sv10" } },
+    "text": [
+      { "type": "attack", "name": "Frustata", "value": "Infligge 30 danni.", "cost": ["Erba", "Incolore"], "damage": "30" }
+    ]
+  },
+  {
+    "name": "Pikachu",
+    "card_type": "Pokemon",
+    "lang": "it-IT",
+    "regulation_mark": "I",
+    "stage": "base",
+    "hp": 60,
+    "retreat": 1,
+    "types": ["Lampo"],
+    "collector_number": { "full": "025/236", "numerator": "025", "denominator": "236" },
+    "rarity": { "designation": "Comune", "icon": null },
+    "ext": { "tcgl": { "card_id": "sv10_25", "archetype_id": "pikachu_arch", "key": "sv10" } },
+    "text": [
+      { "type": "attack", "name": "Tuonoshock", "value": "Lancia una moneta. Se testa, il Pokemon difensore è ora paralizzato.", "cost": ["Lampo"], "damage": "20" },
+      { "type": "ability", "name": "Statico", "value": "Se questo Pokemon è nella tua mano all'inizio del tuo turno, puoi metterlo in panchina." }
+    ]
+  }
+]

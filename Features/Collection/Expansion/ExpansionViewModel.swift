@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 @Observable
 @MainActor
@@ -61,6 +63,7 @@ final class ExpansionViewModel {
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let syncOrchestrator: SyncOrchestrator?
     private let filterCardsUseCase: FilterCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase
@@ -71,6 +74,8 @@ final class ExpansionViewModel {
     private let logger: AppLogger?
     private let addCardsToCollectionUseCase: AddCardsToCollectionUseCase
 
+    private(set) var isDownloadingCards = false
+
     private var ownershipsByVariantID: [String: CardOwnership] = [:]
     private var cardSearchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
 
@@ -78,6 +83,7 @@ final class ExpansionViewModel {
         set: CardSet,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        syncOrchestrator: SyncOrchestrator? = nil,
         filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase = BuildCollectionSlotsUseCase(),
@@ -91,6 +97,7 @@ final class ExpansionViewModel {
         self.set = set
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.syncOrchestrator = syncOrchestrator
         self.filterCardsUseCase = filterCardsUseCase
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.buildCollectionSlotsUseCase = buildCollectionSlotsUseCase
@@ -118,8 +125,22 @@ final class ExpansionViewModel {
             async let cardsTask = cardRepository.cards(set: set)
             async let ownershipsTask = cardOwnershipRepository?.ownerships() ?? []
 
-            let cards = try await cardsTask
+            var cards = try await cardsTask
             let ownerships = try await ownershipsTask
+
+            // On-demand sync: if this set has no cards persisted yet, fetch them
+            // from upstream before showing the empty state. Mirrors the original
+            // CardSyncCoordinator behaviour but isolated per-set.
+            if cards.isEmpty, let orchestrator = syncOrchestrator {
+                isDownloadingCards = true
+                logger?.info("Set \(set.code)/\(set.language.identifier) is empty; downloading cards on demand")
+                let result = await orchestrator.syncCards(setCode: set.code, language: set.language)
+                if result.hasFailures {
+                    logger?.warning("On-demand sync failed for \(set.code): \(result.failures.first?.message ?? "?")")
+                }
+                cards = try await cardRepository.cards(set: set)
+                isDownloadingCards = false
+            }
 
             allCards = cards
             ownershipsByVariantID = ownerships.dictionaryByVariantID()
@@ -136,6 +157,7 @@ final class ExpansionViewModel {
             slotOwnershipSummariesByID = [:]
             ownershipSummary = nil
             errorMessage = L10n.Collection.Expansion.loadError
+            isDownloadingCards = false
         }
 
         isLoading = false

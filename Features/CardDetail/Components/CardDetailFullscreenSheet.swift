@@ -1,5 +1,6 @@
 import CoreMotion
 import SwiftUI
+import PokeTrainerLabDomain
 
 enum CardTiltConfiguration {
     static let maxDegrees: Double = 15.0

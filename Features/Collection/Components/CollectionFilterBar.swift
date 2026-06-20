@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct CollectionFilterBar: View {
     let selectedCardType: CardType?

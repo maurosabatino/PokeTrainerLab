@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct PokemonDetailsView: View {
     let details: PokemonDetails

@@ -1,5 +1,14 @@
 import Foundation
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
+/// Composition root. Builds concrete infrastructure (`PokeTrainerLabData` GRDB
+/// repositories, image cache, user-defaults stores) and exposes Domain-shaped
+/// protocols + use-case factories to the SwiftUI layer.
+///
+/// Two environments:
+/// - `.remoteCached` — production. GRDB on disk + TCGDex network data source.
+/// - `.bundled` — used by Xcode Previews and UI tests. In-memory DB, no network.
 struct AppDependencyContainer {
     let cardRepository: CardRepository
     let cardSetRepository: CardSetRepository
@@ -13,115 +22,83 @@ struct AppDependencyContainer {
     let imageDiskCache: ImageDiskCache?
 
     let database: AppDatabase
-    private let dataCacheStore: FileDataCacheStore?
+    let cardDataSource: CardDataSource
 
     init(environment: AppEnvironment = .bundled) {
         let logger = ConsoleAppLogger()
         self.logger = logger
 
-        do {
-            expansionMetadataCacheStore = try FileExpansionMetadataCacheStore()
-        } catch {
-            logger.warning("FileExpansionMetadataCacheStore init failed, metadata will not be cached: \(error)")
-            expansionMetadataCacheStore = nil
+        // Infra: caches + preferences (app-owned, not in packages)
+        expansionMetadataCacheStore = (try? FileExpansionMetadataCacheStore())
+        if expansionMetadataCacheStore == nil {
+            logger.warning("FileExpansionMetadataCacheStore init failed; metadata will not be cached")
         }
-
         expansionViewPreferencesStore = ExpansionViewPrefsStore()
         syncStateRepository = UserDefaultsSyncStateRepository()
         userProfileRepository = UserDefaultsUserProfileRepository()
+        deckRepository = (try? FileDeckRepository())
+            .map { $0 as DeckRepository }
+            ?? AppDependencyContainer.makeFallbackDeckRepository(logger: logger)
 
-        do {
-            cardOwnershipRepository = try FileCardOwnershipRepository()
-        } catch {
-            logger.warning("FileCardOwnershipRepository init failed, using in-memory: \(error)")
-            cardOwnershipRepository = InMemoryCardOwnershipRepository()
-        }
-
-        do {
-            deckRepository = try FileDeckRepository()
-        } catch {
-            logger.warning("FileDeckRepository init failed, using in-memory: \(error)")
-            deckRepository = InMemoryDeckRepository()
-        }
-
+        // Database + repositories — both environments use the Data package.
+        // In-memory in `.bundled` keeps SwiftUI previews snappy and isolated.
         let cachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-
         switch environment {
         case .bundled:
-            dataCacheStore = nil
-            imageDiskCache = nil
             do {
-                database = try AppDatabase.makeEmpty()
+                database = try AppDatabase.inMemory()
             } catch {
                 preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
             }
-            cardRepository = MockCardRepository()
-            cardSetRepository = MockCardSetRepository()
+            imageDiskCache = nil
+            cardDataSource = TCGDexCardDataSource()
 
         case .remoteCached:
-            let cacheStore: FileDataCacheStore?
+            let dbURL: URL
             do {
-                cacheStore = try FileDataCacheStore()
+                let appSupport = try FileManager.default.url(
+                    for: .applicationSupportDirectory, in: .userDomainMask,
+                    appropriateFor: nil, create: true
+                )
+                let directory = appSupport.appendingPathComponent("PokeTrainerLab", isDirectory: true)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                dbURL = directory.appendingPathComponent("poketrainerlab.sqlite")
             } catch {
-                logger.warning("FileDataCacheStore init failed, remote data will not be cached: \(error)")
-                cacheStore = nil
+                preconditionFailure("Cannot resolve application support dir: \(error)")
             }
-            dataCacheStore = cacheStore
-
+            do {
+                database = try AppDatabase.onDisk(at: dbURL)
+            } catch {
+                preconditionFailure("Cannot create AppDatabase at \(dbURL.path): \(error)")
+            }
             if let imageDir = cachesURL?.appendingPathComponent("ImageCache", isDirectory: true) {
                 imageDiskCache = ImageDiskCache(directory: imageDir)
             } else {
                 imageDiskCache = nil
                 logger.warning("ImageDiskCache: cannot resolve caches directory")
             }
-
-            do {
-                let db = try AppDatabase.makeShared()
-                database = db
-                cardSetRepository = GRDBCardSetRepository(database: db)
-                cardRepository = GRDBCardRepository(database: db, userProfileRepository: userProfileRepository, logger: logger)
-            } catch {
-                preconditionFailure("Cannot create AppDatabase: \(error)")
-            }
+            cardDataSource = TCGDexCardDataSource()
         }
+        cardRepository = database.cardRepository
+        cardSetRepository = database.cardSetRepository
+        cardOwnershipRepository = database.cardOwnershipRepository
     }
 
-    init(
-        cardRepository: CardRepository,
-        cardSetRepository: CardSetRepository,
-        cardOwnershipRepository: CardOwnershipRepository = InMemoryCardOwnershipRepository(),
-        deckRepository: DeckRepository = InMemoryDeckRepository(),
-        expansionMetadataCacheStore: ExpansionMetadataCacheStore? = nil,
-        expansionViewPreferencesStore: ExpansionViewPreferencesStore = ExpansionViewPrefsStore(),
-        syncStateRepository: SyncStateRepository = UserDefaultsSyncStateRepository(),
-        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
-        imageDiskCache: ImageDiskCache? = nil,
-        logger: AppLogger = ConsoleAppLogger()
-    ) {
-        self.cardRepository = cardRepository
-        self.cardSetRepository = cardSetRepository
-        self.cardOwnershipRepository = cardOwnershipRepository
-        self.deckRepository = deckRepository
-        self.expansionMetadataCacheStore = expansionMetadataCacheStore
-        self.expansionViewPreferencesStore = expansionViewPreferencesStore
-        self.syncStateRepository = syncStateRepository
-        self.userProfileRepository = userProfileRepository
-        self.imageDiskCache = imageDiskCache
-        self.logger = logger
-        do {
-            database = try AppDatabase.makeEmpty()
-        } catch {
-            preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
-        }
-        dataCacheStore = nil
+    private static func makeFallbackDeckRepository(logger: AppLogger) -> DeckRepository {
+        logger.warning("FileDeckRepository unavailable; in-memory fallback (decks lost on app close)")
+        return InMemoryFallbackDeckRepository()
+    }
+
+    // MARK: - Use-case factories
+
+    func makeSyncOrchestrator() -> SyncOrchestrator {
+        SyncOrchestrator(dataSource: cardDataSource, database: database)
     }
 
     func makePreloadExpansionMetadataUseCase() -> PreloadExpansionMetadataUseCase {
         PreloadExpansionMetadataUseCase(
             cardRepository: cardRepository,
-            resolveExpansionMetadataUseCase: ResolveExpansionMetadataUseCase(
-                cacheStore: expansionMetadataCacheStore
-            ),
+            resolveExpansionMetadataUseCase: makeResolveExpansionMetadataUseCase(),
             logger: logger
         )
     }
@@ -130,66 +107,25 @@ struct AppDependencyContainer {
         ResolveExpansionMetadataUseCase(cacheStore: expansionMetadataCacheStore)
     }
 
-    func makeCatalogBuilder() -> DynamicSetCatalogBuilder {
-        let httpClient = URLSessionHTTPDataClient()
-        let malieEndpointBuilder = MalieEndpointBuilder()
-        return DynamicSetCatalogBuilder(
-            malieSetIndexLoader: MalieRemoteSetIndexLoader(
-                endpointBuilder: malieEndpointBuilder,
-                httpClient: httpClient,
-                cacheStore: dataCacheStore
-            ),
-            httpClient: httpClient,
-            endpointBuilder: TCGDexEndpointBuilder(),
-            cacheStore: dataCacheStore,
-            logger: logger
-        )
-    }
-
-    func makeInitialSyncUseCase() -> InitialSyncUseCase {
-        InitialSyncUseCase(
-            database: database,
-            catalogBuilder: makeCatalogBuilder(),
-            syncStateRepository: syncStateRepository,
-            logger: logger
-        )
-    }
-
-    func makeSetCardDownloadUseCase() -> SetCardDownloadUseCase {
-        let httpClient = URLSessionHTTPDataClient()
-        let malieEndpointBuilder = MalieEndpointBuilder()
-        return SetCardDownloadUseCase(
-            database: database,
-            expansionLoader: MalieRemoteExpansionLoader(
-                endpointBuilder: malieEndpointBuilder,
-                httpClient: httpClient,
-                cacheStore: dataCacheStore,
-                logger: logger
-            ),
-            tcgDexLoader: TCGDexRemoteExpansionLoader(
-                httpClient: httpClient,
-                cacheStore: dataCacheStore,
-                logger: logger
-            ),
-            logger: logger
-        )
-    }
-
-    func makeChangeLanguageUseCase() -> ChangeLanguageUseCase {
-        ChangeLanguageUseCase(
-            database: database,
-            catalogBuilder: makeCatalogBuilder(),
-            setCardDownloadUseCase: makeSetCardDownloadUseCase(),
-            userProfileRepository: userProfileRepository
-        )
-    }
-
     func makeImagePrefetchUseCase() -> ImagePrefetchUseCase? {
         guard let imageDiskCache else { return nil }
         return ImagePrefetchUseCase(cardRepository: cardRepository, imageCache: imageDiskCache, logger: logger)
     }
 
-    func eraseDatabase() throws {
-        try database.resetAndRemigrate()
+    /// Wipes every row in the local database (catalog + cards + ownership).
+    /// Used by Settings → "Reset database" before triggering a fresh sync.
+    func eraseDatabase() async throws {
+        try await database.eraseAllRows()
     }
+}
+
+/// Last-resort fallback when the file-backed deck repository can't initialise.
+/// Same semantics as the deleted `InMemoryDeckRepository` — kept inline so the
+/// app doesn't need a separate file just for the fallback path.
+private actor InMemoryFallbackDeckRepository: DeckRepository {
+    private var decks: [Deck.ID: Deck] = [:]
+    func decks() async throws -> [Deck] { decks.values.sorted { $0.name < $1.name } }
+    func deck(id: Deck.ID) async throws -> Deck? { decks[id] }
+    func save(_ deck: Deck) async throws { decks[deck.id] = deck }
+    func delete(id: Deck.ID) async throws { decks.removeValue(forKey: id) }
 }

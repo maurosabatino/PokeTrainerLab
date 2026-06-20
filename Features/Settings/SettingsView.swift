@@ -1,9 +1,11 @@
 import SwiftUI
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 struct SettingsView: View {
     let syncStateRepository: SyncStateRepository
     let imageCache: ImageDiskCache?
-    let onDatabaseReset: () throws -> Void
+    let onDatabaseReset: () -> Void
     let onResyncRequested: () -> Void
     let onLanguageChanged: () -> Void
 
@@ -17,23 +19,21 @@ struct SettingsView: View {
     @State private var errorMessage: String?
 
     init(
-        syncStateRepository: SyncStateRepository,
-        imageCache: ImageDiskCache?,
-        userProfileRepository: any UserProfileRepository,
-        changeLanguageUseCase: ChangeLanguageUseCase,
+        container: AppDependencyContainer,
         onLanguageChanged: @escaping () -> Void,
-        onDatabaseReset: @escaping () throws -> Void,
+        onDatabaseReset: @escaping () -> Void,
         onResyncRequested: @escaping () -> Void
     ) {
-        self.syncStateRepository = syncStateRepository
-        self.imageCache = imageCache
+        self.syncStateRepository = container.syncStateRepository
+        self.imageCache = container.imageDiskCache
         self.onLanguageChanged = onLanguageChanged
         self.onDatabaseReset = onDatabaseReset
         self.onResyncRequested = onResyncRequested
         _userProfileViewModel = State(
             initialValue: UserProfileViewModel(
-                userProfileRepository: userProfileRepository,
-                changeLanguageUseCase: changeLanguageUseCase
+                userProfileRepository: container.userProfileRepository,
+                syncOrchestrator: container.makeSyncOrchestrator(),
+                cardRepository: container.cardRepository
             )
         )
     }
@@ -197,18 +197,15 @@ struct SettingsView: View {
     }
 
     private var languageDownloadProgress: some View {
+        // SyncOrchestrator doesn't yet stream progress to UI — show an
+        // indeterminate spinner while the per-language sync runs.
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            let progress = userProfileViewModel.languageChangeProgress
             HStack {
                 PTLInlineLoadingText(text: L10n.Settings.Profile.downloading)
                 Spacer()
-                if let prog = progress {
-                    Text(L10n.Settings.Profile.progress(completed: prog.completedSets, total: prog.totalSets))
-                        .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
-                }
             }
-            ProgressView(value: progress?.fraction ?? 0)
+            ProgressView()
+                .progressViewStyle(.linear)
                 .tint(PTLColors.accent)
         }
         .padding(.vertical, PTLSpacing.xxs)
@@ -241,60 +238,6 @@ struct SettingsView: View {
     }
 
     private func handleDatabaseReset() {
-        do {
-            try onDatabaseReset()
-        } catch {
-            errorMessage = "Impossibile resettare il database: \(error.localizedDescription)"
-        }
+        onDatabaseReset()
     }
-}
-
-#Preview {
-    let userDefaults = UserDefaults(suiteName: "settingsPreview") ?? .standard
-    let userProfileRepository = UserDefaultsUserProfileRepository(userDefaults: userDefaults)
-    let db = { () -> AppDatabase in
-        do { return try AppDatabase.makeEmpty() } catch { fatalError("Preview AppDatabase: \(error)") }
-    }()
-    let httpClient = URLSessionHTTPDataClient()
-    let malieEndpointBuilder = MalieEndpointBuilder()
-    let useCase = ChangeLanguageUseCase(
-        database: db,
-        catalogBuilder: DynamicSetCatalogBuilder(
-            malieSetIndexLoader: MalieRemoteSetIndexLoader(
-                endpointBuilder: malieEndpointBuilder,
-                httpClient: httpClient,
-                cacheStore: nil
-            ),
-            httpClient: httpClient,
-            endpointBuilder: TCGDexEndpointBuilder(),
-            cacheStore: nil,
-            logger: nil
-        ),
-        setCardDownloadUseCase: SetCardDownloadUseCase(
-            database: db,
-            expansionLoader: MalieRemoteExpansionLoader(
-                endpointBuilder: malieEndpointBuilder,
-                httpClient: httpClient,
-                cacheStore: nil,
-                logger: nil
-            ),
-            tcgDexLoader: TCGDexRemoteExpansionLoader(
-                httpClient: httpClient,
-                logger: nil
-            ),
-            logger: nil
-        ),
-        userProfileRepository: userProfileRepository
-    )
-    SettingsView(
-        syncStateRepository: UserDefaultsSyncStateRepository(
-            defaults: userDefaults
-        ),
-        imageCache: nil,
-        userProfileRepository: userProfileRepository,
-        changeLanguageUseCase: useCase,
-        onLanguageChanged: {},
-        onDatabaseReset: {},
-        onResyncRequested: {}
-    )
 }

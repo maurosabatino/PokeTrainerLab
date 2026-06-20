@@ -1,13 +1,14 @@
 import SwiftUI
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 @main
 struct PokeTrainerLabApp: App {
     private let dependencyContainer = AppDependencyContainer(environment: .remoteCached)
     private let imagePrefetchCoordinator = ImagePrefetchCoordinator()
-    private let cardSyncCoordinator = CardSyncCoordinator()
+    private let backgroundCardSyncCoordinator = BackgroundCardSyncCoordinator()
     @State private var isSyncComplete: Bool
     @State private var languageEpoch = UUID()
-    @State private var syncedCatalog: SetMetadataCatalogDTO?
 
     init() {
         _isSyncComplete = State(initialValue: dependencyContainer.syncStateRepository.isSyncCompleted)
@@ -20,52 +21,49 @@ struct PokeTrainerLabApp: App {
                     RootView(
                         dependencyContainer: dependencyContainer,
                         imagePrefetchCoordinator: imagePrefetchCoordinator,
-                        cardSyncCoordinator: cardSyncCoordinator,
+                        backgroundCardSyncCoordinator: backgroundCardSyncCoordinator,
                         onResyncRequested: { isSyncComplete = false },
                         onLanguageChanged: { languageEpoch = UUID() }
                     )
                     .id(languageEpoch)
                 } else {
+                    let language = dependencyContainer.userProfileRepository.load().cardLanguage
                     InitialSyncView(
                         viewModel: InitialSyncViewModel(
-                            useCase: dependencyContainer.makeInitialSyncUseCase(),
-                            onCompleted: { catalog in
-                                syncedCatalog = catalog
-                                isSyncComplete = true
-                            },
+                            orchestrator: dependencyContainer.makeSyncOrchestrator(),
+                            languages: [language],
+                            syncStateRepository: dependencyContainer.syncStateRepository,
+                            onCompleted: { isSyncComplete = true },
                             logger: dependencyContainer.logger
                         )
                     )
                 }
             }
             .environment(\.imageDiskCache, dependencyContainer.imageDiskCache)
+            // Background card sync — runs after InitialSync completes so the user
+            // can browse the (empty) catalogue immediately, while cards fill in
+            // set-by-set. Restarted whenever the active language changes.
+            .task(id: "\(isSyncComplete)-\(languageEpoch.uuidString)", priority: .background) {
+                guard isSyncComplete else { return }
+                let language = dependencyContainer.userProfileRepository.load().cardLanguage
+                backgroundCardSyncCoordinator.start(
+                    orchestrator: dependencyContainer.makeSyncOrchestrator(),
+                    cardSetRepository: dependencyContainer.cardSetRepository,
+                    cardRepository: dependencyContainer.cardRepository,
+                    language: language,
+                    logger: dependencyContainer.logger
+                )
+            }
             .task(id: isSyncComplete, priority: .background) {
                 guard isSyncComplete else { return }
                 guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }
                 let language = dependencyContainer.userProfileRepository.load().cardLanguage
-                let sets = await (try? dependencyContainer.cardSetRepository.sets(language: language)) ?? []
+                let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
                 let coordinator = imagePrefetchCoordinator
                 await useCase.execute(sets: sets, language: language) { progress in
                     Task { @MainActor in coordinator.update(progress) }
                 }
                 Task { @MainActor in coordinator.update(nil) }
-            }
-            .task(id: isSyncComplete, priority: .background) {
-                guard isSyncComplete else { return }
-                let language = dependencyContainer.userProfileRepository.load().cardLanguage
-                let catalog: SetMetadataCatalogDTO?
-                if let already = syncedCatalog {
-                    catalog = already
-                } else {
-                    catalog = try? await dependencyContainer.makeCatalogBuilder().build()
-                }
-                guard let catalog else { return }
-                await cardSyncCoordinator.start(
-                    catalog: catalog,
-                    downloadUseCase: dependencyContainer.makeSetCardDownloadUseCase(),
-                    database: dependencyContainer.database,
-                    language: language
-                )
             }
         }
     }

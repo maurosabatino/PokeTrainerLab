@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct AbilityRuleView: View {
     let ability: CardAbility

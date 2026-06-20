@@ -1,0 +1,135 @@
+import Foundation
+import GRDB
+import PokeTrainerLabDomain
+
+/// GRDB-backed persistence root. Owns the migrator and exposes the four
+/// Domain-shaped repositories. Two factories: `inMemory()` for tests and
+/// `onDisk(at:)` for production.
+public final class AppDatabase: @unchecked Sendable {
+    public let dbWriter: DatabaseWriter
+
+    private init(dbWriter: DatabaseWriter) throws {
+        self.dbWriter = dbWriter
+        try AppDatabase.migrator.migrate(dbWriter)
+    }
+
+    /// In-memory store, ideal for tests. Schema identical to production.
+    public static func inMemory() throws -> AppDatabase {
+        try AppDatabase(dbWriter: try DatabaseQueue())
+    }
+
+    /// Disk-backed store at the given file URL. Parent directory must exist.
+    public static func onDisk(at url: URL) throws -> AppDatabase {
+        let pool = try DatabasePool(path: url.path)
+        return try AppDatabase(dbWriter: pool)
+    }
+
+    public func eraseAllRows() async throws {
+        try await dbWriter.write { db in
+            try db.execute(sql: "DELETE FROM card_ownership")
+            try db.execute(sql: "DELETE FROM pokemon_card")
+            try db.execute(sql: "DELETE FROM card_set")
+            try db.execute(sql: "DELETE FROM series")
+        }
+    }
+
+    // MARK: - Repositories
+
+    public lazy var cardSetRepository: CardSetRepository = GRDBCardSetRepository(database: self)
+    public lazy var cardRepository: CardRepository = GRDBCardRepository(database: self)
+    public lazy var cardOwnershipRepository: CardOwnershipRepository = GRDBCardOwnershipRepository(database: self)
+    public lazy var seriesRepository: GRDBSeriesRepository = .init(database: self)
+
+    // MARK: - Diagnostics
+
+    /// Snapshot of one set row joined with its language localisation + the
+    /// actual card count present in the DB. Used by the app's Home dashboard.
+    public struct DiagnosticSetRow: Sendable, Hashable {
+        public let setCode: String
+        public let setName: String
+        public let abbreviation: String
+        public let seriesID: String
+        public let language: String
+        public let expectedCount: Int
+        public let actualCount: Int
+        public let hasLogo: Bool
+        public let hasSymbol: Bool
+    }
+
+    public func cardCountByLanguage() async throws -> [String: Int] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: "SELECT language, COUNT(*) AS cnt FROM pokemon_card GROUP BY language"
+            )
+            return rows.reduce(into: [:]) { $0[$1["language"]] = $1["cnt"] }
+        }
+    }
+
+    public func cardCountByProvider(language: String) async throws -> [String: Int] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT source_provider AS provider, COUNT(*) AS cnt
+                FROM pokemon_card WHERE language = ? GROUP BY source_provider
+                """,
+                arguments: [language]
+            )
+            return rows.reduce(into: [:]) { $0[$1["provider"]] = $1["cnt"] }
+        }
+    }
+
+    public func seriesCount() async throws -> Int {
+        try await dbWriter.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM series") ?? 0 }
+    }
+
+    public func setsCount(language: String) async throws -> Int {
+        try await dbWriter.read { db in
+            try Int.fetchOne(
+                db,
+                sql: "SELECT COUNT(*) FROM card_set WHERE language = ?",
+                arguments: [language]
+            ) ?? 0
+        }
+    }
+
+    public func diagnosticSetRows(language: String) async throws -> [DiagnosticSetRow] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT
+                    cs.code AS code,
+                    cs.name AS name,
+                    cs.abbreviation AS abbreviation,
+                    cs.series_id AS series_id,
+                    cs.records_count AS expected,
+                    cs.symbol_url AS symbol_url,
+                    cs.logo_url AS logo_url,
+                    (
+                        SELECT COUNT(*) FROM pokemon_card pc
+                        WHERE pc.set_code = cs.code AND pc.language = cs.language
+                    ) AS actual
+                FROM card_set cs
+                WHERE cs.language = ?
+                ORDER BY cs.sort_order DESC
+                """,
+                arguments: [language]
+            )
+            return rows.map { row in
+                DiagnosticSetRow(
+                    setCode: row["code"],
+                    setName: row["name"],
+                    abbreviation: row["abbreviation"],
+                    seriesID: row["series_id"],
+                    language: language,
+                    expectedCount: row["expected"] ?? 0,
+                    actualCount: row["actual"] ?? 0,
+                    hasLogo: (row["logo_url"] as String?)?.isEmpty == false,
+                    hasSymbol: (row["symbol_url"] as String?)?.isEmpty == false
+                )
+            }
+        }
+    }
+}

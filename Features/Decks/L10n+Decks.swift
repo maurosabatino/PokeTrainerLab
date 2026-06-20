@@ -1,3 +1,5 @@
+import PokeTrainerLabDomain
+
 extension L10n {
     enum Decks {
         static let emptyDescription = String(localized: "decks.empty_description")

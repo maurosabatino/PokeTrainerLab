@@ -1,0 +1,11 @@
+{
+  "en-US": [
+    { "path": "v0.1.9.12/sv10.en-US.json", "name": "Destined Rivals", "num": 236, "hash": "abc123", "abbr": "DRI" }
+  ],
+  "it-IT": [
+    { "path": "v0.1.9.12/sv10.it-IT.json", "name": "Rivali Predestinati", "num": 236, "hash": "abc123", "abbr": "DRI" }
+  ],
+  "de-DE": [
+    { "path": "v0.1.9.12/sv10.de-DE.json", "name": "Schicksalsrivalen", "num": 236, "hash": "abc123", "abbr": "DRI" }
+  ]
+}

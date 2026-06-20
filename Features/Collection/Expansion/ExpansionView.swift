@@ -1,4 +1,6 @@
 import SwiftUI
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 struct ExpansionView: View {
     @State private var viewModel: ExpansionViewModel
@@ -11,21 +13,19 @@ struct ExpansionView: View {
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let preferencesStore: ExpansionViewPreferencesStore?
-    private let cardSyncCoordinator: CardSyncCoordinator?
     private let logger: AppLogger?
 
     init(
         set: CardSet,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        syncOrchestrator: SyncOrchestrator? = nil,
         preferencesStore: ExpansionViewPreferencesStore? = nil,
-        cardSyncCoordinator: CardSyncCoordinator? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.preferencesStore = preferencesStore
-        self.cardSyncCoordinator = cardSyncCoordinator
         self.logger = logger
 
         _viewModel = State(
@@ -33,6 +33,7 @@ struct ExpansionView: View {
                 set: set,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
+                syncOrchestrator: syncOrchestrator,
                 preferencesStore: preferencesStore,
                 logger: logger
             )
@@ -111,10 +112,6 @@ struct ExpansionView: View {
                 await viewModel.load()
                 await viewModel.refreshOwnership()
             }
-            .task(id: cardSyncCoordinator?.downloadedSetCodes.contains(viewModel.set.code)) {
-                guard cardSyncCoordinator?.downloadedSetCodes.contains(viewModel.set.code) == true else { return }
-                await viewModel.load()
-            }
     }
 
     private var viewOptionsToolbarIcon: some View {
@@ -149,7 +146,17 @@ struct ExpansionView: View {
 
     @ViewBuilder
     private var bodyContent: some View {
-        if viewModel.isLoading, viewModel.filteredSlots.isEmpty {
+        if viewModel.isDownloadingCards {
+            VStack(spacing: PTLSpacing.md) {
+                PTLInlineLoadingText(text: "Scarico carte di questa espansione...")
+                ProgressView()
+                    .progressViewStyle(.linear)
+                    .frame(maxWidth: 280)
+                    .tint(PTLColors.accent)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, PTLSpacing.xl)
+        } else if viewModel.isLoading, viewModel.filteredSlots.isEmpty {
             PTLCardSkeletonGrid()
                 .padding(.top, PTLSpacing.xs)
         } else if let errorMessage = viewModel.errorMessage,
@@ -161,8 +168,6 @@ struct ExpansionView: View {
                 description: Text(errorMessage)
             )
             .padding(.top, PTLSpacing.lg)
-        } else if viewModel.filteredSlots.isEmpty, cardSyncCoordinator?.isRunning == true {
-            downloadingPlaceholder
         } else if viewModel.filteredSlots.isEmpty {
             ContentUnavailableView(
                 "Nessuna carta trovata",
@@ -173,22 +178,6 @@ struct ExpansionView: View {
         } else {
             cardsGrid
         }
-    }
-
-    private var downloadingPlaceholder: some View {
-        VStack(spacing: PTLSpacing.md) {
-            PTLInlineLoadingText(text: "Carte in download...")
-            if let progress = cardSyncCoordinator?.progress {
-                ProgressView(value: progress.fraction)
-                    .tint(PTLColors.accent)
-                    .frame(maxWidth: 280)
-                Text(verbatim: "\(progress.completedSets)/\(progress.totalSets) set")
-                    .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, PTLSpacing.lg)
     }
 
     private var expansionHeader: some View {
@@ -276,38 +265,3 @@ struct ExpansionView: View {
     }
 }
 
-#Preview("Light") {
-    NavigationStack {
-        ExpansionView(
-            set: .preview,
-            cardRepository: MockCardRepository()
-        )
-    }
-}
-
-#Preview("Dark") {
-    NavigationStack {
-        ExpansionView(
-            set: .preview,
-            cardRepository: MockCardRepository()
-        )
-    }
-    .preferredColorScheme(.dark)
-}
-
-private extension CardSet {
-    static let preview = CardSet(
-        id: "me3_it-IT",
-        code: "me3",
-        name: "Megaevoluzione - Equilibrio Perfetto",
-        abbreviation: "POR",
-        language: CardLanguage.appDefault,
-        recordsCount: 203,
-        resourcePath: "v0.1.9.12/me3.it-IT.json",
-        hash: "hash",
-        logoURL: nil,
-        symbolURL: nil,
-        seriesID: "",
-        sortOrder: 0
-    )
-}

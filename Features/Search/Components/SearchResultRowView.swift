@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct SearchResultRowView: View {
     let card: PokemonCard

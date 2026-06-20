@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct SearchFilterSheet: View {
     let activeFiltersCount: Int

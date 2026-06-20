@@ -4,6 +4,10 @@ packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
     from: 6.0.0
+  PokeTrainerLabDomain:
+    path: PokeTrainerLabDomain
+  PokeTrainerLabData:
+    path: PokeTrainerLabData
 
 options:
   bundleIdPrefix: com.maurosabatino
@@ -31,6 +35,10 @@ targets:
       - sdk: CoreMotion.framework
       - package: GRDB
         product: GRDB
+      - package: PokeTrainerLabDomain
+        product: PokeTrainerLabDomain
+      - package: PokeTrainerLabData
+        product: PokeTrainerLabData
     sources:
       - path: App
       - path: DesignSystem
@@ -70,12 +78,14 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Tests/PokeTrainerLabTests
-      - path: Tests/PokeTrainerLabTests/Resources
-        buildPhase: resources
     dependencies:
       - target: PokeTrainerLab
       - package: GRDB
         product: GRDB
+      - package: PokeTrainerLabDomain
+        product: PokeTrainerLabDomain
+      - package: PokeTrainerLabData
+        product: PokeTrainerLabData
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.tests

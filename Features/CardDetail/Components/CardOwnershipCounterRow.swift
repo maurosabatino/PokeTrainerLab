@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct CardOwnershipCounterRow: View {
     let title: String

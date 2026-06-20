@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PokeTrainerLabDomain
 
 enum CollectionSortMode: CaseIterable {
     case releaseDate
@@ -217,9 +218,9 @@ final class CollectionViewModel {
         switch sortMode {
         case .releaseDate:
             grouped
-                .sorted { $0.0.sortOrder < $1.0.sortOrder }
+                .sorted { $0.0.sortOrder > $1.0.sortOrder }
                 .map { series, summaries in
-                    (series, summaries.sorted { $0.cardSet.sortOrder < $1.cardSet.sortOrder })
+                    (series, summaries.sorted { $0.cardSet.sortOrder > $1.cardSet.sortOrder })
                 }
         case .name:
             grouped

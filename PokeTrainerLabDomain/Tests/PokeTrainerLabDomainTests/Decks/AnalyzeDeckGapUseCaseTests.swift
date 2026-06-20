@@ -1,0 +1,38 @@
+import XCTest
+@testable import PokeTrainerLabDomain
+
+final class AnalyzeDeckGapUseCaseTests: XCTestCase {
+    private let useCase = AnalyzeDeckGapUseCase()
+
+    func test_reportsRequiredAndOwnedPerDeckLimitID() {
+        let pikachu = TestCardFactory.make(.init(id: "p1", name: "Pikachu"))
+        let charmander = TestCardFactory.make(.init(id: "c1", name: "Charmander"))
+        let deck = Deck(name: "X", cards: [
+            DeckCard(variantID: "p1", functionalCardID: "fn", deckLimitID: pikachu.identity.deckLimitID,
+                     section: .pokemon, quantity: 4),
+            DeckCard(variantID: "c1", functionalCardID: "fn", deckLimitID: charmander.identity.deckLimitID,
+                     section: .pokemon, quantity: 3)
+        ])
+        let analysis = useCase.execute(
+            deck: deck,
+            ownerships: [CardOwnership(variantID: "p1", copiesCount: 2)],
+            cardsByVariantID: ["p1": pikachu, "c1": charmander]
+        )
+        XCTAssertEqual(analysis.gaps.count, 2)
+        let pikaGap = analysis.gaps.first { $0.deckLimitID == pikachu.identity.deckLimitID }
+        XCTAssertEqual(pikaGap?.required, 4)
+        XCTAssertEqual(pikaGap?.owned, 2)
+        XCTAssertEqual(pikaGap?.missing, 2)
+        XCTAssertEqual(analysis.totalRequired, 7)
+        XCTAssertEqual(analysis.missingCount, 2)
+    }
+
+    func test_unknownVariantsInDeck_useDeckLimitIDAsName() {
+        let deck = Deck(name: "X", cards: [
+            DeckCard(variantID: "orphan", functionalCardID: "fn",
+                     deckLimitID: "missing_dlimit", section: .pokemon, quantity: 1)
+        ])
+        let analysis = useCase.execute(deck: deck, ownerships: [], cardsByVariantID: [:])
+        XCTAssertEqual(analysis.gaps.first?.name, "missing_dlimit")
+    }
+}

@@ -55,40 +55,19 @@ struct InitialSyncView: View {
     }
 
     private var progressSection: some View {
-        VStack(spacing: PTLSpacing.sm) {
-            ProgressView(value: viewModel.progress?.fraction ?? 0)
-                .tint(PTLColors.binderBlue)
-                .frame(width: 280)
-
-            if let progress = viewModel.progress {
-                Text(verbatim: "\(progress.completedSets)/\(progress.totalSets) set")
-                    .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
-            }
-        }
+        // SyncOrchestrator runs as a single async call without per-set progress
+        // signals, so we render an indeterminate bar while it works.
+        ProgressView()
+            .progressViewStyle(.linear)
+            .tint(PTLColors.binderBlue)
+            .frame(width: 280)
     }
 
     private var statusText: some View {
-        Text(phaseText)
+        Text(verbatim: viewModel.isRunning ? "Sincronizzazione in corso..." : "Pronto")
             .font(.subheadline)
             .foregroundStyle(PTLColors.secondaryText)
             .multilineTextAlignment(.center)
-            .animation(.default, value: viewModel.progress?.phase.hashValue)
-    }
-
-    private var phaseText: String {
-        guard let progress = viewModel.progress else {
-            return "Preparazione..."
-        }
-        switch progress.phase {
-        case .loadingMetadata:
-            return "Caricamento metadati..."
-        case .downloadingCards:
-            let name = progress.currentSetName.isEmpty ? "" : " (\(progress.currentSetName))"
-            return "Scaricamento\(name)..."
-        case .finalizing:
-            return "Finalizzazione..."
-        }
     }
 
     private func errorSection(message: String) -> some View {

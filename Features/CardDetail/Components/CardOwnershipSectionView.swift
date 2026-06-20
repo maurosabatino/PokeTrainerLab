@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct CardOwnershipSectionView: View {
     let variants: [PokemonCard]

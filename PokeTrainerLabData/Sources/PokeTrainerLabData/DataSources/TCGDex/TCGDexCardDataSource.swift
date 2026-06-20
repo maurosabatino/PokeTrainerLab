@@ -1,0 +1,209 @@
+import Foundation
+import PokeTrainerLabDomain
+
+/// Default `CardDataSource` implementation backed by the TCGDex public REST API.
+///
+/// Single-language by design: each call fetches one language. To populate
+/// the canonical identity fields (`deckLimitID`, `functionalCardID`, etc.) the
+/// English copy of every card is fetched in parallel with the requested
+/// localised copy and the two are zipped at the mapper boundary. That keeps
+/// the per-language API simple while guaranteeing canonical identity
+/// correctness, which is what enables ownership-per-language but
+/// validation-per-deck-limit.
+public actor TCGDexCardDataSource: CardDataSource {
+    public static let productionBaseURL = URL(string: "https://api.tcgdex.net/v2")!
+
+    public let providerID: CardSourceProvider = .tcgDex
+
+    private let httpClient: HTTPDataClient
+    private let endpointBuilder: TCGDexEndpointBuilder
+    private let decoder: JSONDecoder
+    private let maxConcurrentFetches: Int
+
+    public init(
+        httpClient: HTTPDataClient = URLSessionHTTPDataClient(),
+        baseURL: URL? = nil,
+        maxConcurrentFetches: Int = 6
+    ) {
+        self.httpClient = httpClient
+        self.endpointBuilder = TCGDexEndpointBuilder(baseURL: baseURL ?? Self.productionBaseURL)
+        self.maxConcurrentFetches = max(1, maxConcurrentFetches)
+        self.decoder = JSONDecoder()
+    }
+
+    public func fetchSeries(language: CardLanguage) async throws -> [Series] {
+        guard let url = endpointBuilder.seriesListURL(language: language) else {
+            throw CardDataSourceError.unsupportedLanguage(language)
+        }
+        let data = try await httpClient.data(from: url)
+        let dtos: [TCGDexSeriesDTO]
+        do {
+            dtos = try decoder.decode([TCGDexSeriesDTO].self, from: data)
+        } catch {
+            throw CardDataSourceError.malformedResponse(
+                detail: "series list (\(language.identifier)): \(error.localizedDescription)"
+            )
+        }
+        return TCGDexMapper.mapSeries(dtos: dtos)
+    }
+
+    public func fetchSets(language: CardLanguage) async throws -> [CardSet] {
+        guard let listURL = endpointBuilder.setsListURL(language: language) else {
+            throw CardDataSourceError.unsupportedLanguage(language)
+        }
+        let listData = try await httpClient.data(from: listURL)
+        let entries: [TCGDexSetListEntryDTO]
+        do {
+            entries = try decoder.decode([TCGDexSetListEntryDTO].self, from: listData)
+        } catch {
+            throw CardDataSourceError.malformedResponse(
+                detail: "sets list (\(language.identifier)): \(error.localizedDescription)"
+            )
+        }
+
+        // Fetch each set detail in parallel (capped) so we get abbreviation,
+        // legal flags, releaseDate and accurate counts — all absent in the list.
+        let details = await fetchSetDetails(
+            setIDs: entries.map(\.id),
+            language: language
+        )
+
+        return entries.enumerated().map { index, entry in
+            if let detail = details[entry.id] {
+                return TCGDexMapper.mapSetFromDetail(detail, language: language, sortOrder: index, fallbackID: entry.id)
+            }
+            return TCGDexMapper.mapSet(entry, language: language, sortOrder: index)
+        }
+    }
+
+    private func fetchSetDetails(
+        setIDs: [String],
+        language: CardLanguage
+    ) async -> [String: TCGDexSetDetailDTO] {
+        let urlPairs = setIDs.compactMap { id -> (String, URL)? in
+            guard let url = endpointBuilder.setDetailURL(language: language, setCode: id) else { return nil }
+            return (id, url)
+        }
+        guard !urlPairs.isEmpty else { return [:] }
+        let chunkSize = maxConcurrentFetches
+        let client = httpClient
+        let decoder = self.decoder
+        var result: [String: TCGDexSetDetailDTO] = [:]
+        var cursor = 0
+        while cursor < urlPairs.count {
+            let end = min(cursor + chunkSize, urlPairs.count)
+            let chunk = Array(urlPairs[cursor ..< end])
+            await withTaskGroup(of: (String, TCGDexSetDetailDTO?).self) { group in
+                for (setID, url) in chunk {
+                    group.addTask {
+                        guard let data = try? await client.data(from: url),
+                              let dto = try? decoder.decode(TCGDexSetDetailDTO.self, from: data)
+                        else { return (setID, nil) }
+                        return (setID, dto)
+                    }
+                }
+                for await (setID, dto) in group {
+                    if let dto { result[setID] = dto }
+                }
+            }
+            cursor = end
+        }
+        return result
+    }
+
+    public func fetchCards(setCode: String, language: CardLanguage) async throws -> [PokemonCard] {
+        // 1. English set detail — authoritative card ID list + canonical set data.
+        //    Always English so identity fields (deckLimitID, functionalCardID) stay
+        //    stable regardless of the requested language.
+        guard let englishSetURL = endpointBuilder.setDetailURL(language: .english, setCode: setCode) else {
+            throw CardDataSourceError.unsupportedLanguage(.english)
+        }
+        let englishSetData = try await httpClient.data(from: englishSetURL)
+        let englishSet: TCGDexSetDetailDTO
+        do {
+            englishSet = try decoder.decode(TCGDexSetDetailDTO.self, from: englishSetData)
+        } catch {
+            throw CardDataSourceError.malformedResponse(
+                detail: "set detail \(setCode) en: \(error.localizedDescription)"
+            )
+        }
+        let cardIDs = (englishSet.cards ?? []).compactMap { $0.id?.nonEmptyOrNil }
+        guard !cardIDs.isEmpty else { return [] }
+        let setAbbreviation = englishSet.abbreviation?.official?.nonEmptyOrNil ?? setCode.uppercased()
+
+        // 2. Per-card English details — cardType, regulation mark, attacks (canonical).
+        let englishDetails = try await fetchCardDetails(cardIDs: cardIDs, language: .english)
+
+        // 3. Per-card localized details — player-visible content: localized name,
+        //    language-scoped image URL, localized attack/ability text, localized rarity.
+        //    For English, reuse what we already fetched (no extra requests).
+        let localizedDetails: [String: TCGDexCardDetailDTO]
+        if language == .english {
+            localizedDetails = englishDetails
+        } else {
+            localizedDetails = try await fetchCardDetails(cardIDs: cardIDs, language: language)
+        }
+
+        // 4. Zip and map. Missing English detail drops the card (no canonical identity).
+        //    Missing localized detail falls back to English so a partial translation
+        //    still surfaces the card.
+        return cardIDs.compactMap { cardID -> PokemonCard? in
+            guard let english = englishDetails[cardID] else { return nil }
+            let localized = localizedDetails[cardID] ?? english
+            return TCGDexMapper.mapCard(
+                englishDetail: english,
+                localizedDetail: localized,
+                language: language,
+                fallbackSetCode: setCode,
+                fallbackSetAbbreviation: setAbbreviation
+            )
+        }
+    }
+
+    // MARK: - Private
+
+    private func fetchCardDetails(
+        cardIDs: [String],
+        language: CardLanguage
+    ) async throws -> [String: TCGDexCardDetailDTO] {
+        let urls = cardIDs.compactMap { id -> (String, URL)? in
+            guard let url = endpointBuilder.cardDetailURL(language: language, cardID: id) else { return nil }
+            return (id, url)
+        }
+        guard !urls.isEmpty else { return [:] }
+        let chunkSize = maxConcurrentFetches
+        let client = httpClient
+        let decoder = self.decoder
+        var result: [String: TCGDexCardDetailDTO] = [:]
+        var cursor = 0
+        while cursor < urls.count {
+            let end = min(cursor + chunkSize, urls.count)
+            let chunk = Array(urls[cursor ..< end])
+            try await withThrowingTaskGroup(of: (String, TCGDexCardDetailDTO?).self) { group in
+                for (cardID, url) in chunk {
+                    group.addTask {
+                        do {
+                            let data = try await client.data(from: url)
+                            let decoded = try decoder.decode(TCGDexCardDetailDTO.self, from: data)
+                            return (cardID, decoded)
+                        } catch {
+                            return (cardID, nil)
+                        }
+                    }
+                }
+                for try await (cardID, detail) in group {
+                    if let detail { result[cardID] = detail }
+                }
+            }
+            cursor = end
+        }
+        return result
+    }
+}
+
+private extension String {
+    var nonEmptyOrNil: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}

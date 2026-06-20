@@ -1,0 +1,78 @@
+import XCTest
+@testable import PokeTrainerLabDomain
+
+final class ParseDeckImportUseCaseTests: XCTestCase {
+    private let useCase = ParseDeckImportUseCase()
+
+    func test_parses_ptcgl_format_english() {
+        let input = """
+        Pokémon: 1
+        4 Dreepy TWM 128
+
+        Trainer: 1
+        4 Iono PAL 185
+
+        Energy: 1
+        4 Basic Lightning Energy SVE 4
+
+        Total Cards: 12
+        """
+        let result = useCase.execute(text: input)
+        XCTAssertEqual(result.lines.count, 3)
+        XCTAssertEqual(result.lines[0].section, .pokemon)
+        XCTAssertEqual(result.lines[1].section, .trainer)
+        XCTAssertEqual(result.lines[2].section, .energy)
+    }
+
+    func test_parses_italian_section_headers() {
+        let input = """
+        Pokemon: 1
+        4 Dreepy TWM 128
+        Carte Allenatore: 1
+        4 Iono PAL 185
+        Energia: 1
+        4 Lampo SVE 4
+        """
+        let result = useCase.execute(text: input)
+        XCTAssertEqual(result.lines.count, 3)
+        XCTAssertEqual(result.lines[1].section, .trainer)
+        XCTAssertEqual(result.lines[2].section, .energy)
+    }
+
+    func test_skipsFooterLine_inEnglishAndItalian() {
+        let input = "Total Cards: 60\nTotale carte: 60\n"
+        let result = useCase.execute(text: input)
+        XCTAssertEqual(result.lines.count, 0)
+        XCTAssertTrue(result.ignoredLines.isEmpty)
+    }
+
+    func test_ignoresMalformedLines() {
+        let input = """
+        Pokemon:
+        not a real line
+        ZeroQuantity 0 SET 1
+        4 Valid Card SET 100
+        """
+        let result = useCase.execute(text: input)
+        XCTAssertEqual(result.lines.count, 1)
+        XCTAssertEqual(result.lines.first?.name, "Valid Card")
+        XCTAssertEqual(result.ignoredLines.count, 2)
+    }
+
+    func test_emptyInput_returnsEmptyResult() {
+        let result = useCase.execute(text: "")
+        XCTAssertEqual(result.lines.count, 0)
+        XCTAssertEqual(result.ignoredLines.count, 0)
+    }
+
+    func test_quantityMustBePositive() {
+        let result = useCase.execute(text: "Pokemon:\n-3 NegCard SET 1\n0 ZeroCard SET 2")
+        XCTAssertEqual(result.lines.count, 0)
+        XCTAssertEqual(result.ignoredLines.count, 2)
+    }
+
+    func test_setCodeIsUppercased() {
+        let result = useCase.execute(text: "Pokemon:\n4 Test pal 1")
+        XCTAssertEqual(result.lines.first?.setCode, "PAL")
+    }
+}

@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct SearchView: View {
     @State private var viewModel: SearchViewModel
@@ -147,11 +148,3 @@ struct SearchView: View {
     }
 }
 
-#Preview("Light") {
-    SearchView(cardRepository: MockCardRepository())
-}
-
-#Preview("Dark") {
-    SearchView(cardRepository: MockCardRepository())
-        .preferredColorScheme(.dark)
-}

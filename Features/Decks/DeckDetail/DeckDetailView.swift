@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct DeckDetailView: View {
     @State private var viewModel: DeckDetailViewModel

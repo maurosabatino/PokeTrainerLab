@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct CollectionSlotThumbnailView: View {
     let slot: CardCollectionSlot

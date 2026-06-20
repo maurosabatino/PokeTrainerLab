@@ -1,5 +1,7 @@
 import XCTest
 @testable import PokeTrainerLab
+import PokeTrainerLabDomain
+import PokeTrainerLabData
 
 final class FileExpansionMetadataCacheStoreTests: XCTestCase {
     private var temporaryDirectory: URL!

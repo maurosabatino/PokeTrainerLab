@@ -1,4 +1,5 @@
 import Foundation
+import PokeTrainerLabDomain
 
 enum TestPreviewFactory {
     static func card() -> PokemonCard {

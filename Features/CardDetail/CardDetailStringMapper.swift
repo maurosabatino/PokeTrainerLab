@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 // MARK: - EnergyType
 

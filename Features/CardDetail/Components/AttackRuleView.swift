@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct AttackRuleView: View {
     let attack: CardAttack

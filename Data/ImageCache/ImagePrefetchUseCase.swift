@@ -1,4 +1,5 @@
 import Foundation
+import PokeTrainerLabDomain
 
 struct ImagePrefetchProgress {
     let total: Int

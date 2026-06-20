@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct CollectionSetCardView: View {
     let summary: CollectionSetSummary
@@ -99,7 +100,7 @@ struct CollectionSetCardView: View {
             RoundedRectangle(cornerRadius: PTLCornerRadius.lg)
                 .fill(PTLColors.iconTileBackground)
 
-            if let logoURLString = cardSet.logoURL, let logoURL = URL(string: logoURLString) {
+            if let logoURL = imageURL(from: cardSet.logoURL) {
                 CachedAsyncImage(url: logoURL) { phase in
                     if case let .success(image) = phase {
                         image.resizable().scaledToFit()
@@ -117,7 +118,7 @@ struct CollectionSetCardView: View {
 
     @ViewBuilder
     private var symbolIconOrPlaceholder: some View {
-        if let symbolURLString = cardSet.symbolURL, let symbolURL = URL(string: symbolURLString) {
+        if let symbolURL = imageURL(from: cardSet.symbolURL) {
             CachedAsyncImage(url: symbolURL) { phase in
                 if case let .success(image) = phase {
                     image.resizable().scaledToFit().padding(PTLSpacing.xs)
@@ -128,6 +129,15 @@ struct CollectionSetCardView: View {
         } else {
             setIconPlaceholder
         }
+    }
+
+    // TCGDex CDN logo/symbol base paths need ".webp" to serve the actual image.
+    // Existing DB rows may lack the extension; new rows have it from the mapper.
+    private func imageURL(from urlString: String?) -> URL? {
+        guard let raw = urlString, !raw.isEmpty else { return nil }
+        let known = [".webp", ".png", ".jpg", ".jpeg"]
+        let withExtension = known.contains(where: raw.hasSuffix) ? raw : raw + ".webp"
+        return URL(string: withExtension)
     }
 
     private var setIconPlaceholder: some View {

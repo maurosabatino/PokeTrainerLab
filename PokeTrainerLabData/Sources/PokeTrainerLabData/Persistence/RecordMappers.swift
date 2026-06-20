@@ -1,0 +1,172 @@
+import Foundation
+import PokeTrainerLabDomain
+
+/// Bidirectional mappers between Domain types and persistence records.
+///
+/// `Codable` round-tripping of compound sub-fields is the key trick: nested
+/// types (`PokemonDetails`, `[CardRuleBlock]`, `[CardRuleMark]`) serialise to
+/// JSON columns so we don't need a row per attack/ability.
+enum RecordMappers {
+    private static let encoder: JSONEncoder = {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.sortedKeys]
+        return enc
+    }()
+    private static let decoder = JSONDecoder()
+
+    // MARK: - Series
+
+    static func record(from series: Series) -> SeriesRecord {
+        SeriesRecord(id: series.id, name: series.name, sortOrder: series.sortOrder)
+    }
+
+    static func domain(from record: SeriesRecord) -> Series {
+        Series(id: record.id, name: record.name, sortOrder: record.sortOrder)
+    }
+
+    // MARK: - CardSet
+
+    static func record(from set: CardSet) -> CardSetRecord {
+        CardSetRecord(
+            code: set.code,
+            language: set.language.identifier,
+            name: set.name,
+            abbreviation: set.abbreviation,
+            recordsCount: set.recordsCount,
+            totalCount: set.totalCount,
+            releaseDate: set.releaseDate,
+            legalStandard: set.legalStandard,
+            legalExpanded: set.legalExpanded,
+            resourcePath: set.resourcePath,
+            hash: set.hash,
+            logoURL: set.logoURL,
+            symbolURL: set.symbolURL,
+            seriesID: set.seriesID,
+            sortOrder: set.sortOrder
+        )
+    }
+
+    static func domain(from record: CardSetRecord) -> CardSet {
+        CardSet(
+            id: "\(record.code)_\(record.language)",
+            code: record.code,
+            name: record.name,
+            abbreviation: record.abbreviation,
+            language: CardLanguage(identifier: record.language),
+            recordsCount: record.recordsCount,
+            totalCount: record.totalCount,
+            releaseDate: record.releaseDate,
+            legalStandard: record.legalStandard,
+            legalExpanded: record.legalExpanded,
+            resourcePath: record.resourcePath,
+            hash: record.hash,
+            logoURL: record.logoURL,
+            symbolURL: record.symbolURL,
+            seriesID: record.seriesID,
+            sortOrder: record.sortOrder
+        )
+    }
+
+    // MARK: - Card
+
+    static func record(from card: PokemonCard) -> PokemonCardRecord {
+        PokemonCardRecord(
+            id: card.id,
+            language: card.language.identifier,
+            setCode: card.setCode,
+            setAbbreviation: card.setAbbreviation,
+            name: card.name,
+            cardType: card.cardType.rawValue,
+            regulationMark: card.regulationMark,
+            collectorNumberFull: card.collectorNumber.full,
+            collectorNumberNumerator: card.collectorNumber.numerator,
+            collectorNumberDenominator: card.collectorNumber.denominator,
+            collectorNumberNumeric: card.collectorNumber.numeric,
+            rarityDesignation: card.rarity?.designation,
+            rarityIcon: card.rarity?.icon,
+            foilType: card.foil?.type,
+            foilMask: card.foil?.mask,
+            variantID: card.identity.variantID,
+            functionalCardID: card.identity.functionalCardID,
+            deckLimitID: card.identity.deckLimitID,
+            localizedNameKey: card.identity.localizedNameKey,
+            archetypeID: card.identity.archetypeID,
+            sourceProvider: card.sourceMetadata.provider.rawValue,
+            imageFront: card.images.front?.absoluteString,
+            imageFoil: card.images.foil?.absoluteString,
+            imageEtch: card.images.etch?.absoluteString,
+            pokemonDetailsJSON: encodeJSON(card.pokemonDetails),
+            trainerDetailsJSON: encodeJSON(card.trainerDetails),
+            energyDetailsJSON: encodeJSON(card.energyDetails),
+            ruleMarksJSON: encodeJSON(Array(card.ruleIdentity.marks)) ?? "[]",
+            rulesJSON: encodeJSON(card.rules) ?? "[]"
+        )
+    }
+
+    static func domain(from record: PokemonCardRecord) -> PokemonCard {
+        PokemonCard(
+            id: record.id,
+            identity: CardIdentity(
+                variantID: record.variantID,
+                functionalCardID: record.functionalCardID,
+                deckLimitID: record.deckLimitID,
+                localizedNameKey: record.localizedNameKey,
+                archetypeID: record.archetypeID
+            ),
+            name: record.name,
+            cardType: CardType(rawValue: record.cardType.uppercased()),
+            language: CardLanguage(identifier: record.language),
+            setCode: record.setCode,
+            setAbbreviation: record.setAbbreviation,
+            regulationMark: record.regulationMark,
+            collectorNumber: CollectorNumber(
+                full: record.collectorNumberFull,
+                numerator: record.collectorNumberNumerator,
+                denominator: record.collectorNumberDenominator,
+                numeric: record.collectorNumberNumeric
+            ),
+            rarity: record.rarityDesignation.map {
+                CardRarity(designation: $0, icon: record.rarityIcon)
+            },
+            foil: record.foilType.map { CardFoil(type: $0, mask: record.foilMask) },
+            ruleIdentity: CardRuleIdentity(
+                marks: Set(decodeJSON([CardRuleMark].self, from: record.ruleMarksJSON) ?? [])
+            ),
+            sourceMetadata: CardSourceMetadata(
+                provider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex
+            ),
+            images: CardImages(
+                front: record.imageFront.flatMap(URL.init(string:)),
+                foil: record.imageFoil.flatMap(URL.init(string:)),
+                etch: record.imageEtch.flatMap(URL.init(string:))
+            ),
+            pokemonDetails: record.pokemonDetailsJSON.flatMap { decodeJSON(PokemonDetails.self, from: $0) },
+            trainerDetails: record.trainerDetailsJSON.flatMap { decodeJSON(TrainerDetails.self, from: $0) },
+            energyDetails: record.energyDetailsJSON.flatMap { decodeJSON(EnergyDetails.self, from: $0) },
+            rules: decodeJSON([CardRuleBlock].self, from: record.rulesJSON) ?? []
+        )
+    }
+
+    // MARK: - Ownership
+
+    static func record(from ownership: CardOwnership) -> CardOwnershipRecord {
+        CardOwnershipRecord(variantID: ownership.variantID, copiesCount: ownership.copiesCount)
+    }
+
+    static func domain(from record: CardOwnershipRecord) -> CardOwnership {
+        CardOwnership(variantID: record.variantID, copiesCount: record.copiesCount)
+    }
+
+    // MARK: - JSON helpers
+
+    private static func encodeJSON<T: Encodable>(_ value: T?) -> String? {
+        guard let value, let data = try? encoder.encode(value),
+              let string = String(data: data, encoding: .utf8) else { return nil }
+        return string
+    }
+
+    private static func decodeJSON<T: Decodable>(_ type: T.Type, from json: String) -> T? {
+        guard let data = json.data(using: .utf8) else { return nil }
+        return try? decoder.decode(type, from: data)
+    }
+}

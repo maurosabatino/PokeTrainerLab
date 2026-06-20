@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDomain
 
 struct CardRuleBlockView: View {
     let rule: CardRuleBlock
