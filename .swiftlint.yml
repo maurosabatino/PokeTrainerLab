@@ -11,15 +11,20 @@ opt_in_rules:
   - force_unwrapping
   - overridden_super_call
   - redundant_nil_coalescing
+
+analyzer_rules:
   - unused_import
 
 included:
   - App
   - DesignSystem
-  - Domain
   - Data
   - Features
   - Tests
+  - PokeTrainerLabDomain/Sources
+  - PokeTrainerLabDomain/Tests
+  - PokeTrainerLabData/Sources
+  - PokeTrainerLabData/Tests
 
 excluded:
   - Resources

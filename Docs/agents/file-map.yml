@@ -1,0 +1,221 @@
+# File map for PokeTrainerLab.
+# Use this as the FIRST navigation aid before greppping. Each entry maps a
+# file path to a one-line purpose. Entries are grouped by module so an agent
+# can scan only the relevant section.
+#
+# Convention: paths are relative to the repo root. If a file isn't here yet,
+# either it's trivial (model with self-explanatory name) or the map is stale —
+# update it.
+
+# --------------------------------------------------------------------------
+# Where is X? (quick concept → file lookup)
+# --------------------------------------------------------------------------
+concepts:
+  DI / composition root: App/AppDependencyContainer.swift
+  app environment switch: App/AppEnvironment.swift
+  GRDB schema: PokeTrainerLabData/Sources/PokeTrainerLabData/Persistence/AppDatabase+Migrations.swift
+  GRDB handle: PokeTrainerLabData/Sources/PokeTrainerLabData/Persistence/AppDatabase.swift
+  GRDB repositories: PokeTrainerLabData/Sources/PokeTrainerLabData/Persistence/Repositories.swift
+  GRDB records + mappers: PokeTrainerLabData/Sources/PokeTrainerLabData/Persistence/{Records,RecordMappers}.swift
+  sync entry point: PokeTrainerLabData/Sources/PokeTrainerLabData/Sync/SyncOrchestrator.swift
+  TCGDex remote client: PokeTrainerLabData/Sources/PokeTrainerLabData/DataSources/TCGDex/TCGDexCardDataSource.swift
+  Malie remote client: PokeTrainerLabData/Sources/PokeTrainerLabData/DataSources/Malie/MalieCardDataSource.swift
+  card identity bundle: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/Models/Cards/CardIdentity.swift
+  deck validation: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Decks/ValidateDeckUseCase.swift
+  deck copy limit: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Decks/ResolveDeckCopyLimitUseCase.swift
+  deck import parsing: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Decks/ParseDeckImportUseCase.swift
+  card filter logic: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Cards/FilterCardsUseCase.swift
+  card search index: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Cards/BuildCardSearchIndexUseCase.swift
+  ownership counts: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Collection/UpdateCardOwnershipUseCase.swift
+  image disk cache: Data/ImageCache/ImageDiskCache.swift
+  image prefetch use case: Data/ImageCache/ImagePrefetchUseCase.swift
+  image prefetch progress: Data/ImageCache/ImagePrefetchCoordinator.swift
+  cached AsyncImage wrapper: DesignSystem/Components/Core/CachedAsyncImage.swift
+  expansion metadata cache: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/ExpansionMetadata/FileExpansionMetadataCacheStore.swift
+  file deck repository: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/Decks/FileDeckRepository.swift
+  console logger: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/Logging/ConsoleAppLogger.swift
+  user profile storage: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/UserDefaults/UserDefaultsUserProfileRepository.swift
+  sync state storage: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/UserDefaults/UserDefaultsSyncStateRepository.swift
+  L10n namespace: App/L10n.swift
+  L10n strings catalog: Resources/Localizable.xcstrings
+  test card factory: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/TestCardFactory.swift
+  in-memory domain repos: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/InMemoryRepositories.swift
+  data fixture loader: PokeTrainerLabData/Tests/PokeTrainerLabDataTests/FixtureLoader.swift
+  preview factory: DesignSystem/PreviewSupport/TestPreviewFactory.swift
+
+# --------------------------------------------------------------------------
+# Domain package (PokeTrainerLabDomain)
+# --------------------------------------------------------------------------
+PokeTrainerLabDomain:
+  Package.swift: SPM manifest, iOS 17+, no external deps
+  Models/Cards:
+    CardCategory.swift: pokémon / trainer / energy top-level grouping
+    CardFilter.swift: filter criteria struct used by FilterCardsUseCase
+    CardFoil.swift: foil/etched/holo variant enum
+    CardIdentity.swift: variantID + functionalCardID + deckLimitID + localizedNameKey + archetypeID
+    CardImages.swift: front/foil/etch image URLs
+    CardLanguage.swift: BCP-47 wrapper (it-IT, en-US, …)
+    CardRarity.swift: rarity designation + icon
+    CardRuleBlock.swift: ability / attack / text rule sub-block
+    CardRuleMark.swift: regulation marks (A..I)
+    CardSearchIndex.swift: tokenised search index struct
+    CardSourceMetadata.swift: which provider the card came from
+    CardType.swift: pokemon | trainer | energy
+    CollectorNumber.swift: 001/236 parsed into numerator/denominator/numeric
+    CompetitiveTag.swift: tags shown next to deck-relevant cards
+    EnergyDetails.swift: basic vs special vs unknown energy kind
+    EnergyType.swift: grass/fire/water/...
+    PokemonCard.swift: the core aggregate — identity + set + details
+    PokemonDetails.swift: HP, abilities, attacks, weaknesses, retreat
+    TrainerDetails.swift: trainer subtype + rules
+  Models/Collection:
+    CardOwnership.swift: counter per variantID
+    CollectionSetSummary.swift: per-set ownership summary
+    CollectionSlot.swift: slot in master-set grid (regular/reverse/etc.)
+  Models/Decks:
+    CardGap.swift: missing-card gap analysis output
+    Deck.swift: list of DeckCard + name + format
+    DeckImport.swift: parsed/resolved import line + result types
+    DeckNote.swift: user-authored note attached to a deck
+    RotationAlert.swift: warning when format rotation removes a card
+  Models/Matches:
+    MatchRecord.swift: single recorded play (opponent deck + W/L)
+    MatchupMatrix.swift: aggregated win-rate per opponent archetype
+  Models/Profile:
+    UserProfile.swift: cardLanguage + appLanguage + competitiveFormat
+  Models/Sets:
+    CardSet.swift: set code + abbreviation + counts + dates
+    ExpansionMetadata.swift: computed completion / rarity breakdown
+    Series.swift: series id + sort order
+  Models/Stats:
+    MatchStatistics.swift: aggregated win rate, deck performance
+  Repositories:
+    CardRepository.swift: cards by set/language, upsert
+    DeckRepository.swift: list/save/delete decks
+    ExpansionMetadataCacheStore.swift: file-backed metadata cache (app-defined protocol mirrored here)
+    MatchRepository.swift: matches + matchup matrix CRUD
+    SyncStateRepository.swift: sync completion flag + last-run timestamps
+    UserProfileRepository.swift: load/save UserProfile (sync API)
+  Services:
+    AppLogger.swift: protocol — debug/info/warning/error
+  Support:
+    String+Search.swift: diacritics-folding + tokenisation helpers
+  Errors:
+    DomainErrors.swift: shared Domain-layer error enums
+  UseCases/Cards:
+    BuildCardSearchIndexUseCase.swift: build CardSearchIndex from card list
+    CardTagBuilder.swift: derive CompetitiveTag values
+    FilterCardsUseCase.swift: apply CardFilter to a card list
+  UseCases/Collection:
+    BuildCollectionOwnershipSummaryUseCase.swift: aggregate ownership across sets
+    BuildCollectionSlotsUseCase.swift: build master-set slot grid
+    UpdateCardOwnershipUseCase.swift: increment/decrement copies_count
+  UseCases/Decks:
+    AnalyzeDeckGapUseCase.swift: which cards are missing to build a deck
+    BuildDeckFromResolvedImportUseCase.swift: convert resolved lines to a Deck
+    DetectDeckRotationUseCase.swift: surface RotationAlerts for a deck
+    ExportDeckUseCase.swift: render Deck back to import-format text
+    ParseDeckImportUseCase.swift: text → DeckImportLine[]
+    ResolveDeckCopyLimitUseCase.swift: max copies for a card (basic energy = unlimited)
+    ResolveDeckImportLinesUseCase.swift: match import lines to actual PokemonCards
+    ValidateDeckUseCase.swift: 60-card / copy-limit / format validation
+  UseCases/Matches:
+    RecordMatchUseCase.swift: persist a MatchRecord
+    UpdateDeckNoteUseCase.swift: write/update DeckNote
+    UpdateMatchupAssessmentUseCase.swift: update MatchupMatrix cell
+  UseCases/Stats:
+    ComputeMatchStatisticsUseCase.swift: derive MatchStatistics from records
+  Tests:
+    TestCardFactory.swift: card builder with defaults for every field
+    InMemoryRepositories.swift: domain-only test doubles (no GRDB)
+
+# --------------------------------------------------------------------------
+# Data package (PokeTrainerLabData)
+# --------------------------------------------------------------------------
+PokeTrainerLabData:
+  Package.swift: SPM manifest — depends on GRDB.swift 6+ and PokeTrainerLabDomain
+  DataSources/Protocols:
+    CardDataSource.swift: fetchSeries/fetchSets/fetchCards + providerID
+    HTTPDataClient.swift: minimal HTTP wrapper used by data sources
+  DataSources/Malie:
+    MalieCardDataSource.swift: implements CardDataSource against Malie endpoints (not currently wired)
+    MalieDTOs.swift: Malie JSON decode types
+    MalieMapper.swift: Malie DTOs → Domain models
+  DataSources/TCGDex:
+    TCGDexCardDataSource.swift: implements CardDataSource against tcgdex.net (production default)
+    TCGDexDTOs.swift: TCGDex JSON decode types
+    TCGDexEndpointBuilder.swift: URL builder for /series, /sets, /cards
+    TCGDexMapper.swift: TCGDex DTOs → Domain models
+  Persistence:
+    AppDatabase.swift: GRDB handle factory (inMemory / onDisk(at:) / eraseAllRows)
+    AppDatabase+Migrations.swift: single v1 migration block — schema source of truth
+    Records.swift: GRDB-Codable record types (SeriesRecord, CardSetRecord, …)
+    RecordMappers.swift: Record ↔ Domain bidirectional mappers
+    Repositories.swift: GRDBSeriesRepository, GRDBCardSetRepository, GRDBCardRepository, GRDBCardOwnershipRepository
+  Sync:
+    SyncOrchestrator.swift: actor — syncMetadata / syncCards / syncCatalog
+    SyncDeltaStrategy.swift: HashEqualityDeltaStrategy (default) — skip upserts when hashes match
+    SyncResult.swift: counters + failures aggregator
+  CloudSync:
+    CloudSyncProvider.swift: protocol for remote backup/restore (in development)
+  Infrastructure/Decks:
+    DeckStorageEnvelope.swift: on-disk JSON wrapper (version + payload)
+    FileDeckRepository.swift: file-backed DeckRepository impl
+    FileDeckRepositoryError.swift: typed errors for the file repo
+  Infrastructure/ExpansionMetadata:
+    FileExpansionMetadataCacheStore.swift: on-disk metadata cache
+  Infrastructure/Logging:
+    ConsoleAppLogger.swift: AppLogger backed by os.Logger
+  Infrastructure/UserDefaults:
+    UserDefaultsSyncStateRepository.swift: SyncStateRepository on UserDefaults
+    UserDefaultsUserProfileRepository.swift: UserProfileRepository on UserDefaults
+  Support:
+    URL+StaticString.swift: URL(staticString:) helper
+  Tests:
+    FixtureLoader.swift: load Fixtures/*.json as test bundle resources
+    Mappers/{Malie,TCGDex}MapperTests.swift: DTO → Domain mapping
+    Persistence/RepositoryTests.swift: GRDB integration with in-memory DB
+    Sync/SyncOrchestratorTests.swift: orchestrator behaviour + delta strategy
+    Sync/CloudSyncTests.swift: CloudSyncProvider
+
+# --------------------------------------------------------------------------
+# App + Features + DesignSystem (the SwiftUI shell)
+# --------------------------------------------------------------------------
+App:
+  PokeTrainerLabApp.swift: '@main, builds AppDependencyContainer(.remoteCached)'
+  AppDependencyContainer.swift: composition root — all concrete types wired here
+  AppEnvironment.swift: enum { bundled, remoteCached }
+  BackgroundCardSyncCoordinator.swift: triggers SyncOrchestrator from background tasks
+  CardLanguage+DisplayName.swift: localised display name for CardLanguage
+  RootView.swift: tab bar + navigation root
+  L10n.swift: empty enum namespace; all keys live in L10n+*.swift files
+  L10n+Common.swift: tab labels + shared error/ok strings
+
+Data (app-only — NOT in the SPM package):
+  ImageCache/ImageDiskCache.swift: actor — SHA-256 keyed disk cache + URLSession
+  ImageCache/ImagePrefetchUseCase.swift: load all set images, skip cached, max 6 concurrent
+  ImageCache/ImagePrefetchCoordinator.swift: '@Observable bridge for prefetch progress'
+  Preferences/UserDefaultsExpansionViewPreferencesStore.swift: per-expansion view prefs
+
+Domain (app-only leftover):
+  Repositories/ExpansionViewPreferencesStore.swift: protocol for the UI-only prefs store
+
+Features:
+  Home: HomeView + HomeViewModel + L10n+Home — landing dashboard
+  Collection: CollectionView + CollectionViewModel + Components/ + Expansion/ — set grid + expansion drill-down
+  Collection/Expansion: ExpansionView + ExpansionViewModel + Preload/Resolve use cases (app-level)
+  Search: SearchView + SearchViewModel + Components/SearchFilterSheet, SearchResultRowView
+  Decks: DecksView + DecksViewModel + DeckDetail/ + DeckImport/
+  CardDetail: CardDetailView + CardDetailViewModel + Components/ (hero, rules, ownership, etc.)
+  Settings: SettingsView + UserProfileViewModel
+  InitialSync: InitialSyncView + InitialSyncViewModel — startup-blocking screen
+  Sets: SetsView (placeholder)
+
+DesignSystem:
+  Tokens: PTLColors, PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow
+  Components/Core: CachedAsyncImage, PTLBadge, PTLCardContainer, PTLOwnershipBadge, PTLSelectionCheckmark, PTLVariantBadge
+  Components/Cards: PTLExpansionHeaderCard, PTLSettingsSectionCard
+  Components/Chips: PTLChip, PTLResetButton
+  Components/Feedback: PTLCardSkeletonGrid, PTLInlineLoadingText, PTLSkeletonCard
+  Components/Headers: PTLSectionHeader
+  PreviewSupport: TestPreviewFactory — for SwiftUI previews only

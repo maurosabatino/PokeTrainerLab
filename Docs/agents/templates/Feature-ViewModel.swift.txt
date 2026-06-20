@@ -1,0 +1,44 @@
+// Template — replace `Foo` with the feature name and copy to:
+//   Features/<Feature>/<Foo>ViewModel.swift
+//
+// Conventions matched against the real codebase (e.g. HomeViewModel):
+// - @Observable + @MainActor + final class
+// - private(set) var for state that the view reads but only the VM writes
+// - plain `private let` for dependencies (no @ObservationIgnored: @Observable
+//   only auto-tracks `var`, so `let` is already ignored)
+// - `errorMessage: String?` is the canonical error surface
+// - load() is async and is called from the view via `.task { await vm.load() }`
+// - No `nonisolated(unsafe)` task field by default — only add when the VM
+//   actually needs to cancel work in `deinit`.
+
+import Foundation
+import Observation
+import PokeTrainerLabDomain
+
+@Observable
+@MainActor
+final class FooViewModel {
+    private(set) var items: [PokemonCard] = []
+    private(set) var isLoading = false
+    private(set) var errorMessage: String?
+
+    private let cardRepository: CardRepository
+    private let logger: AppLogger?
+
+    init(cardRepository: CardRepository, logger: AppLogger? = nil) {
+        self.cardRepository = cardRepository
+        self.logger = logger
+    }
+
+    func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            items = try await cardRepository.cards()
+            errorMessage = nil
+        } catch {
+            logger?.error("FooViewModel.load failed: \(error)")
+            errorMessage = String(describing: error)
+        }
+    }
+}

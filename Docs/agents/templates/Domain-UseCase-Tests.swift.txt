@@ -1,0 +1,23 @@
+// Template — copy to:
+//   PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/<Group>/FooUseCaseTests.swift
+//
+// Conventions matched against the real codebase (e.g. FilterCardsUseCaseTests):
+// - XCTest (not Swift Testing — codebase is consistently XCTest)
+// - @testable import PokeTrainerLabDomain
+// - TestCardFactory.make(.init(...)) for PokemonCard fixtures
+// - method names: test_<scenario>_<expected> in camelCase
+// - one assertion focus per test; group multiple scenarios into separate tests
+
+import XCTest
+@testable import PokeTrainerLabDomain
+
+final class FooUseCaseTests: XCTestCase {
+
+    private let useCase = FooUseCase()
+
+    func test_whenInputIsX_thenReturnsY() {
+        let card = TestCardFactory.make(.init(id: "c1", name: "Charizard"))
+        let result = useCase.execute(/* … */)
+        XCTAssertEqual(result.count, 1)
+    }
+}

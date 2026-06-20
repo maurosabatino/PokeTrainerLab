@@ -1,0 +1,88 @@
+# GRDB Schema
+
+Read this when working on: database schema, records, GRDB queries, migrations.
+
+Schema and migrations live in `PokeTrainerLabData/Sources/PokeTrainerLabData/Persistence/`:
+- `AppDatabase.swift` — handle factory (`inMemory()`, `onDisk(at:)`, `eraseAllRows()`)
+- `AppDatabase+Migrations.swift` — single `v1` migration block
+- `Records.swift` — `Codable` record types
+- `RecordMappers.swift` — Record ↔ Domain mappers
+- `Repositories.swift` — `GRDBSeriesRepository`, `GRDBCardSetRepository`, `GRDBCardRepository`, `GRDBCardOwnershipRepository`
+
+Database file (production): `~/Library/Application Support/PokeTrainerLab/poketrainerlab.sqlite`
+Current migration: **v1**. In DEBUG, `eraseDatabaseOnSchemaChange = true`.
+
+## Tables (snake_case, exactly as in `v1`)
+
+### `series`
+| Column | Type | Notes |
+|---|---|---|
+| `id` | TEXT PK | |
+| `name` | TEXT NOT NULL | |
+| `sort_order` | INTEGER NOT NULL | |
+
+### `card_set`
+| Column | Type | Notes |
+|---|---|---|
+| `code` | TEXT | PK composite with `language` |
+| `language` | TEXT | PK composite (BCP 47) |
+| `name` | TEXT NOT NULL | localised |
+| `abbreviation` | TEXT NOT NULL | |
+| `records_count` | INTEGER NOT NULL | |
+| `total_count` | INTEGER NOT NULL DEFAULT 0 | |
+| `release_date` | TEXT | nullable, ISO 8601 |
+| `legal_standard` | INTEGER NOT NULL DEFAULT 0 | boolean as 0/1 |
+| `legal_expanded` | INTEGER NOT NULL DEFAULT 0 | boolean as 0/1 |
+| `resource_path` | TEXT NOT NULL DEFAULT '' | |
+| `hash` | TEXT NOT NULL DEFAULT '' | upstream hash for delta sync |
+| `logo_url` | TEXT | nullable |
+| `symbol_url` | TEXT | nullable |
+| `series_id` | TEXT NOT NULL | |
+| `sort_order` | INTEGER NOT NULL DEFAULT 0 | |
+
+Index: `card_set_series_id` on `(series_id)`.
+
+### `pokemon_card`
+| Column | Type | Notes |
+|---|---|---|
+| `id` | TEXT | PK composite with `language` (= `variantID`) |
+| `language` | TEXT | PK composite |
+| `set_code` | TEXT NOT NULL | |
+| `set_abbreviation` | TEXT NOT NULL DEFAULT '' | |
+| `name` | TEXT NOT NULL | localised |
+| `card_type` | TEXT NOT NULL | `"pokemon"` / `"trainer"` / `"energy"` |
+| `regulation_mark` | TEXT | nullable |
+| `collector_number_full` | TEXT NOT NULL | e.g. `"001/236"` |
+| `collector_number_numerator` | TEXT NOT NULL | |
+| `collector_number_denominator` | TEXT NOT NULL DEFAULT '' | |
+| `collector_number_numeric` | INTEGER | nullable |
+| `rarity_designation` | TEXT | nullable |
+| `rarity_icon` | TEXT | nullable |
+| `foil_type` | TEXT | nullable |
+| `foil_mask` | TEXT | nullable |
+| `variant_id` | TEXT NOT NULL | redundant with `id` for query convenience |
+| `functional_card_id` | TEXT NOT NULL | |
+| `deck_limit_id` | TEXT NOT NULL | |
+| `localized_name_key` | TEXT NOT NULL | |
+| `archetype_id` | TEXT | nullable |
+| `source_provider` | TEXT NOT NULL | `"tcgdex"` / `"malie"` |
+| `image_front` | TEXT | nullable |
+| `image_foil` | TEXT | nullable |
+| `image_etch` | TEXT | nullable |
+| `pokemon_details_json` | TEXT | nullable JSON |
+| `trainer_details_json` | TEXT | nullable JSON |
+| `energy_details_json` | TEXT | nullable JSON |
+| `rule_marks_json` | TEXT NOT NULL DEFAULT '[]' | |
+| `rules_json` | TEXT NOT NULL DEFAULT '[]' | |
+
+Indexes: `pokemon_card_set_lang (set_code, language)`, `pokemon_card_deck_limit (deck_limit_id)`, `pokemon_card_functional (functional_card_id)`, `pokemon_card_name (name)`.
+
+### `card_ownership`
+| Column | Type | Notes |
+|---|---|---|
+| `variant_id` | TEXT PK | (`variantID` already encodes language) |
+| `copies_count` | INTEGER NOT NULL DEFAULT 0 | single counter — no foil/etched split |
+
+## Migration rule
+
+**Do not add a new `registerMigration` block without explicit user request.** During active development the schema evolves by editing the single `v1` block (DEBUG erases the DB on schema change). Shipped migrations would have to be additive and tested against upgrade paths from prior versions.

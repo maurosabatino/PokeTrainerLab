@@ -1,0 +1,19 @@
+// Template — replace `Foo` with the use-case name and copy to:
+//   PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/<Group>/FooUseCase.swift
+//
+// Conventions matched against the real codebase (e.g. FilterCardsUseCase):
+// - public struct + Sendable + public init() — no protocol unless multiple
+//   implementations are needed
+// - single public `execute(...)` entry point
+// - pure / sync when possible; mark async only when truly needed
+// - no logging in the use case itself — let the caller log
+
+import Foundation
+
+public struct FooUseCase: Sendable {
+    public init() {}
+
+    public func execute(/* inputs */) -> /* output */ {
+        // implementation
+    }
+}
