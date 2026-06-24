@@ -24,6 +24,7 @@ extension AppDatabase {
             try db.create(table: "series") { t in
                 t.primaryKey("id", .text)
                 t.column("name", .text).notNull()
+                t.column("number_of_set", .integer).notNull().defaults(to: 0)
                 t.column("sort_order", .integer).notNull()
             }
 

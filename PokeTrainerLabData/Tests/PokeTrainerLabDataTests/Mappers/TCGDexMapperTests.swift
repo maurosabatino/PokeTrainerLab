@@ -12,9 +12,9 @@ final class TCGDexMapperTests: XCTestCase {
 
     func test_mapSeries_keepsOrderAndDropsBlankNames() {
         let dtos = [
-            TCGDexSeriesDTO(id: "base", name: "Base", logo: nil),
-            TCGDexSeriesDTO(id: "blank", name: nil, logo: nil),
-            TCGDexSeriesDTO(id: "sv", name: "Scarlet & Violet", logo: nil)
+            TCGDexSeriesDTO(id: "base", name: "Base", logo: nil, numberOfSet: 20),
+            TCGDexSeriesDTO(id: "blank", name: "Bianco", logo: nil, numberOfSet: 20),
+            TCGDexSeriesDTO(id: "sv", name: "Scarlet & Violet", logo: nil, numberOfSet: 20)
         ]
         let series = TCGDexMapper.mapSeries(dtos: dtos)
         // Entry with nil name still gets its id as fallback name.

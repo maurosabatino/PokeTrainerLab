@@ -8,11 +8,13 @@ struct SeriesRecord: Codable, FetchableRecord, PersistableRecord {
     static let databaseTableName = "series"
     var id: String
     var name: String
+    var numberOfSet: Int
     var sortOrder: Int
 
     enum CodingKeys: String, CodingKey {
         case id
         case name
+        case numberOfSet = "number_of_set"
         case sortOrder = "sort_order"
     }
 }

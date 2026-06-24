@@ -17,11 +17,11 @@ enum RecordMappers {
     // MARK: - Series
 
     static func record(from series: Series) -> SeriesRecord {
-        SeriesRecord(id: series.id, name: series.name, sortOrder: series.sortOrder)
+        SeriesRecord(id: series.id, name: series.name, numberOfSet: series.numberOfSet, sortOrder: series.sortOrder)
     }
 
     static func domain(from record: SeriesRecord) -> Series {
-        Series(id: record.id, name: record.name, sortOrder: record.sortOrder)
+        Series(id: record.id, name: record.name, numberOfSet: record.numberOfSet, sortOrder: record.sortOrder)
     }
 
     // MARK: - CardSet

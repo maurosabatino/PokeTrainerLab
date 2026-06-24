@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/Users/mauro/Developer/PokeTrainerLab/.codex/hooks/swiftlint-file.sh'"
+          },
+          {
+            "type": "command",
+            "command": "'/Users/mauro/Developer/PokeTrainerLab/.codex/hooks/project-yml-reminder.sh'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/Users/mauro/Developer/PokeTrainerLab/.codex/hooks/stop-dod-check.sh'"
+          }
+        ]
+      }
+    ]
+  }
+}

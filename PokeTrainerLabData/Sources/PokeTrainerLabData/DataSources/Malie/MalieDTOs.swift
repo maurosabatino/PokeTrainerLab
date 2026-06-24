@@ -13,8 +13,6 @@ struct MalieSetIndexDTO: Decodable {
         let container = try decoder.container(keyedBy: DynamicCodingKey.self)
         var collected: [String: [MalieSetIndexEntryDTO]] = [:]
         for key in container.allKeys {
-            // Malie has historically shipped the per-language map either as an array
-            // OR as a dict keyed by set code. Tolerate both.
             if let entries = try? container.decode([MalieSetIndexEntryDTO].self, forKey: key) {
                 collected[key.stringValue] = entries
             } else if let entriesByCode = try? container.decode([String: MalieSetIndexEntryDTO].self, forKey: key) {

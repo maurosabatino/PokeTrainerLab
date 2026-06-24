@@ -89,7 +89,7 @@ final class SyncOrchestratorTests: XCTestCase {
 
     func test_syncCatalog_persistsForRequestedLanguages() async throws {
         let database = try AppDatabase.inMemory()
-        let series = [Series(id: "sv", name: "SV", sortOrder: 0)]
+        let series = [Series(id: "sv", name: "SV", numberOfSet: 20, sortOrder: 0)]
         let englishSets = [makeSet("sv10", language: english)]
         let italianSets = [makeSet("sv10", language: italian)]
         let englishCards = [makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)]
@@ -117,7 +117,7 @@ final class SyncOrchestratorTests: XCTestCase {
                 if language.identifier == "it-IT" {
                     throw CardDataSourceError.transport(message: "boom")
                 }
-                return [Series(id: "sv", name: "SV", sortOrder: 0)]
+                return [Series(id: "sv", name: "SV", numberOfSet: 20, sortOrder: 0)]
             }
             func fetchSets(language: CardLanguage) async throws -> [CardSet] {
                 if language.identifier == "it-IT" { return [] }
@@ -138,7 +138,7 @@ final class SyncOrchestratorTests: XCTestCase {
 
     func test_syncCatalog_secondRunSkipsUnchangedEntities() async throws {
         let database = try AppDatabase.inMemory()
-        let series = [Series(id: "sv", name: "SV", sortOrder: 0)]
+        let series = [Series(id: "sv", name: "SV", numberOfSet: 20, sortOrder: 0)]
         let englishSets = [makeSet("sv10", language: english)]
         let englishCards = [makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)]
         let mock = MockDataSource(

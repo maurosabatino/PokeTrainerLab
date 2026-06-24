@@ -33,6 +33,10 @@ format:
 agent-check:
 	@scripts/check-agent-readiness.sh
 
+.PHONY: agent-index
+agent-index:
+	@scripts/codegraph-index.sh
+
 .PHONY: check-file-map
 check-file-map:
 	@tools/check-file-map.sh

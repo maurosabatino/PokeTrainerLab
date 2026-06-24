@@ -21,8 +21,8 @@ enum TCGDexMapper {
 
     static func mapSeries(dtos: [TCGDexSeriesDTO]) -> [Series] {
         dtos.enumerated().compactMap { index, dto -> Series? in
-            guard let name = dto.name?.nonEmpty ?? dto.id.nonEmpty else { return nil }
-            return Series(id: dto.id, name: name, sortOrder: index)
+            guard let name = dto.name.nonEmpty ?? dto.id.nonEmpty else { return nil }
+            return Series(id: dto.id, name: name, numberOfSet: dto.numberOfSet, sortOrder: index)
         }
     }
 

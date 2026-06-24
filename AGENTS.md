@@ -51,6 +51,7 @@ make lint         # run SwiftLint
 make test         # run the PokeTrainerLab Xcode test scheme
 make format       # run SwiftFormat over app, packages, and tests
 make agent-check  # verify agent-ready documentation and repository structure
+make agent-index  # optional CodeGraph local index, requires codegraph on PATH
 make open         # open the generated Xcode project
 make clean        # remove generated project and derived data
 ```
@@ -61,6 +62,10 @@ Tests usually run from Xcode with `Cmd+U`, or with:
 xcodebuild test -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
   -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1'
 ```
+
+## Optional Code Graph Indexing
+
+`make agent-index` is an optional spike for CodeGraph. It requires `codegraph` to be installed manually and creates local `.codegraph/` state, which is ignored by git. Do not run `codegraph install`, configure MCP, or make CodeGraph required unless the user explicitly asks. See `Docs/architecture/codegraph-spike.md`.
 
 ## Architecture Principles
 

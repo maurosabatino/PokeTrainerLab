@@ -100,7 +100,7 @@ final class RepositoryTests: XCTestCase {
     func test_set_upsertAndFetchBySeries() async throws {
         let database = try makeDatabase()
         let setRepo = database.cardSetRepository as! GRDBCardSetRepository
-        try await database.seriesRepository.upsert([Series(id: "sv", name: "Scarlet & Violet", sortOrder: 0)])
+        try await database.seriesRepository.upsert([Series(id: "sv", name: "Scarlet & Violet", numberOfSet: 20, sortOrder: 0)])
         try await setRepo.upsert([makeSet(language: english), makeSet(code: "sv9", language: english)])
         let grouped = try await setRepo.setsBySeries(language: english)
         XCTAssertEqual(grouped.count, 1)

@@ -11,12 +11,12 @@ final class MalieMapperTests: XCTestCase {
         let data = try FixtureLoader.data("malie_index")
         let index = try decoder.decode(MalieSetIndexDTO.self, from: data)
         let italianSets = MalieMapper.mapSets(from: index, language: italian)
-        XCTAssertEqual(italianSets.count, 1)
-        let sv10 = try XCTUnwrap(italianSets.first)
-        XCTAssertEqual(sv10.code, "sv10")
-        XCTAssertEqual(sv10.name, "Rivali Predestinati")
-        XCTAssertEqual(sv10.language, italian)
-        XCTAssertEqual(sv10.seriesID, "sv")
+        XCTAssertEqual(italianSets.count, 28)
+        let me1 = try XCTUnwrap(italianSets.first)
+        XCTAssertEqual(me1.code, "me1")
+        XCTAssertEqual(me1.name, "Megaevoluzione")
+        XCTAssertEqual(me1.language, italian)
+        XCTAssertEqual(me1.seriesID, "me")
     }
 
     func test_mapSeries_isInferredFromSetCodes() throws {

@@ -11,6 +11,7 @@ make lint         # run SwiftLint
 make test         # run the PokeTrainerLab Xcode test scheme
 make format       # run SwiftFormat
 make agent-check  # verify agent-ready docs and structure
+make agent-index  # optional CodeGraph local index, requires codegraph on PATH
 make open         # open the Xcode project
 make clean        # remove generated project and DerivedData
 ```
@@ -35,6 +36,11 @@ Run `make generate` after editing `project.yml`. Do not persist project configur
 - `Docs/agents/*.md` - deeper implementation notes for architecture, schema, sync, image cache, SwiftUI, logging, and testing.
 - `Docs/01 Product/Product Operating Model.md` - broader product model.
 - `Docs/tasks/frontend-roadmap.md` - frontend milestone roadmap.
+- `Docs/architecture/codegraph-spike.md` - optional CodeGraph evaluation notes.
+
+## Optional Code Graph Indexing
+
+`make agent-index` runs an optional local CodeGraph spike. It requires `codegraph` to be installed manually and creates local `.codegraph/` state, which must not be committed. CodeGraph and MCP are not required for normal build, test, lint, or PR work.
 
 ## Required Architecture
 

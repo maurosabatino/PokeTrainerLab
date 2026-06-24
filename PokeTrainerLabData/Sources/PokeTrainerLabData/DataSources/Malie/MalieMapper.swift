@@ -20,7 +20,7 @@ enum MalieMapper {
         }
         return seriesIDs.sorted().enumerated().compactMap { index, id -> Series? in
             guard !id.isEmpty else { return nil }
-            return Series(id: id, name: id.uppercased(), sortOrder: index)
+            return Series(id: id, name: id.uppercased(), numberOfSet: seriesIDs.count, sortOrder: index)
         }
     }
 
@@ -29,29 +29,87 @@ enum MalieMapper {
     /// Builds `CardSet`s for the requested language from the Malie index.
     /// One CardSet per set code that has an entry in the requested language.
     static func mapSets(from index: MalieSetIndexDTO, language: CardLanguage) -> [CardSet] {
-        let normalizedTarget = language.identifier
-        // Find the index key whose normalised form matches the requested language.
-        let matchingKey = index.setsByLanguage.keys.first(where: {
-            normalizeLanguage($0) == normalizedTarget
-        })
-        guard let key = matchingKey, let entries = index.setsByLanguage[key] else { return [] }
-        return entries.enumerated().compactMap { sortOrder, entry -> CardSet? in
-            guard let path = entry.path?.nonEmpty else { return nil }
-            let code = extractSetCode(fromPath: path)
-            guard !code.isEmpty else { return nil }
-            return CardSet(
-                id: "\(code)_\(language.identifier)",
-                code: code,
-                name: entry.name?.nonEmpty ?? code,
-                abbreviation: entry.abbr?.nonEmpty ?? code.uppercased(),
-                language: language,
-                recordsCount: entry.num ?? 0,
-                resourcePath: path,
-                hash: entry.hash ?? "",
-                seriesID: deriveSeriesID(fromSetCode: code),
-                sortOrder: sortOrder
-            )
+        guard let entries = entries(for: language, in: index) else {
+            return []
         }
+
+        return entries
+            .compactMap { makeSetCandidate(from: $0, language: language) }
+            .sorted { lhs, rhs in
+                lhs.code.localizedStandardCompare(rhs.code) == .orderedAscending
+            }
+            .enumerated()
+            .map { sortOrder, candidate in
+                CardSet(
+                    id: "\(candidate.code)_\(language.identifier)",
+                    code: candidate.code,
+                    name: normalizeSetName(candidate.name),
+                    abbreviation: candidate.abbreviation,
+                    language: language,
+                    recordsCount: candidate.recordsCount,
+                    resourcePath: candidate.resourcePath,
+                    hash: candidate.hash,
+                    seriesID: deriveSeriesID(fromSetCode: candidate.code),
+                    sortOrder: sortOrder
+                )
+            }
+    }
+
+    private static func entries(
+        for language: CardLanguage,
+        in index: MalieSetIndexDTO
+    ) -> [MalieSetIndexEntryDTO]? {
+        index.setsByLanguage
+            .first { normalizeLanguage($0.key) == language.identifier }?
+            .value
+    }
+
+    private static func makeSetCandidate(
+        from entry: MalieSetIndexEntryDTO,
+        language: CardLanguage
+    ) -> SetCandidate? {
+        guard let path = entry.path?.nonEmpty else { return nil }
+
+        let code = extractSetCode(fromPath: path)
+        guard !code.isEmpty else { return nil }
+
+        return SetCandidate(
+            code: code,
+            name: entry.name?.nonEmpty ?? code,
+            abbreviation: entry.abbr?.nonEmpty ?? code.uppercased(),
+            recordsCount: entry.num ?? 0,
+            resourcePath: path,
+            hash: entry.hash ?? ""
+        )
+    }
+    
+    private static func normalizeSetName(_ raw: String) -> String {
+        let withoutHTML = raw.replacingOccurrences(
+            of: "<[^>]+>",
+            with: "",
+            options: .regularExpression
+        )
+
+        let normalizedSpaces = withoutHTML
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+
+        let parts = normalizedSpaces
+            .components(separatedBy: " - ")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        return parts.last ?? normalizedSpaces
+    }
+
+    private struct SetCandidate {
+        let code: String
+        let name: String
+        let abbreviation: String
+        let recordsCount: Int
+        let resourcePath: String
+        let hash: String
     }
 
     // MARK: - Cards

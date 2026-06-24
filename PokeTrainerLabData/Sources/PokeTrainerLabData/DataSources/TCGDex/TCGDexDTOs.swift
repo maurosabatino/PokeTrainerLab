@@ -6,8 +6,9 @@ import Foundation
 
 struct TCGDexSeriesDTO: Decodable {
     let id: String
-    let name: String?
+    let name: String
     let logo: String?
+    let numberOfSet: Int
 }
 
 struct TCGDexSetListEntryDTO: Decodable {

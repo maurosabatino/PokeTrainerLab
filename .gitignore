@@ -25,6 +25,9 @@ build/
 .swiftpm/
 Package.resolved
 
+# Optional local CodeGraph index
+.codegraph/
+
 # Fastlane
 fastlane/report.xml
 fastlane/Preview.html
