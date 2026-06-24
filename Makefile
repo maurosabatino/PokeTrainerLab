@@ -1,4 +1,5 @@
 PROJECT_NAME = PokeTrainerLab
+DESTINATION = platform=iOS Simulator,name=iPhone 17,OS=26.4.1
 
 .PHONY: setup
 setup:
@@ -18,11 +19,19 @@ open:
 lint:
 	swiftlint
 
+.PHONY: test
+test:
+	xcodebuild test -scheme $(PROJECT_NAME) CODE_SIGNING_ALLOWED=NO -destination '$(DESTINATION)'
+
 .PHONY: format
 format:
 	swiftformat App DesignSystem Domain Data Features Tests \
 		PokeTrainerLabDomain/Sources PokeTrainerLabDomain/Tests \
 		PokeTrainerLabData/Sources PokeTrainerLabData/Tests
+
+.PHONY: agent-check
+agent-check:
+	@scripts/check-agent-readiness.sh
 
 .PHONY: check-file-map
 check-file-map:

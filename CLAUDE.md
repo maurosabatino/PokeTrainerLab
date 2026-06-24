@@ -1,77 +1,59 @@
 # CLAUDE.md
 
-Guidance for Claude Code in this repo. The code is the source of truth — this file just orients you.
-
-## Reference docs (load on demand)
-
-Read only when the task touches the domain. Each is self-contained.
-
-- `Docs/agents/file-map.yml` — concept→file lookup table + full file tree by module. **Start here** for "where is X".
-- `Docs/agents/architecture.md` — SPM package layout, DI container, `AppEnvironment`, `UserProfile`
-- `Docs/agents/grdb-schema.md` — tables, columns, indexes, migration rule
-- `Docs/agents/sync-pipeline.md` — `SyncOrchestrator`, `CardDataSource`, language switch
-- `Docs/agents/image-cache.md` — `ImageDiskCache`, `CachedAsyncImage`, prefetch
-- `Docs/agents/card-identity.md` — `variantID` / `functionalCardID` / `deckLimitID` / `localizedNameKey` / `archetypeID`, energy handling
-- `Docs/agents/swiftui-patterns.md` — `@Observable` ViewModel, concurrency, L10n, colors, images
-- `Docs/agents/error-logging.md` — typed errors, ViewModel `errorMessage`, `AppLogger`
-- `Docs/agents/testing.md` — `AppDatabase.inMemory()`, `TestCardFactory`, coverage targets
-- `Docs/agents/templates/` — drop-in skeletons for new ViewModel / UseCase / UseCase-Test
+Short operational guide for Claude Code, Codex, and other coding agents in PokeTrainerLab.
 
 ## Commands
 
 ```bash
-make setup     # first-time: brew install xcodegen/swiftlint/swiftformat, generate + open
-make generate  # regenerate Xcode project after editing project.yml — REQUIRED
-make lint      # SwiftLint over all source dirs — run before closing any task
-make format    # SwiftFormat over App, DesignSystem, Domain, Data, Features, Tests
-make open
-make clean
+make setup        # install xcodegen/swiftlint/swiftformat, generate project, open Xcode
+make generate     # regenerate PokeTrainerLab.xcodeproj from project.yml
+make lint         # run SwiftLint
+make test         # run the PokeTrainerLab Xcode test scheme
+make format       # run SwiftFormat
+make agent-check  # verify agent-ready docs and structure
+make open         # open the Xcode project
+make clean        # remove generated project and DerivedData
 ```
 
-Tests: `Cmd+U` in Xcode, or
+Build and test:
+
 ```bash
+xcodebuild build -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1'
+
 xcodebuild test -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
   -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1'
 ```
 
-## Directory map
+Run `make generate` after editing `project.yml`. Do not persist project configuration by manually editing the generated `.xcodeproj`.
 
+## Where To Look
+
+- `AGENTS.md` - full agent rules and workflow.
+- `Docs/README.md` - concise product, architecture, task, and ADR index.
+- `Docs/agents/file-map.yml` - fastest way to find code by concept.
+- `Docs/agents/*.md` - deeper implementation notes for architecture, schema, sync, image cache, SwiftUI, logging, and testing.
+- `Docs/01 Product/Product Operating Model.md` - broader product model.
+- `Docs/tasks/frontend-roadmap.md` - frontend milestone roadmap.
+
+## Required Architecture
+
+Every feature should follow this slice:
+
+```text
+Domain model -> Repository protocol -> Repository implementation/mock -> ViewModel -> View -> Preview -> Tests
 ```
-PokeTrainerLabDomain/  SPM package — pure business logic (Models, Repositories, UseCases, Services)
-PokeTrainerLabData/    SPM package — GRDB persistence, Malie+TCGDex DataSources, Sync, Infrastructure
-App/                   @main entry, AppDependencyContainer, RootView, L10n namespace
-Features/              SwiftUI screens; each folder owns View + ViewModel + L10n+*.swift
-DesignSystem/          Tokens (PTLColors/…), Components (CachedAsyncImage, PTLBadge, …)
-Data/                  app-only infra outside the package — ImageCache, Preferences
-Domain/                app-only protocol leftover — ExpansionViewPreferencesStore
-Resources/             Assets.xcassets, Localizable.xcstrings, MockData (no bundled set catalog)
-Tests/                 app-level integration tests (most tests live inside the packages)
-Docs/agents/           reference for Claude (load on demand)
-```
 
-Dependency flow: `App → Features → PokeTrainerLabDomain ← PokeTrainerLabData`. Constructor injection only — no singletons.
+Use repository protocols and mock repositories for data dependencies. Keep hardcoded feature data out of Views.
 
-## Hard rules (non-negotiable)
+## Quick Rules Before A PR
 
-- **No `AsyncImage`** — only `CachedAsyncImage` from `DesignSystem/`.
-- **No `ObservableObject` / `@Published`** — only `@Observable @MainActor final class` ViewModels.
-- **No hardcoded `Text("...")`** with 3+ chars — use `L10n.*`, `Text(verbatim:)`, or `Text(count, format: .number)`. SwiftLint rule `no_hardcoded_strings`.
-- **No `print()`** — use injected `AppLogger`. SwiftLint rule `no_bare_print`.
-- **No `fatalError`, `try!`, `force_cast`** in non-test code.
-- **No raw colors** — only `PTLColors.*` tokens. Never `.black`/`.white` or raw RGB.
-- **No `.onAppear { Task { } }`** — use `.task { }` (auto-cancelled).
-- **No new GRDB `registerMigration`** without explicit user request — schema evolves by bumping the existing `v1` block in DEBUG (`eraseDatabaseOnSchemaChange = true`).
-- **Always `make generate`** after editing `project.yml`.
-- **Always `make lint`** before closing a task.
-
-## Definition of Done
-
-- [ ] Build green, zero new SwiftLint warnings
-- [ ] No hardcoded strings; no banned patterns (see Hard rules)
-- [ ] Line length ≤ 140 (warning) / ≤ 180 (error)
-- [ ] ViewModels: `@Observable @MainActor final class`, errors surfaced as `errorMessage: String?`
-- [ ] Concurrency: `.task {}`, no unjustified `Task.detached`
-- [ ] Images: `CachedAsyncImage` only
-- [ ] Errors logged via `AppLogger` before being swallowed
-- [ ] Tests pass (currently 102); new Domain/UseCase code has coverage
-- [ ] `make lint` clean; `make generate` run if `project.yml` changed
+- Check `git status --short`; do not revert unrelated user changes.
+- No `AsyncImage`; use `CachedAsyncImage`.
+- No `ObservableObject` or `@Published`; use `@Observable @MainActor final class`.
+- No hardcoded `Text("...")` with 3 or more characters; use `L10n.*`, `Text(verbatim:)`, or formatted values.
+- No `print()`, `fatalError`, `try!`, force casts, raw colors, or `.onAppear { Task { } }` in production code.
+- Do not modify released database migrations unless explicitly requested.
+- Run the narrowest useful test, then `make lint`.
+- `make lint` may currently fail for pre-existing SwiftLint debt. Report it clearly; do not edit unrelated app or test files just to make an agent-ready patch look green.
+- Run `make agent-check` for documentation/readiness changes.
