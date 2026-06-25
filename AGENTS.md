@@ -13,6 +13,7 @@ The product is not primarily about collection value or market speculation. Compe
 Load these only when the task touches the domain. Each file is intended to be self-contained.
 
 - `Docs/agents/file-map.yml` - concept-to-file lookup table and full file tree by module. Start here for "where is X".
+- `Docs/agents/repo-map.md` - minimal token-efficient repository map and common lookup paths.
 - `Docs/agents/architecture.md` - SPM package layout, DI container, `AppEnvironment`, `UserProfile`.
 - `Docs/agents/grdb-schema.md` - tables, columns, indexes, migration rule.
 - `Docs/agents/sync-pipeline.md` - `SyncOrchestrator`, `CardDataSource`, language switch.

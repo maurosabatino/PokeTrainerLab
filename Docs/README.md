@@ -11,6 +11,7 @@
 - [Frontend Roadmap](tasks/frontend-roadmap.md) - milestone-level roadmap for the app UI and local data path.
 - [ADR-0001: Agent-Ready Repository](decisions/ADR-0001-agent-ready-repository.md) - why this repository is structured for AI-assisted work.
 - [AI Engineering Lab](../AIEngineering/README.md) - token-efficiency experiments, maturity model, and agent workflow playbooks.
+- [Agent Repo Map](agents/repo-map.md) - minimal token-efficient map for locating code.
 - `../AGENTS.md` - full operating rules for agents.
 - `../CLAUDE.md` - short command-focused guide.
 

@@ -32,6 +32,7 @@ Run `make generate` after editing `project.yml`. Do not persist project configur
 
 - `AGENTS.md` - full agent rules and workflow.
 - `Docs/README.md` - concise product, architecture, task, and ADR index.
+- `Docs/agents/repo-map.md` - minimal token-efficient repository map.
 - `Docs/agents/file-map.yml` - fastest way to find code by concept.
 - `Docs/agents/*.md` - deeper implementation notes for architecture, schema, sync, image cache, SwiftUI, logging, and testing.
 - `Docs/01 Product/Product Operating Model.md` - broader product model.
