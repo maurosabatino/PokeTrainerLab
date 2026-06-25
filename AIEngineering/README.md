@@ -25,6 +25,7 @@ PokeTrainerLab remains the product: an iOS SwiftUI app for competitive Pokemon T
 - [Maturity Model](MATURITY_MODEL.md) - repository maturity levels from traditional to self-improving.
 - [Experiments](Experiments/README.md) - experiment format and current lab results.
 - [Token-Efficient Agent Workflow](Playbooks/TOKEN_EFFICIENT_AGENT_WORKFLOW.md) - practical workflow for agents.
+- ASEF CLI: `Tools/ASEF` - local repository report for agentic/token-efficiency signals.
 
 ## Related Repo Docs
 

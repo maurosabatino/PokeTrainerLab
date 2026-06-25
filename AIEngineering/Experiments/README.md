@@ -4,6 +4,8 @@ Experiments evaluate whether an agent workflow, repository method, or optional t
 
 Experiments are not product tasks. They should be small, reversible, and evidence-driven.
 
+ASEF lives in `Tools/ASEF` and can generate a lightweight repo report to support future experiments.
+
 ## Format
 
 Each experiment should answer:

@@ -37,6 +37,18 @@ agent-check:
 agent-index:
 	@scripts/codegraph-index.sh
 
+.PHONY: asef-build
+asef-build:
+	swift build --package-path Tools/ASEF
+
+.PHONY: asef-test
+asef-test:
+	swift test --package-path Tools/ASEF
+
+.PHONY: asef-analyze
+asef-analyze:
+	swift run --package-path Tools/ASEF asef analyze --path . --format markdown
+
 .PHONY: check-file-map
 check-file-map:
 	@tools/check-file-map.sh
