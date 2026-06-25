@@ -7,8 +7,10 @@
 - [Product Vision](product/vision.md) - what Poké TrainerLab is, who it serves, and what it optimizes for.
 - [Architecture Overview](architecture/overview.md) - SwiftUI, MVVM, dependency container, repositories, persistence, dataset, and sync direction.
 - [Feature Slice](architecture/feature-slice.md) - required implementation pattern for each feature.
+- [Headroom Spike](architecture/headroom-spike.md) - optional evaluation of context compression for long agent tool output.
 - [Frontend Roadmap](tasks/frontend-roadmap.md) - milestone-level roadmap for the app UI and local data path.
 - [ADR-0001: Agent-Ready Repository](decisions/ADR-0001-agent-ready-repository.md) - why this repository is structured for AI-assisted work.
+- [AI Engineering Lab](../AIEngineering/README.md) - token-efficiency experiments, maturity model, and agent workflow playbooks.
 - `../AGENTS.md` - full operating rules for agents.
 - `../CLAUDE.md` - short command-focused guide.
 

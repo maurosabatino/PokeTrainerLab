@@ -42,6 +42,10 @@ Run `make generate` after editing `project.yml`. Do not persist project configur
 
 `make agent-index` runs an optional local CodeGraph spike. It requires `codegraph` to be installed manually and creates local `.codegraph/` state, which must not be committed. CodeGraph and MCP are not required for normal build, test, lint, or PR work.
 
+## Token-Efficient Workflow
+
+For agent workflow or token-efficiency tasks, use `AIEngineering/Playbooks/TOKEN_EFFICIENT_AGENT_WORKFLOW.md`. Prefer CodeGraph for symbol and dependency questions before broad file reads.
+
 ## Required Architecture
 
 Every feature should follow this slice:

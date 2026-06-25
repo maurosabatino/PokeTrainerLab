@@ -67,6 +67,10 @@ xcodebuild test -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
 
 `make agent-index` is an optional spike for CodeGraph. It requires `codegraph` to be installed manually and creates local `.codegraph/` state, which is ignored by git. Do not run `codegraph install`, configure MCP, or make CodeGraph required unless the user explicitly asks. See `Docs/architecture/codegraph-spike.md`.
 
+## AI Engineering Lab
+
+`AIEngineering/README.md` documents token-efficiency experiments and agent workflow methodology. Read it only for tasks about agent workflow, token-efficiency, tool evaluation, or repository methodology.
+
 ## Architecture Principles
 
 - Follow the feature slice: Domain model -> Repository protocol -> Repository implementation -> ViewModel -> View -> Preview -> Tests.
