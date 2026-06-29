@@ -207,28 +207,28 @@
     },
     "me2": {
       "path": "v0.1.9.12/me2.fr-FR.json",
-      "name": "<i>Méga-Évolution – Flammes Fantasmagoriques</i>",
+      "name": "<i>Méga-Évolution – Flammes Fantasmagoriques</i>",
       "num": 214,
       "hash": "b4c532430b78aa614af4abf566aa7639",
       "abbr": "PFL"
     },
     "me2-5": {
       "path": "v0.1.9.12/me2-5.fr-FR.json",
-      "name": "<i>Méga-Évolution – Héros Transcendants</i>",
+      "name": "<i>Méga-Évolution – Héros Transcendants</i>",
       "num": 613,
       "hash": "e4a09e592fc8cd5a4eaac07f9728a067",
       "abbr": "ASC"
     },
     "me3": {
       "path": "v0.1.9.12/me3.fr-FR.json",
-      "name": "<i>Méga-Évolution – Équilibre Parfait</i>",
+      "name": "<i>Méga-Évolution – Équilibre Parfait</i>",
       "num": 203,
       "hash": "c9175f808f826e21603c5092a567c429",
       "abbr": "POR"
     },
     "me4": {
       "path": "v0.1.9.12/me4.fr-FR.json",
-      "name": "<i>Méga-Évolution – Chaos Ascendant</i>",
+      "name": "<i>Méga-Évolution – Chaos Ascendant</i>",
       "num": 198,
       "hash": "e262b2eb30d53deb6776db113a5eaa05",
       "abbr": "CRI"
@@ -263,7 +263,7 @@
     },
     "rsv10-5": {
       "path": "v0.1.9.12/rsv10-5.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Flamme Blanche</i>",
+      "name": "<i>Écarlate et Violet – Flamme Blanche</i>",
       "num": 405,
       "hash": "c41a562950fa8f712543a5dc35d786fc",
       "abbr": "WHT"
@@ -277,21 +277,21 @@
     },
     "sv10": {
       "path": "v0.1.9.12/sv10.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Rivalités Destinées</i>",
+      "name": "<i>Écarlate et Violet – Rivalités Destinées</i>",
       "num": 409,
       "hash": "8d9022bda85ce940133e8610ffdf1edf",
       "abbr": "DRI"
     },
     "sv2": {
       "path": "v0.1.9.12/sv2.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Évolutions à Paldea</i>",
+      "name": "<i>Écarlate et Violet – Évolutions à Paldea</i>",
       "num": 455,
       "hash": "758996167a42ca783d3f946ba70bd647",
       "abbr": "PAL"
     },
     "sv3": {
       "path": "v0.1.9.12/sv3.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Flammes Obsidiennes</i>",
+      "name": "<i>Écarlate et Violet – Flammes Obsidiennes</i>",
       "num": 406,
       "hash": "89c054da684e0a821255aa90d15fe288",
       "abbr": "OBF"
@@ -305,7 +305,7 @@
     },
     "sv4": {
       "path": "v0.1.9.12/sv4.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Faille Paradoxe</i>",
+      "name": "<i>Écarlate et Violet – Faille Paradoxe</i>",
       "num": 428,
       "hash": "3251948cab148e683836ec6c24429174",
       "abbr": "PAR"
@@ -319,49 +319,49 @@
     },
     "sv5": {
       "path": "v0.1.9.12/sv5.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Forces Temporelles</i>",
+      "name": "<i>Écarlate et Violet – Forces Temporelles</i>",
       "num": 358,
       "hash": "d4f964fc666adbb6e24fde810fe3b6e0",
       "abbr": "TEF"
     },
     "sv6": {
       "path": "v0.1.9.12/sv6.fr-FR.json",
-      "name": "<i>Écarlate et Violet –Mascarade Crépusculaire</i>",
+      "name": "<i>Écarlate et Violet –Mascarade Crépusculaire</i>",
       "num": 373,
       "hash": "e17db910e0d309794dd81df75fa87d88",
       "abbr": "TWM"
     },
     "sv6-5": {
       "path": "v0.1.9.12/sv6-5.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Fable Nébuleuse</i>",
+      "name": "<i>Écarlate et Violet – Fable Nébuleuse</i>",
       "num": 154,
       "hash": "cab4fd7086fabde7ce5ed23f7676f3a0",
       "abbr": "SFA"
     },
     "sv7": {
       "path": "v0.1.9.12/sv7.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Couronne Stellaire</i>",
+      "name": "<i>Écarlate et Violet – Couronne Stellaire</i>",
       "num": 300,
       "hash": "258a2596af476617fd58c01710879e21",
       "abbr": "SCR"
     },
     "sv8": {
       "path": "v0.1.9.12/sv8.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Étincelles Déferlantes</i> ",
+      "name": "<i>Écarlate et Violet – Étincelles Déferlantes</i> ",
       "num": 417,
       "hash": "6eaab5f2d3c0b10a9d07d57dc88f9154",
       "abbr": "SSP"
     },
     "sv8-5": {
       "path": "v0.1.9.12/sv8-5.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Évolutions Prismatiques</i>",
+      "name": "<i>Écarlate et Violet – Évolutions Prismatiques</i>",
       "num": 447,
       "hash": "1e51fe8d524730c9ccb83365b847d24c",
       "abbr": "PRE"
     },
     "sv9": {
       "path": "v0.1.9.12/sv9.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Aventures Ensemble</i>",
+      "name": "<i>Écarlate et Violet – Aventures Ensemble</i>",
       "num": 333,
       "hash": "9dc7c8a4fc8074a079a606e4e44f4ef3",
       "abbr": "JTG"
@@ -375,7 +375,7 @@
     },
     "svbsp": {
       "path": "v0.1.9.12/svbsp.fr-FR.json",
-      "name": "Série <i>Écarlate et Violet</i> – Cartes promo Étoile Noire",
+      "name": "Série <i>Écarlate et Violet</i> – Cartes promo Étoile Noire",
       "num": 216,
       "hash": "80d9b74ee45f3d44531a910239db6417",
       "abbr": "PR-SV"
@@ -389,7 +389,7 @@
     },
     "zsv10-5": {
       "path": "v0.1.9.12/zsv10-5.fr-FR.json",
-      "name": "<i>Écarlate et Violet – Foudre Noire</i>",
+      "name": "<i>Écarlate et Violet – Foudre Noire</i>",
       "num": 403,
       "hash": "a1f14c38d5518b6833dc0fea32964a00",
       "abbr": "BLK"

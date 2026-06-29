@@ -1,5 +1,7 @@
 PROJECT_NAME = PokeTrainerLab
 DESTINATION = platform=iOS Simulator,name=iPhone 17,OS=26.4.1
+LANGUAGE ?= it-IT
+FALLBACK_LANGUAGE ?= en-US
 
 .PHONY: setup
 setup:
@@ -64,6 +66,64 @@ verify-l10n:
 .PHONY: verify-l10n-strict
 verify-l10n-strict:
 	@tools/verify-l10n.sh --strict-only
+
+.PHONY: data-reset
+data-reset:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI reset --database ../Data/poketrainerlab.sqlite
+
+.PHONY: data-sync-metadata
+data-sync-metadata:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI sync-metadata --database ../Data/poketrainerlab.sqlite --language $(LANGUAGE)
+
+.PHONY: data-sync-cards
+data-sync-cards:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI sync-cards --database ../Data/poketrainerlab.sqlite --set $(SET) --language $(LANGUAGE)
+
+.PHONY: data-sync-catalog
+data-sync-catalog:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI sync-catalog --database ../Data/poketrainerlab.sqlite --language $(LANGUAGE)
+
+.PHONY: data-compare-language
+data-compare-language:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI compare-language --database ../Data/poketrainerlab.sqlite --set $(SET) --primary $(LANGUAGE) --fallback $(FALLBACK_LANGUAGE)
+
+.PHONY: data-inspect-set
+data-inspect-set:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI inspect-set --database ../Data/poketrainerlab.sqlite --set $(SET) --language it-IT
+
+.PHONY: data-validate
+data-validate:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI validate --database ../Data/poketrainerlab.sqlite
+
+.PHONY: data-validate-set
+data-validate-set:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI validate-set --database ../Data/poketrainerlab.sqlite --set $(SET) --language it-IT
+
+.PHONY: data-report
+data-report:
+	mkdir -p DataReports
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI report --database ../Data/poketrainerlab.sqlite --output ../DataReports/data-quality.md
+
+.PHONY: data-report-resolved
+data-report-resolved:
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI report-resolved --database ../Data/poketrainerlab.sqlite --language $(LANGUAGE) --fallback $(FALLBACK_LANGUAGE) --output ../DataReports/resolved-data-quality.md
+
+.PHONY: data-report-set
+data-report-set:
+	mkdir -p DataReports
+	cd PokeTrainerLabData && swift run PokeTrainerDataCLI report-set --database ../Data/poketrainerlab.sqlite --set $(SET) --language it-IT --output ../DataReports/$(SET).md
+
+.PHONY: data-check
+data-check:
+	$(MAKE) data-inspect-set SET=$(SET)
+	$(MAKE) data-validate-set SET=$(SET)
+	$(MAKE) data-report-set SET=$(SET)
+
+.PHONY: data-full-check
+data-full-check:
+	$(MAKE) data-sync-catalog
+	$(MAKE) data-validate
+	$(MAKE) data-report
 
 .PHONY: clean
 clean:

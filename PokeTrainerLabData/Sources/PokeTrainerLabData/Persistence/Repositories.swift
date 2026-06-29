@@ -74,19 +74,20 @@ struct GRDBCardSetRepository: CardSetRepository {
 
 struct GRDBCardRepository: CardRepository {
     let database: AppDatabase
+    private let cardResolver = LocalizedCardResolver()
 
     func cards() async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
-            try PokemonCardRecord.fetchAll(db).map(RecordMappers.domain(from:))
+            try cardResolver.resolve(PokemonCardRecord.fetchAll(db), in: db)
         }
     }
 
     func cards(set: CardSet) async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
-            try PokemonCardRecord
+            let records = try PokemonCardRecord
                 .filter(Column("set_code") == set.code && Column("language") == set.language.identifier)
                 .fetchAll(db)
-                .map(RecordMappers.domain(from:))
+            return try cardResolver.resolve(records, in: db)
         }
     }
 
@@ -100,16 +101,16 @@ struct GRDBCardRepository: CardRepository {
             else {
                 throw CardRepositoryError.cardNotFound(id: id)
             }
-            return RecordMappers.domain(from: record)
+            return try cardResolver.resolve(record, in: db)
         }
     }
 
     func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
-            try PokemonCardRecord
+            let records = try PokemonCardRecord
                 .filter(Column("deck_limit_id") == deckLimitID && Column("language") == language.identifier)
                 .fetchAll(db)
-                .map(RecordMappers.domain(from:))
+            return try cardResolver.resolve(records, in: db)
         }
     }
 
@@ -119,11 +120,11 @@ struct GRDBCardRepository: CardRepository {
             .replacingOccurrences(of: "%", with: "\\%")
             .replacingOccurrences(of: "_", with: "\\_")
         return try await database.dbWriter.read { db in
-            try PokemonCardRecord
+            let records = try PokemonCardRecord
                 .filter(sql: "name LIKE ? ESCAPE '\\' AND language = ?",
                         arguments: ["%\(safeName)%", language.identifier])
                 .fetchAll(db)
-                .map(RecordMappers.domain(from:))
+            return try cardResolver.resolve(records, in: db)
         }
     }
 
@@ -142,12 +143,12 @@ struct GRDBCardRepository: CardRepository {
                 throw CardRepositoryError.setNotInCatalog(abbreviation: setAbbreviation)
             }
             // 2. Return every card whose collector-number numerator matches.
-            return try PokemonCardRecord
+            let records = try PokemonCardRecord
                 .filter(Column("set_code") == setCode
                         && Column("language") == language.identifier
                         && Column("collector_number_numerator") == collectorNumber)
                 .fetchAll(db)
-                .map(RecordMappers.domain(from:))
+            return try cardResolver.resolve(records, in: db)
         }
     }
 
@@ -191,6 +192,33 @@ struct GRDBCardOwnershipRepository: CardOwnershipRepository {
     func deleteOwnership(for variantID: String) async throws {
         try await database.dbWriter.write { db in
             _ = try CardOwnershipRecord.deleteOne(db, key: variantID)
+        }
+    }
+}
+
+struct GRDBCardPricingRepository: CardPricingRepository {
+    let database: AppDatabase
+
+    func pricing(for variantID: String) async throws -> CardPricing? {
+        try await database.dbWriter.read { db in
+            try CardPricingRecord.fetchOne(db, key: variantID).map(RecordMappers.domain(from:))
+        }
+    }
+
+    func pricing(language: CardLanguage) async throws -> [CardPricing] {
+        try await database.dbWriter.read { db in
+            try CardPricingRecord
+                .filter(Column("language") == language.identifier)
+                .fetchAll(db)
+                .map(RecordMappers.domain(from:))
+        }
+    }
+
+    func save(_ pricing: [CardPricing]) async throws {
+        try await database.dbWriter.write { db in
+            for entry in pricing {
+                try RecordMappers.record(from: entry).upsert(db)
+            }
         }
     }
 }

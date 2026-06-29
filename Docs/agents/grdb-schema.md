@@ -7,7 +7,7 @@ Schema and migrations live in `PokeTrainerLabData/Sources/PokeTrainerLabData/Per
 - `AppDatabase+Migrations.swift` — single `v1` migration block
 - `Records.swift` — `Codable` record types
 - `RecordMappers.swift` — Record ↔ Domain mappers
-- `Repositories.swift` — `GRDBSeriesRepository`, `GRDBCardSetRepository`, `GRDBCardRepository`, `GRDBCardOwnershipRepository`
+- `Repositories.swift` — `GRDBSeriesRepository`, `GRDBCardSetRepository`, `GRDBCardRepository`, `GRDBCardOwnershipRepository`, `GRDBCardPricingRepository`
 
 Database file (production): `~/Library/Application Support/PokeTrainerLab/poketrainerlab.sqlite`
 Current migration: **v1**. In DEBUG, `eraseDatabaseOnSchemaChange = true`.
@@ -82,6 +82,17 @@ Indexes: `pokemon_card_set_lang (set_code, language)`, `pokemon_card_deck_limit 
 |---|---|---|
 | `variant_id` | TEXT PK | (`variantID` already encodes language) |
 | `copies_count` | INTEGER NOT NULL DEFAULT 0 | single counter — no foil/etched split |
+
+### `card_pricing`
+| Column | Type | Notes |
+|---|---|---|
+| `variant_id` | TEXT PK | same key used by `PokemonCard.id` |
+| `language` | TEXT NOT NULL | duplicated for language-scoped lookup |
+| `source_provider` | TEXT NOT NULL | currently `"tcgDex"` for TCGDex snapshots |
+| `refreshed_at` | TEXT | nullable upstream timestamp |
+| `entries_json` | TEXT NOT NULL DEFAULT '[]' | JSON `[CardPriceEntry]` payload |
+
+Index: `card_pricing_language` on `(language)`.
 
 ## Migration rule
 

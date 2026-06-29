@@ -8,7 +8,8 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
-        .library(name: "PokeTrainerLabData", targets: ["PokeTrainerLabData"])
+        .library(name: "PokeTrainerLabData", targets: ["PokeTrainerLabData"]),
+        .executable(name: "PokeTrainerDataCLI", targets: ["PokeTrainerDataCLI"])
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", from: "6.0.0"),
@@ -23,6 +24,15 @@ let package = Package(
             ],
             path: "Sources/PokeTrainerLabData"
         ),
+        .executableTarget(
+            name: "PokeTrainerDataCLI",
+            dependencies: [
+                "PokeTrainerLabData",
+                .product(name: "GRDB", package: "GRDB.swift"),
+                .product(name: "PokeTrainerLabDomain", package: "PokeTrainerLabDomain")
+            ],
+            path: "Sources/PokeTrainerDataCLI"
+        ),
         .testTarget(
             name: "PokeTrainerLabDataTests",
             dependencies: [
@@ -33,6 +43,15 @@ let package = Package(
             resources: [
                 .copy("Fixtures")
             ]
+        ),
+        .testTarget(
+            name: "PokeTrainerDataCLITests",
+            dependencies: [
+                "PokeTrainerDataCLI",
+                "PokeTrainerLabData",
+                .product(name: "PokeTrainerLabDomain", package: "PokeTrainerLabDomain")
+            ],
+            path: "Tests/PokeTrainerDataCLITests"
         )
     ]
 )

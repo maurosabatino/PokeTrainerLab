@@ -19,10 +19,20 @@ enum TCGDexMapper {
 
     // MARK: - Series
 
-    static func mapSeries(dtos: [TCGDexSeriesDTO]) -> [Series] {
+    static func mapSeries(
+        dtos: [TCGDexSeriesDTO],
+        setCountsBySeriesID: [String: Int] = [:]
+    ) -> [Series] {
         dtos.enumerated().compactMap { index, dto -> Series? in
             guard let name = dto.name.nonEmpty ?? dto.id.nonEmpty else { return nil }
-            return Series(id: dto.id, name: name, numberOfSet: dto.numberOfSet, sortOrder: index)
+            let numberOfSet = setCountsBySeriesID[dto.id] ?? dto.numberOfSet ?? 0
+            return Series(id: dto.id, name: name, numberOfSet: numberOfSet, sortOrder: index)
+        }
+    }
+
+    static func countSetsBySeriesID(_ entries: [TCGDexSetListEntryDTO]) -> [String: Int] {
+        entries.reduce(into: [:]) { partialResult, entry in
+            partialResult[deriveSeriesID(fromSetID: entry.id), default: 0] += 1
         }
     }
 
@@ -135,14 +145,14 @@ enum TCGDexMapper {
             rarity: localizedDetail.rarity?.nonEmpty.map { CardRarity(designation: $0) },
             foil: nil,
             ruleIdentity: buildRuleIdentity(englishDetail: englishDetail),
-            sourceMetadata: CardSourceMetadata(provider: .tcgDex),
+            sourceMetadata: CardSourceMetadata(provider: .tcgDex, rawSubtype: englishDetail.trainerType?.nonEmpty),
             images: CardImages(
                 front: imageBase.flatMap { URL(string: "\($0)/high.webp") }
             ),
-            pokemonDetails: mapPokemonDetails(dto: localizedDetail, cardType: cardType),
-            trainerDetails: mapTrainerDetails(dto: localizedDetail, cardType: cardType),
-            energyDetails: mapEnergyDetails(dto: localizedDetail, cardType: cardType),
-            rules: mapRules(dto: localizedDetail)
+            pokemonDetails: mapPokemonDetails(dto: englishDetail, cardType: cardType),
+            trainerDetails: mapTrainerDetails(dto: englishDetail, cardType: cardType),
+            energyDetails: mapEnergyDetails(dto: englishDetail, cardType: cardType),
+            rules: mapRules(englishDetail: englishDetail, localizedDetail: localizedDetail)
         )
     }
 
@@ -269,23 +279,29 @@ enum TCGDexMapper {
         return (nil, Int(value))
     }
 
-    static func mapRules(dto: TCGDexCardDetailDTO) -> [CardRuleBlock] {
+    static func mapRules(
+        englishDetail: TCGDexCardDetailDTO,
+        localizedDetail: TCGDexCardDetailDTO
+    ) -> [CardRuleBlock] {
         var rules: [CardRuleBlock] = []
-        if let effect = dto.description?.nonEmpty {
+        if let effect = (localizedDetail.description?.nonEmpty ?? localizedDetail.effect?.nonEmpty) {
             rules.append(.textBox(CardTextBox(kind: "effect", name: nil, text: effect)))
         }
-        for attack in dto.attacks ?? [] {
-            guard let name = attack.name?.nonEmpty else { continue }
+        for (index, localizedAttack) in (localizedDetail.attacks ?? []).enumerated() {
+            guard let name = localizedAttack.name?.nonEmpty else { continue }
+            let englishAttack = englishDetail.attacks?.indices.contains(index) == true
+                ? englishDetail.attacks?[index]
+                : nil
             rules.append(.attack(CardAttack(
                 name: name,
-                text: attack.effect?.nonEmpty,
-                cost: (attack.cost ?? []).map { EnergyType(rawValue: $0.uppercased()) },
-                damage: attack.damage?.rawValue?.nonEmpty.map { raw in
+                text: localizedAttack.effect?.nonEmpty,
+                cost: (englishAttack?.cost ?? localizedAttack.cost ?? []).map { EnergyType(rawValue: $0.uppercased()) },
+                damage: (englishAttack?.damage?.rawValue ?? localizedAttack.damage?.rawValue)?.nonEmpty.map { raw in
                     CardDamage(amount: Int(raw), rawValue: raw)
                 }
             )))
         }
-        for ability in dto.abilities ?? [] {
+        for ability in localizedDetail.abilities ?? [] {
             guard let name = ability.name?.nonEmpty else { continue }
             rules.append(.ability(CardAbility(name: name, text: ability.effect?.nonEmpty)))
         }

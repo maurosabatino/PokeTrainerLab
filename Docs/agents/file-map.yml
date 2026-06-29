@@ -55,6 +55,7 @@ PokeTrainerLabDomain:
     CardIdentity.swift: variantID + functionalCardID + deckLimitID + localizedNameKey + archetypeID
     CardImages.swift: front/foil/etch image URLs
     CardLanguage.swift: BCP-47 wrapper (it-IT, en-US, …)
+    CardPricing.swift: market snapshot model for volatile Cardmarket / TCGPlayer prices
     CardRarity.swift: rarity designation + icon
     CardRuleBlock.swift: ability / attack / text rule sub-block
     CardRuleMark.swift: regulation marks (A..I)

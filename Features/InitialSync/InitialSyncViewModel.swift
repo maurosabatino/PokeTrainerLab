@@ -42,9 +42,22 @@ final class InitialSyncViewModel {
         lastResult = result
         if !result.failures.isEmpty {
             logger?.warning("InitialSync completed with \(result.failures.count) failures")
+            for failure in result.failures {
+                logger?.warning(
+                    "InitialSync failure stage=\(failure.stage) language=\(failure.language.identifier) message=\(failure.message)"
+                )
+            }
         }
-        // Mark complete even with per-language failures — partial catalogue is
-        // better than blocking the user on UI. Failures are surfaced via lastResult.
+
+        guard result.setsUpserted + result.setsSkipped > 0 else {
+            error = result.failures.first?.message ?? "Catalogo carte vuoto dopo la sincronizzazione."
+            logger?.warning("InitialSync did not persist any sets; keeping sync incomplete")
+            return
+        }
+
+        // Mark complete when at least one set is available. Per-language
+        // failures are surfaced via logs/lastResult instead of blocking a
+        // usable partial catalogue.
         syncStateRepository.markSyncCompleted(version: 1)
         isCompleted = true
         onCompleted()

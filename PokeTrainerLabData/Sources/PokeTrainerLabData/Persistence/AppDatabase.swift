@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 import PokeTrainerLabDomain
 
-/// GRDB-backed persistence root. Owns the migrator and exposes the four
+/// GRDB-backed persistence root. Owns the migrator and exposes the
 /// Domain-shaped repositories. Two factories: `inMemory()` for tests and
 /// `onDisk(at:)` for production.
 public final class AppDatabase: @unchecked Sendable {
@@ -26,6 +26,7 @@ public final class AppDatabase: @unchecked Sendable {
 
     public func eraseAllRows() async throws {
         try await dbWriter.write { db in
+            try db.execute(sql: "DELETE FROM card_pricing")
             try db.execute(sql: "DELETE FROM card_ownership")
             try db.execute(sql: "DELETE FROM pokemon_card")
             try db.execute(sql: "DELETE FROM card_set")
@@ -38,6 +39,7 @@ public final class AppDatabase: @unchecked Sendable {
     public lazy var cardSetRepository: CardSetRepository = GRDBCardSetRepository(database: self)
     public lazy var cardRepository: CardRepository = GRDBCardRepository(database: self)
     public lazy var cardOwnershipRepository: CardOwnershipRepository = GRDBCardOwnershipRepository(database: self)
+    public lazy var cardPricingRepository: CardPricingRepository = GRDBCardPricingRepository(database: self)
     public lazy var seriesRepository: GRDBSeriesRepository = .init(database: self)
 
     // MARK: - Diagnostics

@@ -131,3 +131,20 @@ struct CardOwnershipRecord: Codable, FetchableRecord, PersistableRecord {
         case copiesCount = "copies_count"
     }
 }
+
+struct CardPricingRecord: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "card_pricing"
+    var variantID: String
+    var language: String
+    var sourceProvider: String
+    var refreshedAt: String?
+    var entriesJSON: String
+
+    enum CodingKeys: String, CodingKey {
+        case variantID = "variant_id"
+        case language
+        case sourceProvider = "source_provider"
+        case refreshedAt = "refreshed_at"
+        case entriesJSON = "entries_json"
+    }
+}

@@ -157,6 +157,28 @@ enum RecordMappers {
         CardOwnership(variantID: record.variantID, copiesCount: record.copiesCount)
     }
 
+    // MARK: - Pricing
+
+    static func record(from pricing: CardPricing) -> CardPricingRecord {
+        CardPricingRecord(
+            variantID: pricing.variantID,
+            language: pricing.language.identifier,
+            sourceProvider: pricing.sourceProvider.rawValue,
+            refreshedAt: pricing.refreshedAt,
+            entriesJSON: encodeJSON(pricing.entries) ?? "[]"
+        )
+    }
+
+    static func domain(from record: CardPricingRecord) -> CardPricing {
+        CardPricing(
+            variantID: record.variantID,
+            language: CardLanguage(identifier: record.language),
+            sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
+            refreshedAt: record.refreshedAt,
+            entries: decodeJSON([CardPriceEntry].self, from: record.entriesJSON) ?? []
+        )
+    }
+
     // MARK: - JSON helpers
 
     private static func encodeJSON<T: Encodable>(_ value: T?) -> String? {

@@ -46,6 +46,15 @@ struct PokeTrainerLabApp: App {
             .task(id: "\(isSyncComplete)-\(languageEpoch.uuidString)", priority: .background) {
                 guard isSyncComplete else { return }
                 let language = dependencyContainer.userProfileRepository.load().cardLanguage
+                let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
+                guard !sets.isEmpty else {
+                    dependencyContainer.logger.warning(
+                        "Stored sync state is complete but catalog has no sets for \(language.identifier); resetting sync"
+                    )
+                    dependencyContainer.syncStateRepository.resetSync()
+                    isSyncComplete = false
+                    return
+                }
                 backgroundCardSyncCoordinator.start(
                     orchestrator: dependencyContainer.makeSyncOrchestrator(),
                     cardSetRepository: dependencyContainer.cardSetRepository,
@@ -59,6 +68,7 @@ struct PokeTrainerLabApp: App {
                 guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }
                 let language = dependencyContainer.userProfileRepository.load().cardLanguage
                 let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
+                guard !sets.isEmpty else { return }
                 let coordinator = imagePrefetchCoordinator
                 await useCase.execute(sets: sets, language: language) { progress in
                     Task { @MainActor in coordinator.update(progress) }

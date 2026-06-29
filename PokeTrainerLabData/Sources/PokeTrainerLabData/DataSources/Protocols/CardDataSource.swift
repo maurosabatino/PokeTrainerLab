@@ -30,6 +30,10 @@ public protocol CardDataSource: Sendable {
     func fetchCards(setCode: String, language: CardLanguage) async throws -> [PokemonCard]
 }
 
+public protocol CardPricingDataSource: Sendable {
+    func fetchPricing(setCode: String, language: CardLanguage) async throws -> [CardPricing]
+}
+
 public enum CardDataSourceError: Error, Sendable, Equatable {
     case invalidEndpoint(String)
     case transport(message: String)

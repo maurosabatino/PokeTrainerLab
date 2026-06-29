@@ -220,17 +220,21 @@ enum MalieMapper {
             language: language,
             setCode: setCode,
             setAbbreviation: setAbbreviation,
-            setIcon: nil,
+            setIcon: localized.setIcon?.nonEmpty ?? english.setIcon?.nonEmpty,
             regulationMark: english.regulationMark?.nonEmpty,
             collectorNumber: mapCollectorNumber(dto: english.collectorNumber, fallback: baseID),
             rarity: localized.rarity?.designation?.nonEmpty.map { CardRarity(designation: $0) },
             foil: mapFoil(english.foil),
             ruleIdentity: CardRuleIdentity(),
-            sourceMetadata: CardSourceMetadata(provider: .malie),
+            sourceMetadata: CardSourceMetadata(
+                provider: .malie,
+                rawTags: english.tags ?? [],
+                rawSubtype: english.subtype?.nonEmpty
+            ),
             images: CardImages(
-                front: english.images?.front?.nonEmpty.flatMap(URL.init(string:)),
-                foil: english.images?.foil?.nonEmpty.flatMap(URL.init(string:)),
-                etch: english.images?.etch?.nonEmpty.flatMap(URL.init(string:))
+                front: (localized.images?.front?.nonEmpty ?? english.images?.front?.nonEmpty).flatMap(URL.init(string:)),
+                foil: (localized.images?.foil?.nonEmpty ?? english.images?.foil?.nonEmpty).flatMap(URL.init(string:)),
+                etch: (localized.images?.etch?.nonEmpty ?? english.images?.etch?.nonEmpty).flatMap(URL.init(string:))
             ),
             pokemonDetails: cardType == .pokemon
                 ? PokemonDetails(
@@ -238,11 +242,12 @@ enum MalieMapper {
                     stageText: localized.stageText?.nonEmpty,
                     hp: english.hp,
                     types: (english.types ?? []).map { EnergyType(rawValue: $0.uppercased()) },
+                    weakness: mapWeakness(english.weakness),
                     retreatCost: english.retreat
                 )
                 : nil,
-            trainerDetails: nil,
-            energyDetails: cardType == .energy ? EnergyDetails(kind: .unknown) : nil,
+            trainerDetails: mapTrainerDetails(english: english, cardType: cardType),
+            energyDetails: mapEnergyDetails(english: english, cardType: cardType),
             rules: mapRules(textBlocks: localized.text)
         )
     }
@@ -274,6 +279,34 @@ enum MalieMapper {
         return CardFoil(type: type, mask: dto.mask?.nonEmpty)
     }
 
+    static func mapWeakness(_ dto: MalieWeaknessDTO?) -> CardWeakness? {
+        guard let dto else { return nil }
+        return CardWeakness(
+            types: (dto.types ?? []).map { EnergyType(rawValue: $0.uppercased()) },
+            operatorSymbol: dto.operatorSymbol?.nonEmpty,
+            amount: dto.amount
+        )
+    }
+
+    static func mapTrainerDetails(english: MalieCardDTO, cardType: CardType) -> TrainerDetails? {
+        guard cardType == .trainer else { return nil }
+        return TrainerDetails(
+            subtype: TrainerSubtype(rawValue: english.subtype),
+            rawSubtype: english.subtype?.nonEmpty
+        )
+    }
+
+    static func mapEnergyDetails(english: MalieCardDTO, cardType: CardType) -> EnergyDetails? {
+        guard cardType == .energy else { return nil }
+        let kind: EnergyCardKind
+        switch english.subtype?.lowercased() {
+        case "basic": kind = .basic
+        case "special": kind = .special
+        default: kind = .unknown
+        }
+        return EnergyDetails(kind: kind)
+    }
+
     static func mapRules(textBlocks: [MalieCardTextDTO]?) -> [CardRuleBlock] {
         guard let textBlocks else { return [] }
         return textBlocks.compactMap { block -> CardRuleBlock? in
@@ -284,15 +317,25 @@ enum MalieMapper {
                     name: name,
                     text: block.value?.nonEmpty,
                     cost: (block.cost ?? []).map { EnergyType(rawValue: $0.uppercased()) },
-                    damage: block.damage?.nonEmpty.map { raw in CardDamage(amount: Int(raw), rawValue: raw) }
+                    damage: mapDamage(block.damage)
                 ))
             case "ability", "ancient_trait", "pokemon_power":
                 guard let name = block.name?.nonEmpty else { return nil }
                 return .ability(CardAbility(name: name, text: block.value?.nonEmpty))
+            case "text_box":
+                return .textBox(CardTextBox(kind: "text_box", name: block.name?.nonEmpty, text: block.value?.nonEmpty))
+            case "reminder":
+                return .reminder(CardTextBox(kind: "reminder", name: block.name?.nonEmpty, text: block.value?.nonEmpty))
             default:
                 return nil
             }
         }
+    }
+
+    static func mapDamage(_ dto: MalieCardDamage?) -> CardDamage? {
+        guard let dto, dto.amount != nil || dto.suffix?.nonEmpty != nil else { return nil }
+        let rawValue = dto.amount.map { "\($0)\(dto.suffix?.nonEmpty ?? "")" } ?? dto.suffix?.nonEmpty
+        return CardDamage(amount: dto.amount, rawValue: rawValue)
     }
 }
 

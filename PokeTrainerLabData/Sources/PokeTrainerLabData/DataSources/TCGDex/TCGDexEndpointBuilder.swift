@@ -29,7 +29,12 @@ struct TCGDexEndpointBuilder: Sendable {
 
     func seriesListURL(language: CardLanguage) -> URL? {
         guard let segment = pathSegment(for: language) else { return nil }
-        return baseURL.appendingPathComponent(segment).appendingPathComponent("series")
+        return filteredListURL(languageSegment: segment, path: "series")
+    }
+
+    func seriesDetailURL(language: CardLanguage, seriesID: String) -> URL? {
+        guard let segment = pathSegment(for: language) else { return nil }
+        return baseURL.appendingPathComponent(segment).appendingPathComponent("series").appendingPathComponent(seriesID)
     }
 
     func setsListURL(language: CardLanguage) -> URL? {
@@ -45,5 +50,12 @@ struct TCGDexEndpointBuilder: Sendable {
     func cardDetailURL(language: CardLanguage, cardID: String) -> URL? {
         guard let segment = pathSegment(for: language) else { return nil }
         return baseURL.appendingPathComponent(segment).appendingPathComponent("cards").appendingPathComponent(cardID)
+    }
+
+    private func filteredListURL(languageSegment: String, path: String) -> URL? {
+        let url = baseURL.appendingPathComponent(languageSegment).appendingPathComponent(path)
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        components.queryItems = [URLQueryItem(name: "id", value: "not:tcgp")]
+        return components.url
     }
 }

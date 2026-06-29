@@ -21,6 +21,7 @@ public actor SyncOrchestrator {
     private let seriesRepository: GRDBSeriesRepository
     private let cardSetRepository: GRDBCardSetRepository
     private let cardRepository: GRDBCardRepository
+    private let cardPricingRepository: GRDBCardPricingRepository
     private let deltaStrategy: SyncDeltaStrategy
 
     public init(
@@ -32,6 +33,7 @@ public actor SyncOrchestrator {
         self.seriesRepository = database.seriesRepository
         self.cardSetRepository = GRDBCardSetRepository(database: database)
         self.cardRepository = GRDBCardRepository(database: database)
+        self.cardPricingRepository = GRDBCardPricingRepository(database: database)
         self.deltaStrategy = deltaStrategy
     }
 
@@ -148,6 +150,7 @@ public actor SyncOrchestrator {
                 try await cardRepository.upsert(toWrite)
                 upserted = toWrite.count
             }
+            await syncPricingIfAvailable(setCode: setCode, language: language)
         } catch {
             failures.append(SyncFailure(
                 stage: .cards, language: language, setCode: setCode,
@@ -161,6 +164,15 @@ public actor SyncOrchestrator {
             cardsSkipped: skipped,
             failures: failures
         )
+    }
+
+    private func syncPricingIfAvailable(setCode: String, language: CardLanguage) async {
+        guard let pricingDataSource = dataSource as? CardPricingDataSource else { return }
+        guard let pricing = try? await pricingDataSource.fetchPricing(setCode: setCode, language: language) else {
+            return
+        }
+        guard !pricing.isEmpty else { return }
+        try? await cardPricingRepository.save(pricing)
     }
 
     // MARK: - Full sync (rarely used)

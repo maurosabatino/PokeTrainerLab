@@ -20,9 +20,12 @@ public struct UpdateCardOwnershipUseCase: Sendable {
         repository: CardOwnershipRepository
     ) async throws -> CardOwnership {
         let existing = try await repository.ownership(for: variantID) ?? CardOwnership(variantID: variantID)
-        // CardOwnership.init clamps to >= 0 so decrement past zero is safe.
         let updated = CardOwnership(variantID: variantID, copiesCount: existing.copiesCount - 1)
-        try await repository.save(updated)
+        if updated.isOwned {
+            try await repository.save(updated)
+        } else {
+            try await repository.deleteOwnership(for: variantID)
+        }
         return updated
     }
 }

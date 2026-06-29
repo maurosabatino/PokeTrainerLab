@@ -12,11 +12,35 @@ final class OwnershipUseCaseTests: XCTestCase {
         XCTAssertEqual(stored?.copiesCount, 1)
     }
 
-    func test_decrement_clampsAtZero() async throws {
+    func test_decrementFromOneDeletesOwnership() async throws {
+        let repo = InMemoryCardOwnershipRepository(initial: [
+            CardOwnership(variantID: "x1", copiesCount: 1)
+        ])
+        let useCase = UpdateCardOwnershipUseCase()
+        let updated = try await useCase.decrement(variantID: "x1", repository: repo)
+        XCTAssertEqual(updated.copiesCount, 0)
+        let stored = try await repo.ownership(for: "x1")
+        XCTAssertNil(stored)
+    }
+
+    func test_decrementWhenMissingDoesNotCreateOwnership() async throws {
         let repo = InMemoryCardOwnershipRepository()
         let useCase = UpdateCardOwnershipUseCase()
         let updated = try await useCase.decrement(variantID: "x1", repository: repo)
         XCTAssertEqual(updated.copiesCount, 0)
+        let stored = try await repo.ownership(for: "x1")
+        XCTAssertNil(stored)
+    }
+
+    func test_decrementFromMultipleCopiesSavesReducedOwnership() async throws {
+        let repo = InMemoryCardOwnershipRepository(initial: [
+            CardOwnership(variantID: "x1", copiesCount: 3)
+        ])
+        let useCase = UpdateCardOwnershipUseCase()
+        let updated = try await useCase.decrement(variantID: "x1", repository: repo)
+        XCTAssertEqual(updated.copiesCount, 2)
+        let stored = try await repo.ownership(for: "x1")
+        XCTAssertEqual(stored?.copiesCount, 2)
     }
 
     func test_addCardsToCollection_addsOneCopyEach() async throws {

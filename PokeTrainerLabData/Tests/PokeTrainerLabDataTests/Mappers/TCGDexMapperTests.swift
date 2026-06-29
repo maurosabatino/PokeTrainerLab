@@ -24,6 +24,28 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(series[2].name, "Scarlet & Violet")
     }
 
+    func test_mapSeries_decodesRealPayloadWithoutNumberOfSet() throws {
+        let dtos = try decoder.decode([TCGDexSeriesDTO].self, from: FixtureLoader.data("tcgdex_series_en"))
+        let sets = try decoder.decode([TCGDexSetListEntryDTO].self, from: FixtureLoader.data("tcgdex_sets_en"))
+        let counts = TCGDexMapper.countSetsBySeriesID(sets)
+
+        let series = TCGDexMapper.mapSeries(dtos: dtos, setCountsBySeriesID: counts)
+
+        XCTAssertEqual(series.first?.id, "base")
+        XCTAssertEqual(series.first?.numberOfSet, counts["base"])
+        XCTAssertTrue(series.contains { $0.id == "sv" })
+    }
+
+    func test_countSetsBySeriesID_countsLocalSetsForEachSeries() throws {
+        let sets = try decoder.decode([TCGDexSetListEntryDTO].self, from: FixtureLoader.data("tcgdex_sets_en"))
+
+        let counts = TCGDexMapper.countSetsBySeriesID(sets)
+
+        XCTAssertEqual(counts["base"], 5)
+        XCTAssertEqual(counts["gym"], 2)
+        XCTAssertEqual(counts["sv"], sets.filter { TCGDexMapper.deriveSeriesID(fromSetID: $0.id) == "sv" }.count)
+    }
+
     // MARK: - Sets
 
     func test_mapSet_buildsCardSetWithLanguageAndCardCount() throws {
@@ -77,8 +99,63 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(card.cardType, .pokemon)
         XCTAssertEqual(card.identity.deckLimitID, "decklimit_pokemon_charizard")
         XCTAssertEqual(card.identity.functionalCardID, "tcgdex_func_charizard")
-        XCTAssertNotNil(card.pokemonDetails)
-        XCTAssertEqual(card.pokemonDetails?.hp, 120)
+        XCTAssertEqual(card.identity.localizedNameKey, "tcgdex_loc_pokemon_charizard")
+        XCTAssertNil(card.identity.archetypeID)
+        XCTAssertEqual(card.setCode, "base1")
+        XCTAssertEqual(card.setAbbreviation, "BS")
+        XCTAssertNil(card.setIcon)
+        XCTAssertNil(card.regulationMark)
+        XCTAssertEqual(card.collectorNumber.full, "4")
+        XCTAssertEqual(card.collectorNumber.numerator, "4")
+        XCTAssertEqual(card.collectorNumber.denominator, "")
+        XCTAssertEqual(card.collectorNumber.numeric, 4)
+        XCTAssertEqual(card.rarity?.designation, "Rare")
+        XCTAssertNil(card.foil)
+        XCTAssertTrue(card.ruleIdentity.marks.isEmpty)
+        XCTAssertEqual(card.sourceMetadata.provider, .tcgDex)
+        XCTAssertTrue(card.sourceMetadata.rawTags.isEmpty)
+        XCTAssertNil(card.sourceMetadata.rawSubtype)
+        XCTAssertEqual(card.images.front?.absoluteString, "https://assets.tcgdex.net/en/base/base1/4/high.webp")
+
+        let details = try XCTUnwrap(card.pokemonDetails)
+        XCTAssertEqual(details.stage, "Stage2")
+        XCTAssertNil(details.stageText)
+        XCTAssertEqual(details.hp, 120)
+        XCTAssertEqual(details.types, [.fire])
+        XCTAssertEqual(details.weakness?.types, [.water])
+        XCTAssertEqual(details.weakness?.operatorSymbol, "×")
+        XCTAssertEqual(details.weakness?.amount, 2)
+        XCTAssertEqual(details.retreatCost, 3)
+        XCTAssertNil(card.trainerDetails)
+        XCTAssertNil(card.energyDetails)
+
+        XCTAssertEqual(card.rules.count, 3)
+        guard case let .textBox(textBox) = card.rules[0] else {
+            return XCTFail("Expected first rule to be a text box")
+        }
+        XCTAssertEqual(textBox.kind, "effect")
+        XCTAssertNil(textBox.name)
+        XCTAssertEqual(textBox.text, "Spits fire that is hot enough to melt boulders. Known to unintentionally cause forest fires.")
+        guard case let .attack(attack) = card.rules[1] else {
+            return XCTFail("Expected second rule to be an attack")
+        }
+        XCTAssertEqual(attack.name, "Fire Spin")
+        XCTAssertEqual(attack.text, "Discard 2 Energy cards attached to Charizard in order to use this attack.")
+        XCTAssertEqual(attack.cost, [.fire, .fire, .fire, .fire])
+        XCTAssertEqual(attack.damage?.amount, 100)
+        XCTAssertEqual(attack.damage?.rawValue, "100")
+        guard case let .ability(ability) = card.rules[2] else {
+            return XCTFail("Expected third rule to be an ability")
+        }
+        XCTAssertEqual(ability.name, "Energy Burn")
+        let expectedAbilityText = """
+        As often as you like during your turn (before your attack), you may turn all Energy attached to Charizard into \
+        Fire Energy for the rest of the turn. This power can't be used if Charizard is Asleep, Confused, or Paralyzed.
+        """
+        XCTAssertEqual(
+            ability.text,
+            expectedAbilityText
+        )
     }
 
     func test_mapCard_italianCarriesSameCanonicalDeckLimit() throws {
@@ -103,10 +180,95 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(italianCard.name, "Charizard")
     }
 
+    func test_mapCard_localizedPokemonUsesEnglishStructuralEnergyValues() throws {
+        let englishDTO = try decoder.decode(TCGDexCardDetailDTO.self, from: FixtureLoader.data("tcgdex_card_sv01-001_en"))
+        let italianDTO = try decoder.decode(TCGDexCardDetailDTO.self, from: FixtureLoader.data("tcgdex_card_sv01-001_it"))
+
+        let card = try XCTUnwrap(TCGDexMapper.mapCard(
+            englishDetail: englishDTO,
+            localizedDetail: italianDTO,
+            language: italian,
+            fallbackSetCode: "sv01",
+            fallbackSetAbbreviation: "SVI"
+        ))
+
+        XCTAssertEqual(card.name, "Pineco")
+        XCTAssertEqual(card.rarity?.designation, "Comune")
+        XCTAssertEqual(card.images.front?.absoluteString, "https://assets.tcgdex.net/it/sv/sv01/001/high.webp")
+        XCTAssertEqual(card.pokemonDetails?.stage, "Basic")
+        XCTAssertEqual(card.pokemonDetails?.types, [.grass])
+        guard case let .attack(attack) = try XCTUnwrap(card.rules.first) else {
+            return XCTFail("Expected a localized attack")
+        }
+        XCTAssertEqual(attack.name, "Pressadifesa")
+        XCTAssertEqual(attack.cost, [.colorless, .colorless])
+        XCTAssertEqual(attack.damage?.rawValue, "10")
+    }
+
+    func test_mapCard_trainerMapsSubtypeAndEffectTextBox() throws {
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: FixtureLoader.data("tcgdex_card_sv01-169_en"))
+
+        let card = try XCTUnwrap(TCGDexMapper.mapCard(
+            englishDetail: dto,
+            localizedDetail: dto,
+            language: english,
+            fallbackSetCode: "sv01",
+            fallbackSetAbbreviation: "SVI"
+        ))
+
+        XCTAssertEqual(card.cardType, .trainer)
+        XCTAssertNil(card.pokemonDetails)
+        XCTAssertEqual(card.trainerDetails?.subtype, .tool)
+        XCTAssertEqual(card.trainerDetails?.rawSubtype, "Tool")
+        XCTAssertNil(card.energyDetails)
+        XCTAssertEqual(card.sourceMetadata.rawSubtype, "Tool")
+        guard case let .textBox(textBox) = try XCTUnwrap(card.rules.first) else {
+            return XCTFail("Expected trainer effect text box")
+        }
+        XCTAssertEqual(textBox.kind, "effect")
+        let expectedText = """
+        If you have more Prize cards remaining than your opponent, the attacks of the Pokémon this card is attached to \
+        do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance).
+        """
+        XCTAssertEqual(
+            textBox.text,
+            expectedText
+        )
+    }
+
+    func test_mapCard_energyMapsEnergyKind() throws {
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: FixtureLoader.data("tcgdex_card_sv01-257_en"))
+
+        let card = try XCTUnwrap(TCGDexMapper.mapCard(
+            englishDetail: dto,
+            localizedDetail: dto,
+            language: english,
+            fallbackSetCode: "sv01",
+            fallbackSetAbbreviation: "SVI"
+        ))
+
+        XCTAssertEqual(card.cardType, .energy)
+        XCTAssertNil(card.pokemonDetails)
+        XCTAssertNil(card.trainerDetails)
+        XCTAssertEqual(card.energyDetails?.kind, .basic)
+        XCTAssertTrue(card.rules.isEmpty)
+    }
+
+    func test_mapPricing_mapsCardmarketAndTCGPlayerEntries() throws {
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: FixtureLoader.data("tcgdex_card_sv01-001_en"))
+
+        let pricing = try XCTUnwrap(TCGDexMapper.mapPricing(
+            englishDetail: dto,
+            language: english
+        ))
+
+        try assertSV01PinecoPricing(pricing, language: english)
+    }
+
     func test_mapCard_italianDetailImageUsesLocalizedPath() throws {
         let englishDTO = try decoder.decode(TCGDexCardDetailDTO.self, from: FixtureLoader.data("tcgdex_card_base1-4_en"))
         // Simulate an Italian card detail whose image URL is language-scoped (/it/…).
-        let italianImageJSON = """
+        let italianImageJSON = Data("""
         {
           "id": "base1-4",
           "localId": "4",
@@ -114,7 +276,7 @@ final class TCGDexMapperTests: XCTestCase {
           "image": "https://assets.tcgdex.net/it/base/base1/4",
           "category": "Pokemon"
         }
-        """.data(using: .utf8)!
+        """.utf8)
         let italianDTO = try decoder.decode(TCGDexCardDetailDTO.self, from: italianImageJSON)
 
         let card = try XCTUnwrap(TCGDexMapper.mapCard(
@@ -129,9 +291,9 @@ final class TCGDexMapperTests: XCTestCase {
 
     func test_mapCard_localizedDetailFallsBackToEnglishImageWhenAbsent() throws {
         let englishDTO = try decoder.decode(TCGDexCardDetailDTO.self, from: FixtureLoader.data("tcgdex_card_base1-4_en"))
-        let localizedNoImageJSON = """
+        let localizedNoImageJSON = Data("""
         {"id": "base1-4", "localId": "4", "name": "Lizardon", "category": "Pokemon"}
-        """.data(using: .utf8)!
+        """.utf8)
         let localizedDTO = try decoder.decode(TCGDexCardDetailDTO.self, from: localizedNoImageJSON)
 
         let card = try XCTUnwrap(TCGDexMapper.mapCard(
@@ -146,10 +308,10 @@ final class TCGDexMapperTests: XCTestCase {
         let dto = TCGDexCardDetailDTO(
             id: nil, localId: nil, name: nil, image: nil, category: nil,
             illustrator: nil, rarity: nil, hp: nil, evolveFrom: nil, stage: nil,
-            retreat: nil, description: nil, dexId: nil, types: nil,
+            retreat: nil, description: nil, effect: nil, dexId: nil, types: nil,
             regulationMark: nil, suffix: nil, trainerType: nil, energyType: nil,
             abilities: nil, attacks: nil, weaknesses: nil, resistances: nil,
-            legal: nil, variants: nil, set: nil
+            legal: nil, variants: nil, set: nil, pricing: nil
         )
         XCTAssertNil(TCGDexMapper.mapCard(
             englishDetail: dto, localizedDetail: dto,
@@ -185,4 +347,43 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "swsh"), "swsh")
         XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "base1"), "base")
     }
+}
+
+private func assertSV01PinecoPricing(
+    _ pricing: CardPricing,
+    language: CardLanguage,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) throws {
+    XCTAssertEqual(pricing.variantID, "sv01-001_en-US", file: file, line: line)
+    XCTAssertEqual(pricing.language, language, file: file, line: line)
+    XCTAssertEqual(pricing.sourceProvider, .tcgDex, file: file, line: line)
+    XCTAssertEqual(pricing.refreshedAt, "2026-06-27T21:03:49.996Z", file: file, line: line)
+    let cardmarket = try XCTUnwrap(
+        pricing.entries.first { $0.market == .cardmarket && $0.variant == nil },
+        file: file,
+        line: line
+    )
+    XCTAssertEqual(cardmarket.currencyCode, "EUR", file: file, line: line)
+    XCTAssertEqual(cardmarket.productID, "702298", file: file, line: line)
+    XCTAssertEqual(cardmarket.low, 0.02, file: file, line: line)
+    XCTAssertEqual(cardmarket.average, 3.68, file: file, line: line)
+    XCTAssertEqual(cardmarket.trend, 7.44, file: file, line: line)
+    let normal = try XCTUnwrap(
+        pricing.entries.first { $0.market == .tcgPlayer && $0.variant == "normal" },
+        file: file,
+        line: line
+    )
+    XCTAssertEqual(normal.currencyCode, "USD", file: file, line: line)
+    XCTAssertEqual(normal.productID, "487828", file: file, line: line)
+    XCTAssertEqual(normal.low, 0.01, file: file, line: line)
+    XCTAssertEqual(normal.mid, 0.15, file: file, line: line)
+    XCTAssertEqual(normal.high, 19.98, file: file, line: line)
+    XCTAssertEqual(normal.marketPrice, 0.08, file: file, line: line)
+    let reverse = try XCTUnwrap(
+        pricing.entries.first { $0.market == .tcgPlayer && $0.variant == "reverse-holofoil" },
+        file: file,
+        line: line
+    )
+    XCTAssertEqual(reverse.marketPrice, 0.16, file: file, line: line)
 }

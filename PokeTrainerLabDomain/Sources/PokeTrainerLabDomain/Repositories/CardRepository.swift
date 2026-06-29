@@ -23,3 +23,9 @@ public protocol CardOwnershipRepository: Sendable {
     func save(_ ownership: CardOwnership) async throws
     func deleteOwnership(for variantID: String) async throws
 }
+
+public protocol CardPricingRepository: Sendable {
+    func pricing(for variantID: String) async throws -> CardPricing?
+    func pricing(language: CardLanguage) async throws -> [CardPricing]
+    func save(_ pricing: [CardPricing]) async throws
+}

@@ -4,27 +4,31 @@ import PokeTrainerLabDomain
 
 // Mock data source for sync tests. Records every call so tests verify ordering
 // + counts without hitting the network.
-private actor MockDataSource: CardDataSource {
+private actor MockDataSource: CardDataSource, CardPricingDataSource {
     nonisolated let providerID: CardSourceProvider
 
     private var seriesByLanguage: [CardLanguage: [Series]]
     private var setsByLanguage: [CardLanguage: [CardSet]]
     private var cardsBySetAndLanguage: [String: [CardLanguage: [PokemonCard]]]
+    private var pricingBySetAndLanguage: [String: [CardLanguage: [CardPricing]]]
 
     private(set) var seriesCalls: [CardLanguage] = []
     private(set) var setsCalls: [CardLanguage] = []
     private(set) var cardsCalls: [(setCode: String, language: CardLanguage)] = []
+    private(set) var pricingCalls: [(setCode: String, language: CardLanguage)] = []
 
     init(
         providerID: CardSourceProvider = .tcgDex,
         seriesByLanguage: [CardLanguage: [Series]] = [:],
         setsByLanguage: [CardLanguage: [CardSet]] = [:],
-        cardsBySetAndLanguage: [String: [CardLanguage: [PokemonCard]]] = [:]
+        cardsBySetAndLanguage: [String: [CardLanguage: [PokemonCard]]] = [:],
+        pricingBySetAndLanguage: [String: [CardLanguage: [CardPricing]]] = [:]
     ) {
         self.providerID = providerID
         self.seriesByLanguage = seriesByLanguage
         self.setsByLanguage = setsByLanguage
         self.cardsBySetAndLanguage = cardsBySetAndLanguage
+        self.pricingBySetAndLanguage = pricingBySetAndLanguage
     }
 
     func fetchSeries(language: CardLanguage) async throws -> [Series] {
@@ -40,6 +44,11 @@ private actor MockDataSource: CardDataSource {
     func fetchCards(setCode: String, language: CardLanguage) async throws -> [PokemonCard] {
         cardsCalls.append((setCode, language))
         return cardsBySetAndLanguage[setCode]?[language] ?? []
+    }
+
+    func fetchPricing(setCode: String, language: CardLanguage) async throws -> [CardPricing] {
+        pricingCalls.append((setCode, language))
+        return pricingBySetAndLanguage[setCode]?[language] ?? []
     }
 }
 
@@ -159,7 +168,7 @@ final class SyncOrchestratorTests: XCTestCase {
 
     func test_syncCards_singleSetAndLanguage() async throws {
         let database = try AppDatabase.inMemory()
-        let setRepo = database.cardSetRepository as! GRDBCardSetRepository
+        let setRepo = try XCTUnwrap(database.cardSetRepository as? GRDBCardSetRepository)
         try await setRepo.upsert([makeSet("sv10", language: english)])
         let cards = [makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)]
         let mock = MockDataSource(cardsBySetAndLanguage: ["sv10": [english: cards]])
@@ -167,5 +176,43 @@ final class SyncOrchestratorTests: XCTestCase {
         let result = await orchestrator.syncCards(setCode: "sv10", language: english)
         XCTAssertEqual(result.cardsUpserted, 1)
         XCTAssertTrue(result.failures.isEmpty)
+    }
+
+    func test_syncCards_persistsPricingWhenDataSourceProvidesIt() async throws {
+        let database = try AppDatabase.inMemory()
+        let setRepo = try XCTUnwrap(database.cardSetRepository as? GRDBCardSetRepository)
+        try await setRepo.upsert([makeSet("sv10", language: english)])
+        let card = makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)
+        let pricing = CardPricing(
+            variantID: card.id,
+            language: english,
+            sourceProvider: .tcgDex,
+            refreshedAt: "2026-06-27T21:03:49.996Z",
+            entries: [
+                CardPriceEntry(
+                    market: .tcgPlayer,
+                    currencyCode: "USD",
+                    productID: "487828",
+                    variant: "normal",
+                    marketPrice: 0.08
+                )
+            ]
+        )
+        let mock = MockDataSource(
+            cardsBySetAndLanguage: ["sv10": [english: [card]]],
+            pricingBySetAndLanguage: ["sv10": [english: [pricing]]]
+        )
+        let orchestrator = SyncOrchestrator(dataSource: mock, database: database)
+
+        let result = await orchestrator.syncCards(setCode: "sv10", language: english)
+
+        XCTAssertEqual(result.cardsUpserted, 1)
+        XCTAssertTrue(result.failures.isEmpty)
+        let storedPricing = try await database.cardPricingRepository.pricing(for: card.id)
+        XCTAssertEqual(storedPricing, pricing)
+        let pricingCalls = await mock.pricingCalls
+        XCTAssertEqual(pricingCalls.count, 1)
+        XCTAssertEqual(pricingCalls.first?.setCode, "sv10")
+        XCTAssertEqual(pricingCalls.first?.language, english)
     }
 }

@@ -111,6 +111,19 @@ extension AppDatabase {
                 t.primaryKey("variant_id", .text)
                 t.column("copies_count", .integer).notNull().defaults(to: 0)
             }
+
+            try db.create(table: "card_pricing") { table in
+                table.primaryKey("variant_id", .text)
+                table.column("language", .text).notNull()
+                table.column("source_provider", .text).notNull()
+                table.column("refreshed_at", .text)
+                table.column("entries_json", .text).notNull().defaults(to: "[]")
+            }
+            try db.create(
+                index: "card_pricing_language",
+                on: "card_pricing",
+                columns: ["language"]
+            )
         }
 
         return migrator

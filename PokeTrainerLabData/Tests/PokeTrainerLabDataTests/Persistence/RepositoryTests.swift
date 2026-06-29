@@ -15,7 +15,9 @@ final class RepositoryTests: XCTestCase {
         setCode: String = "sv10",
         setAbbreviation: String = "DRI",
         language: CardLanguage,
-        deckLimitID: String? = nil
+        deckLimitID: String? = nil,
+        collectorNumber: CollectorNumber = CollectorNumber(full: "001/200", numerator: "001", denominator: "200", numeric: 1),
+        rules: [CardRuleBlock] = []
     ) -> PokemonCard {
         let canonical = TCGDexMapper.normalizeCanonical(name)
         let identity = CardIdentity(
@@ -33,10 +35,11 @@ final class RepositoryTests: XCTestCase {
             setCode: setCode,
             setAbbreviation: setAbbreviation,
             regulationMark: "G",
-            collectorNumber: CollectorNumber(full: "001/200", numerator: "001", denominator: "200", numeric: 1),
+            collectorNumber: collectorNumber,
             sourceMetadata: CardSourceMetadata(provider: .tcgDex),
             images: CardImages(front: nil),
-            pokemonDetails: PokemonDetails(hp: 60, retreatCost: 1)
+            pokemonDetails: PokemonDetails(hp: 60, retreatCost: 1),
+            rules: rules
         )
     }
 
@@ -60,7 +63,7 @@ final class RepositoryTests: XCTestCase {
     func test_card_upsertAndFetchRoundTrip() async throws {
         let database = try makeDatabase()
         let card = makeCard(baseID: "sv10-001", name: "Bulbasaur", language: english)
-        let repo = database.cardRepository as! GRDBCardRepository
+        let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
         try await repo.upsert([card])
         let stored = try await repo.cards()
         XCTAssertEqual(stored.count, 1)
@@ -71,7 +74,7 @@ final class RepositoryTests: XCTestCase {
 
     func test_card_separateRowsPerLanguage_andCommonDeckLimit() async throws {
         let database = try makeDatabase()
-        let repo = database.cardRepository as! GRDBCardRepository
+        let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
         let englishCard = makeCard(baseID: "sv10-001", name: "Bulbasaur", language: english)
         let italianCard = makeCard(baseID: "sv10-001", name: "Bulbasaur", language: italian)
         try await repo.upsert([englishCard, italianCard])
@@ -84,7 +87,7 @@ final class RepositoryTests: XCTestCase {
 
     func test_card_bySet_filtersByLanguage() async throws {
         let database = try makeDatabase()
-        let cardRepo = database.cardRepository as! GRDBCardRepository
+        let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
         let englishSet = makeSet(language: english)
         let englishCard = makeCard(baseID: "sv10-001", name: "Pikachu", language: english)
         let italianCard = makeCard(baseID: "sv10-001", name: "Pikachu", language: italian)
@@ -95,11 +98,131 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(englishMatch.first?.language, english)
     }
 
+    func test_card_bySet_mergesFallbackRulesWhenPrimaryRulesAreEmpty() async throws {
+        let database = try makeDatabase()
+        let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let italianSet = makeSet(language: italian)
+        let fallbackRules: [CardRuleBlock] = [
+            .attack(CardAttack(name: "Fallback Attack", text: "Fallback text"))
+        ]
+        let italianCard = makeCard(baseID: "sv10-001", name: "Nome Italiano", language: italian)
+        let englishCard = makeCard(baseID: "sv10-001", name: "English Name", language: english, rules: fallbackRules)
+
+        try await cardRepo.upsert([italianCard, englishCard])
+
+        let cards = try await cardRepo.cards(set: italianSet)
+
+        XCTAssertEqual(cards.first?.rules, fallbackRules)
+        XCTAssertEqual(cards.first?.language, italian)
+        XCTAssertEqual(cards.first?.name, "Nome Italiano")
+        XCTAssertEqual(cards.first?.identity, italianCard.identity)
+    }
+
+    func test_card_bySet_keepsPrimaryRulesWhenPresent() async throws {
+        let database = try makeDatabase()
+        let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let italianSet = makeSet(language: italian)
+        let primaryRules: [CardRuleBlock] = [
+            .attack(CardAttack(name: "Attacco", text: "Testo IT"))
+        ]
+        let fallbackRules: [CardRuleBlock] = [
+            .attack(CardAttack(name: "Fallback Attack", text: "Fallback text"))
+        ]
+        let italianCard = makeCard(baseID: "sv10-001", name: "Nome Italiano", language: italian, rules: primaryRules)
+        let englishCard = makeCard(baseID: "sv10-001", name: "English Name", language: english, rules: fallbackRules)
+
+        try await cardRepo.upsert([italianCard, englishCard])
+
+        let cards = try await cardRepo.cards(set: italianSet)
+
+        XCTAssertEqual(cards.first?.rules, primaryRules)
+    }
+
+    func test_card_bySet_withoutFallbackReturnsPrimaryUnchanged() async throws {
+        let database = try makeDatabase()
+        let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let italianSet = makeSet(language: italian)
+        let italianCard = makeCard(baseID: "sv10-001", name: "Nome Italiano", language: italian)
+
+        try await cardRepo.upsert([italianCard])
+
+        let cards = try await cardRepo.cards(set: italianSet)
+
+        XCTAssertEqual(cards.first, italianCard)
+    }
+
+    func test_card_bySet_englishDoesNotUseFallback() async throws {
+        let database = try makeDatabase()
+        let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let englishSet = makeSet(language: english)
+        let italianRules: [CardRuleBlock] = [
+            .attack(CardAttack(name: "Attacco", text: "Testo IT"))
+        ]
+        let englishCard = makeCard(baseID: "sv10-001", name: "English Name", language: english)
+        let italianCard = makeCard(baseID: "sv10-001", name: "Nome Italiano", language: italian, rules: italianRules)
+
+        try await cardRepo.upsert([englishCard, italianCard])
+
+        let cards = try await cardRepo.cards(set: englishSet)
+
+        XCTAssertEqual(cards.first?.rules, [])
+    }
+
+    func test_card_bySet_mergesFallbackRulesForAllMatchingCards() async throws {
+        let database = try makeDatabase()
+        let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let italianSet = makeSet(language: italian)
+        let firstCollector = CollectorNumber(full: "001/200", numerator: "001", denominator: "200", numeric: 1)
+        let secondCollector = CollectorNumber(full: "002/200", numerator: "002", denominator: "200", numeric: 2)
+        let firstRules: [CardRuleBlock] = [
+            .attack(CardAttack(name: "First Fallback", text: "First text"))
+        ]
+        let secondRules: [CardRuleBlock] = [
+            .attack(CardAttack(name: "Second Fallback", text: "Second text"))
+        ]
+        let firstItalian = makeCard(
+            baseID: "sv10-001",
+            name: "Primo",
+            language: italian,
+            collectorNumber: firstCollector
+        )
+        let secondItalian = makeCard(
+            baseID: "sv10-002",
+            name: "Secondo",
+            language: italian,
+            collectorNumber: secondCollector
+        )
+        let firstEnglish = makeCard(
+            baseID: "sv10-001",
+            name: "First",
+            language: english,
+            collectorNumber: firstCollector,
+            rules: firstRules
+        )
+        let secondEnglish = makeCard(
+            baseID: "sv10-002",
+            name: "Second",
+            language: english,
+            collectorNumber: secondCollector,
+            rules: secondRules
+        )
+
+        try await cardRepo.upsert([firstItalian, secondItalian, firstEnglish, secondEnglish])
+
+        let cards = try await cardRepo.cards(set: italianSet)
+        let cardsByCollector = Dictionary(uniqueKeysWithValues: cards.map { ($0.collectorNumber.full, $0) })
+
+        XCTAssertEqual(cardsByCollector["001/200"]?.rules, firstRules)
+        XCTAssertEqual(cardsByCollector["002/200"]?.rules, secondRules)
+        XCTAssertEqual(cardsByCollector["001/200"]?.name, "Primo")
+        XCTAssertEqual(cardsByCollector["002/200"]?.name, "Secondo")
+    }
+
     // MARK: - Set persistence
 
     func test_set_upsertAndFetchBySeries() async throws {
         let database = try makeDatabase()
-        let setRepo = database.cardSetRepository as! GRDBCardSetRepository
+        let setRepo = try XCTUnwrap(database.cardSetRepository as? GRDBCardSetRepository)
         try await database.seriesRepository.upsert([Series(id: "sv", name: "Scarlet & Violet", numberOfSet: 20, sortOrder: 0)])
         try await setRepo.upsert([makeSet(language: english), makeSet(code: "sv9", language: english)])
         let grouped = try await setRepo.setsBySeries(language: english)
@@ -128,12 +251,56 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(all.count, 2)
     }
 
+    // MARK: - Pricing
+
+    func test_pricing_upsertAndFetchRoundTrip() async throws {
+        let database = try makeDatabase()
+        let pricing = CardPricing(
+            variantID: "sv10-001_en-US",
+            language: english,
+            sourceProvider: .tcgDex,
+            refreshedAt: "2026-06-27T21:03:49.996Z",
+            entries: [
+                CardPriceEntry(
+                    market: .tcgPlayer,
+                    currencyCode: "USD",
+                    productID: "487828",
+                    variant: "normal",
+                    updatedAt: "2026-06-27T21:03:49.996Z",
+                    low: 0.01,
+                    mid: 0.15,
+                    high: 19.98,
+                    marketPrice: 0.08
+                )
+            ]
+        )
+
+        try await database.cardPricingRepository.save([pricing])
+
+        let stored = try await database.cardPricingRepository.pricing(for: "sv10-001_en-US")
+        XCTAssertEqual(stored, pricing)
+        let englishPricing = try await database.cardPricingRepository.pricing(language: english)
+        XCTAssertEqual(englishPricing, [pricing])
+    }
+
     func test_eraseAllRows_clearsEverything() async throws {
         let database = try makeDatabase()
-        let cardRepo = database.cardRepository as! GRDBCardRepository
+        let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
         try await cardRepo.upsert([makeCard(baseID: "x-1", name: "A", language: english)])
+        try await database.cardPricingRepository.save([
+            CardPricing(
+                variantID: "x-1_en-US",
+                language: english,
+                sourceProvider: .tcgDex,
+                entries: [
+                    CardPriceEntry(market: .tcgPlayer, currencyCode: "USD")
+                ]
+            )
+        ])
         try await database.eraseAllRows()
         let count = try await cardRepo.cardCount()
         XCTAssertEqual(count, 0)
+        let pricing = try await database.cardPricingRepository.pricing(language: english)
+        XCTAssertTrue(pricing.isEmpty)
     }
 }

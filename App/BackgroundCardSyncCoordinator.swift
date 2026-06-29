@@ -88,6 +88,10 @@ final class BackgroundCardSyncCoordinator {
             logger?.warning("Background sync: cannot read sets — \(error)")
             return
         }
+        guard !allSets.isEmpty else {
+            logger?.warning("Background sync: no sets found for \(language.identifier); metadata sync is incomplete")
+            return
+        }
 
         // Filter out sets that already have cards persisted; user-driven
         // on-demand sync from ExpansionViewModel covers those already.
