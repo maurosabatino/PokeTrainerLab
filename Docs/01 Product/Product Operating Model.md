@@ -70,7 +70,7 @@ TabBar
 
 ## Out of scope (per ora)
 
-- Prezzi di mercato e tracking economico
+- Tracking economico della collezione e analisi di portafoglio
 - Social, scambi, community
 - Bracket e gestione tornei strutturati
 - Android
@@ -88,6 +88,16 @@ TabBar
 
 ## Roadmap
 
+Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indicano i milestone già concordati e il backlog raccoglie le idee senza una versione assegnata.
+
+### Già disponibile su v0.2
+
+- Collezione per espansione con aggiornamento delle quantità e import CSV con risoluzione di carte e varianti.
+- Download offline di dati e immagini con avanzamento, pausa e ripresa.
+- Prezzi TCGdex di Cardmarket e TCGplayer nel dettaglio carta, utili per valutare acquisti e scambi.
+- Temi Studio, Album e Arena applicati alla navigazione e al dettaglio carta.
+- Import decklist, confronto con il posseduto, selezione del formato e copia della lista negli appunti.
+
 ---
 
 ### v0.2 — "Il mazzo al centro"
@@ -95,12 +105,13 @@ TabBar
 
 | # | Feature | Valore competitivo | Complessità |
 |---|---|---|---|
-| 2.1 | **Gap analysis** — per ogni carta nel mazzo, quante copie possiedi vs quante ne servono. Sommario "47/60 possedute". | Sai esattamente cosa comprare | Bassa — usa ownership + deck esistenti |
-| 2.2 | **Standard format validation** — estende `ValidateDeckUseCase` con `.standard` / `.expanded`. Standard = Regulation Mark E+. Segnala carte fuori formato. | Niente brutte sorprese all'arbitro | Media — Regulation Mark è già nel modello |
-| 2.3 | **Export mazzo** — copia negli appunti la decklist in formato PTCGL / Limitless. | Condividi o incolla su PTCG Live | Bassa |
-| 2.4 | **Home dashboard competitivo** — sostituisce la vista debug. Mazzi attivi con badge validazione, meta corrente, azioni rapide. | Panoramica immediata all'avvio | Media |
+| 2.1 | **Gap analysis** · Disponibile — per ogni carta nel mazzo, quante copie possiedi vs quante ne servono. Sommario "47/60 possedute". | Sai esattamente cosa comprare | Bassa — usa ownership + deck esistenti |
+| 2.2 | **Validazione del formato** · Disponibile con copertura parziale — selezione Standard/Expanded e segnalazione delle carte fuori formato in Standard. Resta da completare la copertura delle regole Expanded, delle ban list e degli aggiornamenti di rotazione. | Niente brutte sorprese all'arbitro | Media — Regulation Mark è già nel modello |
+| 2.3 | **Export mazzo** · Parziale — copia negli appunti la decklist in formato PTCGL. Verificare la compatibilità Limitless o aggiungere un export dedicato. | Condividi o incolla su PTCG Live | Bassa |
+| 2.4 | **Home dashboard competitivo** · Parziale — mazzo attivo, carte mancanti, collezione e azioni rapide. Completare i badge di validazione e collegare le statistiche ai risultati registrati (4.2) e al meta reale (5.3). | Panoramica immediata all'avvio | Media |
 | 2.5 | **Stampe alternative in deck detail** — per ogni carta, mostra le altre versioni che possiedi (stesso `deckLimitID`, set diverso). | "Ho il Supporter in MEG, posso usarlo?" | Bassa — usa `deckLimitID` già esistente |
 | 2.6 | **"Carte da acquistare"** — lista aggregata e deduplicata delle carte mancanti su tutti i mazzi. Esportabile. | Una sola lista per il negozio | Bassa |
+| 2.7 | **Mazzi nel dettaglio carta** — mostra i mazzi che usano la carta, comprese le stampe giocabili equivalenti, con accesso al dettaglio del mazzo. | Capisci subito dove ti serve una carta | Bassa |
 
 ---
 
@@ -119,11 +130,13 @@ TabBar
 ### v0.4 — "Match tracker manuale"
 *Registra le partite, studia i pattern.*
 
+Per tracker, statistiche, matrice, note e rotazione esistono già modelli o use case di dominio. Il milestone completa persistenza, integrazione e schermate accessibili dall'app.
+
 | # | Feature | Valore competitivo | Complessità |
 |---|---|---|---|
 | 4.1 | **Match tracker** — per ogni mazzo registra W/L/T con: archetype avversario, evento (City/Regional/Online), formato, note. `MatchRepository` + `FileMatchRepository`. | Capisce se un mazzo funziona davvero | Media |
 | 4.2 | **Statistiche mazzo** — W/L% per mazzo, per archetype avversario, per evento. | Decide quale mazzo portare al prossimo regionale | Media — dipende da 4.1 |
-| 4.3 | **Matchup matrix** — per ogni mazzo, tabella degli archetype avversari con assessment: Autoloss / Sfavorito / Pari / Favorito / Autowin. Input manuale + note per matchup. | Prepara il sideboard, decide cosa giocare | Bassa — solo struttura dati + UI |
+| 4.3 | **Matchup matrix** — per ogni mazzo, tabella degli archetype avversari con assessment: Autoloss / Sfavorito / Pari / Favorito / Autowin. Input manuale + note per matchup. | Prepara le linee di gioco e decide quale mazzo portare | Bassa — solo struttura dati + UI |
 | 4.4 | **Deck notes** — testo libero per linee di gioco, sequencing, tech slots, note matchup. | Il proprio "playbook" sempre in tasca | Bassa |
 | 4.5 | **Rotation alert** — badge sulle carte del mazzo che escono da Standard nel prossimo ciclo. | Pianifica le sostituzioni con anticipo | Media — richiede dati di rotazione |
 
@@ -139,10 +152,7 @@ TabBar
 | 5.3 | **Meta snapshot** — archetype più giocati nell'ultimo mese con % di presenza e win rate aggregato da Limitless. | Capisce cosa aspettarsi al prossimo torneo | Alta — richiede fonte dati strutturata |
 | 5.4 | **Confronto vs meta** — dato il tuo mazzo, qual è la distribuzione dei matchup contro il meta corrente? Usa la matchup matrix (4.3) + meta snapshot (5.3). | "Il tuo mazzo ha 3 autoloss tra i top 5 deck" | Alta — integra 4.3 + 5.3 |
 
-> **Note tecniche per v0.5:**
-> - **RK9.gg** non ha una API pubblica documentata. L'accesso ai dati richiede scraping HTML (fragile) o un backend proxy. Da investigare se offre feed strutturati.
-> - **Limitless TCG** ha endpoint non ufficiali usati dalla community. Da investigare la stabilità.
-> - Alternativa robusta: un backend leggero (CloudFunctions/Supabase) che aggrega e cachea i risultati, esponendo una API stabile all'app.
+Prima di implementare l'integrazione, verificare quali dati rendono disponibili RK9 e Limitless, quali condizioni ne regolano il riuso e se conviene accedervi direttamente o tramite un aggregatore con cache.
 
 ---
 
@@ -157,11 +167,7 @@ TabBar
 | 6.4 | **Matchup analysis AI** — per una coppia mazzo vs archetype, genera analisi testuale: chi ha il piano A, chi ha il vantaggio a premi bassi, come si gestisce la board. | Studia un matchup in 30 secondi invece di 30 minuti su YouTube | Alta | Claude API + meta KB |
 | 6.5 | **Local knowledge base** — file markdown/JSON bundlati nell'app con meta report, spiegazioni degli archetype principali, regole del formato. Usati come contesto aggiuntivo per l'AI. Aggiornati con ogni versione app. | L'AI conosce il meta senza connessione per la KB | Media | File bundlati + RAG semplice |
 
-> **Note tecniche per v0.6:**
-> - L'integrazione è tramite **Claude API** (Anthropic). Il sistema prompt conterrà il mazzo, la KB locale e il meta snapshot.
-> - La KB locale (6.5) riduce i costi API e migliora la qualità delle risposte anche offline.
-> - Alternativa senza API: Apple Intelligence (iOS 18+) per analisi base, ma capacità molto limitate per ragionamento competitivo complesso.
-> - Costi API: una sessione di coaching (5-10 query) ≈ $0.01-0.05 con Claude Haiku. Valutare se in-app purchase o subscription.
+Il piano originale propone Claude API. La scelta del servizio e il modello di costo restano da verificare. La base di conoscenza locale può essere consultata offline e alimentare il contesto delle richieste di coaching.
 
 ---
 
@@ -193,11 +199,14 @@ TabBar
 
 ---
 
-### Backlog (non schedulato)
+### Backlog senza versione assegnata
 
-- Scanner fotocamera per ownership (OCR su numero carta)
-- Prezzi di mercato (Cardmarket / TCGPlayer API)
-- Banned list automatica con aggiornamento push
-- Import diretto da URL Limitless/RK9 (senza copia-incolla)
-- Onboarding guidato primo avvio
-- Notifiche: nuovi set disponibili, rotation imminente
+- **Scanner per la collezione** — riconoscere numero e set tramite fotocamera, proporre le stampe corrispondenti e consentire la correzione prima di aggiornare le quantità.
+- **Ban list automatica** — aggiornare gli elenchi per formato e riflettere le nuove restrizioni nella validazione dei mazzi.
+- **Import decklist da URL** — incollare un link Limitless o RK9 e visualizzare un'anteprima prima del salvataggio. Si affianca all'import dal browser tornei (5.2).
+- **Onboarding guidato** — accompagnare il primo avvio fino alla scelta della lingua delle carte e al primo inserimento in collezione o import di un mazzo.
+- **Notifiche** — avvisare per nuovi set e rotazioni imminenti.
+- **Ricerca nel catalogo** — includere le espansioni tra i risultati e aggiornare l'indice delle carte durante la sincronizzazione.
+- **Rilevanza competitiva in collezione** — evidenziare nelle espansioni le carte mancanti che servono nei mazzi e renderle filtrabili.
+
+Le idee di interfaccia e fondazione sono raccolte nella [Frontend Roadmap](../tasks/frontend-roadmap.md). I dettagli dei flussi sono in [Collezione](../04%20Features/Collection.md), [Mazzi](../04%20Features/Decks.md) e [Ricerca](../04%20Features/Search.md).
