@@ -1,8 +1,9 @@
-import SwiftUI
-import PokeTrainerLabDomain
 import PokeTrainerLabData
+import PokeTrainerLabDomain
+import SwiftUI
 
 struct DeckImportView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DeckImportViewModel
     @Environment(\.dismiss) private var dismiss
 
@@ -91,7 +92,7 @@ struct DeckImportView: View {
         }
         .labelStyle(.titleAndIcon)
         .buttonBorderShape(.capsule)
-        .tint(PTLColors.accent)
+        .tint(PTLColors.accent(for: appTheme))
     }
 
     @ViewBuilder

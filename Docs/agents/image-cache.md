@@ -49,4 +49,7 @@ Reads `@Environment(\.imageDiskCache)`. If the cache exists and the image is on 
 
 `ImagePrefetchCoordinator` is `@Observable` and bridges progress updates from the use case to the UI. It is passed by reference to `CollectionView` and exposed via `imagePrefetchCoordinator.progress: ImagePrefetchProgress?`.
 
-**Do not call `ImagePrefetchUseCase.execute` from a ViewModel** — it is called from `PokeTrainerLabApp.body` in a `.task` tied to `isSyncComplete`. Coordinate progress display through `ImagePrefetchCoordinator`.
+**Do not call `ImagePrefetchUseCase.execute` from feature ViewModels.** The app-owned offline pipeline invokes it
+per set after card synchronization, including when iOS grants background execution. Coordinate progress display
+through `ImagePrefetchCoordinator`. Its result distinguishes attempted/completed/failed transfers; cancellation
+stops adding work, URL duplicates are eliminated, and cache-write errors remain failures. See `sync-pipeline.md`.

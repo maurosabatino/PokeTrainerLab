@@ -1,165 +1,103 @@
-import SwiftUI
 import PokeTrainerLabDomain
+import SwiftUI
 
 struct CollectionSetCardView: View {
+    @Environment(\.appTheme) private var theme
     let summary: CollectionSetSummary
-
     private var cardSet: CardSet {
         summary.cardSet
     }
 
+    private var owned: Int {
+        summary.ownershipSummary?.ownedRegularSlotsCount ?? 0
+    }
+
+    private var total: Int {
+        summary.metadata?.regularSlotsCount ?? cardSet.recordsCount
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: PTLSpacing.md) {
-            leadingIcon
-
-            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                Text(cardSet.name)
-                    .font(.headline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-
-                progressIndicator
-
-                HStack(spacing: PTLSpacing.xs) {
-                    Text(metadataText)
-                        .font(.subheadline)
-                        .foregroundStyle(PTLColors.secondaryText)
-                        .lineLimit(1)
+        Group {
+            if theme == .album {
+                VStack(alignment: .leading, spacing: PTLSpacing.md) {
+                    logoIcon
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 100)
+                        .padding(PTLSpacing.sm)
+                        .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: 16))
+                    details
+                    progress
                 }
-            }
-
-            Spacer()
-            PTLBadge(cardSet.abbreviation)
-            VStack(alignment: .trailing, spacing: PTLSpacing.xs) {
-                trailingIcon
+            } else {
+                HStack(spacing: PTLSpacing.md) {
+                    logoIcon.frame(width: theme == .arena ? 62 : 86, height: 64)
+                    VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                        details
+                        progress
+                    }
+                    if theme == .arena {
+                        Text(completion, format: .percent.precision(.fractionLength(0)))
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(theme.palette.accent)
+                    }
+                }
             }
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.xl))
-        .overlay {
-            RoundedRectangle(cornerRadius: PTLCornerRadius.lg)
-                .strokeBorder(PTLColors.cardBorder, lineWidth: 1)
+        .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var completion: Double {
+        total > 0 ? min(1, Double(owned) / Double(total)) : 0
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            Text(cardSet.name)
+                .font(theme == .album ? .headline : .subheadline.weight(.semibold))
+                .foregroundStyle(PTLColors.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: "\(owned) / \(total)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(PTLColors.secondaryText)
         }
     }
 
-    private var metadataText: String {
-        if let ownershipSummary = summary.ownershipSummary {
-            return [
-                "Regular \(ownershipSummary.ownedRegularSlotsCount)/\(ownershipSummary.totalRegularSlotsCount)",
-                "Master \(ownershipSummary.ownedMasterVariantsCount)/\(ownershipSummary.totalMasterVariantsCount)"
-            ]
-            .joined(separator: " · ")
-        }
-
-        guard let metadata = summary.metadata else {
-            // Show a placeholder while metadata preload is in flight or when the catalog
-            // never resolved a count for this set; "0 record" would be misleading.
-            return cardSet.recordsCount > 0 ? "\(cardSet.recordsCount) record" : "—"
-        }
-
-        return "\(metadata.regularSlotsCount) slot · \(metadata.masterVariantsCount) varianti"
+    private var progress: some View {
+        ProgressView(value: completion)
+            .tint(theme.palette.accent)
     }
 
-    @ViewBuilder
-    private var progressIndicator: some View {
-        if let ownedSlotsCount = summary.ownershipSummary?.ownedRegularSlotsCount,
-           let totalSlotsCount = summary.metadata?.regularSlotsCount
-        {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(L10n.Collection.progressOwned)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(verbatim: "\(ownedSlotsCount)/\(totalSlotsCount)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                ProgressView(value: Double(ownedSlotsCount), total: Double(totalSlotsCount))
-                    .progressViewStyle(.linear)
-                    .tint(PTLColors.accent)
-            }
-        }
-    }
-
-    private var cardBackground: some ShapeStyle {
-        LinearGradient(
-            colors: [
-                PTLColors.cardBackground
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
-    private var leadingIcon: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: PTLCornerRadius.lg)
-                .fill(PTLColors.iconTileBackground)
-
-            if let logoURL = imageURL(from: cardSet.logoURL) {
-                CachedAsyncImage(url: logoURL) { phase in
-                    if case let .success(image) = phase {
-                        image.resizable().scaledToFit()
-                    } else {
-                        symbolIconOrPlaceholder
-                    }
-                }
-                .padding(PTLSpacing.xs)
+    private var logoIcon: some View {
+        CachedAsyncImage(url: imageURL(from: cardSet.logoURL ?? cardSet.symbolURL)) { phase in
+            if case let .success(image) = phase {
+                image.resizable().scaledToFit()
             } else {
-                symbolIconOrPlaceholder
+                Image(systemName: "rectangle.stack")
+                    .font(.largeTitle.weight(.ultraLight))
+                    .foregroundStyle(theme.palette.accent.opacity(0.6))
             }
         }
-        .frame(width: 52, height: 52)
     }
 
-    @ViewBuilder
-    private var symbolIconOrPlaceholder: some View {
-        if let symbolURL = imageURL(from: cardSet.symbolURL) {
-            CachedAsyncImage(url: symbolURL) { phase in
-                if case let .success(image) = phase {
-                    image.resizable().scaledToFit().padding(PTLSpacing.xs)
-                } else {
-                    setIconPlaceholder
-                }
-            }
-        } else {
-            setIconPlaceholder
-        }
-    }
-
-    // TCGDex CDN logo/symbol base paths need ".webp" to serve the actual image.
-    // Existing DB rows may lack the extension; new rows have it from the mapper.
-    private func imageURL(from urlString: String?) -> URL? {
-        guard let raw = urlString, !raw.isEmpty else { return nil }
-        let known = [".webp", ".png", ".jpg", ".jpeg"]
-        let withExtension = known.contains(where: raw.hasSuffix) ? raw : raw + ".webp"
-        return URL(string: withExtension)
-    }
-
-    private var setIconPlaceholder: some View {
-        Image(systemName: "rectangle.stack.fill")
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(PTLColors.iconTileForeground)
-    }
-
-    private var trailingIcon: some View {
-        Image(systemName: "chevron.right")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(PTLColors.secondaryText)
+    private func imageURL(from raw: String?) -> URL? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let hasExtension = [".webp", ".png", ".jpg", ".jpeg"].contains(where: raw.hasSuffix)
+        return URL(string: hasExtension ? raw : raw + ".webp")
     }
 }
 
 #Preview("Light") {
     CollectionSetCardView(summary: .preview)
+        .frame(width: 160)
         .padding()
 }
 
 #Preview("Dark") {
     CollectionSetCardView(summary: .preview)
+        .frame(width: 160)
         .padding()
         .preferredColorScheme(.dark)
 }
@@ -169,11 +107,11 @@ private extension CollectionSetSummary {
         cardSet: CardSet(
             id: "me3_it-IT",
             code: "me3",
-            name: "Equilibrio Perfetto",
-            abbreviation: "POR",
+            name: "Obsidian Flames",
+            abbreviation: "OBF",
             language: CardLanguage.appDefault,
-            recordsCount: 203,
-            resourcePath: "v0.1.9.12/me3.it-IT.json",
+            recordsCount: 225,
+            resourcePath: "v0.1.9/me3.json",
             hash: "hash",
             logoURL: nil,
             symbolURL: nil,
@@ -183,8 +121,8 @@ private extension CollectionSetSummary {
         metadata: ExpansionComputedMetadata(
             setID: "me3_it-IT",
             setHash: "hash",
-            regularSlotsCount: 88,
-            masterVariantsCount: 203,
+            regularSlotsCount: 225,
+            masterVariantsCount: 225,
             releaseDate: nil
         )
     )

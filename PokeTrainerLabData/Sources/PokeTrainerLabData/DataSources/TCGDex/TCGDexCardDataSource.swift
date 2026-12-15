@@ -10,7 +10,7 @@ import PokeTrainerLabDomain
 /// the per-language API simple while guaranteeing canonical identity
 /// correctness, which is what enables ownership-per-language but
 /// validation-per-deck-limit.
-public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
+public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDataSourceDownloadProgressReporting {
     public static let productionBaseURL = URL(string: "https://api.tcgdex.net/v2")!
 
     public let providerID: CardSourceProvider = .tcgDex
@@ -28,9 +28,9 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
         maxConcurrentFetches: Int = 6
     ) {
         self.httpClient = httpClient
-        self.endpointBuilder = TCGDexEndpointBuilder(baseURL: baseURL ?? Self.productionBaseURL)
+        endpointBuilder = TCGDexEndpointBuilder(baseURL: baseURL ?? Self.productionBaseURL)
         self.maxConcurrentFetches = max(1, maxConcurrentFetches)
-        self.decoder = JSONDecoder()
+        decoder = JSONDecoder()
     }
 
     public func fetchSeries(language: CardLanguage) async throws -> [Series] {
@@ -99,7 +99,7 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
         guard !urlPairs.isEmpty else { return [:] }
         let chunkSize = maxConcurrentFetches
         let client = httpClient
-        let decoder = self.decoder
+        let decoder = decoder
         var result: [String: TCGDexSeriesDetailDTO] = [:]
         var cursor = 0
         while cursor < urlPairs.count {
@@ -115,7 +115,9 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
                     }
                 }
                 for await (seriesID, dto) in group {
-                    if let dto { result[seriesID] = dto }
+                    if let dto {
+                        result[seriesID] = dto
+                    }
                 }
             }
             cursor = end
@@ -134,7 +136,7 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
         guard !urlPairs.isEmpty else { return [:] }
         let chunkSize = maxConcurrentFetches
         let client = httpClient
-        let decoder = self.decoder
+        let decoder = decoder
         var result: [String: TCGDexSetDetailDTO] = [:]
         var cursor = 0
         while cursor < urlPairs.count {
@@ -150,7 +152,9 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
                     }
                 }
                 for await (setID, dto) in group {
-                    if let dto { result[setID] = dto }
+                    if let dto {
+                        result[setID] = dto
+                    }
                 }
             }
             cursor = end
@@ -159,6 +163,14 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
     }
 
     public func fetchCards(setCode: String, language: CardLanguage) async throws -> [PokemonCard] {
+        try await fetchCards(setCode: setCode, language: language, onProgress: nil)
+    }
+
+    public func fetchCards(
+        setCode: String, language: CardLanguage,
+        onProgress: (@Sendable (Int, Int) -> Void)?
+    ) async throws -> [PokemonCard] {
+        try Task.checkCancellation()
         // 1. English set detail — authoritative card ID list + canonical set data.
         //    Always English so identity fields (deckLimitID, functionalCardID) stay
         //    stable regardless of the requested language.
@@ -175,20 +187,34 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
             )
         }
         let cardIDs = (englishSet.cards ?? []).compactMap { $0.id?.nonEmptyOrNil }
-        guard !cardIDs.isEmpty else { return [] }
+        guard !cardIDs.isEmpty else {
+            if max(englishSet.cardCount?.official ?? 0, englishSet.cardCount?.total ?? 0) > 0 {
+                throw CardDataSourceError.malformedResponse(detail: "Missing card list for \(setCode)")
+            }
+            return []
+        }
         let setAbbreviation = englishSet.abbreviation?.official?.nonEmptyOrNil ?? setCode.uppercased()
 
         // 2. Per-card English details — cardType, regulation mark, attacks (canonical).
-        let englishDetails = try await fetchCardDetails(cardIDs: cardIDs, language: .english)
+        let totalRequests = cardIDs.count * (language == .english ? 1 : 2)
+        let englishCount = cardIDs.count
+        let englishDetails = try await fetchCardDetails(cardIDs: cardIDs, language: .english) { completed in
+            onProgress?(completed, totalRequests)
+        }
+        guard englishDetails.count == cardIDs.count else {
+            throw CardDataSourceError
+                .transport(message: "Incomplete English card details for \(setCode): \(englishDetails.count)/\(cardIDs.count)")
+        }
 
         // 3. Per-card localized details — player-visible content: localized name,
         //    language-scoped image URL, localized attack/ability text, localized rarity.
         //    For English, reuse what we already fetched (no extra requests).
-        let localizedDetails: [String: TCGDexCardDetailDTO]
-        if language == .english {
-            localizedDetails = englishDetails
+        let localizedDetails: [String: TCGDexCardDetailDTO] = if language == .english {
+            englishDetails
         } else {
-            localizedDetails = try await fetchCardDetails(cardIDs: cardIDs, language: language)
+            try await fetchCardDetails(cardIDs: cardIDs, language: language) { completed in
+                onProgress?(englishCount + completed, totalRequests)
+            }
         }
 
         // 4. Zip and map. Missing English detail drops the card (no canonical identity).
@@ -204,6 +230,9 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
                 fallbackSetCode: setCode,
                 fallbackSetAbbreviation: setAbbreviation
             )
+        }
+        guard cards.count == cardIDs.count else {
+            throw CardDataSourceError.malformedResponse(detail: "Incomplete mapped cards for \(setCode)")
         }
         pricingBySetAndLanguage[pricingCacheKey(setCode: setCode, language: language)] = cardIDs.compactMap { cardID in
             guard let english = englishDetails[cardID] else { return nil }
@@ -251,7 +280,8 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
 
     private func fetchCardDetails(
         cardIDs: [String],
-        language: CardLanguage
+        language: CardLanguage,
+        onProgress: (@Sendable (Int) -> Void)? = nil
     ) async throws -> [String: TCGDexCardDetailDTO] {
         let urls = cardIDs.compactMap { id -> (String, URL)? in
             guard let url = endpointBuilder.cardDetailURL(language: language, cardID: id) else { return nil }
@@ -260,10 +290,12 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
         guard !urls.isEmpty else { return [:] }
         let chunkSize = maxConcurrentFetches
         let client = httpClient
-        let decoder = self.decoder
+        let decoder = decoder
         var result: [String: TCGDexCardDetailDTO] = [:]
         var cursor = 0
+        var completed = 0
         while cursor < urls.count {
+            try Task.checkCancellation()
             let end = min(cursor + chunkSize, urls.count)
             let chunk = Array(urls[cursor ..< end])
             try await withThrowingTaskGroup(of: (String, TCGDexCardDetailDTO?).self) { group in
@@ -272,14 +304,28 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource {
                         do {
                             let data = try await client.data(from: url)
                             let decoded = try decoder.decode(TCGDexCardDetailDTO.self, from: data)
+                            guard decoded.id == cardID else {
+                                throw CardDataSourceError.malformedResponse(detail: "Card identity mismatch for \(cardID)")
+                            }
                             return (cardID, decoded)
                         } catch {
-                            return (cardID, nil)
+                            if Task.isCancelled {
+                                throw CancellationError()
+                            }
+                            // Missing translations are legitimate. Transport/decoding errors must remain retryable.
+                            if case let CardDataSourceError.httpStatus(code, _) = error, code == 404 {
+                                return (cardID, nil)
+                            }
+                            throw error
                         }
                     }
                 }
                 for try await (cardID, detail) in group {
-                    if let detail { result[cardID] = detail }
+                    if let detail {
+                        result[cardID] = detail
+                    }
+                    completed += 1
+                    onProgress?(completed)
                 }
             }
             cursor = end

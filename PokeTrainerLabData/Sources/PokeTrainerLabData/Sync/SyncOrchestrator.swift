@@ -30,10 +30,10 @@ public actor SyncOrchestrator {
         deltaStrategy: SyncDeltaStrategy = HashEqualityDeltaStrategy()
     ) {
         self.dataSource = dataSource
-        self.seriesRepository = database.seriesRepository
-        self.cardSetRepository = GRDBCardSetRepository(database: database)
-        self.cardRepository = GRDBCardRepository(database: database)
-        self.cardPricingRepository = GRDBCardPricingRepository(database: database)
+        seriesRepository = database.seriesRepository
+        cardSetRepository = GRDBCardSetRepository(database: database)
+        cardRepository = GRDBCardRepository(database: database)
+        cardPricingRepository = GRDBCardPricingRepository(database: database)
         self.deltaStrategy = deltaStrategy
     }
 
@@ -51,8 +51,8 @@ public actor SyncOrchestrator {
             // Series
             do {
                 let remote = try await dataSource.fetchSeries(language: language)
-                let existingByID = Dictionary(
-                    uniqueKeysWithValues: ((try? await seriesRepository.all()) ?? []).map { ($0.id, $0) }
+                let existingByID = await Dictionary(
+                    uniqueKeysWithValues: ((try? seriesRepository.all()) ?? []).map { ($0.id, $0) }
                 )
                 var toWrite: [Series] = []
                 for candidate in remote {
@@ -85,8 +85,8 @@ public actor SyncOrchestrator {
                 ))
                 continue
             }
-            let existingSetsByCode = Dictionary(
-                uniqueKeysWithValues: ((try? await cardSetRepository.sets(language: language)) ?? [])
+            let existingSetsByCode = await Dictionary(
+                uniqueKeysWithValues: ((try? cardSetRepository.sets(language: language)) ?? [])
                     .map { ($0.code, $0) }
             )
             var setsToWrite: [CardSet] = []
@@ -125,17 +125,26 @@ public actor SyncOrchestrator {
 
     /// Cards for ONE set in ONE language. Call this when the user opens an
     /// expansion that has no cards persisted yet.
-    public func syncCards(setCode: String, language: CardLanguage) async -> SyncResult {
+    public func syncCards(
+        setCode: String, language: CardLanguage,
+        onProgress: (@Sendable (Int, Int) -> Void)? = nil
+    ) async -> SyncResult {
         var failures: [SyncFailure] = []
         var upserted = 0
         var skipped = 0
         do {
-            let cards = try await dataSource.fetchCards(setCode: setCode, language: language)
-            let existing: [PokemonCard]
-            if let set = try? await cardSetRepository.sets(language: language).first(where: { $0.code == setCode }) {
-                existing = (try? await cardRepository.cards(set: set)) ?? []
+            try Task.checkCancellation()
+            let cards: [PokemonCard] = if let source = dataSource as? CardDataSourceDownloadProgressReporting {
+                try await source.fetchCards(setCode: setCode, language: language, onProgress: onProgress)
             } else {
-                existing = []
+                try await dataSource.fetchCards(setCode: setCode, language: language)
+            }
+            try Task.checkCancellation()
+            let catalog = try? await cardSetRepository.sets(language: language)
+            let existing: [PokemonCard] = if let set = catalog?.first(where: { $0.code == setCode }) {
+                await (try? cardRepository.cards(set: set)) ?? []
+            } else {
+                []
             }
             let existingByID = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
             var toWrite: [PokemonCard] = []
@@ -150,6 +159,7 @@ public actor SyncOrchestrator {
                 try await cardRepository.upsert(toWrite)
                 upserted = toWrite.count
             }
+            try Task.checkCancellation()
             await syncPricingIfAvailable(setCode: setCode, language: language)
         } catch {
             failures.append(SyncFailure(
@@ -167,11 +177,10 @@ public actor SyncOrchestrator {
     }
 
     private func syncPricingIfAvailable(setCode: String, language: CardLanguage) async {
-        guard let pricingDataSource = dataSource as? CardPricingDataSource else { return }
-        guard let pricing = try? await pricingDataSource.fetchPricing(setCode: setCode, language: language) else {
-            return
-        }
-        guard !pricing.isEmpty else { return }
+        guard let pricingDataSource = dataSource as? CardPricingDataSource, let pricing = try? await pricingDataSource.fetchPricing(
+            setCode: setCode,
+            language: language
+        ), !pricing.isEmpty else { return }
         try? await cardPricingRepository.save(pricing)
     }
 
@@ -191,7 +200,7 @@ public actor SyncOrchestrator {
         var cardsUpserted = 0
         var cardsSkipped = 0
         for language in languages {
-            let sets = (try? await cardSetRepository.sets(language: language)) ?? []
+            let sets = await (try? cardSetRepository.sets(language: language)) ?? []
             for set in sets {
                 let result = await syncCards(setCode: set.code, language: language)
                 cardsUpserted += result.cardsUpserted

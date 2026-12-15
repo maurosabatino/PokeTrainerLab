@@ -1,7 +1,9 @@
 import Foundation
 
 public struct CardPricing: Sendable, Hashable, Identifiable, Codable {
-    public var id: String { variantID }
+    public var id: String {
+        variantID
+    }
 
     public let variantID: String
     public let language: CardLanguage
@@ -42,6 +44,9 @@ public struct CardPriceEntry: Sendable, Hashable, Codable {
     public let trend: Double?
     public let marketPrice: Double?
     public let directLow: Double?
+    public let average1: Double?
+    public let average7: Double?
+    public let average30: Double?
 
     public init(
         market: CardPriceMarket,
@@ -55,7 +60,10 @@ public struct CardPriceEntry: Sendable, Hashable, Codable {
         average: Double? = nil,
         trend: Double? = nil,
         marketPrice: Double? = nil,
-        directLow: Double? = nil
+        directLow: Double? = nil,
+        average1: Double? = nil,
+        average7: Double? = nil,
+        average30: Double? = nil
     ) {
         self.market = market
         self.currencyCode = currencyCode
@@ -69,5 +77,8 @@ public struct CardPriceEntry: Sendable, Hashable, Codable {
         self.trend = trend
         self.marketPrice = marketPrice
         self.directLow = directLow
+        self.average1 = average1
+        self.average7 = average7
+        self.average30 = average30
     }
 }

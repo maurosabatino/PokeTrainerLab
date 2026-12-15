@@ -1,262 +1,259 @@
-import SwiftUI
-import PokeTrainerLabDomain
 import PokeTrainerLabData
+import PokeTrainerLabDomain
+import SwiftUI
 
 struct HomeView: View {
+    @Environment(\.appTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: HomeViewModel
+    @State private var isDiagnosticsPresented = false
+    private let onOpenCollection: () -> Void
+    private let onOpenDecks: () -> Void
+    private let onImportCollection: () -> Void
 
     init(
         cardRepository: CardRepository,
+        cardOwnershipRepository: CardOwnershipRepository,
+        deckRepository: DeckRepository,
         database: AppDatabase,
-        userProfileRepository: any UserProfileRepository
+        userProfileRepository: any UserProfileRepository,
+        logger: AppLogger? = nil,
+        onOpenCollection: @escaping () -> Void = {},
+        onOpenDecks: @escaping () -> Void = {},
+        onImportCollection: @escaping () -> Void = {}
     ) {
-        _viewModel = State(
-            initialValue: HomeViewModel(
-                cardRepository: cardRepository,
-                database: database,
-                userProfileRepository: userProfileRepository
-            )
-        )
+        _viewModel = State(initialValue: HomeViewModel(
+            cardRepository: cardRepository, cardOwnershipRepository: cardOwnershipRepository,
+            deckRepository: deckRepository, database: database,
+            userProfileRepository: userProfileRepository, logger: logger
+        ))
+        self.onOpenCollection = onOpenCollection
+        self.onOpenDecks = onOpenDecks
+        self.onImportCollection = onImportCollection
     }
 
     var body: some View {
         NavigationStack {
-            List {
-                if let errorMessage = viewModel.errorMessage {
-                    Section {
-                        Text(errorMessage)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: PTLSpacing.lg) {
+                    hero
+                    if let error = viewModel.errorMessage {
+                        Label(error, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(PTLColors.warning)
+                    }
+                    switch theme {
+                    case .studio:
+                        collectionOverview
+                        activeDeck
+                        quickActions
+                    case .album:
+                        featuredAlbum
+                        quickActions
+                        activeDeck
+                    case .arena:
+                        activeDeck
+                        missingCards
+                        quickActions
                     }
                 }
-
-                databaseOverviewSection
-                providerSection
-                languageSection
-                setCoverageSection
-                cardTypesSection
-                competitiveTagsSection
-                energySection
-                identitySection
-                assetsSection
-                problematicSetsSection
+                .padding(.horizontal, PTLSpacing.md)
+                .padding(.top, PTLSpacing.sm)
+                .padding(.bottom, PTLSpacing.xl)
+                .frame(maxWidth: 780)
+                .frame(maxWidth: .infinity)
             }
-            .listStyle(.insetGrouped)
-            .navigationTitle(L10n.Home.title)
-            .refreshable { await viewModel.load() }
+            .background(theme.palette.background)
+            .navigationTitle(homeTitle)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { isDiagnosticsPresented = true } label: {
+                        Image(systemName: "chart.bar.xaxis")
+                    }
+                    .accessibilityLabel(L10n.Appearance.diagnostics)
+                }
+            }
             .task { await viewModel.load() }
-            .overlay {
-                if viewModel.isLoading, viewModel.cardsCount == 0 {
-                    ProgressView()
+            .refreshable { await viewModel.load() }
+            .sheet(isPresented: $isDiagnosticsPresented) { HomeDiagnosticsView(viewModel: viewModel) }
+        }
+    }
+
+    private var homeTitle: String {
+        switch theme {
+        case .studio: L10n.Appearance.studioHome
+        case .album: L10n.Appearance.albumHome
+        case .arena: L10n.Appearance.arenaHome
+        }
+    }
+
+    private var hero: some View {
+        HomeHeroView(
+            kicker: theme == .album ? L10n.Appearance.collection : L10n.Appearance.nextDeck,
+            title: heroTitle,
+            subtitle: theme == .album ? viewModel.featuredSet?.name ?? L10n.Appearance.startCollection
+                : viewModel.activeDeck?.name ?? L10n.Appearance.startDeck,
+            cards: theme == .album ? viewModel.featuredCards : viewModel.featuredDeckCard.map { [$0] } ?? viewModel.featuredCards,
+            actionTitle: theme == .album ? L10n.Appearance.explore : L10n.Appearance.openDecks,
+            action: theme == .album ? onOpenCollection : onOpenDecks
+        )
+        .overlay(alignment: .topTrailing) {
+            if viewModel.isLoading {
+                ProgressView().padding(PTLSpacing.md)
+            }
+        }
+    }
+
+    private var heroTitle: String {
+        switch theme {
+        case .studio: L10n.Appearance.studioHero
+        case .album: L10n.Appearance.albumHero
+        case .arena: viewModel.activeDeck == nil ? L10n.Appearance.arenaHero : L10n.Appearance
+            .missing(viewModel.activeDeckGaps.reduce(0) { $0 + $1.missing })
+        }
+    }
+
+    private var collectionOverview: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            sectionTitle(L10n.Appearance.collection, action: onOpenCollection)
+            PTLCardContainer {
+                HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.md) {
+                    VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                        Text(viewModel.totalOwnedCardsCount, format: .number)
+                            .font(.largeTitle.weight(.bold)).monospacedDigit()
+                        Text(L10n.Appearance.ownedPrintings).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
+                        Text(viewModel.overallProgress, format: .percent.precision(.fractionLength(0)))
+                            .font(.title2.weight(.semibold)).foregroundStyle(theme.palette.accent)
+                        Text(L10n.Appearance.loadedCatalog).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    }
                 }
             }
         }
     }
 
-    // MARK: - Database overview
-
-    private var databaseOverviewSection: some View {
-        Section {
-            row("Lingua attiva", viewModel.currentLanguage)
-            row("Series", viewModel.seriesCount)
-            row("Set (lingua corrente)", viewModel.setsCount)
-            row("Carte totali (lingua corrente)", viewModel.cardsCount)
-            if let sample = viewModel.sampleCardName {
-                row("Prima carta", sample)
+    private var featuredAlbum: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            sectionTitle(L10n.Appearance.yourAlbums, action: onOpenCollection)
+            Button(action: onOpenCollection) {
+                PTLCardContainer {
+                    VStack(alignment: .leading, spacing: PTLSpacing.md) {
+                        if let set = viewModel.featuredSet {
+                            Text(set.name).font(.title3.weight(.semibold))
+                            HStack(spacing: PTLSpacing.sm) {
+                                ForEach(viewModel.featuredCards) { card in
+                                    CardThumbnailImageView(card: card)
+                                        .aspectRatio(0.716, contentMode: .fit)
+                                        .frame(maxWidth: 140)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        } else {
+                            Label(L10n.Appearance.startCollection, systemImage: "rectangle.stack.badge.plus")
+                                .padding(.vertical, PTLSpacing.lg)
+                        }
+                        Label(L10n.Appearance.explore, systemImage: "arrow.right")
+                            .font(.subheadline.weight(.medium)).foregroundStyle(theme.palette.accent)
+                    }
+                }
             }
-        } header: {
-            Text(verbatim: "Database overview")
+            .buttonStyle(.plain)
         }
     }
 
-    // MARK: - Provider
+    private var activeDeck: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            sectionTitle(L10n.Appearance.activeDeck, action: onOpenDecks)
+            Button(action: onOpenDecks) {
+                PTLCardContainer {
+                    HStack(spacing: PTLSpacing.md) {
+                        Image(systemName: "square.stack.3d.up")
+                            .font(.title2).foregroundStyle(theme.palette.accent)
+                            .frame(width: 48, height: 56)
+                            .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
+                        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                            Text(viewModel.activeDeck?.name ?? L10n.Appearance.startDeck).font(.headline)
+                            if viewModel.activeDeck != nil {
+                                Text(verbatim: "\(viewModel.activeDeckOwnedCount) / \(viewModel.activeDeckTotalCount)")
+                                    .font(.subheadline.monospacedDigit()).foregroundStyle(PTLColors.secondaryText)
+                                ProgressView(
+                                    value: Double(viewModel.activeDeckOwnedCount),
+                                    total: Double(max(1, viewModel.activeDeckTotalCount))
+                                )
+                                .tint(theme.palette.accent)
+                            } else {
+                                Text(L10n.Appearance.openDecks).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
 
     @ViewBuilder
-    private var providerSection: some View {
-        if !viewModel.cardsByProvider.isEmpty {
-            Section {
-                ForEach(viewModel.cardsByProvider, id: \.0) { provider, cnt in
-                    row(provider, cnt)
+    private var missingCards: some View {
+        if !viewModel.activeDeckGaps.isEmpty {
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                sectionTitle(L10n.Appearance.findOrTrade, action: onOpenDecks)
+                PTLCardContainer {
+                    VStack(spacing: PTLSpacing.md) {
+                        ForEach(Array(viewModel.activeDeckGaps.prefix(4).enumerated()), id: \.offset) { index, gap in
+                            if index > 0 {
+                                Divider()
+                            }
+                            HStack {
+                                Text(gap.name).font(.subheadline)
+                                Spacer()
+                                Text(L10n.Appearance.missing(gap.missing))
+                                    .font(.caption.weight(.semibold)).foregroundStyle(theme.palette.accent)
+                            }
+                        }
+                    }
                 }
-            } header: {
-                Text(verbatim: "Source provider (lingua corrente)")
             }
         }
     }
-
-    // MARK: - Languages
 
     @ViewBuilder
-    private var languageSection: some View {
-        if !viewModel.cardsByLanguage.isEmpty {
-            Section {
-                ForEach(viewModel.cardsByLanguage, id: \.0) { lang, cnt in
-                    row(lang, cnt)
-                }
-            } header: {
-                Text(verbatim: "Carte per lingua (intero DB)")
-            }
+    private var quickActions: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: PTLSpacing.sm) { actions }
+        } else {
+            HStack(spacing: PTLSpacing.sm) { actions }
         }
     }
-
-    // MARK: - Set coverage
-
-    private var setCoverageSection: some View {
-        Section {
-            row("Set con logo", viewModel.setsWithLogoCount)
-            row("Set con symbol", viewModel.setsWithSymbolCount)
-            row("Set vuoti (0 carte)", viewModel.setsWithZeroCardsCount)
-            row("Set count ≠ expected", viewModel.setsWithCountMismatchCount)
-        } header: {
-            Text(verbatim: "Set coverage")
-        } footer: {
-            Text(verbatim: "Mismatch: la quantità scaricata non corrisponde a main_set_count del catalog.")
-        }
-    }
-
-    // MARK: - Card types
-
-    private var cardTypesSection: some View {
-        Section {
-            row("Pokémon", viewModel.pokemonCount)
-            row("Trainer", viewModel.trainerCount)
-            row("Energy", viewModel.energyCount)
-            row("Tipo unknown", viewModel.unknownTypeCount)
-        } header: {
-            Text(verbatim: "Tipi carta")
-        }
-    }
-
-    private var competitiveTagsSection: some View {
-        Section {
-            row("Con abilità", viewModel.cardsWithAbilitiesCount)
-            row("Danno alto", viewModel.highDamageCardsCount)
-            row("ACE SPEC", viewModel.aceSpecCount)
-            row("Pokémon-ex", viewModel.pokemonExCount)
-            row("Mega Pokémon-ex", viewModel.megaPokemonExCount)
-        } header: {
-            Text(verbatim: "Tag competitivi")
-        }
-    }
-
-    private var energySection: some View {
-        Section {
-            row("Basic", viewModel.basicEnergyCount)
-            row("Special", viewModel.specialEnergyCount)
-            row("Unknown", viewModel.unknownEnergyCount)
-        } header: {
-            Text(verbatim: "Energy breakdown")
-        } footer: {
-            Text(verbatim: "Energy 'unknown' suggerisce un mapping incompleto da TCGDex/Malie.")
-        }
-    }
-
-    private var identitySection: some View {
-        Section {
-            row("Variant IDs distinct", viewModel.variantCardsCount)
-            row("Functional cards distinct", viewModel.functionalCardsCount)
-            row("Deck-limit groups distinct", viewModel.deckLimitGroupsCount)
-            row("Localized name groups", viewModel.localizedNameGroupsCount)
-        } header: {
-            Text(verbatim: "Identity & dedup")
-        }
-    }
-
-    private var assetsSection: some View {
-        Section {
-            row("Carte con front image", viewModel.cardsWithFrontImageCount)
-            row("Carte senza front image", viewModel.cardsWithoutFrontImageCount)
-            row("Carte con foil image", viewModel.cardsWithFoilImageCount)
-            row("Carte non-energy senza regulation mark", viewModel.cardsWithMissingRegulationMarkCount)
-        } header: {
-            Text(verbatim: "Asset coverage")
-        }
-    }
-
-    // MARK: - Problematic sets
 
     @ViewBuilder
-    private var problematicSetsSection: some View {
-        let problematic = viewModel.diagnosticSetRows.filter {
-            $0.actualCount == 0 || (!$0.hasLogo) || ($0.expectedCount > 0 && $0.actualCount != $0.expectedCount)
+    private var actions: some View {
+        quickAction(L10n.Appearance.explore, icon: "rectangle.stack", action: onOpenCollection)
+        quickAction(L10n.CollectionImport.title, icon: "square.and.arrow.down", action: onImportCollection)
+    }
+
+    private func quickAction(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .padding(PTLSpacing.md)
+                .foregroundStyle(theme.palette.accent)
+                .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
         }
-        if !problematic.isEmpty {
-            Section {
-                ForEach(Array(problematic.prefix(50)), id: \.setCode) { setRow in
-                    diagnosticRow(setRow)
-                }
-                if problematic.count > 50 {
-                    Text(verbatim: "… e altri \(problematic.count - 50) set con problemi")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text(verbatim: "Set con anomalie (\(problematic.count))")
-            } footer: {
-                Text(verbatim: "Mostra set vuoti, senza logo, o con conteggio carte ≠ atteso.")
-            }
-        }
+        .buttonStyle(.plain)
     }
 
-    private func diagnosticRow(_ setRow: AppDatabase.DiagnosticSetRow) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(verbatim: "\(setRow.abbreviation) — \(setRow.setName)")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text(verbatim: "\(setRow.actualCount)/\(setRow.expectedCount)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(badgeColor(actual: setRow.actualCount, expected: setRow.expectedCount))
-            }
-            HStack(spacing: 6) {
-                Text(verbatim: setRow.seriesID).font(.caption2)
-                Text(verbatim: setRow.setCode).font(.caption2.monospaced())
-                if !setRow.hasLogo { tag("no-logo", color: .orange) }
-                if !setRow.hasSymbol { tag("no-symbol", color: .orange) }
-                if setRow.actualCount == 0 { tag("empty", color: .red) }
-            }
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    private func badgeColor(actual: Int, expected: Int) -> Color {
-        if actual == 0 { return .red }
-        if expected > 0, actual != expected { return .orange }
-        return .secondary
-    }
-
-    private func tag(_ text: String, color: Color) -> some View {
-        Text(verbatim: text)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
-            .clipShape(Capsule())
-    }
-
-    // MARK: - Row helpers
-
-    private func row(_ title: String, _ value: Int) -> some View {
+    private func sectionTitle(_ title: String, action: @escaping () -> Void) -> some View {
         HStack {
-            Text(verbatim: title)
-                .foregroundStyle(.secondary)
+            Text(title).font(.headline)
             Spacer()
-            Text(value, format: .number)
-                .fontWeight(.semibold)
-                .monospacedDigit()
-        }
-    }
-
-    private func row(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(verbatim: title)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(verbatim: value)
-                .fontWeight(.semibold)
-                .lineLimit(1)
-                .truncationMode(.middle)
+            Button(action: action) { Image(systemName: "arrow.up.right").font(.subheadline) }
+                .accessibilityLabel(title)
         }
     }
 }

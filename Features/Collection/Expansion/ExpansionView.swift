@@ -1,8 +1,9 @@
-import SwiftUI
-import PokeTrainerLabDomain
 import PokeTrainerLabData
+import PokeTrainerLabDomain
+import SwiftUI
 
 struct ExpansionView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: ExpansionViewModel
     @State private var isViewOptionsPresented = false
 
@@ -119,14 +120,14 @@ struct ExpansionView: View {
             Image(systemName: viewModel
                 .activeFiltersCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .font(.title3)
-                .foregroundStyle(viewModel.activeFiltersCount > 0 ? PTLColors.accent : PTLColors.primaryText)
+                .foregroundStyle(viewModel.activeFiltersCount > 0 ? PTLColors.accent(for: appTheme) : PTLColors.primaryText)
 
             if viewModel.activeFiltersCount > 0 {
                 Text(viewModel.activeFiltersCount, format: .number)
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(width: 16, height: 16)
-                    .background(PTLColors.accent)
+                    .background(PTLColors.accent(for: appTheme))
                     .clipShape(Circle())
                     .offset(x: 7, y: -7)
             }
@@ -141,7 +142,7 @@ struct ExpansionView: View {
             }
             .padding()
         }
-        .background(PTLColors.appBackground)
+        .background(appTheme.palette.background)
     }
 
     @ViewBuilder
@@ -152,7 +153,7 @@ struct ExpansionView: View {
                 ProgressView()
                     .progressViewStyle(.linear)
                     .frame(maxWidth: 280)
-                    .tint(PTLColors.accent)
+                    .tint(PTLColors.accent(for: appTheme))
             }
             .frame(maxWidth: .infinity)
             .padding(.top, PTLSpacing.xl)
@@ -264,4 +265,3 @@ struct ExpansionView: View {
         }
     }
 }
-

@@ -1,15 +1,16 @@
 import SwiftUI
 
 struct PTLCardContainer<Content: View>: View {
+    @Environment(\.appTheme) private var appTheme
     private let padding: CGFloat
-    private let cornerRadius: CGFloat
-    private let background: Color
+    private let cornerRadius: CGFloat?
+    private let background: Color?
     private let content: Content
 
     init(
         padding: CGFloat = PTLSpacing.md,
-        cornerRadius: CGFloat = PTLCornerRadius.lg,
-        background: Color = PTLColors.cardBackground,
+        cornerRadius: CGFloat? = nil,
+        background: Color? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.padding = padding
@@ -22,7 +23,7 @@ struct PTLCardContainer<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(background)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .background(background ?? appTheme.palette.surface)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius ?? appTheme.cornerRadius))
     }
 }

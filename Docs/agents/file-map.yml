@@ -71,6 +71,7 @@ PokeTrainerLabDomain:
     TrainerDetails.swift: trainer subtype + rules
   Models/Collection:
     CardOwnership.swift: counter per variantID
+    CollectionImport.swift: CSV rows, validation issues, preview plan and atomic import boundary
     CollectionSetSummary.swift: per-set ownership summary
     CollectionSlot.swift: slot in master-set grid (regular/reverse/etc.)
   Models/Decks:
@@ -92,6 +93,7 @@ PokeTrainerLabDomain:
     MatchStatistics.swift: aggregated win rate, deck performance
   Repositories:
     CardRepository.swift: cards by set/language, upsert
+    CardPricingProvider.swift: cached and refreshed single-card marketplace snapshots
     DeckRepository.swift: list/save/delete decks
     ExpansionMetadataCacheStore.swift: file-backed metadata cache (app-defined protocol mirrored here)
     MatchRepository.swift: matches + matchup matrix CRUD
@@ -111,6 +113,8 @@ PokeTrainerLabDomain:
     BuildCollectionOwnershipSummaryUseCase.swift: aggregate ownership across sets
     BuildCollectionSlotsUseCase.swift: build master-set slot grid
     UpdateCardOwnershipUseCase.swift: increment/decrement copies_count
+    ParseCollectionCSVUseCase.swift: Dex CSV parsing, quotes, quantities and skipped rows
+    ResolveCollectionImportUseCase.swift: language and printing resolution preserving exported finishes
   UseCases/Decks:
     AnalyzeDeckGapUseCase.swift: which cards are missing to build a deck
     BuildDeckFromResolvedImportUseCase.swift: convert resolved lines to a Deck
@@ -161,6 +165,8 @@ PokeTrainerLabData:
     TCGDexDTOs.swift: TCGDex JSON decode types
     TCGDexEndpointBuilder.swift: URL builder for /series, /sets, /cards
     TCGDexMapper.swift: TCGDex DTOs → Domain models
+    TCGDexCardPricingProvider.swift: single-card English price refresh and local persistence
+    TCGDexPricingMapper.swift: Cardmarket and TCGplayer prices including rolling averages
   Persistence:
     AppDatabase.swift: GRDB handle factory (inMemory / onDisk(at:) / eraseAllRows)
     AppDatabase+Migrations.swift: single v1 migration block — schema source of truth
@@ -173,6 +179,8 @@ PokeTrainerLabData:
     SyncResult.swift: counters + failures aggregator
   CloudSync:
     CloudSyncProvider.swift: protocol for remote backup/restore (in development)
+  Infrastructure/Collection:
+    GRDBCollectionImportRepository.swift: CSV file decoding, missing-set sync and transactional idempotent ownership merge
   Infrastructure/Decks:
     DeckStorageEnvelope.swift: on-disk JSON wrapper (version + payload)
     FileDeckRepository.swift: file-backed DeckRepository impl
@@ -201,13 +209,18 @@ App:
   PokeTrainerLabApp.swift: '@main, builds AppDependencyContainer(.remoteCached)'
   AppDependencyContainer.swift: composition root — all concrete types wired here
   AppEnvironment.swift: enum { bundled, remoteCached }
-  BackgroundCardSyncCoordinator.swift: triggers SyncOrchestrator from background tasks
+  BackgroundCardSyncCoordinator.swift: resumable set/image pipeline with cancellation and download progress
+  OfflineDownloadManager.swift: continued processing on iOS 26+, scheduled resume and scene lifecycle
+  L10n+Offline.swift: offline download controls and system scheduling messages
   CardLanguage+DisplayName.swift: localised display name for CardLanguage
-  RootView.swift: tab bar + navigation root
+  RootView.swift: adaptive native tabs + navigation root
+  CardPricingEnvironment.swift: injected pricing provider propagated to card detail
   L10n.swift: empty enum namespace; all keys live in L10n+*.swift files
+  L10n+Appearance.swift: theme descriptions, dashboard copy and actions in six languages
   L10n+Common.swift: tab labels + shared error/ok strings
 
 Data (app-only — NOT in the SPM package):
+  Sync/OfflineDownloadState.swift: persisted request/pause state and per-language set checkpoints
   ImageCache/ImageDiskCache.swift: actor — SHA-256 keyed disk cache + URLSession
   ImageCache/ImagePrefetchUseCase.swift: load all set images, skip cached, max 6 concurrent
   ImageCache/ImagePrefetchCoordinator.swift: '@Observable bridge for prefetch progress'
@@ -218,11 +231,16 @@ Domain (app-only leftover):
 
 Features:
   Home:
-    HomeView.swift: landing dashboard
+    HomeView.swift: Studio, Album and Arena dashboard compositions with real catalog/deck data
+    HomeHeroView.swift: themed hero with cached artwork and accessible layout
+    HomeDiagnosticsView.swift: catalog diagnostic sheet
     HomeViewModel.swift: aggregates diagnostics across cards/sets/types/assets
     L10n+Home.swift: localized strings for Home
   Collection:
     CollectionView.swift: top-level set grid
+    Import/CollectionImportView.swift: CSV file selection, language, preview, issues and confirmation
+    Import/CollectionImportViewModel.swift: background CSV loading and import state
+    Import/L10n+CollectionImport.swift: localized CSV import strings
     CollectionViewModel.swift: drives the grid; orchestrates per-set sync
     CollectionDisplayMode.swift: grid vs list switch
     L10n+Collection.swift: localized strings for Collection
@@ -264,6 +282,7 @@ Features:
     Components/CardRuleBlockView.swift: dispatcher for the three rule kinds
     Components/CardRulesView.swift: stacked list of rule blocks
     Components/CardDetailHeroView.swift: large card image hero
+    Components/CardPricingSection.swift: marketplace prices, variants, dates, refresh and offline states
     Components/CardDetailFullscreenSheet.swift: full-screen image presenter
     Components/CardMetadataView.swift: set + collector number + rarity
     Components/PokemonDetailsView.swift: hp, retreat, weaknesses
@@ -272,6 +291,7 @@ Features:
     Components/CardOwnershipCounterRow.swift: +/- copies row
   Settings:
     SettingsView.swift: settings root
+    AppearancePicker.swift: live Studio/Album/Arena selection with visual previews
     UserProfileViewModel.swift: user profile + language + reset DB
     L10n+Settings.swift: localized strings for Settings
   InitialSync:
@@ -281,7 +301,7 @@ Features:
     SetsView.swift: placeholder for the future sets browser
 
 DesignSystem:
-  Tokens: PTLColors, PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow
+  Tokens: PTLColors (semantic theme palettes), AppTheme (styles, injected AppAppearance persistence and environment), PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow
   Components/Core: CachedAsyncImage, PTLBadge, PTLCardContainer, PTLOwnershipBadge, PTLSelectionCheckmark, PTLVariantBadge
   Components/Cards: PTLExpansionHeaderCard, PTLSettingsSectionCard
   Components/Chips: PTLChip, PTLResetButton

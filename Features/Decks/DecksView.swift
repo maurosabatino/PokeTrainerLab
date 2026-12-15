@@ -1,8 +1,9 @@
-import SwiftUI
-import PokeTrainerLabDomain
 import PokeTrainerLabData
+import PokeTrainerLabDomain
+import SwiftUI
 
 struct DecksView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
 
@@ -34,22 +35,30 @@ struct DecksView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if viewModel.isLoading {
-                    ProgressView()
-                } else if viewModel.decks.isEmpty {
-                    emptyState
-                } else {
-                    deckList
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
+                    if viewModel.isLoading {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: 200)
+                    } else if viewModel.decks.isEmpty {
+                        emptyState
+                            .padding(.top, PTLSpacing.xxl)
+                    } else {
+                        deckListGrid
+                    }
                 }
+                .padding(.horizontal)
+                .padding(.bottom, PTLSpacing.xl)
             }
-            .navigationTitle("Mazzi")
+            .background(appTheme.palette.background)
+            .navigationTitle("I Miei Mazzi")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         isImportPresented = true
                     } label: {
                         Label("Importa", systemImage: "square.and.arrow.down")
+                            .foregroundStyle(PTLColors.accent(for: appTheme))
                     }
                 }
             }
@@ -77,12 +86,16 @@ struct DecksView: View {
                 isImportPresented = true
             }
             .buttonStyle(.borderedProminent)
+            .tint(PTLColors.accent(for: appTheme))
         }
     }
 
-    private var deckList: some View {
-        List {
-            ForEach(viewModel.decks) { deck in
+    private var deckListGrid: some View {
+        LazyVGrid(
+            columns: appTheme == .album ? [GridItem(.adaptive(minimum: 240))] : [GridItem(.flexible())],
+            spacing: PTLSpacing.md
+        ) {
+            ForEach(Array(viewModel.decks.enumerated()), id: \.element.id) { index, deck in
                 NavigationLink {
                     DeckDetailView(
                         deck: deck,
@@ -91,28 +104,57 @@ struct DecksView: View {
                         logger: logger
                     )
                 } label: {
-                    deckRow(deck)
+                    deckCardRow(deck: deck, index: index + 1)
                 }
-            }
-            .onDelete { indexSet in
-                Task { [weak viewModel] in
-                    guard let viewModel else { return }
-                    for index in indexSet {
-                        await viewModel.delete(deck: viewModel.decks[index])
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button(role: .destructive) {
+                        Task {
+                            await viewModel.delete(deck: deck)
+                        }
+                    } label: {
+                        Label("Elimina Mazzo", systemImage: "trash")
                     }
                 }
             }
         }
+        .padding(.top, PTLSpacing.xs)
     }
 
-    private func deckRow(_ deck: Deck) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(deck.name)
-                .font(.headline)
-            Text(verbatim: "\(deck.totalCardsCount) carte · P:\(deck.pokemonCount) T:\(deck.trainerCount) E:\(deck.energyCount)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    private func deckCardRow(deck: Deck, index _: Int) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if appTheme == .album {
+                VStack(alignment: .leading, spacing: PTLSpacing.md) {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.largeTitle.weight(.light))
+                        .foregroundStyle(appTheme.palette.accent)
+                        .frame(maxWidth: .infinity, minHeight: 90)
+                        .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 18))
+                    deckInformation(deck)
+                }
+            } else {
+                HStack(spacing: PTLSpacing.md) {
+                    Image(systemName: appTheme == .arena ? "bolt.shield" : "square.stack.3d.up")
+                        .font(.title2).foregroundStyle(appTheme.palette.accent)
+                        .frame(width: 46, height: 56)
+                        .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
+                    deckInformation(deck)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+                }
+            }
         }
-        .padding(.vertical, 2)
+        .padding(PTLSpacing.md)
+        .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+    }
+
+    private func deckInformation(_ deck: Deck) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            Text(deck.name).font(.headline).foregroundStyle(PTLColors.primaryText)
+            Text(deck.totalCardsCount, format: .number)
+                .font(.title2.weight(.semibold)).monospacedDigit().foregroundStyle(appTheme.palette.accent)
+            Text(verbatim: "P: \(deck.pokemonCount) · T: \(deck.trainerCount) · E: \(deck.energyCount)")
+                .font(.caption).foregroundStyle(PTLColors.secondaryText)
+        }
     }
 }

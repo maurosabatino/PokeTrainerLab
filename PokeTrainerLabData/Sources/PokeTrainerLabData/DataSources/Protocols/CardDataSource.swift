@@ -42,3 +42,11 @@ public enum CardDataSourceError: Error, Sendable, Equatable {
     case unsupportedLanguage(CardLanguage)
     case setNotFound(setCode: String)
 }
+
+/// Optional progress capability for user-initiated offline downloads.
+public protocol CardDataSourceDownloadProgressReporting: CardDataSource {
+    func fetchCards(
+        setCode: String, language: CardLanguage,
+        onProgress: (@Sendable (_ completed: Int, _ total: Int) -> Void)?
+    ) async throws -> [PokemonCard]
+}

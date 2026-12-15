@@ -1,22 +1,27 @@
 import Foundation
 import Observation
-import PokeTrainerLabDomain
 import PokeTrainerLabData
+import PokeTrainerLabDomain
 
-/// Drives background card downloads for every set in the local catalogue.
-///
-/// Pattern:
-/// 1. After `InitialSync.syncMetadata` populates series + sets, the app starts
-///    this coordinator with the current language.
-/// 2. The coordinator fetches all sets, filters out the ones that already
-///    have cards persisted, then iterates the remaining sets calling
-///    `SyncOrchestrator.syncCards(setCode:language:)` one at a time.
-/// 3. Per-set progress (`completed/total`) is published so the UI can render
-///    a non-blocking progress chip.
-///
-/// Sequential by design — TCGDex rate-limits aggressive parallel callers and
-/// the actor-based SyncOrchestrator already serialises requests internally.
-/// Doubling up here would just push pressure onto the network stack.
+protocol BackgroundSetSyncing: Sendable {
+    func syncCards(setCode: String, language: CardLanguage, onProgress: (@Sendable (Int, Int) -> Void)?) async -> SyncResult
+}
+
+extension SyncOrchestrator: BackgroundSetSyncing {}
+
+@MainActor
+struct BackgroundDownloadConfiguration {
+    let orchestrator: any BackgroundSetSyncing
+    let cardSetRepository: CardSetRepository
+    let cardRepository: CardRepository
+    let language: CardLanguage
+    let checkpoints: OfflineDownloadState
+    let imagePrefetch: (any BackgroundImagePrefetching)?
+    let imageProgress: ImagePrefetchCoordinator
+    let logger: AppLogger?
+}
+
+/// One resumable pipeline for foreground, continued-processing and scheduled tasks.
 @Observable
 @MainActor
 final class BackgroundCardSyncCoordinator {
@@ -24,107 +29,136 @@ final class BackgroundCardSyncCoordinator {
         let completed: Int
         let total: Int
         let currentSetName: String
+        let currentSetFraction: Double
+        let isDownloadingImages: Bool
         var fraction: Double {
             guard total > 0 else { return 0 }
-            return Double(completed) / Double(total)
+            return min(1, (Double(completed) + currentSetFraction) / Double(total))
         }
     }
 
     private(set) var progress: Progress?
     private(set) var isRunning = false
     private(set) var failedSetCodes: [String] = []
+    @ObservationIgnored private var task: Task<Bool, Never>?
+    @ObservationIgnored private var runID = UUID()
+    @ObservationIgnored var onProgress: ((Progress) -> Void)?
 
-    @ObservationIgnored
-    nonisolated(unsafe) private var task: Task<Void, Never>?
-
-    func start(
-        orchestrator: SyncOrchestrator,
-        cardSetRepository: CardSetRepository,
-        cardRepository: CardRepository,
-        language: CardLanguage,
-        logger: AppLogger? = nil
-    ) {
-        guard !isRunning else { return }
-        task?.cancel()
+    @discardableResult
+    func start(_ configuration: BackgroundDownloadConfiguration) -> Task<Bool, Never> {
+        if let task, isRunning {
+            return task
+        }
+        let id = UUID()
+        runID = id
         isRunning = true
         failedSetCodes = []
-
-        task = Task { [weak self] in
-            await self?.run(
-                orchestrator: orchestrator,
-                cardSetRepository: cardSetRepository,
-                cardRepository: cardRepository,
-                language: language,
-                logger: logger
-            )
+        let work = Task { [weak self] in
+            guard let self else { return false }
+            return await run(id: id, configuration: configuration)
         }
+        task = work
+        return work
     }
 
     func stop() {
+        runID = UUID()
         task?.cancel()
         task = nil
         isRunning = false
         progress = nil
     }
 
-    deinit { task?.cancel() }
-
-    private func run(
-        orchestrator: SyncOrchestrator,
-        cardSetRepository: CardSetRepository,
-        cardRepository: CardRepository,
-        language: CardLanguage,
-        logger: AppLogger?
-    ) async {
+    private func run(id: UUID, configuration config: BackgroundDownloadConfiguration) async -> Bool {
         defer {
-            isRunning = false
-            progress = nil
+            if runID == id {
+                runID = UUID()
+                isRunning = false
+                progress = nil
+                task = nil
+                config.imageProgress.update(nil)
+            }
         }
-
-        let allSets: [CardSet]
         do {
-            allSets = try await cardSetRepository.sets(language: language)
+            let sets = try await config.cardSetRepository.sets(language: config.language)
+            guard !sets.isEmpty else { return false }
+            for (index, set) in sets.enumerated() {
+                try Task.checkCancellation()
+                update(completed: index, total: sets.count, set: set, fraction: 0, images: false)
+                if try await !ensureCards(for: set, index: index, total: sets.count, id: id, configuration: config) {
+                    failedSetCodes.append(set.code)
+                }
+                try Task.checkCancellation()
+                if try await !downloadImages(for: set, index: index, total: sets.count, id: id, configuration: config) {
+                    failedSetCodes.append(set.code)
+                }
+                try Task.checkCancellation()
+                update(completed: index + 1, total: sets.count, set: set, fraction: 0, images: false)
+            }
+            return failedSetCodes.isEmpty
+        } catch is CancellationError {
+            return false
         } catch {
-            logger?.warning("Background sync: cannot read sets — \(error)")
-            return
+            config.logger?.error("Offline download failed: \(error)")
+            return false
         }
-        guard !allSets.isEmpty else {
-            logger?.warning("Background sync: no sets found for \(language.identifier); metadata sync is incomplete")
-            return
-        }
+    }
 
-        // Filter out sets that already have cards persisted; user-driven
-        // on-demand sync from ExpansionViewModel covers those already.
-        var pending: [CardSet] = []
-        for set in allSets {
-            if Task.isCancelled { return }
-            let existing = (try? await cardRepository.cards(set: set)) ?? []
-            if existing.isEmpty {
-                pending.append(set)
+    private func ensureCards(
+        for set: CardSet, index: Int, total: Int, id: UUID, configuration config: BackgroundDownloadConfiguration
+    ) async throws -> Bool {
+        if config.checkpoints.isComplete(set) {
+            return true
+        }
+        let existing = try await config.cardRepository.cards(set: set)
+        let expected = max(set.totalCount, set.recordsCount)
+        let baseCount = Set(existing.filter { $0.sourceMetadata.provider == .tcgDex && $0.foil == nil }.map(\.id)).count
+        if !config.checkpoints.hasCheckpoint(set), expected > 0, baseCount >= expected {
+            config.checkpoints.markComplete(set)
+            return true
+        }
+        let result = await config.orchestrator.syncCards(setCode: set.code, language: config.language) { [weak self] done, count in
+            Task { @MainActor in
+                guard let self, self.runID == id else { return }
+                let fraction = count > 0 ? Double(done) / Double(count) : 0
+                self.update(completed: index, total: total, set: set, fraction: fraction * 0.5, images: false)
             }
         }
-        guard !pending.isEmpty else {
-            logger?.info("Background sync: nothing to do, all sets populated")
-            return
+        try Task.checkCancellation()
+        guard !result.hasFailures else {
+            config.logger?.warning("Offline catalog failed for \(set.code): \(result.failures.first?.message ?? "unknown")")
+            return false
         }
+        config.checkpoints.markComplete(set)
+        return true
+    }
 
-        logger?.info("Background sync: \(pending.count) sets to download in \(language.identifier)")
-        let total = pending.count
-        var completed = 0
-        progress = Progress(completed: 0, total: total, currentSetName: pending.first?.name ?? "")
-
-        for set in pending {
-            if Task.isCancelled { return }
-            progress = Progress(completed: completed, total: total, currentSetName: set.name)
-            let result = await orchestrator.syncCards(setCode: set.code, language: language)
-            if result.hasFailures {
-                failedSetCodes.append(set.code)
-                logger?.warning("Background sync failed for \(set.code): \(result.failures.first?.message ?? "?")")
+    private func downloadImages(
+        for set: CardSet, index: Int, total: Int, id: UUID, configuration config: BackgroundDownloadConfiguration
+    ) async throws -> Bool {
+        guard let imagePrefetch = config.imagePrefetch else { return true }
+        update(completed: index, total: total, set: set, fraction: 0.5, images: true)
+        let result = await imagePrefetch.execute(sets: [set], language: config.language) { [weak self] value in
+            Task { @MainActor in
+                guard let self, self.runID == id else { return }
+                config.imageProgress.update(value)
+                self.update(completed: index, total: total, set: set, fraction: 0.5 + value.fraction * 0.5, images: true)
             }
-            completed += 1
-            progress = Progress(completed: completed, total: total, currentSetName: set.name)
         }
+        try Task.checkCancellation()
+        config.imageProgress.update(nil)
+        if !result.succeeded {
+            config.logger?.warning("Offline images failed for \(set.code): \(result.failed) failures")
+        }
+        return result.succeeded
+    }
 
-        logger?.info("Background sync: done. completed=\(completed) failures=\(failedSetCodes.count)")
+    private func update(completed: Int, total: Int, set: CardSet, fraction: Double, images: Bool) {
+        let value = Progress(
+            completed: completed, total: total, currentSetName: set.name,
+            currentSetFraction: fraction, isDownloadingImages: images
+        )
+        progress = value
+        onProgress?(value)
     }
 }

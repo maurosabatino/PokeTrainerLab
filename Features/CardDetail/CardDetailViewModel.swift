@@ -5,6 +5,9 @@ import PokeTrainerLabDomain
 @Observable
 @MainActor
 final class CardDetailViewModel {
+    private(set) var pricing: CardPricing?
+    private(set) var isLoadingPricing = false
+    private(set) var pricingErrorMessage: String?
     private(set) var card: PokemonCard?
     private(set) var variants: [PokemonCard] = []
     private(set) var ownershipsByVariantID: [String: CardOwnership] = [:]
@@ -75,6 +78,31 @@ final class CardDetailViewModel {
         isLoading = false
     }
 
+    func loadPricing(using provider: (any CardPricingProvider)?) async {
+        guard let card, let provider, card.sourceMetadata.provider == .tcgDex, !isLoadingPricing else { return }
+        // The identity suffix also includes foil variants; the API ID uses set and collector number.
+        let remoteID = "\(card.setCode)-\(card.collectorNumber.numerator)"
+        isLoadingPricing = true
+        pricingErrorMessage = nil
+        defer { isLoadingPricing = false }
+        do {
+            pricing = try await provider.cachedPricing(cardID: remoteID, language: card.language)
+        } catch {
+            logger?.error("Failed loading cached prices: \(error)")
+        }
+        do {
+            let refreshed = try await provider.refreshPricing(cardID: remoteID, language: card.language)
+            try Task.checkCancellation()
+            pricing = refreshed
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            logger?.error("Failed refreshing prices: \(error)")
+            pricingErrorMessage = L10n.CardDetail.pricingError
+        }
+    }
+
     func incrementOwnership(for variant: PokemonCard) async {
         await updateOwnership(
             for: variant,
@@ -99,14 +127,14 @@ final class CardDetailViewModel {
 
     func variantTitle(for variant: PokemonCard) -> String {
         guard variants.count > 1 else {
-            return "Regular"
+            return variant.foil?.type ?? "Regular"
         }
 
         if variant.foil?.isReverse == true {
             return "Reverse"
         }
 
-        return "Regular"
+        return variant.foil?.type ?? "Regular"
     }
 
     private func updateOwnership(

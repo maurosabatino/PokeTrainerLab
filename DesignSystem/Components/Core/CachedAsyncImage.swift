@@ -26,49 +26,26 @@ struct CachedAsyncImage<Content: View>: View {
             }
     }
 
+    @MainActor
     private func loadImage() async {
-        guard let url else {
-            phase = .empty
-            return
-        }
-
-        guard let cache = imageCache else {
-            await fetchAndUpdate(url: url, animated: true)
-            return
-        }
-
-        if await cache.isCached(url: url) {
-            do {
-                let uiImage = try await cache.image(for: url)
-                phase = .success(Image(uiImage: uiImage))
-            } catch {
-                phase = .failure(error)
-            }
-        } else {
-            phase = .empty
-            do {
-                let uiImage = try await cache.image(for: url)
-                withAnimation(.easeIn(duration: 0.2)) {
-                    phase = .success(Image(uiImage: uiImage))
-                }
-            } catch {
-                phase = .failure(error)
-            }
-        }
-    }
-
-    private func fetchAndUpdate(url: URL, animated: Bool) async {
+        phase = .empty
+        guard let url else { return }
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            guard let uiImage = UIImage(data: data) else { return }
-            if animated {
-                withAnimation(.easeIn(duration: 0.2)) {
-                    phase = .success(Image(uiImage: uiImage))
-                }
+            let uiImage: UIImage
+            if let cache = imageCache {
+                uiImage = try await cache.image(for: url)
             } else {
-                phase = .success(Image(uiImage: uiImage))
+                let (data, response) = try await URLSession.shared.data(from: url)
+                if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
+                    throw ImageCacheError.invalidResponse
+                }
+                guard let decoded = UIImage(data: data) else { throw ImageCacheError.invalidImageData }
+                uiImage = decoded
             }
+            try Task.checkCancellation()
+            phase = .success(Image(uiImage: uiImage))
         } catch {
+            guard !Task.isCancelled else { return }
             phase = .failure(error)
         }
     }

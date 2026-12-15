@@ -1,8 +1,14 @@
-import SwiftUI
-import PokeTrainerLabDomain
 import PokeTrainerLabData
+import PokeTrainerLabDomain
+import SwiftUI
 
 struct SettingsView: View {
+    @Environment(\.appTheme) private var appTheme
+    private let offlineDownloads: OfflineDownloadManager?
+    private let appearance: AppAppearance
+    private let collectionImportRepository: any CollectionImportRepository
+    private let logger: AppLogger
+    private let onCollectionImported: () -> Void
     let syncStateRepository: SyncStateRepository
     let imageCache: ImageDiskCache?
     let onDatabaseReset: () -> Void
@@ -22,10 +28,17 @@ struct SettingsView: View {
         container: AppDependencyContainer,
         onLanguageChanged: @escaping () -> Void,
         onDatabaseReset: @escaping () -> Void,
-        onResyncRequested: @escaping () -> Void
+        onResyncRequested: @escaping () -> Void,
+        onCollectionImported: @escaping () -> Void = {},
+        offlineDownloads: OfflineDownloadManager? = nil
     ) {
-        self.syncStateRepository = container.syncStateRepository
-        self.imageCache = container.imageDiskCache
+        self.offlineDownloads = offlineDownloads
+        appearance = container.appearance
+        collectionImportRepository = container.makeCollectionImportRepository()
+        logger = container.logger
+        self.onCollectionImported = onCollectionImported
+        syncStateRepository = container.syncStateRepository
+        imageCache = container.imageDiskCache
         self.onLanguageChanged = onLanguageChanged
         self.onDatabaseReset = onDatabaseReset
         self.onResyncRequested = onResyncRequested
@@ -43,11 +56,31 @@ struct SettingsView: View {
             List {
                 profiloSection
 
+                if let offlineDownloads {
+                    OfflineDownloadSection(manager: offlineDownloads)
+                }
+
+                Section(L10n.Appearance.title) {
+                    AppearancePicker(appearance: appearance)
+                }
+
+                Section(L10n.CollectionImport.title) {
+                    NavigationLink {
+                        CollectionImportView(
+                            repository: collectionImportRepository,
+                            language: userProfileViewModel.profile.cardLanguage,
+                            logger: logger, onImported: onCollectionImported
+                        )
+                    } label: {
+                        Label(L10n.CollectionImport.title, systemImage: "square.and.arrow.down")
+                    }
+                }
+
                 Section(L10n.Settings.Database.sectionTitle) {
                     Button(L10n.Settings.Database.updateButton) {
                         handleDatabaseUpdate()
                     }
-                    .foregroundStyle(PTLColors.binderBlue)
+                    .foregroundStyle(appTheme.palette.accent)
 
                     if let version = syncStateRepository.syncedVersion {
                         LabeledContent(L10n.Settings.Database.versionLabel, value: "\(version)")
@@ -69,6 +102,8 @@ struct SettingsView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(appTheme.palette.background)
             .navigationTitle(L10n.Settings.title)
             .task { cachedImageCount = await imageCache?.cachedCount ?? 0 }
             .task { await userProfileViewModel.loadDownloadedLanguages() }
@@ -159,7 +194,11 @@ struct SettingsView: View {
     private var errorAlertBinding: Binding<Bool> {
         Binding(
             get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
+            set: {
+                if !$0 {
+                    errorMessage = nil
+                }
+            }
         )
     }
 
@@ -206,7 +245,7 @@ struct SettingsView: View {
             }
             ProgressView()
                 .progressViewStyle(.linear)
-                .tint(PTLColors.accent)
+                .tint(PTLColors.accent(for: appTheme))
         }
         .padding(.vertical, PTLSpacing.xxs)
     }

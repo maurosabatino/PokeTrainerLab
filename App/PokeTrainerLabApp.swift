@@ -1,17 +1,27 @@
-import SwiftUI
-import PokeTrainerLabDomain
 import PokeTrainerLabData
+import PokeTrainerLabDomain
+import SwiftUI
 
 @main
 struct PokeTrainerLabApp: App {
-    private let dependencyContainer = AppDependencyContainer(environment: .remoteCached)
-    private let imagePrefetchCoordinator = ImagePrefetchCoordinator()
-    private let backgroundCardSyncCoordinator = BackgroundCardSyncCoordinator()
+    @Environment(\.scenePhase) private var scenePhase
+    private let dependencyContainer: AppDependencyContainer
+    private let imagePrefetchCoordinator: ImagePrefetchCoordinator
+    private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator
+    private let offlineDownloads: OfflineDownloadManager
     @State private var isSyncComplete: Bool
     @State private var languageEpoch = UUID()
 
     init() {
-        _isSyncComplete = State(initialValue: dependencyContainer.syncStateRepository.isSyncCompleted)
+        let container = AppDependencyContainer(environment: .remoteCached)
+        let images = ImagePrefetchCoordinator()
+        let cards = BackgroundCardSyncCoordinator()
+        dependencyContainer = container
+        imagePrefetchCoordinator = images
+        backgroundCardSyncCoordinator = cards
+        offlineDownloads = OfflineDownloadManager(container: container, coordinator: cards, imageProgress: images)
+        offlineDownloads.register()
+        _isSyncComplete = State(initialValue: container.syncStateRepository.isSyncCompleted)
     }
 
     var body: some Scene {
@@ -22,8 +32,13 @@ struct PokeTrainerLabApp: App {
                         dependencyContainer: dependencyContainer,
                         imagePrefetchCoordinator: imagePrefetchCoordinator,
                         backgroundCardSyncCoordinator: backgroundCardSyncCoordinator,
-                        onResyncRequested: { isSyncComplete = false },
-                        onLanguageChanged: { languageEpoch = UUID() }
+                        offlineDownloads: offlineDownloads,
+                        onResyncRequested: { offlineDownloads.pause(userInitiated: false)
+                            isSyncComplete = false
+                        },
+                        onLanguageChanged: { offlineDownloads.pause(userInitiated: false)
+                            languageEpoch = UUID()
+                        }
                     )
                     .id(languageEpoch)
                 } else {
@@ -40,40 +55,29 @@ struct PokeTrainerLabApp: App {
                 }
             }
             .environment(\.imageDiskCache, dependencyContainer.imageDiskCache)
-            // Background card sync — runs after InitialSync completes so the user
-            // can browse the (empty) catalogue immediately, while cards fill in
-            // set-by-set. Restarted whenever the active language changes.
+            .environment(\.appTheme, dependencyContainer.appearance.theme)
+            .tint(dependencyContainer.appearance.theme.palette.accent)
             .task(id: "\(isSyncComplete)-\(languageEpoch.uuidString)", priority: .background) {
                 guard isSyncComplete else { return }
                 let language = dependencyContainer.userProfileRepository.load().cardLanguage
-                let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
-                guard !sets.isEmpty else {
-                    dependencyContainer.logger.warning(
-                        "Stored sync state is complete but catalog has no sets for \(language.identifier); resetting sync"
-                    )
-                    dependencyContainer.syncStateRepository.resetSync()
-                    isSyncComplete = false
-                    return
+                do {
+                    let sets = try await dependencyContainer.cardSetRepository.sets(language: language)
+                    guard !sets.isEmpty else {
+                        dependencyContainer.syncStateRepository.resetSync()
+                        isSyncComplete = false
+                        return
+                    }
+                    offlineDownloads.startForeground(language: language)
+                } catch {
+                    dependencyContainer.logger.error("Cannot resume catalog: \(error)")
                 }
-                backgroundCardSyncCoordinator.start(
-                    orchestrator: dependencyContainer.makeSyncOrchestrator(),
-                    cardSetRepository: dependencyContainer.cardSetRepository,
-                    cardRepository: dependencyContainer.cardRepository,
-                    language: language,
-                    logger: dependencyContainer.logger
-                )
             }
-            .task(id: isSyncComplete, priority: .background) {
-                guard isSyncComplete else { return }
-                guard let useCase = dependencyContainer.makeImagePrefetchUseCase() else { return }
-                let language = dependencyContainer.userProfileRepository.load().cardLanguage
-                let sets = (try? await dependencyContainer.cardSetRepository.sets(language: language)) ?? []
-                guard !sets.isEmpty else { return }
-                let coordinator = imagePrefetchCoordinator
-                await useCase.execute(sets: sets, language: language) { progress in
-                    Task { @MainActor in coordinator.update(progress) }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .active: offlineDownloads.becameActive()
+                case .background: Task { await offlineDownloads.enteredBackground() }
+                default: break
                 }
-                Task { @MainActor in coordinator.update(nil) }
             }
         }
     }

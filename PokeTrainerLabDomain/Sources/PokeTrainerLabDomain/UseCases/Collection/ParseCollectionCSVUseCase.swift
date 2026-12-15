@@ -1,0 +1,106 @@
+import Foundation
+
+public struct ParseCollectionCSVUseCase: Sendable {
+    public init() {}
+
+    public func execute(_ text: String) throws -> ParsedCollectionImport {
+        let text = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}"))
+        let header = text.prefix { $0 != "\n" }
+        let delimiter: Character = header.contains(";") ? ";" : ","
+        let records = try records(text, delimiter: delimiter)
+        guard let first = records.first else { throw CollectionImportError.invalidHeaders }
+        let headers = first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        let required = ["type", "locale", "id", "number", "name", "variant", "quantity"]
+        guard Set(headers).count == headers.count, required.allSatisfy(headers.contains) else {
+            throw CollectionImportError.invalidHeaders
+        }
+        let positions = Dictionary(uniqueKeysWithValues: headers.enumerated().map { ($1, $0) })
+        var rows: [CollectionImportRow] = []
+        var issues: [CollectionImportIssue] = []
+        var skipped = 0
+        for (offset, fields) in records.dropFirst().enumerated() {
+            let line = offset + 2
+            if fields.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+                skipped += 1
+                continue
+            }
+            func value(_ key: String) -> String {
+                guard let index = positions[key], index < fields.count else { return "" }
+                return fields[index].trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard fields.count == headers.count else {
+                issues.append(.init(line: line, name: value("name"), reason: .invalidRow))
+                continue
+            }
+            guard value("type").lowercased() == "collection" else { skipped += 1
+                continue
+            }
+            guard let quantity = Int(value("quantity")), (0 ... 1_000_000).contains(quantity) else {
+                issues.append(.init(line: line, name: value("name"), reason: .invalidRow))
+                continue
+            }
+            guard quantity > 0 else { skipped += 1
+                continue
+            }
+            guard !value("id").isEmpty, !value("number").isEmpty, !value("variant").isEmpty else {
+                issues.append(.init(line: line, name: value("name"), reason: .invalidRow))
+                continue
+            }
+            rows.append(CollectionImportRow(
+                line: line, cardID: value("id"), number: value("number"), name: value("name"),
+                locale: value("locale"), variant: value("variant"), quantity: quantity
+            ))
+        }
+        return ParsedCollectionImport(rows: rows, issues: issues, skippedRows: skipped)
+    }
+
+    /// Quoted delimiters, escaped quotes and multiline fields are supported.
+    private func records(_ text: String, delimiter: Character) throws -> [[String]] {
+        var records: [[String]] = []
+        var fields: [String] = []
+        var field = ""
+        var quoted = false
+        var closedQuote = false
+        var iterator = text.makeIterator()
+        var pending: Character?
+        while let character = pending ?? iterator.next() {
+            pending = nil
+            if quoted {
+                if character == "\"" {
+                    let next = iterator.next()
+                    if next == "\"" {
+                        field.append("\"")
+                    } else {
+                        quoted = false
+                        closedQuote = true
+                        pending = next
+                    }
+                } else {
+                    field.append(character)
+                }
+            } else if character == delimiter {
+                fields.append(field)
+                field = ""
+                closedQuote = false
+            } else if character == "\n" {
+                fields.append(field)
+                records.append(fields)
+                guard records.count <= 100_000 else { throw CollectionImportError.fileTooLarge }
+                fields = []
+                field = ""
+                closedQuote = false
+            } else if character == "\"", field.isEmpty, !closedQuote {
+                quoted = true
+            } else {
+                guard !closedQuote, character != "\"" else { throw CollectionImportError.invalidCSV }
+                field.append(character)
+            }
+        }
+        guard !quoted else { throw CollectionImportError.invalidCSV }
+        if !field.isEmpty || !fields.isEmpty || closedQuote {
+            records.append(fields + [field])
+        }
+        return records
+    }
+}

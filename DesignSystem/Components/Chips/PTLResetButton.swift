@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PTLResetButton: View {
+    @Environment(\.appTheme) private var appTheme
     let title: String
     let action: () -> Void
 
@@ -16,7 +17,7 @@ struct PTLResetButton: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PTLColors.accent)
+                .foregroundStyle(PTLColors.accent(for: appTheme))
         }
         .buttonStyle(.plain)
     }

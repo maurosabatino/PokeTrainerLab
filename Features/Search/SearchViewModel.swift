@@ -5,17 +5,11 @@ import PokeTrainerLabDomain
 @Observable
 @MainActor
 final class SearchViewModel {
-    var searchText = "" {
-        didSet { applyFilters() }
-    }
+    var searchText = ""
 
-    var selectedCardType: CardType? {
-        didSet { applyFilters() }
-    }
+    var selectedCardType: CardType?
 
-    var selectedTags: Set<CompetitiveTag> = [] {
-        didSet { applyFilters() }
-    }
+    var selectedTags: Set<CompetitiveTag> = []
 
     private(set) var results: [PokemonCard] = []
     private(set) var isLoading = false
@@ -68,7 +62,7 @@ final class SearchViewModel {
             }.value
             allCards = cards
             searchIndex = index
-            applyFilters()
+            await updateResults(debounce: false)
         } catch {
             logger?.error("Failed loading search catalog: \(error)")
             errorMessage = "Non riesco a caricare le carte. Riprova tra poco."
@@ -94,32 +88,51 @@ final class SearchViewModel {
         selectedTags = []
     }
 
-    private func applyFilters() {
+    struct Criteria: Hashable {
+        let text: String
+        let type: CardType?
+        let tags: Set<CompetitiveTag>
+    }
+
+    var criteria: Criteria {
+        Criteria(text: searchText, type: selectedCardType, tags: selectedTags)
+    }
+
+    func updateResults(debounce: Bool = true) async {
         guard isSearchActive else {
             results = []
             return
         }
 
-        let query = searchText.normalizedForSearch
-
-        results = allCards.filter { card in
-            guard let index = searchIndex[card.id] else {
-                return false
-            }
-
-            if !query.isEmpty, !index.normalizedText.contains(query) {
-                return false
-            }
-
-            if let cardType = selectedCardType, card.cardType != cardType {
-                return false
-            }
-
-            if !selectedTags.isEmpty, !selectedTags.isSubset(of: index.tags) {
-                return false
-            }
-
-            return true
+        let request = criteria
+        if debounce {
+            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
         }
+        let query = request.text.normalizedForSearch
+        let cards = allCards
+        let indexByID = searchIndex
+        let filtered = await Task.detached(priority: .userInitiated) {
+            cards.filter { card in
+                guard let index = indexByID[card.id] else {
+                    return false
+                }
+
+                if !query.isEmpty, !index.normalizedText.contains(query) {
+                    return false
+                }
+
+                if let cardType = request.type, card.cardType != cardType {
+                    return false
+                }
+
+                if !request.tags.isEmpty, !request.tags.isSubset(of: index.tags) {
+                    return false
+                }
+
+                return true
+            }
+        }.value
+        guard !Task.isCancelled, criteria == request else { return }
+        results = filtered
     }
 }
