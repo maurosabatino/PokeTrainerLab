@@ -19,6 +19,9 @@ struct PTLBadge: View {
     var body: some View {
         Text(title)
             .font(.caption.weight(.bold))
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(foreground ?? theme.palette.accent)
             .padding(.horizontal, PTLSpacing.xs)
             .padding(.vertical, PTLSpacing.xxs)

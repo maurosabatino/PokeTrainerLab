@@ -1,4 +1,3 @@
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 
@@ -12,7 +11,7 @@ struct DeckImportView: View {
     init(
         cardRepository: CardRepository,
         deckRepository: DeckRepository,
-        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
+        userProfileRepository: any UserProfileRepository,
         logger: AppLogger? = nil,
         onDeckImported: @escaping (Deck) -> Void
     ) {

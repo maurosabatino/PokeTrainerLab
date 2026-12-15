@@ -10,6 +10,11 @@ import PokeTrainerLabDomain
 /// the per-language API simple while guaranteeing canonical identity
 /// correctness, which is what enables ownership-per-language but
 /// validation-per-deck-limit.
+///
+/// Detail failures (series/set/card) are aggregated into the returned
+/// `SyncFetchOutcome.coverage` and logged: a partial result is returned as
+/// partial, never silently presented as complete. Only a missing top-level
+/// list/detail or cancellation throws.
 public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDataSourceDownloadProgressReporting {
     public static let productionBaseURL = URL(string: "https://api.tcgdex.net/v2")!
 
@@ -19,41 +24,59 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
     private let endpointBuilder: TCGDexEndpointBuilder
     private let decoder: JSONDecoder
     private let maxConcurrentFetches: Int
+    private let logger: AppLogger?
     private var pricingBySetAndLanguage: [String: [CardPricing]] = [:]
     private var metadataCatalogByLanguage: [String: TCGDexMetadataCatalog] = [:]
 
     public init(
         httpClient: HTTPDataClient = URLSessionHTTPDataClient(),
         baseURL: URL? = nil,
-        maxConcurrentFetches: Int = 6
+        maxConcurrentFetches: Int = 6,
+        logger: AppLogger? = nil
     ) {
         self.httpClient = httpClient
         endpointBuilder = TCGDexEndpointBuilder(baseURL: baseURL ?? Self.productionBaseURL)
         self.maxConcurrentFetches = max(1, maxConcurrentFetches)
+        self.logger = logger
         decoder = JSONDecoder()
     }
 
-    public func fetchSeries(language: CardLanguage) async throws -> [Series] {
-        try await metadataCatalog(language: language).series
+    public func fetchSeries(language: CardLanguage) async throws -> SyncFetchOutcome<[Series]> {
+        let catalog = try await metadataCatalog(language: language)
+        return SyncFetchOutcome(value: catalog.series, coverage: [catalog.seriesCoverage])
     }
 
-    public func fetchSets(language: CardLanguage) async throws -> [CardSet] {
+    public func fetchSets(language: CardLanguage) async throws -> SyncFetchOutcome<[CardSet]> {
         let catalog = try await metadataCatalog(language: language)
         let entries = catalog.setEntries
 
         // Fetch each set detail in parallel (capped) so we get abbreviation,
         // legal flags, releaseDate and accurate counts — all absent in the list.
-        let details = await fetchSetDetails(
-            setIDs: entries.map(\.id),
-            language: language
-        )
-
-        return entries.enumerated().map { index, entry in
-            if let detail = details[entry.id] {
+        // A failed detail falls back to the list entry for display, but the
+        // gap is reported in coverage instead of disappearing.
+        let batch: DetailBatch<TCGDexSetDetailDTO> = try await fetchDetails(
+            ids: entries.map(\.id),
+            scope: .sets,
+            language: language,
+            setCode: { $0 }
+        ) { [endpointBuilder] setID in
+            endpointBuilder.setDetailURL(language: language, setCode: setID)
+        }
+        let sets = entries.enumerated().map { index, entry in
+            if let detail = batch.values[entry.id] {
                 return TCGDexMapper.mapSetFromDetail(detail, language: language, sortOrder: index, fallbackID: entry.id)
             }
             return TCGDexMapper.mapSet(entry, language: language, sortOrder: index)
         }
+        let setsCoverage = SyncCoverage(
+            scope: .sets,
+            language: language,
+            expectedCount: entries.count,
+            obtainedCount: batch.values.count,
+            failures: batch.failures
+        )
+        logPartial(setsCoverage)
+        return SyncFetchOutcome(value: sets, coverage: [catalog.seriesCoverage, setsCoverage])
     }
 
     private func metadataCatalog(language: CardLanguage) async throws -> TCGDexMetadataCatalog {
@@ -72,104 +95,52 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
                 detail: "series list (\(language.identifier)): \(error.localizedDescription)"
             )
         }
-        let details = await fetchSeriesDetails(seriesIDs: list.map(\.id), language: language)
+        let batch: DetailBatch<TCGDexSeriesDetailDTO> = try await fetchDetails(
+            ids: list.map(\.id),
+            scope: .series,
+            language: language,
+            setCode: { _ in nil }
+        ) { [endpointBuilder] seriesID in
+            endpointBuilder.seriesDetailURL(language: language, seriesID: seriesID)
+        }
         var setEntries: [TCGDexSetListEntryDTO] = []
         var setCountsBySeriesID: [String: Int] = [:]
         for series in list {
-            let sets = details[series.id]?.sets ?? []
+            let sets = batch.values[series.id]?.sets ?? []
             setCountsBySeriesID[series.id] = sets.count
             setEntries.append(contentsOf: sets)
         }
+        let seriesCoverage = SyncCoverage(
+            scope: .series,
+            language: language,
+            expectedCount: list.count,
+            obtainedCount: batch.values.count,
+            failures: batch.failures
+        )
+        logPartial(seriesCoverage)
         let catalog = TCGDexMetadataCatalog(
             series: TCGDexMapper.mapSeries(dtos: list, setCountsBySeriesID: setCountsBySeriesID),
-            setEntries: setEntries
+            setEntries: setEntries,
+            seriesCoverage: seriesCoverage
         )
-        metadataCatalogByLanguage[language.identifier] = catalog
+        // Never cache a partial catalog: the next sync must retry the failed
+        // series details instead of re-reporting (or hiding) the same gap.
+        if !seriesCoverage.isPartial {
+            metadataCatalogByLanguage[language.identifier] = catalog
+        }
         return catalog
     }
 
-    private func fetchSeriesDetails(
-        seriesIDs: [String],
-        language: CardLanguage
-    ) async -> [String: TCGDexSeriesDetailDTO] {
-        let urlPairs = seriesIDs.compactMap { id -> (String, URL)? in
-            guard let url = endpointBuilder.seriesDetailURL(language: language, seriesID: id) else { return nil }
-            return (id, url)
-        }
-        guard !urlPairs.isEmpty else { return [:] }
-        let chunkSize = maxConcurrentFetches
-        let client = httpClient
-        let decoder = decoder
-        var result: [String: TCGDexSeriesDetailDTO] = [:]
-        var cursor = 0
-        while cursor < urlPairs.count {
-            let end = min(cursor + chunkSize, urlPairs.count)
-            let chunk = Array(urlPairs[cursor ..< end])
-            await withTaskGroup(of: (String, TCGDexSeriesDetailDTO?).self) { group in
-                for (seriesID, url) in chunk {
-                    group.addTask {
-                        guard let data = try? await client.data(from: url),
-                              let dto = try? decoder.decode(TCGDexSeriesDetailDTO.self, from: data)
-                        else { return (seriesID, nil) }
-                        return (seriesID, dto)
-                    }
-                }
-                for await (seriesID, dto) in group {
-                    if let dto {
-                        result[seriesID] = dto
-                    }
-                }
-            }
-            cursor = end
-        }
-        return result
-    }
-
-    private func fetchSetDetails(
-        setIDs: [String],
-        language: CardLanguage
-    ) async -> [String: TCGDexSetDetailDTO] {
-        let urlPairs = setIDs.compactMap { id -> (String, URL)? in
-            guard let url = endpointBuilder.setDetailURL(language: language, setCode: id) else { return nil }
-            return (id, url)
-        }
-        guard !urlPairs.isEmpty else { return [:] }
-        let chunkSize = maxConcurrentFetches
-        let client = httpClient
-        let decoder = decoder
-        var result: [String: TCGDexSetDetailDTO] = [:]
-        var cursor = 0
-        while cursor < urlPairs.count {
-            let end = min(cursor + chunkSize, urlPairs.count)
-            let chunk = Array(urlPairs[cursor ..< end])
-            await withTaskGroup(of: (String, TCGDexSetDetailDTO?).self) { group in
-                for (setID, url) in chunk {
-                    group.addTask {
-                        guard let data = try? await client.data(from: url),
-                              let dto = try? decoder.decode(TCGDexSetDetailDTO.self, from: data)
-                        else { return (setID, nil) }
-                        return (setID, dto)
-                    }
-                }
-                for await (setID, dto) in group {
-                    if let dto {
-                        result[setID] = dto
-                    }
-                }
-            }
-            cursor = end
-        }
-        return result
-    }
-
-    public func fetchCards(setCode: String, language: CardLanguage) async throws -> [PokemonCard] {
+    public func fetchCards(
+        setCode: String, language: CardLanguage
+    ) async throws -> SyncFetchOutcome<[PokemonCard]> {
         try await fetchCards(setCode: setCode, language: language, onProgress: nil)
     }
 
     public func fetchCards(
         setCode: String, language: CardLanguage,
         onProgress: (@Sendable (Int, Int) -> Void)?
-    ) async throws -> [PokemonCard] {
+    ) async throws -> SyncFetchOutcome<[PokemonCard]> {
         try Task.checkCancellation()
         // 1. English set detail — authoritative card ID list + canonical set data.
         //    Always English so identity fields (deckLimitID, functionalCardID) stay
@@ -191,54 +162,87 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
             if max(englishSet.cardCount?.official ?? 0, englishSet.cardCount?.total ?? 0) > 0 {
                 throw CardDataSourceError.malformedResponse(detail: "Missing card list for \(setCode)")
             }
-            return []
+            let coverage = SyncCoverage.complete(scope: .cards, language: language, setCode: setCode, count: 0)
+            return SyncFetchOutcome(value: [], coverage: [coverage])
         }
         let setAbbreviation = englishSet.abbreviation?.official?.nonEmptyOrNil ?? setCode.uppercased()
 
         // 2. Per-card English details — cardType, regulation mark, attacks (canonical).
+        //    Failures are aggregated: obtained cards are returned as an explicit
+        //    partial result so the caller can persist them without marking the
+        //    set complete.
         let totalRequests = cardIDs.count * (language == .english ? 1 : 2)
         let englishCount = cardIDs.count
-        let englishDetails = try await fetchCardDetails(cardIDs: cardIDs, language: .english) { completed in
+        let englishBatch = try await fetchCardDetails(cardIDs: cardIDs, setCode: setCode, language: .english) { completed in
             onProgress?(completed, totalRequests)
-        }
-        guard englishDetails.count == cardIDs.count else {
-            throw CardDataSourceError
-                .transport(message: "Incomplete English card details for \(setCode): \(englishDetails.count)/\(cardIDs.count)")
         }
 
         // 3. Per-card localized details — player-visible content: localized name,
         //    language-scoped image URL, localized attack/ability text, localized rarity.
         //    For English, reuse what we already fetched (no extra requests).
-        let localizedDetails: [String: TCGDexCardDetailDTO] = if language == .english {
-            englishDetails
+        //    A genuine missing translation (404) falls back to English and is
+        //    best-effort partial; any other failure is required partial, so the
+        //    set stays retryable instead of being checkpointed as complete.
+        var coverage: [SyncCoverage] = []
+        let localizedDetails: [String: TCGDexCardDetailDTO]
+        if language == .english {
+            localizedDetails = englishBatch.values
         } else {
-            try await fetchCardDetails(cardIDs: cardIDs, language: language) { completed in
+            let localizedBatch = try await fetchCardDetails(cardIDs: cardIDs, setCode: setCode, language: language) { completed in
                 onProgress?(englishCount + completed, totalRequests)
             }
+            localizedDetails = localizedBatch.values
+            let onlyMissingTranslations = localizedBatch.failures.allSatisfy { $0.kind == .notFound }
+            let localizedCoverage = SyncCoverage(
+                scope: .localizedCards,
+                language: language,
+                setCode: setCode,
+                expectedCount: cardIDs.count,
+                obtainedCount: localizedBatch.values.count,
+                failures: localizedBatch.failures,
+                requirement: onlyMissingTranslations ? .bestEffort : .required
+            )
+            logPartial(localizedCoverage)
+            coverage.append(localizedCoverage)
         }
 
-        // 4. Zip and map. Missing English detail drops the card (no canonical identity).
-        //    Missing localized detail falls back to English so a partial translation
-        //    still surfaces the card.
-        let cards = cardIDs.compactMap { cardID -> PokemonCard? in
-            guard let english = englishDetails[cardID] else { return nil }
+        // 4. Zip and map. Missing English detail drops the card (no canonical
+        //    identity) and is counted in the cards coverage below.
+        var cards: [PokemonCard] = []
+        var mappingFailures: [SyncDetailFailure] = []
+        for cardID in cardIDs {
+            guard let english = englishBatch.values[cardID] else { continue }
             let localized = localizedDetails[cardID] ?? english
-            return TCGDexMapper.mapCard(
+            guard let card = TCGDexMapper.mapCard(
                 englishDetail: english,
                 localizedDetail: localized,
                 language: language,
                 fallbackSetCode: setCode,
                 fallbackSetAbbreviation: setAbbreviation
-            )
+            ) else {
+                mappingFailures.append(SyncDetailFailure(
+                    scope: .cards, language: language, setCode: setCode, itemID: cardID,
+                    kind: .malformed, message: "Card detail could not be mapped for \(cardID)"
+                ))
+                continue
+            }
+            cards.append(card)
         }
-        guard cards.count == cardIDs.count else {
-            throw CardDataSourceError.malformedResponse(detail: "Incomplete mapped cards for \(setCode)")
-        }
+        let cardsCoverage = SyncCoverage(
+            scope: .cards,
+            language: language,
+            setCode: setCode,
+            expectedCount: cardIDs.count,
+            obtainedCount: cards.count,
+            failures: (englishBatch.failures + mappingFailures).sorted { $0.itemID < $1.itemID }
+        )
+        logPartial(cardsCoverage)
+        coverage.insert(cardsCoverage, at: 0)
         pricingBySetAndLanguage[pricingCacheKey(setCode: setCode, language: language)] = cardIDs.compactMap { cardID in
-            guard let english = englishDetails[cardID] else { return nil }
+            guard let english = englishBatch.values[cardID] else { return nil }
             return TCGDexMapper.mapPricing(englishDetail: english, language: language)
         }
-        return cards
+        return SyncFetchOutcome(value: cards, coverage: coverage)
     }
 
     public func fetchPricing(setCode: String, language: CardLanguage) async throws -> [CardPricing] {
@@ -248,9 +252,19 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         }
 
         let cardIDs = try await fetchEnglishCardIDs(setCode: setCode)
-        let englishDetails = try await fetchCardDetails(cardIDs: cardIDs, language: .english)
+        let batch = try await fetchCardDetails(cardIDs: cardIDs, setCode: setCode, language: .english)
+        guard batch.failures.isEmpty else {
+            // Pricing has no coverage channel of its own: surface the gap as a
+            // throw so the orchestrator logs/records it as best-effort partial
+            // instead of caching silently incomplete pricing.
+            let ids = batch.failures.map(\.itemID).joined(separator: ", ")
+            logger?.warning("Partial pricing details for \(setCode): \(batch.values.count)/\(cardIDs.count) (\(ids))")
+            throw CardDataSourceError.transport(
+                message: "Incomplete pricing details for \(setCode): \(batch.values.count)/\(cardIDs.count)"
+            )
+        }
         let pricing = cardIDs.compactMap { cardID -> CardPricing? in
-            guard let english = englishDetails[cardID] else { return nil }
+            guard let english = batch.values[cardID] else { return nil }
             return TCGDexMapper.mapPricing(englishDetail: english, language: language)
         }
         pricingBySetAndLanguage[cacheKey] = pricing
@@ -278,51 +292,99 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         "\(setCode)|\(language.identifier)"
     }
 
+    private func logPartial(_ coverage: SyncCoverage) {
+        guard coverage.isPartial else { return }
+        let set = coverage.setCode.map { " set=\($0)" } ?? ""
+        let ids = coverage.failures.prefix(20).map(\.itemID).joined(separator: ", ")
+        logger?.warning(
+            "Partial TCGDex sync scope=\(coverage.scope.rawValue) language=\(coverage.language.identifier)\(set) "
+                + "obtained=\(coverage.obtainedCount)/\(coverage.expectedCount) failures=[\(ids)]"
+        )
+    }
+
     private func fetchCardDetails(
         cardIDs: [String],
+        setCode: String,
         language: CardLanguage,
         onProgress: (@Sendable (Int) -> Void)? = nil
-    ) async throws -> [String: TCGDexCardDetailDTO] {
-        let urls = cardIDs.compactMap { id -> (String, URL)? in
-            guard let url = endpointBuilder.cardDetailURL(language: language, cardID: id) else { return nil }
-            return (id, url)
+    ) async throws -> DetailBatch<TCGDexCardDetailDTO> {
+        try await fetchDetails(
+            ids: cardIDs,
+            scope: language == .english ? .cards : .localizedCards,
+            language: language,
+            setCode: { _ in setCode },
+            onProgress: onProgress,
+            validate: { cardID, dto in dto.id == cardID }
+        ) { [endpointBuilder] cardID in
+            endpointBuilder.cardDetailURL(language: language, cardID: cardID)
         }
-        guard !urls.isEmpty else { return [:] }
+    }
+
+    /// Fetches one detail payload per id with capped concurrency, aggregating
+    /// every failure instead of dropping it. Cancellation still throws.
+    private func fetchDetails<DTO: Decodable>(
+        ids: [String],
+        scope: SyncCoverageScope,
+        language: CardLanguage,
+        setCode: @Sendable (String) -> String?,
+        onProgress: (@Sendable (Int) -> Void)? = nil,
+        validate: @Sendable (String, DTO) -> Bool = { _, _ in true },
+        urlForID: @Sendable (String) -> URL?
+    ) async throws -> DetailBatch<DTO> {
+        var values: [String: DTO] = [:]
+        var failures: [SyncDetailFailure] = []
+        var requests: [(id: String, url: URL)] = []
+        for id in ids {
+            if let url = urlForID(id) {
+                requests.append((id, url))
+            } else {
+                failures.append(SyncDetailFailure(
+                    scope: scope, language: language, setCode: setCode(id), itemID: id,
+                    kind: .unknown, message: "No detail endpoint for \(id) in \(language.identifier)"
+                ))
+            }
+        }
         let chunkSize = maxConcurrentFetches
         let client = httpClient
         let decoder = decoder
-        var result: [String: TCGDexCardDetailDTO] = [:]
         var cursor = 0
-        var completed = 0
-        while cursor < urls.count {
+        var completed = failures.count
+        if completed > 0 { onProgress?(completed) }
+        while cursor < requests.count {
             try Task.checkCancellation()
-            let end = min(cursor + chunkSize, urls.count)
-            let chunk = Array(urls[cursor ..< end])
-            try await withThrowingTaskGroup(of: (String, TCGDexCardDetailDTO?).self) { group in
-                for (cardID, url) in chunk {
+            let end = min(cursor + chunkSize, requests.count)
+            let chunk = Array(requests[cursor ..< end])
+            try await withThrowingTaskGroup(of: (String, DTO?, SyncDetailFailure?).self) { group in
+                for (itemID, url) in chunk {
                     group.addTask {
                         do {
                             let data = try await client.data(from: url)
-                            let decoded = try decoder.decode(TCGDexCardDetailDTO.self, from: data)
-                            guard decoded.id == cardID else {
-                                throw CardDataSourceError.malformedResponse(detail: "Card identity mismatch for \(cardID)")
+                            let decoded = try decoder.decode(DTO.self, from: data)
+                            guard validate(itemID, decoded) else {
+                                throw CardDataSourceError.malformedResponse(
+                                    detail: "Detail identity mismatch for \(itemID)"
+                                )
                             }
-                            return (cardID, decoded)
+                            return (itemID, decoded, nil)
                         } catch {
-                            if Task.isCancelled {
+                            if Task.isCancelled || error is CancellationError {
                                 throw CancellationError()
                             }
-                            // Missing translations are legitimate. Transport/decoding errors must remain retryable.
-                            if case let CardDataSourceError.httpStatus(code, _) = error, code == 404 {
-                                return (cardID, nil)
-                            }
-                            throw error
+                            let failure = SyncDetailFailure(
+                                scope: scope, language: language, setCode: setCode(itemID),
+                                itemID: itemID, kind: Self.failureKind(for: error),
+                                message: String(describing: error)
+                            )
+                            return (itemID, nil, failure)
                         }
                     }
                 }
-                for try await (cardID, detail) in group {
-                    if let detail {
-                        result[cardID] = detail
+                for try await (itemID, dto, failure) in group {
+                    if let dto {
+                        values[itemID] = dto
+                    }
+                    if let failure {
+                        failures.append(failure)
                     }
                     completed += 1
                     onProgress?(completed)
@@ -330,8 +392,30 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
             }
             cursor = end
         }
-        return result
+        return DetailBatch(values: values, failures: failures.sorted { $0.itemID < $1.itemID })
     }
+
+    private static func failureKind(for error: Error) -> SyncDetailFailure.Kind {
+        switch error {
+        case let CardDataSourceError.httpStatus(code, _):
+            return code == 404 ? .notFound : .transport
+        case CardDataSourceError.malformedResponse:
+            return .malformed
+        case CardDataSourceError.transport:
+            return .transport
+        case is URLError:
+            return .transport
+        case is DecodingError:
+            return .malformed
+        default:
+            return .unknown
+        }
+    }
+}
+
+private struct DetailBatch<DTO> {
+    let values: [String: DTO]
+    let failures: [SyncDetailFailure]
 }
 
 private extension String {
@@ -344,4 +428,5 @@ private extension String {
 private struct TCGDexMetadataCatalog {
     let series: [Series]
     let setEntries: [TCGDexSetListEntryDTO]
+    let seriesCoverage: SyncCoverage
 }

@@ -72,7 +72,7 @@ final class CardDetailViewModel {
             card = nil
             variants = []
             ownershipsByVariantID = [:]
-            errorMessage = "Non riesco a caricare questa carta. Riprova tra poco."
+            errorMessage = L10n.CardDetail.loadError
         }
 
         isLoading = false
@@ -172,7 +172,7 @@ final class CardDetailViewModel {
             }
         } catch {
             logger?.error("Failed updating ownership for variant \(variant.identity.variantID): \(error)")
-            errorMessage = "Non riesco ad aggiornare la collezione. Riprova tra poco."
+            errorMessage = L10n.CardDetail.ownershipError
         }
 
         isUpdatingOwnership = false

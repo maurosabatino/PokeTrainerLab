@@ -1,4 +1,3 @@
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 
@@ -7,6 +6,7 @@ struct SettingsView: View {
     private let offlineDownloads: OfflineDownloadManager?
     private let appearance: AppAppearance
     private let collectionImportRepository: any CollectionImportRepository
+    private let fileLoader: any CollectionImportFileLoading
     private let logger: AppLogger
     private let onCollectionImported: () -> Void
     let syncStateRepository: SyncStateRepository
@@ -16,12 +16,14 @@ struct SettingsView: View {
     let onLanguageChanged: () -> Void
 
     @State private var userProfileViewModel: UserProfileViewModel
+    @State private var backupViewModel: BackupExportViewModel
     @State private var showAlreadyUpdatedAlert = false
     @State private var showDatabaseResetConfirmation = false
     @State private var showImageCacheClearConfirmation = false
     @State private var showLanguageDownloadAlert = false
     @State private var pendingLanguage: CardLanguage?
     @State private var cachedImageCount = 0
+    @State private var cachedImageBytes: Int64 = 0
     @State private var errorMessage: String?
 
     init(
@@ -35,6 +37,7 @@ struct SettingsView: View {
         self.offlineDownloads = offlineDownloads
         appearance = container.appearance
         collectionImportRepository = container.makeCollectionImportRepository()
+        fileLoader = container.makeCollectionImportFileLoader()
         logger = container.logger
         self.onCollectionImported = onCollectionImported
         syncStateRepository = container.syncStateRepository
@@ -45,8 +48,17 @@ struct SettingsView: View {
         _userProfileViewModel = State(
             initialValue: UserProfileViewModel(
                 userProfileRepository: container.userProfileRepository,
-                syncOrchestrator: container.makeSyncOrchestrator(),
+                syncOrchestrator: container.makeCardSyncService(),
                 cardRepository: container.cardRepository
+            )
+        )
+        _backupViewModel = State(
+            initialValue: BackupExportViewModel(
+                cardRepository: container.cardRepository,
+                cardOwnershipRepository: container.cardOwnershipRepository,
+                deckRepository: container.deckRepository,
+                userProfileRepository: container.userProfileRepository,
+                logger: container.logger
             )
         )
     }
@@ -68,6 +80,7 @@ struct SettingsView: View {
                     NavigationLink {
                         CollectionImportView(
                             repository: collectionImportRepository,
+                            fileLoader: fileLoader,
                             language: userProfileViewModel.profile.cardLanguage,
                             logger: logger, onImported: onCollectionImported
                         )
@@ -75,6 +88,8 @@ struct SettingsView: View {
                         Label(L10n.CollectionImport.title, systemImage: "square.and.arrow.down")
                     }
                 }
+
+                BackupSection(viewModel: backupViewModel)
 
                 Section(L10n.Settings.Database.sectionTitle) {
                     Button(L10n.Settings.Database.updateButton) {
@@ -93,6 +108,12 @@ struct SettingsView: View {
                     LabeledContent(L10n.Settings.Debug.imageCacheLabel, value: "\(cachedImageCount)")
                         .foregroundStyle(PTLColors.secondaryText)
 
+                    LabeledContent(
+                        L10n.Settings.Debug.imageCacheSizeLabel,
+                        value: ByteCountFormatter.string(fromByteCount: cachedImageBytes, countStyle: .file)
+                    )
+                    .foregroundStyle(PTLColors.secondaryText)
+
                     Button(L10n.Settings.Debug.clearImageCacheButton, role: .destructive) {
                         showImageCacheClearConfirmation = true
                     }
@@ -105,7 +126,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(appTheme.palette.background)
             .navigationTitle(L10n.Settings.title)
-            .task { cachedImageCount = await imageCache?.cachedCount ?? 0 }
+            .task { await refreshImageCacheStats() }
             .task { await userProfileViewModel.loadDownloadedLanguages() }
             .alert(L10n.Settings.Database.alreadyUpdatedTitle, isPresented: $showAlreadyUpdatedAlert) {
                 Button(L10n.Common.ok) {}
@@ -140,7 +161,7 @@ struct SettingsView: View {
                         do {
                             try await handleImageCacheClear()
                         } catch {
-                            errorMessage = "Impossibile svuotare la cache: \(error.localizedDescription)"
+                            errorMessage = L10n.Settings.Debug.clearImageCacheError(error.localizedDescription)
                         }
                     }
                 }
@@ -180,6 +201,12 @@ struct SettingsView: View {
                 .labelsHidden()
                 .pickerStyle(.segmented)
                 .fixedSize()
+            }
+
+            if let syncWarning = userProfileViewModel.syncWarning {
+                Label(syncWarning, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.warning)
             }
 
             LabeledContent(L10n.Settings.Profile.appLanguageLabel) {
@@ -273,7 +300,12 @@ struct SettingsView: View {
 
     private func handleImageCacheClear() async throws {
         try await imageCache?.clearCache()
+        await refreshImageCacheStats()
+    }
+
+    private func refreshImageCacheStats() async {
         cachedImageCount = await imageCache?.cachedCount ?? 0
+        cachedImageBytes = await imageCache?.diskUsageBytes ?? 0
     }
 
     private func handleDatabaseReset() {

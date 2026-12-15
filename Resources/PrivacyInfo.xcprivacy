@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Privacy manifest (assessment 2026-12-15, §7).
+  Dichiarazioni basate su grep del codice al 2026-12-15:
+  - Nessun tracking, nessuna analytics, nessun SDK di terze parti oltre
+    GRDB: NSPrivacyTracking=false, nessun dominio di tracking, nessun
+    tipo di dato raccolto (i dati utente restano on-device; le uniche
+    chiamate di rete sono verso TCGDex per il catalogo e le immagini,
+    senza identificatori utente).
+  - UserDefaults (preferenze, profilo, stato sync/offline, tema):
+    ragione CA92.1, dati accessibili solo all'app stessa. Gli suiteName
+    usati in preview/test non sono App Group, quindi 1C8F.1 non si
+    applica.
+  - File timestamp: ImageDiskCache legge dimensione e data di modifica
+    dei file nella cache dell'app per il cap LRU: ragione C617.1
+    (file dentro il container dell'app).
+  GRDB fornisce un proprio PrivacyInfo.xcprivacy nel suo package:
+  non va duplicato qui; da verificare nel privacy report di Xcode
+  al primo archive (vedi Docs/assessment-checklist.md).
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -61,7 +61,7 @@ private struct BrowsingCardRepository: CardRepository {
         [sample]
     }
 
-    func card(id _: PokemonCard.ID) async throws -> PokemonCard {
+    func card(id _: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard {
         sample
     }
 

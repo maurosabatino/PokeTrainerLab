@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 
 @Observable
@@ -13,10 +12,17 @@ final class CollectionImportViewModel {
     private(set) var didImport = false
     private(set) var errorMessage: String?
     private let repository: CollectionImportRepository
+    private let fileLoader: any CollectionImportFileLoading
     private let logger: AppLogger?
 
-    init(repository: CollectionImportRepository, language: CardLanguage, logger: AppLogger? = nil) {
+    init(
+        repository: CollectionImportRepository,
+        fileLoader: any CollectionImportFileLoading,
+        language: CardLanguage,
+        logger: AppLogger? = nil
+    ) {
         self.repository = repository
+        self.fileLoader = fileLoader
         self.language = language
         self.logger = logger
     }
@@ -30,8 +36,9 @@ final class CollectionImportViewModel {
         errorMessage = nil
         filename = url.lastPathComponent
         do {
+            let loader = fileLoader
             let parsed = try await Task.detached(priority: .userInitiated) {
-                try CollectionCSVFileLoader().load(url)
+                try loader.load(url)
             }.value
             try Task.checkCancellation()
             plan = try await repository.prepare(parsed, internationalLanguage: language)

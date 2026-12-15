@@ -42,10 +42,12 @@ final class TCGDexEndpointBuilderTests: XCTestCase {
         ])
         let dataSource = TCGDexCardDataSource(httpClient: httpClient)
 
-        let series = try await dataSource.fetchSeries(language: english)
+        let outcome = try await dataSource.fetchSeries(language: english)
 
-        XCTAssertEqual(series.first?.id, "sv")
-        XCTAssertEqual(series.first?.numberOfSet, 1)
+        XCTAssertEqual(outcome.value.first?.id, "sv")
+        XCTAssertEqual(outcome.value.first?.numberOfSet, 1)
+        XCTAssertFalse(outcome.isPartial)
+        XCTAssertTrue(outcome.isComplete)
         XCTAssertEqual(httpClient.requestedURLs.map(\.pathAndQuery), ["/v2/en/series?id=not:tcgp", "/v2/en/series/sv"])
     }
 
@@ -64,10 +66,46 @@ final class TCGDexEndpointBuilderTests: XCTestCase {
         let sets = try await database.cardSetRepository.sets(language: english)
 
         XCTAssertFalse(result.hasFailures)
+        XCTAssertFalse(result.isPartial)
+        XCTAssertTrue(result.isComplete)
         XCTAssertEqual(series.map(\.id), ["sv"])
         XCTAssertEqual(sets.map(\.seriesID), ["sv"])
         XCTAssertFalse(sets.contains { $0.seriesID == "tcgp" })
         XCTAssertFalse(httpClient.requestedURLs.map(\.pathAndQuery).contains("/v2/en/sets"))
+    }
+
+
+    func test_detailFailuresAreAggregatedIntoCoverageAndSyncResult() async throws {
+        // "me" series detail and the "sv01" set detail have no stub response,
+        // so both detail requests fail and must be reported, not dropped.
+        let httpClient = TCGDexHTTPSpy(responses: [
+            "/v2/en/series?id=not:tcgp": #"[{"id":"sv","name":"Scarlet & Violet"},{"id":"me","name":"Mega"}]"#,
+            "/v2/en/series/sv": Self.seriesDetailJSON
+        ])
+        let dataSource = TCGDexCardDataSource(httpClient: httpClient)
+
+        let seriesOutcome = try await dataSource.fetchSeries(language: english)
+        XCTAssertEqual(seriesOutcome.value.count, 2)
+        XCTAssertTrue(seriesOutcome.isPartial)
+        XCTAssertFalse(seriesOutcome.isComplete)
+        let seriesCoverage = try XCTUnwrap(seriesOutcome.coverage.first { $0.scope == .series })
+        XCTAssertEqual(seriesCoverage.expectedCount, 2)
+        XCTAssertEqual(seriesCoverage.obtainedCount, 1)
+        XCTAssertEqual(seriesCoverage.failures.map(\.itemID), ["me"])
+
+        let database = try AppDatabase.inMemory()
+        let orchestrator = SyncOrchestrator(dataSource: dataSource, database: database)
+        let result = await orchestrator.syncMetadata(languages: [english])
+
+        XCTAssertTrue(result.isPartial)
+        XCTAssertFalse(result.isComplete)
+        XCTAssertTrue(result.hasFailures)
+        XCTAssertEqual(result.setsUpserted, 1, "fallback set row is persisted but not complete")
+        XCTAssertEqual(Set(result.failures.map(\.stage)), [.series, .sets])
+        XCTAssertEqual(Set(result.detailFailures.map(\.itemID)), ["me", "sv01"])
+        let setsCoverage = try XCTUnwrap(result.coverage.first { $0.scope == .sets })
+        XCTAssertEqual(setsCoverage.expectedCount, 1)
+        XCTAssertEqual(setsCoverage.obtainedCount, 0)
     }
 
     private static let seriesDetailJSON = """

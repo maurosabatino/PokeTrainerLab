@@ -21,6 +21,8 @@ struct InitialSyncView: View {
 
                 if let errorMessage = viewModel.error {
                     errorSection(message: errorMessage)
+                } else if let partialWarning = viewModel.partialWarning {
+                    partialSection(message: partialWarning)
                 }
             }
             .padding(.horizontal, PTLSpacing.xl)
@@ -77,11 +79,31 @@ struct InitialSyncView: View {
                 .foregroundStyle(.red)
                 .multilineTextAlignment(.center)
 
-            Button("Riprova") {
+            Button(L10n.InitialSync.retry) {
                 Task { [weak viewModel] in await viewModel?.retry() }
             }
             .buttonStyle(.borderedProminent)
             .tint(PTLColors.binderBlue)
+        }
+    }
+
+    private func partialSection(message: String) -> some View {
+        VStack(spacing: PTLSpacing.sm) {
+            Label(message, systemImage: "exclamationmark.triangle")
+                .font(.subheadline)
+                .foregroundStyle(PTLColors.warning)
+                .multilineTextAlignment(.center)
+
+            Button(L10n.InitialSync.retry) {
+                Task { [weak viewModel] in await viewModel?.retry() }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(PTLColors.binderBlue)
+
+            Button(L10n.InitialSync.continueWithPartial) {
+                viewModel.continueWithPartialCatalog()
+            }
+            .buttonStyle(.bordered)
         }
     }
 }

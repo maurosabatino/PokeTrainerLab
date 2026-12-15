@@ -42,7 +42,10 @@ Returned by every entry point. Fields:
 - `languages: [CardLanguage]`
 - `seriesUpserted`, `seriesSkipped`, `setsUpserted`, `setsSkipped`, `cardsUpserted`, `cardsSkipped` — counters
 - `failures: [SyncFailure]` — each tagged with `stage` (`.series` | `.sets` | `.cards`), `language`, optional `setCode`, and a message
+- `coverage: [SyncCoverage]` — expected vs obtained per scope/set/language, with aggregated `SyncDetailFailure`s; detail failures are never silently dropped
 - `hasFailures: Bool` — convenience
+- `isPartial: Bool` — some expected data is missing (including best-effort scopes)
+- `isComplete: Bool` — safe to checkpoint as fully synced: no stage failures and every required scope reached the completeness threshold (100% by default)
 
 ## CardDataSource
 
@@ -50,7 +53,7 @@ Protocol in `PokeTrainerLabData/Sources/PokeTrainerLabData/DataSources/Protocols
 - `TCGDexCardDataSource` — wired in `AppDependencyContainer` (production default)
 - `MalieCardDataSource` — present in the package but not wired
 
-Both implement `fetchSeries(language:)`, `fetchSets(language:)`, `fetchCards(setCode:language:)`, plus `providerID: String`.
+Both implement `fetchSeries(language:)`, `fetchSets(language:)`, `fetchCards(setCode:language:)`, plus `providerID: String`. Fetches return `SyncFetchOutcome` so partial detail failures travel with the value instead of being absorbed by `try?`/`compactMap`.
 
 ## Language switch
 

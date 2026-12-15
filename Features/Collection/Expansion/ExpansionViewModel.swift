@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import PokeTrainerLabDomain
-import PokeTrainerLabData
 
 @Observable
 @MainActor
@@ -13,6 +12,8 @@ final class ExpansionViewModel {
     private(set) var ownershipSummary: ExpansionOwnershipSummary?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    private(set) var syncWarningMessage: String?
+    private(set) var lastSyncSummary: CardSyncSummary?
     private(set) var isSelectionModeEnabled = false
     private(set) var selectedSlotIDs: Set<String> = []
     private(set) var isApplyingBulkOwnership = false
@@ -63,7 +64,7 @@ final class ExpansionViewModel {
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
-    private let syncOrchestrator: SyncOrchestrator?
+    private let syncOrchestrator: (any CardSyncService)?
     private let filterCardsUseCase: FilterCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase
@@ -83,7 +84,7 @@ final class ExpansionViewModel {
         set: CardSet,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
-        syncOrchestrator: SyncOrchestrator? = nil,
+        syncOrchestrator: (any CardSyncService)? = nil,
         filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase = BuildCollectionSlotsUseCase(),
@@ -135,11 +136,12 @@ final class ExpansionViewModel {
                 isDownloadingCards = true
                 logger?.info("Set \(set.code)/\(set.language.identifier) is empty; downloading cards on demand")
                 let result = await orchestrator.syncCards(setCode: set.code, language: set.language)
-                if result.hasFailures {
-                    logger?.warning("On-demand sync failed for \(set.code): \(result.failures.first?.message ?? "?")")
-                }
+                applySyncResult(result)
                 cards = try await cardRepository.cards(set: set)
                 isDownloadingCards = false
+                if cards.isEmpty, result.isPartial {
+                    errorMessage = syncWarningMessage ?? L10n.Collection.Expansion.loadError
+                }
             }
 
             allCards = cards
@@ -161,6 +163,52 @@ final class ExpansionViewModel {
         }
 
         isLoading = false
+    }
+
+    var canRetrySync: Bool {
+        syncOrchestrator != nil && !isDownloadingCards && lastSyncSummary?.isPartial == true
+    }
+
+    /// Targeted retry for a partial set: re-syncs only this set/language,
+    /// even when some cards are already persisted.
+    func retrySync() async {
+        guard let syncOrchestrator, !isDownloadingCards else { return }
+        isDownloadingCards = true
+        errorMessage = nil
+        let result = await syncOrchestrator.syncCards(setCode: set.code, language: set.language)
+        applySyncResult(result)
+        do {
+            allCards = try await cardRepository.cards(set: set)
+            let ownerships = try await cardOwnershipRepository?.ownerships() ?? []
+            ownershipsByVariantID = ownerships.dictionaryByVariantID()
+            cardSearchIndex = buildCardSearchIndexUseCase.execute(cards: allCards)
+            rebuildExpansionOwnershipSummary()
+            applyFilters()
+            if allCards.isEmpty, result.isPartial {
+                errorMessage = syncWarningMessage ?? L10n.Collection.Expansion.loadError
+            }
+        } catch {
+            logger?.error("Failed reloading expansion \(set.code) after retry: \(error)")
+            errorMessage = L10n.Collection.Expansion.loadError
+        }
+        isDownloadingCards = false
+    }
+
+    private func applySyncResult(_ result: CardSyncSummary) {
+        lastSyncSummary = result
+        guard result.isPartial else {
+            syncWarningMessage = nil
+            return
+        }
+        let partial = result.partialCoverage.first { $0.scope == .cards } ?? result.partialCoverage.first
+        syncWarningMessage = L10n.Collection.Expansion.partialSync(
+            obtained: partial?.obtainedCount ?? 0,
+            expected: partial?.expectedCount ?? 0
+        )
+        logger?.warning(
+            "Partial sync for \(set.code): failures=\(result.failures.count) "
+                + "detailFailures=\(result.detailFailures.count) complete=\(result.isComplete)"
+        )
     }
 
     func selectDisplayMode(_ mode: CollectionDisplayMode) {
