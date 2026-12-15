@@ -8,6 +8,7 @@ final class DeckDetailViewModel {
     private(set) var cardsByVariantID: [String: PokemonCard] = [:]
     private(set) var validationIssues: [DeckValidationIssue] = []
     private(set) var gapAnalysis: DeckGapAnalysis?
+    private(set) var alternativePrintingsByDeckCardID: [DeckCard.ID: [OwnedAlternativePrinting]] = [:]
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
@@ -31,6 +32,7 @@ final class DeckDetailViewModel {
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let validateDeckUseCase: ValidateDeckUseCase
     private let analyzeDeckGapUseCase: AnalyzeDeckGapUseCase
+    private let findAlternativePrintingsUseCase: FindOwnedAlternativePrintingsUseCase
     private let exportDeckUseCase: ExportDeckUseCase
     private let logger: AppLogger?
 
@@ -40,6 +42,8 @@ final class DeckDetailViewModel {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         validateDeckUseCase: ValidateDeckUseCase = ValidateDeckUseCase(),
         analyzeDeckGapUseCase: AnalyzeDeckGapUseCase = AnalyzeDeckGapUseCase(),
+        findAlternativePrintingsUseCase: FindOwnedAlternativePrintingsUseCase =
+            FindOwnedAlternativePrintingsUseCase(),
         exportDeckUseCase: ExportDeckUseCase = ExportDeckUseCase(),
         logger: AppLogger? = nil
     ) {
@@ -48,6 +52,7 @@ final class DeckDetailViewModel {
         self.cardOwnershipRepository = cardOwnershipRepository
         self.validateDeckUseCase = validateDeckUseCase
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
+        self.findAlternativePrintingsUseCase = findAlternativePrintingsUseCase
         self.exportDeckUseCase = exportDeckUseCase
         self.logger = logger
         updateCardsBySection()
@@ -71,6 +76,13 @@ final class DeckDetailViewModel {
                 ownerships: ownerships,
                 cardsByVariantID: cardsByVariantID
             )
+            alternativePrintingsByDeckCardID = Dictionary(
+                uniqueKeysWithValues: findAlternativePrintingsUseCase.execute(
+                    deck: deck,
+                    ownerships: ownerships,
+                    cardsByVariantID: cardsByVariantID
+                ).map { ($0.deckCardID, $0.alternatives) }
+            )
             updateCardsBySection()
         } catch {
             logger?.error("Failed loading catalog for deck \(deck.id): \(error)")
@@ -90,6 +102,10 @@ final class DeckDetailViewModel {
               card.energyDetails?.kind != .basic
         else { return false }
         return !DeckFormat.standardLegalMarks.contains(card.regulationMark ?? "")
+    }
+
+    func alternativePrintings(for deckCard: DeckCard) -> [OwnedAlternativePrinting] {
+        alternativePrintingsByDeckCardID[deckCard.id] ?? []
     }
 
     func cardName(_ deckCard: DeckCard) -> String {
