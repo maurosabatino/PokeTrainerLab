@@ -280,6 +280,7 @@ struct ExpansionView: View {
                     NavigationLink {
                         CardDetailView(
                             cardID: slot.representativeCard.id,
+                            cardLanguage: slot.representativeCard.language,
                             variants: slot.variants,
                             cardRepository: cardRepository,
                             cardOwnershipRepository: cardOwnershipRepository,

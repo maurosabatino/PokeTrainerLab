@@ -16,6 +16,7 @@ final class CardDetailViewModel {
     private(set) var errorMessage: String?
 
     private let cardID: PokemonCard.ID
+    private let cardLanguage: CardLanguage
     private let knownVariants: [PokemonCard]
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -25,6 +26,7 @@ final class CardDetailViewModel {
 
     init(
         cardID: PokemonCard.ID,
+        cardLanguage: CardLanguage,
         variants: [PokemonCard] = [],
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
@@ -33,6 +35,7 @@ final class CardDetailViewModel {
         logger: AppLogger? = nil
     ) {
         self.cardID = cardID
+        self.cardLanguage = cardLanguage
         knownVariants = variants
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
@@ -46,9 +49,7 @@ final class CardDetailViewModel {
         errorMessage = nil
 
         do {
-            let loadedCard = try await cardRepository.card(
-                id: cardID
-            )
+            let loadedCard = try await cardRepository.card(id: cardID, language: cardLanguage)
 
             card = loadedCard
             variants = sortedVariants(

@@ -26,6 +26,7 @@ struct CardDetailView: View {
 
     init(
         cardID: PokemonCard.ID,
+        cardLanguage: CardLanguage,
         variants: [PokemonCard] = [],
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
@@ -34,6 +35,7 @@ struct CardDetailView: View {
         _viewModel = State(
             initialValue: CardDetailViewModel(
                 cardID: cardID,
+                cardLanguage: cardLanguage,
                 variants: variants,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
