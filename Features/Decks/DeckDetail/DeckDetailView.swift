@@ -26,6 +26,12 @@ struct DeckDetailView: View {
             headerSection
             validationSection
             gapSection
+            DeckProbabilitySection(
+                options: viewModel.probabilityOptions,
+                selectedDeckLimitID: Bindable(viewModel).selectedProbabilityDeckLimitID,
+                goingFirst: Bindable(viewModel).probabilityGoingFirst,
+                breakdown: viewModel.selectedProbabilityBreakdown
+            )
             unresolvedSection
             cardSections
         }

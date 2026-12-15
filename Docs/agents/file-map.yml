@@ -76,6 +76,7 @@ PokeTrainerLabDomain:
     CollectionSlot.swift: slot in master-set grid (regular/reverse/etc.)
   Models/Decks:
     CardGap.swift: missing-card gap analysis output
+    DrawProbability.swift: draw-probability breakdown + turn rows
     Deck.swift: list of DeckCard + name + format
     DeckImport.swift: parsed/resolved import line + result types
     DeckNote.swift: user-authored note attached to a deck
@@ -117,6 +118,7 @@ PokeTrainerLabDomain:
     ResolveCollectionImportUseCase.swift: language and printing resolution preserving exported finishes
   UseCases/Decks:
     AnalyzeDeckGapUseCase.swift: which cards are missing to build a deck
+    CalculateDrawProbabilityUseCase.swift: hypergeometric draw probability by turn
     BuildDeckFromResolvedImportUseCase.swift: convert resolved lines to a Deck
     DetectDeckRotationUseCase.swift: surface RotationAlerts for a deck
     ExportDeckUseCase.swift: render Deck back to import-format text
@@ -138,6 +140,7 @@ PokeTrainerLabDomain:
     Collection/BuildCollectionSlotsUseCaseTests.swift: tests for BuildCollectionSlotsUseCase
     Collection/OwnershipUseCaseTests.swift: tests for UpdateCardOwnershipUseCase + summaries
     Decks/AnalyzeDeckGapUseCaseTests.swift: tests for AnalyzeDeckGapUseCase
+    Decks/CalculateDrawProbabilityUseCaseTests.swift: tests for CalculateDrawProbabilityUseCase
     Decks/BuildDeckFromResolvedImportUseCaseTests.swift: tests for BuildDeckFromResolvedImportUseCase
     Decks/DetectDeckRotationUseCaseTests.swift: tests for DetectDeckRotationUseCase
     Decks/ExportDeckUseCaseTests.swift: tests for ExportDeckUseCase
@@ -269,6 +272,7 @@ Features:
     L10n+Decks.swift: localized strings for Decks
     DeckDetail/DeckDetailView.swift: single deck detail
     DeckDetail/DeckDetailViewModel.swift: load + validate + export
+    DeckDetail/DeckProbabilitySection.swift: draw-probability section in deck detail
     DeckImport/DeckImportView.swift: paste-to-import UI
     DeckImport/DeckImportViewModel.swift: parse + resolve + build
   CardDetail:

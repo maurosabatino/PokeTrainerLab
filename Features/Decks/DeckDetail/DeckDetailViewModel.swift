@@ -15,6 +15,14 @@ final class DeckDetailViewModel {
         didSet { revalidate() }
     }
 
+    /// Selected card for the draw-probability section, keyed by
+    /// `deckLimitID` so equivalent printings count as one card.
+    var selectedProbabilityDeckLimitID: String?
+
+    /// Turn convention for the probability section: the first player does
+    /// not draw on turn 1 (see `CalculateDrawProbabilityUseCase`).
+    var probabilityGoingFirst = true
+
     let deck: Deck
 
     var isValid: Bool {
@@ -32,6 +40,7 @@ final class DeckDetailViewModel {
     private let validateDeckUseCase: ValidateDeckUseCase
     private let analyzeDeckGapUseCase: AnalyzeDeckGapUseCase
     private let exportDeckUseCase: ExportDeckUseCase
+    private let calculateDrawProbabilityUseCase: CalculateDrawProbabilityUseCase
     private let logger: AppLogger?
 
     init(
@@ -41,6 +50,7 @@ final class DeckDetailViewModel {
         validateDeckUseCase: ValidateDeckUseCase = ValidateDeckUseCase(),
         analyzeDeckGapUseCase: AnalyzeDeckGapUseCase = AnalyzeDeckGapUseCase(),
         exportDeckUseCase: ExportDeckUseCase = ExportDeckUseCase(),
+        calculateDrawProbabilityUseCase: CalculateDrawProbabilityUseCase = CalculateDrawProbabilityUseCase(),
         logger: AppLogger? = nil
     ) {
         self.deck = deck
@@ -49,7 +59,9 @@ final class DeckDetailViewModel {
         self.validateDeckUseCase = validateDeckUseCase
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
         self.exportDeckUseCase = exportDeckUseCase
+        self.calculateDrawProbabilityUseCase = calculateDrawProbabilityUseCase
         self.logger = logger
+        selectedProbabilityDeckLimitID = probabilityOptions.first?.deckLimitID
         updateCardsBySection()
     }
 
@@ -78,6 +90,31 @@ final class DeckDetailViewModel {
         }
 
         isLoading = false
+    }
+
+    /// One selectable entry per `deckLimitID`, most copies first.
+    var probabilityOptions: [DeckProbabilityOption] {
+        let grouped = Dictionary(grouping: deck.cards, by: \.deckLimitID)
+        return grouped
+            .map { deckLimitID, deckCards in
+                DeckProbabilityOption(
+                    deckLimitID: deckLimitID,
+                    name: deckCards.compactMap { cardsByVariantID[$0.variantID]?.name }.first ?? deckLimitID,
+                    copies: deckCards.reduce(0) { $0 + max($1.quantity, 0) }
+                )
+            }
+            .sorted {
+                if $0.copies != $1.copies { return $0.copies > $1.copies }
+                return $0.name < $1.name
+            }
+    }
+
+    var selectedProbabilityBreakdown: DrawProbabilityBreakdown? {
+        guard let selectedProbabilityDeckLimitID else { return nil }
+        return calculateDrawProbabilityUseCase.breakdown(
+            deck: deck,
+            deckLimitID: selectedProbabilityDeckLimitID
+        )
     }
 
     func exportText() -> String {
@@ -118,4 +155,13 @@ final class DeckDetailViewModel {
             return (section: section, cards: cards.sorted { cardName($0) < cardName($1) })
         }
     }
+}
+
+/// Selectable card for the draw-probability section of deck detail.
+struct DeckProbabilityOption: Identifiable, Hashable {
+    let deckLimitID: String
+    let name: String
+    let copies: Int
+
+    var id: String { deckLimitID }
 }
