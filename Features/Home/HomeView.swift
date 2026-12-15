@@ -46,14 +46,17 @@ struct HomeView: View {
                     case .studio:
                         collectionOverview
                         activeDeck
+                        competitiveOverview
                         quickActions
                     case .album:
                         featuredAlbum
                         quickActions
                         activeDeck
+                        competitiveOverview
                     case .arena:
                         activeDeck
                         missingCards
+                        competitiveOverview
                         quickActions
                     }
                 }
@@ -183,6 +186,7 @@ struct HomeView: View {
                                     total: Double(max(1, viewModel.activeDeckTotalCount))
                                 )
                                 .tint(theme.palette.accent)
+                                validationBadges
                             } else {
                                 Text(L10n.Appearance.openDecks).font(.caption).foregroundStyle(PTLColors.secondaryText)
                             }
@@ -194,6 +198,76 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private var validationBadges: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: PTLSpacing.xs) { badges }
+            VStack(alignment: .leading, spacing: PTLSpacing.xs) { badges }
+        }
+    }
+
+    @ViewBuilder
+    private var badges: some View {
+        PTLBadge(viewModel.activeDeckValidationFormat.displayName)
+        if viewModel.isActiveDeckValid {
+            PTLBadge(
+                L10n.Decks.Detail.validDeck,
+                foreground: PTLColors.success,
+                background: PTLColors.success.opacity(0.15)
+            )
+        } else {
+            PTLBadge(
+                L10n.Home.validationIssues(viewModel.activeDeckValidationIssues.count),
+                foreground: PTLColors.warning,
+                background: PTLColors.warning.opacity(0.15)
+            )
+        }
+        let missingCount = viewModel.activeDeckGaps.reduce(0) { $0 + $1.missing }
+        if missingCount > 0 {
+            PTLBadge(L10n.Appearance.missing(missingCount))
+        }
+    }
+
+    /// Entry points for deck statistics (roadmap 4.2, v0.4) and the meta
+    /// snapshot (roadmap 5.3, v0.5). Neither destination exists yet, so the
+    /// rows are explicitly marked as coming soon instead of linking to
+    /// placeholder screens or showing simulated data.
+    private var competitiveOverview: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            Text(L10n.Home.competitiveOverview).font(.headline)
+            PTLCardContainer {
+                VStack(spacing: PTLSpacing.md) {
+                    comingSoonRow(
+                        title: L10n.Home.deckStatistics,
+                        subtitle: L10n.Home.deckStatisticsComingSoon,
+                        icon: "chart.bar"
+                    )
+                    Divider()
+                    comingSoonRow(
+                        title: L10n.Home.metaSnapshot,
+                        subtitle: L10n.Home.metaSnapshotComingSoon,
+                        icon: "trophy"
+                    )
+                }
+            }
+        }
+    }
+
+    private func comingSoonRow(title: String, subtitle: String, icon: String) -> some View {
+        HStack(spacing: PTLSpacing.md) {
+            Image(systemName: icon)
+                .font(.title3).foregroundStyle(PTLColors.secondaryText)
+                .frame(width: 48, height: 56)
+                .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(subtitle).font(.caption).foregroundStyle(PTLColors.secondaryText)
+            }
+            Spacer(minLength: 0)
+            PTLBadge(L10n.Home.comingSoon)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder

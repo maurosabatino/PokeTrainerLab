@@ -16,18 +16,6 @@ public struct SeriesProgress: Identifiable, Sendable, Hashable {
     }
 }
 
-public struct MatchupStat: Identifiable, Sendable, Hashable {
-    public var id: String {
-        name
-    }
-
-    public let name: String
-    public let winRate: Double
-    public let wins: Int
-    public let losses: Int
-    public let tier: String
-}
-
 @Observable
 @MainActor
 final class HomeViewModel {
@@ -50,16 +38,16 @@ final class HomeViewModel {
     private(set) var activeDeckOwnedCount: Int = 0
     private(set) var activeDeckTotalCount: Int = 60
 
-    // MARK: - Simulated Matchup Stats
+    // MARK: - Active Deck Validation
 
-    private(set) var overallWinRate: Double = 0.68
-    private(set) var totalWins: Int = 215
-    private(set) var totalLosses: Int = 101
-    private(set) var matchupStats: [MatchupStat] = [
-        MatchupStat(name: "Charizard ex", winRate: 0.75, wins: 9, losses: 3, tier: "Tier 1"),
-        MatchupStat(name: "Roaring Moon ex", winRate: 0.66, wins: 8, losses: 4, tier: "Tier 1"),
-        MatchupStat(name: "Gholdengo ex", winRate: 0.58, wins: 7, losses: 5, tier: "Tier 2")
-    ]
+    /// Format the active deck was validated against: the competitive format
+    /// chosen in Settings (`UserProfile.competitiveFormat`).
+    private(set) var activeDeckValidationFormat: DeckFormat = .standard
+    private(set) var activeDeckValidationIssues: [DeckValidationIssue] = []
+
+    var isActiveDeckValid: Bool {
+        activeDeck != nil && activeDeckValidationIssues.isEmpty
+    }
 
     // MARK: - Database Diagnostics (Original Home data)
 
@@ -102,6 +90,7 @@ final class HomeViewModel {
     private let filterCardsUseCase: FilterCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let analyzeDeckGapUseCase: AnalyzeDeckGapUseCase
+    private let validateDeckUseCase: ValidateDeckUseCase
 
     init(
         cardRepository: CardRepository,
@@ -112,6 +101,7 @@ final class HomeViewModel {
         filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         analyzeDeckGapUseCase: AnalyzeDeckGapUseCase = AnalyzeDeckGapUseCase(),
+        validateDeckUseCase: ValidateDeckUseCase = ValidateDeckUseCase(),
         logger: AppLogger? = nil
     ) {
         self.logger = logger
@@ -123,13 +113,15 @@ final class HomeViewModel {
         self.filterCardsUseCase = filterCardsUseCase
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
+        self.validateDeckUseCase = validateDeckUseCase
     }
 
     func load() async {
         isLoading = true
         defer { isLoading = false }
 
-        let language = userProfileRepository.load().cardLanguage
+        let profile = userProfileRepository.load()
+        let language = profile.cardLanguage
         currentLanguage = language.identifier
 
         do {
@@ -196,11 +188,19 @@ final class HomeViewModel {
                 )
                 activeDeckGaps = gapAnalysis.gaps.filter { $0.missing > 0 }
                 activeDeckOwnedCount = gapAnalysis.totalOwned
+
+                activeDeckValidationFormat = profile.competitiveFormat
+                activeDeckValidationIssues = validateDeckUseCase.execute(
+                    deck: firstDeck,
+                    catalog: allCards,
+                    format: profile.competitiveFormat
+                )
             } else {
                 activeDeck = nil
                 featuredDeckCard = nil
                 activeDeckGaps = []
                 activeDeckOwnedCount = 0
+                activeDeckValidationIssues = []
             }
 
             errorMessage = nil
