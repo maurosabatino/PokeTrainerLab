@@ -11,6 +11,7 @@ final class CardDetailViewModel {
     private(set) var card: PokemonCard?
     private(set) var variants: [PokemonCard] = []
     private(set) var ownershipsByVariantID: [String: CardOwnership] = [:]
+    private(set) var deckUsages: [CardDeckUsage] = []
     private(set) var isLoading = false
     private(set) var isUpdatingOwnership = false
     private(set) var errorMessage: String?
@@ -19,6 +20,8 @@ final class CardDetailViewModel {
     private let knownVariants: [PokemonCard]
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
+    private let findDecksUsingCardUseCase: FindDecksUsingCardUseCase
     private let buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase
     private let updateCardOwnershipUseCase: UpdateCardOwnershipUseCase
     private let logger: AppLogger?
@@ -28,6 +31,8 @@ final class CardDetailViewModel {
         variants: [PokemonCard] = [],
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
+        findDecksUsingCardUseCase: FindDecksUsingCardUseCase = FindDecksUsingCardUseCase(),
         buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase = BuildExpansionOwnershipSummaryUseCase(),
         updateCardOwnershipUseCase: UpdateCardOwnershipUseCase = UpdateCardOwnershipUseCase(),
         logger: AppLogger? = nil
@@ -36,6 +41,8 @@ final class CardDetailViewModel {
         knownVariants = variants
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
+        self.findDecksUsingCardUseCase = findDecksUsingCardUseCase
         self.buildExpansionOwnershipSummaryUseCase = buildExpansionOwnershipSummaryUseCase
         self.updateCardOwnershipUseCase = updateCardOwnershipUseCase
         self.logger = logger
@@ -55,6 +62,8 @@ final class CardDetailViewModel {
                 knownVariants.isEmpty ? [loadedCard] : knownVariants
             )
 
+            await loadDeckUsages(for: loadedCard)
+
             if let cardOwnershipRepository {
                 let ownerships = try await cardOwnershipRepository.ownerships()
 
@@ -72,10 +81,29 @@ final class CardDetailViewModel {
             card = nil
             variants = []
             ownershipsByVariantID = [:]
+            deckUsages = []
             errorMessage = "Non riesco a caricare questa carta. Riprova tra poco."
         }
 
         isLoading = false
+    }
+
+    /// Deck usage is shown only when a deck repository was injected.
+    var showsDeckUsage: Bool { deckRepository != nil }
+
+    private func loadDeckUsages(for card: PokemonCard) async {
+        guard let deckRepository else {
+            deckUsages = []
+            return
+        }
+        do {
+            let decks = try await deckRepository.decks()
+            deckUsages = findDecksUsingCardUseCase.execute(card: card, decks: decks)
+        } catch {
+            // Deck usage is supplementary: log and keep the detail usable.
+            logger?.error("Failed loading decks for card \(card.id): \(error)")
+            deckUsages = []
+        }
     }
 
     func loadPricing(using provider: (any CardPricingProvider)?) async {

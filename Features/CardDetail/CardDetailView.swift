@@ -13,30 +13,41 @@ struct CardDetailView: View {
     enum DetailTab: String, CaseIterable {
         case info = "Info"
         case variants = "Varianti"
+        case decks = "Mazzi"
         case prices = "Prices"
 
         var displayName: String {
             switch self {
             case .info: L10n.CardDetail.Tab.info
             case .variants: L10n.CardDetail.Tab.variants
+            case .decks: L10n.CardDetail.Tab.decks
             case .prices: L10n.CardDetail.pricesTitle
             }
         }
     }
+
+    private let cardRepository: CardRepository
+    private let cardOwnershipRepository: CardOwnershipRepository?
+    private let logger: AppLogger?
 
     init(
         cardID: PokemonCard.ID,
         variants: [PokemonCard] = [],
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         logger: AppLogger? = nil
     ) {
+        self.cardRepository = cardRepository
+        self.cardOwnershipRepository = cardOwnershipRepository
+        self.logger = logger
         _viewModel = State(
             initialValue: CardDetailViewModel(
                 cardID: cardID,
                 variants: variants,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository,
                 logger: logger
             )
         )
@@ -129,6 +140,10 @@ struct CardDetailView: View {
                         .font(.headline)
                 }
             }
+            if viewModel.showsDeckUsage {
+                sectionHeading(L10n.CardDetail.Tab.decks, icon: "square.stack.3d.up")
+                decksContent
+            }
         }
     }
 
@@ -143,6 +158,7 @@ struct CardDetailView: View {
             switch selectedTab {
             case .info: infoTabContent(card: card)
             case .variants: variantsContent
+            case .decks: decksContent
             case .prices: pricingContent
             }
         }
@@ -156,6 +172,21 @@ struct CardDetailView: View {
             if let details = card.pokemonDetails { statsCard(details: details) }
             sectionHeading(L10n.CardDetail.pricesTitle, icon: "chart.line.uptrend.xyaxis")
             pricingContent
+            if viewModel.showsDeckUsage {
+                sectionHeading(L10n.CardDetail.Tab.decks, icon: "square.stack.3d.up")
+                decksContent
+            }
+        }
+    }
+
+    private var decksContent: some View {
+        CardDeckUsageSection(usages: viewModel.deckUsages) { deck in
+            DeckDetailView(
+                deck: deck,
+                cardRepository: cardRepository,
+                cardOwnershipRepository: cardOwnershipRepository,
+                logger: logger
+            )
         }
     }
 

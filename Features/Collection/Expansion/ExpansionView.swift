@@ -13,6 +13,7 @@ struct ExpansionView: View {
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
     private let preferencesStore: ExpansionViewPreferencesStore?
     private let logger: AppLogger?
 
@@ -20,12 +21,14 @@ struct ExpansionView: View {
         set: CardSet,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         syncOrchestrator: SyncOrchestrator? = nil,
         preferencesStore: ExpansionViewPreferencesStore? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.preferencesStore = preferencesStore
         self.logger = logger
 
@@ -251,6 +254,7 @@ struct ExpansionView: View {
                             variants: slot.variants,
                             cardRepository: cardRepository,
                             cardOwnershipRepository: cardOwnershipRepository,
+                            deckRepository: deckRepository,
                             logger: logger
                         )
                     } label: {

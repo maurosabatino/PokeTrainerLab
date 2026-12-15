@@ -30,6 +30,13 @@ extension L10n {
         static let loading = String(localized: "card_detail.layout.loading")
         static let title = String(localized: "card_detail.layout.title")
 
+        static let decksEmpty = String(localized: "card_detail.decks.empty")
+        static let decksEquivalentPrinting = String(localized: "card_detail.decks.equivalent_printing")
+
+        static func decksRequiredCopies(_ count: Int) -> String {
+            String(format: String(localized: "card_detail.decks.required_copies"), count)
+        }
+
         enum Tab {
             static let info = String(localized: "card_detail.tab.info")
             static let variants = String(localized: "card_detail.tab.variants")

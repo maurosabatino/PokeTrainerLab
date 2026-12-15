@@ -102,6 +102,7 @@ struct RootView: View {
             cardRepository: dependencyContainer.cardRepository,
             cardSetRepository: dependencyContainer.cardSetRepository,
             cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
+            deckRepository: dependencyContainer.deckRepository,
             preloadExpansionMetadataUseCase: dependencyContainer.makePreloadExpansionMetadataUseCase(),
             expansionViewPreferencesStore: dependencyContainer.expansionViewPreferencesStore,
             imagePrefetchCoordinator: imagePrefetchCoordinator,
@@ -126,6 +127,7 @@ struct RootView: View {
         SearchView(
             cardRepository: dependencyContainer.cardRepository,
             cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
+            deckRepository: dependencyContainer.deckRepository,
             logger: dependencyContainer.logger
         )
     }
