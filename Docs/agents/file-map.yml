@@ -119,6 +119,7 @@ PokeTrainerLabDomain:
     AnalyzeDeckGapUseCase.swift: which cards are missing to build a deck
     BuildDeckFromResolvedImportUseCase.swift: convert resolved lines to a Deck
     DetectDeckRotationUseCase.swift: surface RotationAlerts for a deck
+    EditDeckCardsUseCase.swift: manual add/remove/quantity edits with copy-limit rules
     ExportDeckUseCase.swift: render Deck back to import-format text
     ParseDeckImportUseCase.swift: text → DeckImportLine[]
     ResolveDeckCopyLimitUseCase.swift: max copies for a card (basic energy = unlimited)
@@ -140,6 +141,7 @@ PokeTrainerLabDomain:
     Decks/AnalyzeDeckGapUseCaseTests.swift: tests for AnalyzeDeckGapUseCase
     Decks/BuildDeckFromResolvedImportUseCaseTests.swift: tests for BuildDeckFromResolvedImportUseCase
     Decks/DetectDeckRotationUseCaseTests.swift: tests for DetectDeckRotationUseCase
+    Decks/EditDeckCardsUseCaseTests.swift: tests for EditDeckCardsUseCase
     Decks/ExportDeckUseCaseTests.swift: tests for ExportDeckUseCase
     Decks/ParseDeckImportUseCaseTests.swift: tests for ParseDeckImportUseCase
     Decks/ResolveDeckImportLinesUseCaseTests.swift: tests for ResolveDeckImportLinesUseCase
@@ -268,7 +270,8 @@ Features:
     DecksViewModel.swift: load + delete decks
     L10n+Decks.swift: localized strings for Decks
     DeckDetail/DeckDetailView.swift: single deck detail
-    DeckDetail/DeckDetailViewModel.swift: load + validate + export
+    DeckDetail/DeckDetailViewModel.swift: load + validate + export + manual editing/search
+    DeckDetail/DeckCardSearchSheet.swift: add-card catalog search sheet
     DeckImport/DeckImportView.swift: paste-to-import UI
     DeckImport/DeckImportViewModel.swift: parse + resolve + build
   CardDetail:

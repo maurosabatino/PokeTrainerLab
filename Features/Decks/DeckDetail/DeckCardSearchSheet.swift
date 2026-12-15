@@ -1,0 +1,94 @@
+import PokeTrainerLabDomain
+import SwiftUI
+
+/// Add-card sheet for the manual deck builder (slice 3.3): searches the
+/// catalog through `DeckDetailViewModel` (same index/filter pipeline as
+/// the Search feature) and adds one copy per tap. Rows at their copy
+/// limit show a disabled button instead of failing after the tap.
+struct DeckCardSearchSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let viewModel: DeckDetailViewModel
+
+    var body: some View {
+        NavigationStack {
+            content
+                .navigationTitle(L10n.Decks.Builder.addCard)
+                .navigationBarTitleDisplayMode(.inline)
+                .searchable(
+                    text: Bindable(viewModel).searchText,
+                    placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: L10n.Decks.Builder.searchPrompt
+                )
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(L10n.Decks.Builder.done) {
+                            dismiss()
+                        }
+                        .fontWeight(.semibold)
+                    }
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if viewModel.isLoading {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if !viewModel.isSearchActive {
+            ContentUnavailableView(
+                L10n.Decks.Builder.addCard,
+                systemImage: "magnifyingglass",
+                description: Text(L10n.Decks.Builder.searchIdle)
+            )
+        } else if viewModel.searchResults.isEmpty {
+            ContentUnavailableView.search(text: viewModel.searchText)
+        } else {
+            List(viewModel.searchResults) { card in
+                resultRow(card)
+            }
+            .listStyle(.insetGrouped)
+            .scrollDismissesKeyboard(.interactively)
+        }
+    }
+
+    private func resultRow(_ card: PokemonCard) -> some View {
+        HStack(spacing: PTLSpacing.md) {
+            SearchResultRowView(card: card)
+
+            copiesBadge(for: card)
+
+            Button {
+                Task { await viewModel.addCard(card) }
+            } label: {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(
+                        viewModel.canAddCopy(of: card)
+                            ? PTLColors.accent
+                            : PTLColors.secondaryText
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(!viewModel.canAddCopy(of: card) || viewModel.isSavingEdit)
+            .accessibilityLabel(L10n.Decks.Builder.addCard)
+        }
+    }
+
+    @ViewBuilder
+    private func copiesBadge(for card: PokemonCard) -> some View {
+        let copies = viewModel.copiesInDeck(of: card)
+        if copies > 0 {
+            VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
+                Text(verbatim: "\(copies)x")
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(PTLColors.primaryText)
+                Text(L10n.Decks.Builder.inDeck)
+                    .font(.caption2)
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+        }
+    }
+}

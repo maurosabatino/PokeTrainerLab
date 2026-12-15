@@ -10,12 +10,32 @@ final class DeckDetailViewModel {
     private(set) var gapAnalysis: DeckGapAnalysis?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    /// Feedback for manual editing (copy limit reached, save failure).
+    private(set) var editMessage: String?
+    private(set) var isSavingEdit = false
+
+    /// Catalog search state for the add-card sheet (slice 3.3). Reuses the
+    /// same index + filter pipeline as the Search feature.
+    var searchText = "" {
+        didSet { updateSearchResults() }
+    }
+    private(set) var searchResults: [PokemonCard] = []
+
+    var isSearchActive: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Editing needs a repository to persist to; without one the detail
+    /// stays read-only (e.g. previews or callers that cannot save).
+    var canEdit: Bool {
+        deckRepository != nil
+    }
 
     var format: DeckFormat = .standard {
         didSet { revalidate() }
     }
 
-    let deck: Deck
+    private(set) var deck: Deck
 
     var isValid: Bool {
         validationIssues.isEmpty
@@ -27,28 +47,44 @@ final class DeckDetailViewModel {
         gapAnalysis?.gaps.filter { $0.missing > 0 } ?? []
     }
 
+    private var catalog: [PokemonCard] = []
+    private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
+    private var ownerships: [CardOwnership] = []
+
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
     private let validateDeckUseCase: ValidateDeckUseCase
     private let analyzeDeckGapUseCase: AnalyzeDeckGapUseCase
     private let exportDeckUseCase: ExportDeckUseCase
+    private let editDeckCardsUseCase: EditDeckCardsUseCase
+    private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
+    private let filterCardsUseCase: FilterCardsUseCase
     private let logger: AppLogger?
 
     init(
         deck: Deck,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         validateDeckUseCase: ValidateDeckUseCase = ValidateDeckUseCase(),
         analyzeDeckGapUseCase: AnalyzeDeckGapUseCase = AnalyzeDeckGapUseCase(),
         exportDeckUseCase: ExportDeckUseCase = ExportDeckUseCase(),
+        editDeckCardsUseCase: EditDeckCardsUseCase = EditDeckCardsUseCase(),
+        buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
+        filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         logger: AppLogger? = nil
     ) {
         self.deck = deck
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.validateDeckUseCase = validateDeckUseCase
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
         self.exportDeckUseCase = exportDeckUseCase
+        self.editDeckCardsUseCase = editDeckCardsUseCase
+        self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
+        self.filterCardsUseCase = filterCardsUseCase
         self.logger = logger
         updateCardsBySection()
     }
@@ -61,17 +97,20 @@ final class DeckDetailViewModel {
             async let catalogTask = cardRepository.cards()
             async let ownershipsTask = cardOwnershipRepository?.ownerships() ?? []
 
-            let catalog = try await catalogTask
-            let ownerships = try await ownershipsTask
+            let loadedCatalog = try await catalogTask
+            let loadedOwnerships = try await ownershipsTask
 
-            cardsByVariantID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
-            validationIssues = validateDeckUseCase.execute(deck: deck, catalog: catalog, format: format)
-            gapAnalysis = analyzeDeckGapUseCase.execute(
-                deck: deck,
-                ownerships: ownerships,
-                cardsByVariantID: cardsByVariantID
-            )
-            updateCardsBySection()
+            catalog = loadedCatalog
+            ownerships = loadedOwnerships
+            cardsByVariantID = Dictionary(uniqueKeysWithValues: loadedCatalog.map { ($0.id, $0) })
+            let indexUseCase = buildCardSearchIndexUseCase
+            // Same pattern as SearchViewModel: index building escapes the
+            // main actor so a large catalog does not block the UI.
+            searchIndex = await Task.detached(priority: .utility) {
+                indexUseCase.execute(cards: loadedCatalog)
+            }.value
+            refreshDerivedState()
+            updateSearchResults()
         } catch {
             logger?.error("Failed loading catalog for deck \(deck.id): \(error)")
             errorMessage = "Non riesco a caricare le carte del mazzo."
@@ -102,6 +141,89 @@ final class DeckDetailViewModel {
 
     func collectorNumber(_ deckCard: DeckCard) -> String {
         cardsByVariantID[deckCard.variantID]?.collectorNumber.full ?? ""
+    }
+
+    // MARK: - Manual editing (slice 3.3)
+
+    func addCard(_ card: PokemonCard) async {
+        await applyEdit(.add(card: card))
+    }
+
+    func increment(_ deckCard: DeckCard) async {
+        await applyEdit(.setQuantity(variantID: deckCard.variantID, quantity: deckCard.quantity + 1))
+    }
+
+    func decrement(_ deckCard: DeckCard) async {
+        await applyEdit(.setQuantity(variantID: deckCard.variantID, quantity: deckCard.quantity - 1))
+    }
+
+    func removeCard(_ deckCard: DeckCard) async {
+        await applyEdit(.remove(variantID: deckCard.variantID))
+    }
+
+    func canAddCopy(of card: PokemonCard) -> Bool {
+        editDeckCardsUseCase.canAddCopy(of: card, to: deck)
+    }
+
+    func canIncrement(_ deckCard: DeckCard) -> Bool {
+        editDeckCardsUseCase.canIncrement(deckCard, in: deck, catalog: catalog)
+    }
+
+    /// Copies already in the deck for this card, summed by `deckLimitID`.
+    func copiesInDeck(of card: PokemonCard) -> Int {
+        editDeckCardsUseCase.copiesInDeck(deck, deckLimitID: card.identity.deckLimitID)
+    }
+
+    private func applyEdit(_ edit: DeckCardEdit) async {
+        guard let deckRepository, !isSavingEdit else { return }
+        isSavingEdit = true
+        defer { isSavingEdit = false }
+        do {
+            let result = try await editDeckCardsUseCase.execute(
+                deck: deck,
+                edit: edit,
+                catalog: catalog,
+                repository: deckRepository
+            )
+            switch result {
+            case let .updated(updatedDeck):
+                deck = updatedDeck
+                editMessage = nil
+                refreshDerivedState()
+            case .copyLimitReached:
+                editMessage = L10n.Decks.Builder.copyLimitReached
+            case .cardNotInDeck:
+                // Row already gone (e.g. double swipe): nothing to do.
+                editMessage = nil
+            }
+        } catch {
+            logger?.error("Failed saving deck edit for deck \(deck.id): \(error)")
+            editMessage = L10n.Decks.Builder.saveFailed
+        }
+    }
+
+    // MARK: - Catalog search
+
+    private func updateSearchResults() {
+        guard isSearchActive, !searchIndex.isEmpty else {
+            searchResults = []
+            return
+        }
+        let filter = CardFilter(query: searchText)
+        let matches = filterCardsUseCase.execute(cards: catalog, index: searchIndex, filter: filter)
+        // The sheet is a picker, not a browser: cap the rows and let the
+        // user refine the query instead of scrolling the whole catalog.
+        searchResults = Array(matches.prefix(50))
+    }
+
+    private func refreshDerivedState() {
+        validationIssues = validateDeckUseCase.execute(deck: deck, catalog: catalog, format: format)
+        gapAnalysis = analyzeDeckGapUseCase.execute(
+            deck: deck,
+            ownerships: ownerships,
+            cardsByVariantID: cardsByVariantID
+        )
+        updateCardsBySection()
     }
 
     private func revalidate() {

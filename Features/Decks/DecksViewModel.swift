@@ -44,6 +44,24 @@ final class DecksViewModel {
         }
     }
 
+    /// Creates and persists an empty deck to build manually from the
+    /// detail screen (slice 3.3). Returns `nil` for a blank name or when
+    /// saving fails; the failure is surfaced through `errorMessage`.
+    func createDeck(name: String) async -> Deck? {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else { return nil }
+        let deck = Deck(name: trimmedName)
+        do {
+            try await deckRepository.save(deck)
+            deckAdded(deck)
+            return deck
+        } catch {
+            logger?.error("Failed creating deck: \(error)")
+            errorMessage = L10n.Decks.Create.failed
+            return nil
+        }
+    }
+
     func deckAdded(_ deck: Deck) {
         if let index = decks.firstIndex(where: { $0.id == deck.id }) {
             decks[index] = deck
