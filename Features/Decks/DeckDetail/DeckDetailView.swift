@@ -26,6 +26,11 @@ struct DeckDetailView: View {
             headerSection
             validationSection
             gapSection
+            DeckHandSimulatorSection(
+                simulation: viewModel.handSimulation,
+                onReshuffle: { viewModel.simulateHand() },
+                onDrawNext: { viewModel.drawNextCard() }
+            )
             unresolvedSection
             cardSections
         }

@@ -16,6 +16,20 @@ extension L10n {
             static let validDeck = String(localized: "decks.detail.valid_deck")
         }
 
+        enum HandSimulator {
+            static let section = String(localized: "decks.hand_simulator.section")
+            static let reshuffle = String(localized: "decks.hand_simulator.reshuffle")
+            static let drawNext = String(localized: "decks.hand_simulator.draw_next")
+            static let mulligan = String(localized: "decks.hand_simulator.mulligan")
+            static let ambiguousBasic = String(localized: "decks.hand_simulator.ambiguous_basic")
+            static let basicInHand = String(localized: "decks.hand_simulator.basic_in_hand")
+            static let basicBadge = String(localized: "decks.hand_simulator.basic_badge")
+            static let cardsInHand = String(localized: "decks.hand_simulator.cards_in_hand")
+            static let cardsInDeck = String(localized: "decks.hand_simulator.cards_in_deck")
+            static let emptyDeck = String(localized: "decks.hand_simulator.empty_deck")
+            static let assumption = String(localized: "decks.hand_simulator.assumption")
+        }
+
         enum Import {
             static let listSectionTitle = String(localized: "decks.import.list_section_title")
             static let supportedFormatsTitle = String(localized: "decks.import.supported_formats_title")

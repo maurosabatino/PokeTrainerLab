@@ -8,6 +8,7 @@ final class DeckDetailViewModel {
     private(set) var cardsByVariantID: [String: PokemonCard] = [:]
     private(set) var validationIssues: [DeckValidationIssue] = []
     private(set) var gapAnalysis: DeckGapAnalysis?
+    private(set) var handSimulation: HandSimulation?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
@@ -32,6 +33,7 @@ final class DeckDetailViewModel {
     private let validateDeckUseCase: ValidateDeckUseCase
     private let analyzeDeckGapUseCase: AnalyzeDeckGapUseCase
     private let exportDeckUseCase: ExportDeckUseCase
+    private let simulateHandUseCase: SimulateHandUseCase
     private let logger: AppLogger?
 
     init(
@@ -41,6 +43,7 @@ final class DeckDetailViewModel {
         validateDeckUseCase: ValidateDeckUseCase = ValidateDeckUseCase(),
         analyzeDeckGapUseCase: AnalyzeDeckGapUseCase = AnalyzeDeckGapUseCase(),
         exportDeckUseCase: ExportDeckUseCase = ExportDeckUseCase(),
+        simulateHandUseCase: SimulateHandUseCase = SimulateHandUseCase(),
         logger: AppLogger? = nil
     ) {
         self.deck = deck
@@ -49,6 +52,7 @@ final class DeckDetailViewModel {
         self.validateDeckUseCase = validateDeckUseCase
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
         self.exportDeckUseCase = exportDeckUseCase
+        self.simulateHandUseCase = simulateHandUseCase
         self.logger = logger
         updateCardsBySection()
     }
@@ -72,12 +76,24 @@ final class DeckDetailViewModel {
                 cardsByVariantID: cardsByVariantID
             )
             updateCardsBySection()
+            simulateHand()
         } catch {
             logger?.error("Failed loading catalog for deck \(deck.id): \(error)")
             errorMessage = "Non riesco a caricare le carte del mazzo."
         }
 
         isLoading = false
+    }
+
+    /// Shuffles the deck and draws a fresh opening hand. Each call is a new
+    /// shuffle, so tapping again re-runs the simulation.
+    func simulateHand() {
+        handSimulation = simulateHandUseCase.execute(deck: deck, cardsByVariantID: cardsByVariantID)
+    }
+
+    /// Draws the next card from the shuffled deck, as at the start of a turn.
+    func drawNextCard() {
+        handSimulation = handSimulation?.drawingNext()
     }
 
     func exportText() -> String {
