@@ -110,7 +110,7 @@ Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indi
 | 2.3 | **Export mazzo** · Parziale — copia negli appunti la decklist in formato PTCGL. Verificare la compatibilità Limitless o aggiungere un export dedicato. | Condividi o incolla su PTCG Live | Bassa |
 | 2.4 | **Home dashboard competitivo** · Parziale — mazzo attivo, carte mancanti, collezione e azioni rapide. Completare i badge di validazione e collegare le statistiche ai risultati registrati (4.2) e al meta reale (5.3). | Panoramica immediata all'avvio | Media |
 | 2.5 | **Stampe alternative in deck detail** — per ogni carta, mostra le altre versioni che possiedi (stesso `deckLimitID`, set diverso). | "Ho il Supporter in MEG, posso usarlo?" | Bassa — usa `deckLimitID` già esistente |
-| 2.6 | **"Carte da acquistare"** — lista aggregata e deduplicata delle carte mancanti su tutti i mazzi. Esportabile. | Una sola lista per il negozio | Bassa |
+| 2.6 | **"Carte da acquistare"** · Disponibile — lista aggregata e deduplicata delle carte mancanti su tutti i mazzi (massimo richiesto per `deckLimitID`, non somma), con copia e condivisione della lista. | Una sola lista per il negozio | Bassa |
 | 2.7 | **Mazzi nel dettaglio carta** — mostra i mazzi che usano la carta, comprese le stampe giocabili equivalenti, con accesso al dettaglio del mazzo. | Capisci subito dove ti serve una carta | Bassa |
 
 ---

@@ -44,6 +44,7 @@ struct DecksView: View {
                         emptyState
                             .padding(.top, PTLSpacing.xxl)
                     } else {
+                        shoppingListEntry
                         deckListGrid
                     }
                 }
@@ -53,7 +54,13 @@ struct DecksView: View {
             .background(appTheme.palette.background)
             .navigationTitle("I Miei Mazzi")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    NavigationLink {
+                        shoppingListScreen
+                    } label: {
+                        Label(L10n.Decks.Shopping.title, systemImage: "cart")
+                            .foregroundStyle(PTLColors.accent(for: appTheme))
+                    }
                     Button {
                         isImportPresented = true
                     } label: {
@@ -74,6 +81,43 @@ struct DecksView: View {
             }
             .task { await viewModel.load() }
         }
+    }
+
+    private var shoppingListScreen: some View {
+        ShoppingListView(
+            cardRepository: cardRepository,
+            cardOwnershipRepository: cardOwnershipRepository,
+            deckRepository: deckRepository,
+            logger: logger
+        )
+    }
+
+    private var shoppingListEntry: some View {
+        NavigationLink {
+            shoppingListScreen
+        } label: {
+            HStack(spacing: PTLSpacing.md) {
+                Image(systemName: "cart")
+                    .font(.title2)
+                    .foregroundStyle(appTheme.palette.accent)
+                    .frame(width: 46, height: 56)
+                    .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                    Text(L10n.Decks.Shopping.title)
+                        .font(.headline)
+                        .foregroundStyle(PTLColors.primaryText)
+                    Text(L10n.Decks.Shopping.entrySubtitle)
+                        .font(.caption)
+                        .foregroundStyle(PTLColors.secondaryText)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+            }
+            .padding(PTLSpacing.md)
+            .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+        }
+        .buttonStyle(.plain)
+        .padding(.top, PTLSpacing.xs)
     }
 
     private var emptyState: some View {
