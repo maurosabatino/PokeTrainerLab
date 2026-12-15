@@ -7,7 +7,13 @@ import Foundation
 /// hard-coding it inside the domain — the data layer or UI passes in the
 /// announced "next rotation" set of marks.
 public struct DetectDeckRotationUseCase: Sendable {
-    public init() {}
+    private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
+
+    public init(
+        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+    ) {
+        self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
+    }
 
     public func execute(
         deck: Deck,
@@ -24,11 +30,12 @@ public struct DetectDeckRotationUseCase: Sendable {
             guard let card = cardsByVariantID[deckCard.variantID],
                   !seenDeckLimitIDs.contains(card.identity.deckLimitID)
             else { continue }
-            // Basic Energy is exempt from rotation as a hard rule.
+            // Basic Energy is exempt from rotation as a hard rule; the
+            // shared legality check already covers it.
             if card.energyDetails?.kind == .basic { continue }
 
             let mark = card.regulationMark ?? ""
-            if DeckFormat.standardLegalMarks.contains(mark) {
+            if resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
                 if rotatingSoonMarks.contains(mark) {
                     seenDeckLimitIDs.insert(card.identity.deckLimitID)
                     alerts.append(CardRotationAlert(

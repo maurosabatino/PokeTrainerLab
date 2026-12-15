@@ -28,6 +28,34 @@ final class CardBrowsingViewModelTests: XCTestCase {
         XCTAssertEqual(model.results.count, 1)
     }
 
+    func test_searchFormatFilter_defaultsToAllAndResetRestoresIt() async {
+        // The sample card has no regulation mark, so it is only visible
+        // under the default "all" filter, never as Standard/Expanded.
+        let model = SearchViewModel(cardRepository: BrowsingCardRepository())
+        await model.load()
+        XCTAssertEqual(model.selectedFormatFilter, .all)
+        XCTAssertFalse(model.hasActiveFilters)
+        model.searchText = "pineco"
+        await model.updateResults(debounce: false)
+        XCTAssertEqual(model.results.map(\.name), ["Pineco"])
+
+        model.selectFormatFilter(.standard)
+        XCTAssertTrue(model.hasActiveFilters)
+        XCTAssertEqual(model.activeFiltersCount, 1)
+        await model.updateResults(debounce: false)
+        XCTAssertTrue(model.results.isEmpty)
+
+        model.selectFormatFilter(.expanded)
+        await model.updateResults(debounce: false)
+        XCTAssertTrue(model.results.isEmpty)
+
+        model.resetFilters()
+        XCTAssertEqual(model.selectedFormatFilter, .all)
+        XCTAssertFalse(model.hasActiveFilters)
+        await model.updateResults(debounce: false)
+        XCTAssertEqual(model.results.map(\.name), ["Pineco"])
+    }
+
     func test_pricingFailureKeepsCardAndCachedPricesVisible() async {
         let repository = BrowsingCardRepository()
         let model = CardDetailViewModel(cardID: repository.sample.id, cardRepository: repository)

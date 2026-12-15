@@ -109,6 +109,7 @@ PokeTrainerLabDomain:
     BuildCardSearchIndexUseCase.swift: build CardSearchIndex from card list
     CardTagBuilder.swift: derive CompetitiveTag values
     FilterCardsUseCase.swift: apply CardFilter to a card list
+    ResolveCardFormatLegalityUseCase.swift: mark-based Standard/Expanded legality of one card
   UseCases/Collection:
     BuildCollectionOwnershipSummaryUseCase.swift: aggregate ownership across sets
     BuildCollectionSlotsUseCase.swift: build master-set slot grid
@@ -135,6 +136,7 @@ PokeTrainerLabDomain:
     InMemoryRepositories.swift: domain-only test doubles (no GRDB)
     Cards/BuildCardSearchIndexUseCaseTests.swift: tests for BuildCardSearchIndexUseCase
     Cards/FilterCardsUseCaseTests.swift: tests for FilterCardsUseCase
+    Cards/ResolveCardFormatLegalityUseCaseTests.swift: tests for ResolveCardFormatLegalityUseCase
     Collection/BuildCollectionSlotsUseCaseTests.swift: tests for BuildCollectionSlotsUseCase
     Collection/OwnershipUseCaseTests.swift: tests for UpdateCardOwnershipUseCase + summaries
     Decks/AnalyzeDeckGapUseCaseTests.swift: tests for AnalyzeDeckGapUseCase

@@ -45,8 +45,10 @@ struct SearchView: View {
                         activeFiltersCount: viewModel.activeFiltersCount,
                         selectedCardType: viewModel.selectedCardType,
                         selectedTags: viewModel.selectedTags,
+                        selectedFormatFilter: viewModel.selectedFormatFilter,
                         onSelectCardType: viewModel.selectCardType,
                         onToggleTag: viewModel.toggleTag,
+                        onSelectFormatFilter: viewModel.selectFormatFilter,
                         onResetFilters: viewModel.resetFilters
                     )
                 }

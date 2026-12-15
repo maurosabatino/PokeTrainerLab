@@ -24,7 +24,7 @@ Cross-expansion card search with competitive-aware filtering. Find any card by n
 
 1. User taps the filter icon (badge shows active filter count)
 2. `SearchFilterSheet` opens (reuses `CollectionFilterBar`)
-3. Filters: Card type (Pokémon/Trainer/Energy) + Trainer subtype + Competitive tags
+3. Filters: Format / regulation mark (All [default] / Standard only / Expanded) + Card type (Pokémon/Trainer/Energy) + Trainer subtype + Competitive tags
 4. Filters compose via AND logic with any active text query
 
 ### View a card
@@ -81,5 +81,5 @@ Tags are assigned by `BuildCardSearchIndexUseCase` using keyword matching on car
 
 ## Known gaps / TODO
 
-- Regulation mark filter (v3.4) — Standard-only / Expanded / all
+- Format filter is regulation-mark based only: cards without a mark (pre-regulation-mark printings) or with an unknown mark appear only under "All", and ban lists are not modelled yet
 - Search index rebuilt on every tab appear if cards are still loading — no incremental update

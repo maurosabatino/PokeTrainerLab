@@ -99,4 +99,57 @@ final class FilterCardsUseCaseTests: XCTestCase {
             0
         )
     }
+
+    // MARK: - Format (regulation mark) filter
+
+    private func formatFixture() -> [PokemonCard] {
+        [
+            TestCardFactory.make(.init(id: "std", name: "StandardCard", regulationMark: "H")),
+            TestCardFactory.make(.init(id: "rot", name: "RotatedCard", regulationMark: "E")),
+            TestCardFactory.make(.init(id: "old", name: "NoMarkCard", regulationMark: nil)),
+            TestCardFactory.make(.init(
+                id: "energy", name: "BasicEnergy", cardType: .energy,
+                regulationMark: nil, energyKind: .basic
+            ))
+        ]
+    }
+
+    func test_formatFilter_defaultAll_keepsEveryCard() {
+        let cards = formatFixture()
+        let index = indexUseCase.execute(cards: cards)
+        XCTAssertEqual(CardFilter().formatFilter, .all)
+        XCTAssertEqual(
+            ids(filterUseCase.execute(cards: cards, index: index, filter: CardFilter())),
+            ["std", "rot", "old", "energy"]
+        )
+        XCTAssertEqual(
+            ids(filterUseCase.execute(cards: cards, index: index, filter: CardFilter(formatFilter: .all))),
+            ["std", "rot", "old", "energy"]
+        )
+    }
+
+    func test_formatFilter_standardOnly_keepsStandardLegalAndBasicEnergy() {
+        let cards = formatFixture()
+        let index = indexUseCase.execute(cards: cards)
+        XCTAssertEqual(
+            ids(filterUseCase.execute(cards: cards, index: index, filter: CardFilter(formatFilter: .standard))),
+            ["std", "energy"]
+        )
+    }
+
+    func test_formatFilter_expanded_keepsRotatedButNotMarklessCards() {
+        let cards = formatFixture()
+        let index = indexUseCase.execute(cards: cards)
+        XCTAssertEqual(
+            ids(filterUseCase.execute(cards: cards, index: index, filter: CardFilter(formatFilter: .expanded))),
+            ["std", "rot", "energy"]
+        )
+    }
+
+    func test_formatFilter_composesWithQueryAndCardType() {
+        let cards = formatFixture()
+        let index = indexUseCase.execute(cards: cards)
+        let filter = CardFilter(query: "Card", cardTypes: [.pokemon], formatFilter: .standard)
+        XCTAssertEqual(ids(filterUseCase.execute(cards: cards, index: index, filter: filter)), ["std"])
+    }
 }
