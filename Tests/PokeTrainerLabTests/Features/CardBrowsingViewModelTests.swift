@@ -30,7 +30,10 @@ final class CardBrowsingViewModelTests: XCTestCase {
 
     func test_pricingFailureKeepsCardAndCachedPricesVisible() async {
         let repository = BrowsingCardRepository()
-        let model = CardDetailViewModel(cardID: repository.sample.id, cardRepository: repository)
+        let model = CardDetailViewModel(
+            cardID: repository.sample.id, cardLanguage: repository.sample.language,
+            cardRepository: repository
+        )
         await model.load()
         await model.loadPricing(using: OfflinePricingProvider())
         XCTAssertEqual(model.card?.name, "Pineco")
@@ -61,7 +64,7 @@ private struct BrowsingCardRepository: CardRepository {
         [sample]
     }
 
-    func card(id _: PokemonCard.ID) async throws -> PokemonCard {
+    func card(id _: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard {
         sample
     }
 

@@ -97,3 +97,5 @@ Index: `card_pricing_language` on `(language)`.
 ## Migration rule
 
 **Do not add a new `registerMigration` block without explicit user request.** During active development the schema evolves by editing the single `v1` block (DEBUG erases the DB on schema change). Shipped migrations would have to be additive and tested against upgrade paths from prior versions.
+
+`AppDatabaseMigrationTests` seeds a populated v1 database and reopens it through `AppDatabase`; when a v2 migration is approved, keep seeding at v1 so the test exercises the real upgrade. `card_ownership.updated_at` is intentionally **not** in v1: adding it is a schema-v2 decision (assessment P1.8), not a drive-by column.

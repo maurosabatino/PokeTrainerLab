@@ -1,4 +1,3 @@
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 
@@ -11,7 +10,7 @@ struct CollectionView: View {
     private let logger: AppLogger?
     private let expansionViewPreferencesStore: ExpansionViewPreferencesStore?
     private let cardOwnershipRepository: CardOwnershipRepository?
-    private let syncOrchestrator: SyncOrchestrator?
+    private let syncOrchestrator: (any CardSyncService)?
     private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator?
 
     init(
@@ -21,7 +20,7 @@ struct CollectionView: View {
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore? = nil,
         imagePrefetchCoordinator: ImagePrefetchCoordinator,
-        syncOrchestrator: SyncOrchestrator? = nil,
+        syncOrchestrator: (any CardSyncService)? = nil,
         backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator? = nil,
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
@@ -87,9 +86,7 @@ struct CollectionView: View {
             LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
                 header
 
-                if let errorMessage = viewModel.errorMessage,
-                   viewModel.groupedSummaries.isEmpty
-                {
+                if let errorMessage = viewModel.errorMessage, viewModel.groupedSummaries.isEmpty {
                     ContentUnavailableView(
                         "Non riesco a caricare le espansioni",
                         systemImage: "wifi.exclamationmark",

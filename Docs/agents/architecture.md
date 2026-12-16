@@ -8,10 +8,11 @@ Read this when working on: DI container, app startup, environment switching, Use
 PokeTrainerLabDomain/   pure business logic — depends on nothing
 PokeTrainerLabData/     concrete data layer — depends on GRDB + Domain
 App/                    @main, AppDependencyContainer, RootView, BackgroundCardSyncCoordinator
-Features/               SwiftUI screens — imports both packages
+Features/               SwiftUI screens — imports PokeTrainerLabDomain only
 DesignSystem/           reusable UI
 Data/                   app-only infra (ImageCache, ExpansionViewPrefs) — NOT in package
-Domain/                 leftover protocol (ExpansionViewPreferencesStore) — app-only
+Domain/                 app-only boundary protocols (sync, Home aggregates,
+                        collection import file loading, expansion prefs)
 ```
 
 The two SPM packages live at the repo root with `Package.swift`. The main app target consumes them as local package dependencies. UIKit-coupled or app-only infrastructure (ImageCache, ExpansionViewPrefs) stays outside the packages.
@@ -44,7 +45,10 @@ Located at `App/AppDependencyContainer.swift`. Public properties:
 | `cardDataSource` | `CardDataSource` | Remote data source — currently `TCGDexCardDataSource` |
 
 Factory methods:
-- `makeSyncOrchestrator()` — actor that pulls from `cardDataSource` and writes via GRDB repos
+- `makeSyncOrchestrator()` — App-internal actor that pulls from `cardDataSource` and writes via GRDB repos
+- `makeCardSyncService()` — Features-facing `CardSyncService` adapter over the orchestrator
+- `makeHomeDashboardDataProvider()` — SQL aggregate adapter for Home/diagnostics
+- `makeCollectionImportFileLoader()` — Features-facing CSV file loader adapter
 - `makePreloadExpansionMetadataUseCase()`
 - `makeResolveExpansionMetadataUseCase()`
 - `makeImagePrefetchUseCase()` — returns `nil` when `imageDiskCache == nil`

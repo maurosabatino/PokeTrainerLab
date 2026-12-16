@@ -1,0 +1,140 @@
+# STAGING COPY — assessment P1.4.
+# The Muse GitHub App could not create .github/workflows/ci.yml
+# (403 Resource not accessible by integration: workflows permission).
+# Move this file to .github/workflows/ci.yml (and delete this copy)
+# after granting that permission or from a local checkout.
+#
+# CI minima (assessment 2026-12-15, §3.4 / §8 P1.4).
+#
+# Cosa fa: genera il progetto con XcodeGen, compila l'app senza firma,
+# esegue i test dei due package SPM e passa SwiftLint.
+#
+# Scelte deliberate:
+# - Runner macos-26: il codice usa API iOS 26 (BGContinuedProcessingTask,
+#   #available(iOS 26.0)) e il Makefile punta a un simulatore iOS 26.x,
+#   quindi serve un Xcode 26. Se l'etichetta del runner non fosse
+#   disponibile sull'account, il primo run fallisce subito in coda:
+#   in quel caso adeguare `runs-on` all'immagine macOS più recente
+#   con Xcode 26.
+# - I test dei package girano con `swift test` sull'host macOS: entrambi
+#   i Package.swift dichiarano .macOS(.v14) e nessun sorgente dei package
+#   importa UIKit/SwiftUI, quindi non serve un simulatore iOS per loro
+#   (PokeTrainerLabData incluso: GRDB supporta macOS). I test app-level
+#   in Tests/ NON girano ancora in CI: richiedono un simulatore con nome
+#   e OS pinnati (vedi Makefile DESTINATION); da aggiungere quando si
+#   decide di fissare quel destination anche qui.
+# - SwiftLint viene installato DOPO la build dell'app, di proposito:
+#   project.yml ha uno script pre-build che esegue `swiftlint` se è sul
+#   PATH, e il debito lint preesistente (AGENTS.md: "make lint can
+#   currently fail") renderebbe rossa la build mascherando il risultato
+#   della compilazione. Il lint è riportato negli step dedicati sotto.
+# - Gate lint: bloccante solo sui file Swift cambiati dalla PR/push
+#   (errori; i warning non fanno fallire, come in locale), così la CI
+#   non nasce rossa per debito preesistente. Il lint completo gira
+#   comunque ma con continue-on-error, per rendere visibile il debito
+#   totale nei log. Quando il lint completo sarà verde in locale,
+#   rimuovere continue-on-error e valutare `swiftlint lint --strict`
+#   sui file cambiati (zero nuovi warning, come da AGENTS.md).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - v0.2
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build app, test packages, lint
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      # fetch-depth 0: serve la storia per calcolare i file cambiati
+      # rispetto alla base della PR (gate SwiftLint).
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      # Cache SPM: checkout dei package (GRDB) riusati tra i run.
+      # Chiave legata ai manifest; nessun Package.resolved è committato
+      # (è in .gitignore), quindi la risoluzione resta quella di SPM.
+      - name: Cache SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            PokeTrainerLabDomain/.build
+            PokeTrainerLabData/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('PokeTrainerLabDomain/Package.swift', 'PokeTrainerLabData/Package.swift', 'project.yml') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      # Build senza firma: verifica compilazione, non distribuzione.
+      # Destination generica: nessun simulatore specifico richiesto.
+      - name: Build app (unsigned)
+        run: |
+          xcodebuild build \
+            -project PokeTrainerLab.xcodeproj \
+            -scheme PokeTrainerLab \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Test PokeTrainerLabDomain
+        run: swift test --package-path PokeTrainerLabDomain
+
+      - name: Test PokeTrainerLabData
+        run: swift test --package-path PokeTrainerLabData
+
+      # Installato solo ora: vedi nota in testa al file (script
+      # pre-build in project.yml + debito lint preesistente).
+      - name: Install SwiftLint
+        run: brew install swiftlint
+
+      - name: SwiftLint version
+        run: swiftlint version
+
+      # Gate: errori lint nei soli file Swift toccati da questa PR/push.
+      - name: SwiftLint (changed files, gate)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "No base commit available (first push?): skipping changed-files lint gate."
+            exit 0
+          fi
+          files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.swift' \
+            | grep -E '^(App|DesignSystem|Data|Domain|Features|Tests|PokeTrainerLabDomain|PokeTrainerLabData)/' || true)"
+          if [ -z "$files" ]; then
+            echo "No changed Swift files in linted paths."
+            exit 0
+          fi
+          echo "Linting changed files:"
+          echo "$files"
+          echo "$files" | xargs swiftlint lint --quiet
+
+      # Report completo, non bloccante finché esiste debito preesistente.
+      - name: SwiftLint (full, report only)
+        continue-on-error: true
+        run: swiftlint lint

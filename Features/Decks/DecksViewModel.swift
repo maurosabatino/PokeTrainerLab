@@ -28,7 +28,7 @@ final class DecksViewModel {
             decks = try await deckRepository.decks()
         } catch {
             logger?.error("Failed loading decks: \(error)")
-            errorMessage = "Non riesco a caricare i mazzi. Riprova tra poco."
+            errorMessage = L10n.Decks.loadError
         }
 
         isLoading = false
@@ -40,7 +40,7 @@ final class DecksViewModel {
             decks.removeAll { $0.id == deck.id }
         } catch {
             logger?.error("Failed deleting deck \(deck.id): \(error)")
-            errorMessage = "Non riesco a eliminare il mazzo."
+            errorMessage = L10n.Decks.deleteError
         }
     }
 

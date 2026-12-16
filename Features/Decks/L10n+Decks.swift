@@ -3,9 +3,12 @@ import PokeTrainerLabDomain
 extension L10n {
     enum Decks {
         static let emptyDescription = String(localized: "decks.empty_description")
+        static let loadError = String(localized: "decks.load_error")
+        static let deleteError = String(localized: "decks.delete_error")
 
         enum Detail {
             static let copied = String(localized: "decks.detail.copied")
+            static let loadError = String(localized: "decks.detail.load_error")
             static let missingCardsHeader = String(localized: "decks.detail.missing_cards_header")
             static let illegal = String(localized: "decks.detail.illegal")
             static let totalCards = String(localized: "decks.detail.total_cards")

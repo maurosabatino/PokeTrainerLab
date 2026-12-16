@@ -86,7 +86,7 @@ final class DeckDetailViewModel {
             updateCardsBySection()
         } catch {
             logger?.error("Failed loading catalog for deck \(deck.id): \(error)")
-            errorMessage = "Non riesco a caricare le carte del mazzo."
+            errorMessage = L10n.Decks.Detail.loadError
         }
 
         isLoading = false

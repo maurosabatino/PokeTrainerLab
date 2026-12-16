@@ -14,6 +14,14 @@ extension L10n {
         enum Expansion {
             static let loadError = String(localized: "collection.expansion.load_error")
             static let updateError = String(localized: "collection.expansion.update_error")
+            static let retrySync = String(localized: "collection.expansion.retry_sync")
+
+            static func partialSync(obtained: Int, expected: Int) -> String {
+                String(
+                    format: String(localized: "collection.expansion.partial_sync"),
+                    obtained, expected
+                )
+            }
         }
     }
 }
