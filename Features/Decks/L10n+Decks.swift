@@ -1,3 +1,4 @@
+import Foundation
 import PokeTrainerLabDomain
 
 extension L10n {
@@ -40,6 +41,42 @@ extension L10n {
             static let supportedFormatsTitle = String(localized: "decks.import.supported_formats_title")
             static let formatPtcgl = String(localized: "decks.import.format_ptcgl")
             static let formatItalian = String(localized: "decks.import.format_italian")
+        }
+
+        enum Shopping {
+            static let title = String(localized: "decks.shopping.title")
+            static let entrySubtitle = String(localized: "decks.shopping.entry_subtitle")
+            static let emptyTitle = String(localized: "decks.shopping.empty_title")
+            static let emptyDescription = String(localized: "decks.shopping.empty_description")
+            static let noDecksTitle = String(localized: "decks.shopping.no_decks_title")
+            static let noDecksDescription = String(localized: "decks.shopping.no_decks_description")
+            static let loadError = String(localized: "decks.shopping.load_error")
+            static let copyList = String(localized: "decks.shopping.copy_list")
+            static let shareList = String(localized: "decks.shopping.share_list")
+            static let retry = String(localized: "decks.shopping.retry")
+
+            static func summary(copies: Int, distinct: Int) -> String {
+                String(
+                    format: String(localized: "decks.shopping.summary_format"),
+                    Int64(copies),
+                    Int64(distinct)
+                )
+            }
+
+            static func ownedRequired(owned: Int, required: Int) -> String {
+                String(
+                    format: String(localized: "decks.shopping.owned_required_format"),
+                    Int64(owned),
+                    Int64(required)
+                )
+            }
+
+            static func neededBy(deckNames: String) -> String {
+                String(
+                    format: String(localized: "decks.shopping.needed_by_format"),
+                    deckNames
+                )
+            }
         }
 
         enum Section {

@@ -1,0 +1,128 @@
+import PokeTrainerLabDomain
+import XCTest
+@testable import PokeTrainerLab
+
+@MainActor
+final class ShoppingListViewModelTests: XCTestCase {
+    func test_loadAggregatesMissingCardsAcrossDecks() async {
+        let card = Self.makeCard()
+        let model = ShoppingListViewModel(
+            cardRepository: ShoppingStubCardRepository(cards: [card]),
+            cardOwnershipRepository: ShoppingStubOwnershipRepository(
+                ownerships: [CardOwnership(variantID: card.id, copiesCount: 1)]
+            ),
+            deckRepository: ShoppingStubDeckRepository(decks: [
+                Self.makeDeck(name: "A", card: card, quantity: 4),
+                Self.makeDeck(name: "B", card: card, quantity: 3)
+            ])
+        )
+
+        await model.load()
+
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.deckCount, 2)
+        XCTAssertEqual(model.shoppingList.items.count, 1)
+        XCTAssertEqual(model.shoppingList.items.first?.missing, 3)
+        XCTAssertEqual(model.representativeCard(for: model.shoppingList.items[0])?.id, card.id)
+        XCTAssertEqual(model.exportText(), "3 Spinarak ME3 1")
+    }
+
+    func test_loadFailureSurfacesErrorMessage() async {
+        let model = ShoppingListViewModel(
+            cardRepository: ShoppingStubCardRepository(cards: []),
+            deckRepository: ShoppingFailingDeckRepository()
+        )
+
+        await model.load()
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertTrue(model.shoppingList.isEmpty)
+        XCTAssertFalse(model.isLoading)
+    }
+
+    private static func makeCard() -> PokemonCard {
+        PokemonCard(
+            id: "me3-1",
+            identity: CardIdentity(
+                variantID: "me3-1",
+                functionalCardID: "spinarak",
+                deckLimitID: "spinarak",
+                localizedNameKey: "spinarak"
+            ),
+            name: "Spinarak",
+            cardType: .pokemon,
+            language: .english,
+            setCode: "me3",
+            setAbbreviation: "MEE",
+            collectorNumber: CollectorNumber(full: "001/088", numerator: "1", denominator: "88", numeric: 1),
+            sourceMetadata: CardSourceMetadata(provider: .tcgDex),
+            images: CardImages(front: nil)
+        )
+    }
+
+    private static func makeDeck(name: String, card: PokemonCard, quantity: Int) -> Deck {
+        Deck(
+            name: name,
+            cards: [
+                DeckCard(
+                    variantID: card.id,
+                    functionalCardID: card.identity.functionalCardID,
+                    deckLimitID: card.identity.deckLimitID,
+                    section: .pokemon,
+                    quantity: quantity
+                )
+            ]
+        )
+    }
+}
+
+private struct ShoppingStubCardRepository: CardRepository {
+    let cards: [PokemonCard]
+
+    func cards() async throws -> [PokemonCard] { cards }
+    func cards(set _: CardSet) async throws -> [PokemonCard] { cards }
+    func card(id _: PokemonCard.ID) async throws -> PokemonCard { cards[0] }
+
+    func cards(matchingDeckLimitID _: String, language _: CardLanguage) async throws -> [PokemonCard] {
+        cards
+    }
+
+    func cards(matchingName _: String, language _: CardLanguage) async throws -> [PokemonCard] {
+        cards
+    }
+
+    func cards(
+        setAbbreviation _: String,
+        collectorNumber _: String,
+        language _: CardLanguage
+    ) async throws -> [PokemonCard] {
+        cards
+    }
+}
+
+private struct ShoppingStubOwnershipRepository: CardOwnershipRepository {
+    let ownerships: [CardOwnership]
+
+    func ownerships() async throws -> [CardOwnership] { ownerships }
+    func ownership(for _: String) async throws -> CardOwnership? { nil }
+    func save(_: CardOwnership) async throws {}
+    func deleteOwnership(for _: String) async throws {}
+}
+
+private struct ShoppingStubDeckRepository: DeckRepository {
+    let decks: [Deck]
+
+    func decks() async throws -> [Deck] { decks }
+    func deck(id _: Deck.ID) async throws -> Deck? { nil }
+    func save(_: Deck) async throws {}
+    func delete(id _: Deck.ID) async throws {}
+}
+
+private struct ShoppingFailingDeckRepository: DeckRepository {
+    struct Failure: Error {}
+
+    func decks() async throws -> [Deck] { throw Failure() }
+    func deck(id _: Deck.ID) async throws -> Deck? { nil }
+    func save(_: Deck) async throws {}
+    func delete(id _: Deck.ID) async throws {}
+}
