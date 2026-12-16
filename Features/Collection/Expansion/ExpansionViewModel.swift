@@ -278,7 +278,9 @@ final class ExpansionViewModel {
         )
     }
 
-    private func applyFilters() {
+    // Internal (not private) because resetFilters() in
+    // ExpansionViewModel+Selection.swift calls it from another file.
+    func applyFilters() {
         filteredCards = filterCardsUseCase.execute(
             cards: allCards,
             index: cardSearchIndex,
