@@ -18,6 +18,7 @@ struct AppDependencyContainer {
     let cardOwnershipRepository: CardOwnershipRepository
     let deckRepository: DeckRepository
     let tournamentRepository: TournamentRepository = LimitlessTournamentRepository()
+    let decklistURLFetcher: any DecklistURLFetcher = URLSessionDecklistFetcher()
     var competitionBackupRepository: CompetitionBackupRepository? { competitionRepository as? CompetitionBackupRepository }
     let competitionRepository: (any MatchRecordRepository & MatchupMatrixRepository)?
     var deckNoteRepository: DeckNoteRepository? { deckRepository as? any DeckNoteRepository }

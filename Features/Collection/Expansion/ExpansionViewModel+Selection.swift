@@ -25,10 +25,15 @@ extension ExpansionViewModel {
         }
     }
 
+    func setCompetitiveOnly(_ enabled: Bool) {
+        competitiveOnly = enabled
+    }
+
     func resetFilters() {
         searchText = ""
         selectedCardType = nil
         selectedTags = []
+        competitiveOnly = false
         applyFilters()
     }
 

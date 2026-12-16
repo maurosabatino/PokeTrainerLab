@@ -11,6 +11,8 @@ struct ExpansionViewOptionsSheet: View {
     let onSelectSortMode: (ExpansionSortMode) -> Void
     let onSelectCardType: (CardType?) -> Void
     let onToggleTag: (CompetitiveTag) -> Void
+    var competitiveOnly: Bool = false
+    var onSetCompetitiveOnly: (Bool) -> Void = { _ in }
     let onResetFilters: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -21,6 +23,7 @@ struct ExpansionViewOptionsSheet: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                     viewSection
                     sortSection
+                    competitiveSection
                     filtersSection
                 }
                 .padding(.horizontal, PTLSpacing.md)
@@ -97,6 +100,22 @@ struct ExpansionViewOptionsSheet: View {
                 }
             }
             .pickerStyle(.segmented)
+        }
+    }
+
+    private var competitiveSection: some View {
+        PTLSettingsSectionCard(
+            systemImage: "square.stack.3d.up",
+            title: L10n.Collection.Expansion.competitiveTitle,
+            subtitle: L10n.Collection.Expansion.competitiveSubtitle
+        ) {
+            Toggle(
+                L10n.Collection.Expansion.competitiveOnly,
+                isOn: Binding(
+                    get: { competitiveOnly },
+                    set: { onSetCompetitiveOnly($0) }
+                )
+            )
         }
     }
 

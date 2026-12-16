@@ -15,6 +15,20 @@ extension L10n {
             static let loadError = String(localized: "collection.expansion.load_error")
             static let updateError = String(localized: "collection.expansion.update_error")
             static let retrySync = String(localized: "collection.expansion.retry_sync")
+            static let competitiveTitle = String(localized: "collection.expansion.competitive_title")
+            static let competitiveSubtitle = String(localized: "collection.expansion.competitive_subtitle")
+            static let competitiveOnly = String(localized: "collection.expansion.competitive_only")
+
+            static func inDecks(_ copies: Int) -> String {
+                String(format: String(localized: "collection.expansion.in_decks"), Int64(copies))
+            }
+
+            static func inDecksAccessibility(copies: Int, decks: String) -> String {
+                String(
+                    format: String(localized: "collection.expansion.in_decks_accessibility"),
+                    Int64(copies), decks
+                )
+            }
 
             static func partialSync(obtained: Int, expected: Int) -> String {
                 String(

@@ -13,6 +13,7 @@ struct DeckImportView: View {
         cardRepository: CardRepository,
         deckRepository: DeckRepository,
         userProfileRepository: any UserProfileRepository,
+        decklistURLFetcher: (any DecklistURLFetcher)? = nil,
         logger: AppLogger? = nil,
         tournamentDecklist: [DeckImportLine] = [],
         initialDeckName: String = "",
@@ -23,6 +24,7 @@ struct DeckImportView: View {
                 cardRepository: cardRepository,
                 deckRepository: deckRepository,
                 userProfileRepository: userProfileRepository,
+                decklistURLFetcher: decklistURLFetcher,
                 logger: logger,
                 tournamentDecklist: tournamentDecklist,
                 initialDeckName: initialDeckName
@@ -42,6 +44,8 @@ struct DeckImportView: View {
                 if previewsTournamentDeck, case let .resolved(deck, _, _) = viewModel.state {
                     summarySection(deck: deck)
                 }
+
+                if !previewsTournamentDeck { urlSection }
 
                 textSection
 
@@ -79,6 +83,34 @@ struct DeckImportView: View {
             if previewsTournamentDeck, case .idle = viewModel.state { await viewModel.importDeck() }
         }
         .interactiveDismissDisabled(viewModel.isSaving)
+    }
+
+    private var urlSection: some View {
+        Section {
+            HStack(spacing: PTLSpacing.sm) {
+                TextField(L10n.Decks.Import.urlPlaceholder, text: Bindable(viewModel).urlText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                if viewModel.isFetchingURL {
+                    ProgressView()
+                } else {
+                    Button(L10n.Decks.Import.urlFetch) {
+                        Task { [weak viewModel = viewModel] in await viewModel?.fetchDecklistFromURL() }
+                    }
+                    .disabled(!viewModel.canFetchURL)
+                }
+            }
+            if let urlError = viewModel.urlError {
+                Label(urlError, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(PTLColors.warning)
+            }
+        } header: {
+            Text(L10n.Decks.Import.urlSectionTitle)
+        } footer: {
+            Text(L10n.Decks.Import.urlFooter)
+        }
     }
 
     private var textSection: some View {

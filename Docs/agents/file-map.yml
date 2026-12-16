@@ -106,6 +106,7 @@ PokeTrainerLabDomain:
     CardRepository.swift: cards by set/language, upsert
     CardPricingProvider.swift: cached and refreshed single-card marketplace snapshots
     DeckRepository.swift: list/save/delete decks
+    DecklistURLFetcher.swift: HTTPS decklist fetch boundary + typed errors
     ExpansionMetadataCacheStore.swift: file-backed metadata cache (app-defined protocol mirrored here)
     MatchRepository.swift: matches + matchup matrix CRUD
     DeckVariantRepository.swift: variant snapshot persistence protocol
@@ -123,10 +124,12 @@ PokeTrainerLabDomain:
     CardTagBuilder.swift: derive CompetitiveTag values
     FilterCardsUseCase.swift: apply CardFilter to a card list
     ResolveCardFormatLegalityUseCase.swift: tri-state Standard/Expanded legality (mark, set era, ban list)
+    FilterCardSetsUseCase.swift: expansion search by name/abbreviation/code
   UseCases/Collection:
     BuildCollectionOwnershipSummaryUseCase.swift: aggregate ownership across sets
     BuildCollectionSlotsUseCase.swift: build master-set slot grid
     UpdateCardOwnershipUseCase.swift: increment/decrement copies_count
+    ComputeCompetitiveRelevanceUseCase.swift: deckLimitID relevance (max copies, deck names)
     ParseCollectionCSVUseCase.swift: Dex CSV parsing, quotes, quantities and skipped rows
     ResolveCollectionImportUseCase.swift: language and printing resolution preserving exported finishes
   UseCases/Decks:
@@ -143,6 +146,8 @@ PokeTrainerLabDomain:
     ResolveDeckImportLinesUseCase.swift: match import lines to actual PokemonCards
     SimulateHandUseCase.swift: shuffle deck copies and draw opening hand
     ValidateDeckUseCase.swift: 60-card / copy-limit / format validation
+    ExtractDecklistTextUseCase.swift: decklist text from fetched plain text/HTML, nil when unreadable
+    RotationNotificationPlanner.swift: pure opt-in local rotation reminder planning
   UseCases/Matches:
     ParseMatchLogUseCase.swift: English battle-log grouping, log hash for dedupe
     BattleLogAnalyzer.swift: setup/result extraction, variant proposal from cards played
@@ -217,6 +222,7 @@ PokeTrainerLabData:
   Infrastructure/Decks:
     DeckStorageEnvelope.swift: on-disk JSON wrapper (version + payload)
     FileDeckRepository.swift: file-backed DeckRepository impl
+    URLSessionDecklistFetcher.swift: HTTPS-only size-capped decklist URL fetch
     FileDeckRepositoryError.swift: typed errors for the file repo
   Infrastructure/Tournaments:
     LimitlessTournamentRepository.swift: public Limitless Play pagination per format (Standard/Expanded/GLC), standings, cache and rate limits
@@ -265,6 +271,7 @@ Data (app-only — NOT in the SPM package):
   ImageCache/ImagePrefetchUseCase.swift: load all set images, skip cached, max 6 concurrent
   ImageCache/ImagePrefetchCoordinator.swift: '@Observable bridge for prefetch progress'
   Preferences/UserDefaultsExpansionViewPreferencesStore.swift: per-expansion view prefs
+  Notifications/RotationNotificationService.swift: opt-in local rotation reminders (UserNotifications)
 
 Domain (app-only leftover):
   Repositories/ExpansionViewPreferencesStore.swift: protocol for the UI-only prefs store
@@ -309,6 +316,8 @@ Features:
     Expansion/ExpansionViewPreferences.swift: persisted UI prefs for the expansion view
     Expansion/PreloadExpansionMetadataUseCase.swift: warm metadata cache for visible sets
     Expansion/ResolveExpansionMetadataUseCase.swift: read-through metadata cache lookup
+  Settings:
+    RotationNotificationsSection.swift: opt-in rotation notification toggle + evaluation
   Search:
     SearchView.swift: search root
     SearchViewModel.swift: query + filter state

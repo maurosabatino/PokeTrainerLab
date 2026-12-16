@@ -6,5 +6,6 @@ extension L10n {
         static let formatAll = String(localized: "search.format.all")
         static let formatStandard = String(localized: "search.format.standard")
         static let formatExpanded = String(localized: "search.format.expanded")
+        static let expansionsTitle = String(localized: "search.expansions_title")
     }
 }

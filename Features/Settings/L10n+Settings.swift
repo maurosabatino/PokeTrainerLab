@@ -58,6 +58,28 @@ extension L10n {
             }
         }
 
+        enum Notifications {
+            static let sectionTitle = String(localized: "settings.notifications.section_title")
+            static let rotationToggle = String(localized: "settings.notifications.rotation_toggle")
+            static let rotationFooter = String(localized: "settings.notifications.rotation_footer")
+            static let rotationTitle = String(localized: "settings.notifications.rotation_title")
+            static let evaluationError = String(localized: "settings.notifications.evaluation_error")
+
+            static func rotationBody(cards: Int, decks: Int) -> String {
+                String(
+                    format: String(localized: "settings.notifications.rotation_body"),
+                    Int64(cards), Int64(decks)
+                )
+            }
+
+            static func rotationStatus(_ count: Int) -> String {
+                String(
+                    format: String(localized: "settings.notifications.rotation_status"),
+                    Int64(count)
+                )
+            }
+        }
+
         enum Database {
             static let sectionTitle = String(localized: "settings.database.section.title")
             static let updateButton = String(localized: "settings.database.update.button")

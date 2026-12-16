@@ -18,6 +18,7 @@ final class SearchViewModel {
     var selectedFormatFilter: CardFormatFilter = .all
 
     private(set) var results: [PokemonCard] = []
+    private(set) var expansionResults: [CardSet] = []
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
@@ -34,20 +35,28 @@ final class SearchViewModel {
     }
 
     private var allCards: [PokemonCard] = []
+    private var allSets: [CardSet] = []
     private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
 
     private let cardRepository: CardRepository
+    private let cardSetRepository: CardSetRepository?
+    private let userProfileRepository: (any UserProfileRepository)?
+    private let filterCardSetsUseCase = FilterCardSetsUseCase()
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let filterCardsUseCase: FilterCardsUseCase
     private let logger: AppLogger?
 
     init(
         cardRepository: CardRepository,
+        cardSetRepository: CardSetRepository? = nil,
+        userProfileRepository: (any UserProfileRepository)? = nil,
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
+        self.cardSetRepository = cardSetRepository
+        self.userProfileRepository = userProfileRepository
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.filterCardsUseCase = filterCardsUseCase
         self.logger = logger
@@ -71,6 +80,7 @@ final class SearchViewModel {
             }.value
             allCards = cards
             searchIndex = index
+            await loadSets()
             await updateResults(debounce: false)
         } catch {
             logger?.error("Failed loading search catalog: \(error)")
@@ -78,6 +88,18 @@ final class SearchViewModel {
         }
 
         isLoading = false
+    }
+
+    private func loadSets() async {
+        guard let cardSetRepository else { return }
+        let language = userProfileRepository?.load().cardLanguage ?? .appDefault
+        do {
+            allSets = try await cardSetRepository.sets(language: language)
+        } catch {
+            // Cards still work; expansions just stay absent, logged honestly.
+            logger?.warning("Failed loading expansions for search: \(error)")
+            allSets = []
+        }
     }
 
     func selectCardType(_ type: CardType?) {
@@ -121,8 +143,10 @@ final class SearchViewModel {
     func updateResults(debounce: Bool = true) async {
         guard isSearchActive else {
             results = []
+            expansionResults = []
             return
         }
+        expansionResults = filterCardSetsUseCase.execute(sets: allSets, query: searchText)
 
         let request = criteria
         if debounce {

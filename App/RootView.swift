@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var tournamentImportRevision = 0
     @State private var selectedTab: AppTab = .home
     @State private var isCollectionImportPresented = false
+    @State private var isOnboardingPresented = false
     private enum AppTab: Hashable { case home, collection, decks, search, settings }
     let dependencyContainer: AppDependencyContainer
     let imagePrefetchCoordinator: ImagePrefetchCoordinator
@@ -26,6 +27,7 @@ struct RootView: View {
         .tint(dependencyContainer.appearance.theme.palette.accent)
         .environment(\.cardPricingProvider, dependencyContainer.cardPricingProvider)
         .environment(\.deckNoteRepository, dependencyContainer.deckNoteRepository)
+        .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
         .environment(\.tournamentWorkspace, TournamentWorkspace(
             repository: dependencyContainer.tournamentRepository,
@@ -35,6 +37,18 @@ struct RootView: View {
             logger: dependencyContainer.logger,
             onDeckImported: { _ in tournamentImportRevision += 1 }
         ))
+        .task { await evaluateOnboarding() }
+        .sheet(isPresented: $isOnboardingPresented) {
+            OnboardingView { action in
+                OnboardingCompletionStore().markCompleted()
+                isOnboardingPresented = false
+                switch action {
+                case .importDeck: selectedTab = .decks
+                case .openCollection: selectedTab = .collection
+                case .explore: selectedTab = .home
+                }
+            }
+        }
         .task {
             await WidgetSnapshotPublisher(
                 deckRepository: dependencyContainer.deckRepository,
@@ -102,6 +116,24 @@ struct RootView: View {
         }
     }
 
+    private func evaluateOnboarding() async {
+        let store = OnboardingCompletionStore()
+        guard !store.hasCompleted else { return }
+        let decks = (try? await dependencyContainer.deckRepository.decks()) ?? []
+        let ownerships = (try? await dependencyContainer.cardOwnershipRepository.ownerships()) ?? []
+        let input = OnboardingGate.Input(
+            hasCompletedOnboarding: store.hasCompleted,
+            deckCount: decks.count,
+            ownedCopiesCount: ownerships.reduce(0) { $0 + $1.copiesCount }
+        )
+        if OnboardingGate.shouldPresent(input) {
+            isOnboardingPresented = true
+        } else {
+            // Existing user: never show onboarding later either.
+            store.markCompleted()
+        }
+    }
+
     private var homeScreen: some View {
         HomeView(
             cardRepository: dependencyContainer.cardRepository,
@@ -147,8 +179,10 @@ struct RootView: View {
     private var searchScreen: some View {
         SearchView(
             cardRepository: dependencyContainer.cardRepository,
+            cardSetRepository: dependencyContainer.cardSetRepository,
             cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
             deckRepository: dependencyContainer.deckRepository,
+            userProfileRepository: dependencyContainer.userProfileRepository,
             logger: dependencyContainer.logger
         )
     }

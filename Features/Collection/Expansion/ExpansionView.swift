@@ -36,6 +36,7 @@ struct ExpansionView: View {
                 set: set,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository,
                 syncOrchestrator: syncOrchestrator,
                 preferencesStore: preferencesStore,
                 logger: logger
@@ -96,6 +97,8 @@ struct ExpansionView: View {
                     onSelectSortMode: viewModel.selectSortMode,
                     onSelectCardType: viewModel.selectCardType,
                     onToggleTag: viewModel.toggleTag,
+                    competitiveOnly: viewModel.competitiveOnly,
+                    onSetCompetitiveOnly: viewModel.setCompetitiveOnly,
                     onResetFilters: viewModel.resetFilters
                 )
             }
@@ -261,6 +264,35 @@ struct ExpansionView: View {
         }
     }
 
+    private func slotThumbnail(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
+        CollectionSlotThumbnailView(
+            slot: slot,
+            ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
+            isSelectionModeEnabled: isSelection,
+            isSelected: isSelection && viewModel.selectedSlotIDs.contains(slot.id)
+        )
+        .overlay(alignment: .topLeading) {
+            if let relevance = viewModel.relevance(for: slot.representativeCard) {
+                Label(
+                    L10n.Collection.Expansion.inDecks(relevance.requiredCopies),
+                    systemImage: "square.stack.3d.up.fill"
+                )
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(PTLColors.accent(for: appTheme), in: Capsule())
+                .foregroundStyle(PTLColors.selectedSegmentText)
+                .padding(4)
+                .accessibilityLabel(
+                    L10n.Collection.Expansion.inDecksAccessibility(
+                        copies: relevance.requiredCopies,
+                        decks: relevance.deckNames.joined(separator: ", ")
+                    )
+                )
+            }
+        }
+    }
+
     private var cardsGrid: some View {
         LazyVGrid(columns: columns, spacing: PTLSpacing.lg) {
             ForEach(viewModel.filteredSlots) { slot in
@@ -268,12 +300,7 @@ struct ExpansionView: View {
                     Button {
                         viewModel.toggleSelection(slotID: slot.id)
                     } label: {
-                        CollectionSlotThumbnailView(
-                            slot: slot,
-                            ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
-                            isSelectionModeEnabled: true,
-                            isSelected: viewModel.selectedSlotIDs.contains(slot.id)
-                        )
+                        slotThumbnail(slot, isSelection: true)
                     }
                     .buttonStyle(.plain)
                     .sensoryFeedback(.selection, trigger: viewModel.selectedSlotIDs.contains(slot.id))
@@ -289,10 +316,7 @@ struct ExpansionView: View {
                             logger: logger
                         )
                     } label: {
-                        CollectionSlotThumbnailView(
-                            slot: slot,
-                            ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id]
-                        )
+                        slotThumbnail(slot, isSelection: false)
                     }
                     .buttonStyle(.plain)
                 }

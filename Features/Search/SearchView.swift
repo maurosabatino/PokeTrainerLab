@@ -13,13 +13,17 @@ struct SearchView: View {
 
     init(
         cardRepository: CardRepository,
+        cardSetRepository: CardSetRepository? = nil,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
+        userProfileRepository: (any UserProfileRepository)? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
             initialValue: SearchViewModel(
                 cardRepository: cardRepository,
+                cardSetRepository: cardSetRepository,
+                userProfileRepository: userProfileRepository,
                 logger: logger
             )
         )
@@ -72,7 +76,7 @@ struct SearchView: View {
             )
         } else if !viewModel.isSearchActive {
             idleState
-        } else if viewModel.results.isEmpty {
+        } else if viewModel.results.isEmpty, viewModel.expansionResults.isEmpty {
             ContentUnavailableView.search(text: viewModel.searchText)
         } else {
             resultsList
@@ -88,6 +92,54 @@ struct SearchView: View {
     }
 
     private var resultsList: some View {
+        VStack(spacing: 0) {
+            if !viewModel.expansionResults.isEmpty {
+                expansionResultsList
+            }
+            cardResults
+        }
+    }
+
+    private var expansionResultsList: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            Text(L10n.Search.expansionsTitle)
+                .font(.headline)
+                .padding(.horizontal, PTLSpacing.md)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: PTLSpacing.sm) {
+                    ForEach(viewModel.expansionResults) { set in
+                        NavigationLink {
+                            ExpansionView(
+                                set: set,
+                                cardRepository: cardRepository,
+                                cardOwnershipRepository: cardOwnershipRepository,
+                                deckRepository: deckRepository,
+                                logger: logger
+                            )
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(set.name).font(.subheadline.weight(.semibold))
+                                Text(verbatim: set.abbreviation)
+                                    .font(.caption)
+                                    .foregroundStyle(PTLColors.secondaryText)
+                            }
+                            .padding(PTLSpacing.sm)
+                            .background(
+                                appTheme.palette.surface,
+                                in: RoundedRectangle(cornerRadius: 14)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, PTLSpacing.md)
+            }
+        }
+        .padding(.vertical, PTLSpacing.sm)
+        .background(appTheme.palette.background)
+    }
+
+    private var cardResults: some View {
         Group {
             if appTheme == .album {
                 ScrollView {

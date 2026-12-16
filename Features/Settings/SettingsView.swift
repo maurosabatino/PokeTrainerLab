@@ -4,6 +4,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.appTheme) private var appTheme
     private let offlineDownloads: OfflineDownloadManager?
+    private let deckRepository: DeckRepository
+    private let cardRepository: CardRepository
+    private let userProfileRepository: any UserProfileRepository
     private let appearance: AppAppearance
     private let collectionImportRepository: any CollectionImportRepository
     private let fileLoader: any CollectionImportFileLoading
@@ -35,6 +38,9 @@ struct SettingsView: View {
         offlineDownloads: OfflineDownloadManager? = nil
     ) {
         self.offlineDownloads = offlineDownloads
+        deckRepository = container.deckRepository
+        cardRepository = container.cardRepository
+        userProfileRepository = container.userProfileRepository
         appearance = container.appearance
         collectionImportRepository = container.makeCollectionImportRepository()
         fileLoader = container.makeCollectionImportFileLoader()
@@ -92,6 +98,13 @@ struct SettingsView: View {
                 }
 
                 BackupSection(viewModel: backupViewModel)
+
+                RotationNotificationsSection(
+                    deckRepository: deckRepository,
+                    cardRepository: cardRepository,
+                    userProfileRepository: userProfileRepository,
+                    logger: logger
+                )
 
                 Section(L10n.Settings.Database.sectionTitle) {
                     Button(L10n.Settings.Database.updateButton) {

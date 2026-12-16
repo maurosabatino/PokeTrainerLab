@@ -18,6 +18,9 @@ final class DeckImportViewModel {
     var importText: String = "" {
         didSet { invalidatePreview() }
     }
+    var urlText: String = ""
+    private(set) var isFetchingURL = false
+    private(set) var urlError: String?
     private(set) var saveError: String?
     private(set) var state: State = .idle
     private(set) var isSaving = false
@@ -31,6 +34,8 @@ final class DeckImportViewModel {
     private let resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase
     private let buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase
     private let userProfileRepository: any UserProfileRepository
+    private let decklistURLFetcher: (any DecklistURLFetcher)?
+    private let extractDecklistTextUseCase = ExtractDecklistTextUseCase()
     private let logger: AppLogger?
 
     var canImport: Bool {
@@ -45,6 +50,7 @@ final class DeckImportViewModel {
         resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase = ResolveDeckImportLinesUseCase(),
         buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase = BuildDeckFromResolvedImportUseCase(),
         userProfileRepository: any UserProfileRepository,
+        decklistURLFetcher: (any DecklistURLFetcher)? = nil,
         logger: AppLogger? = nil,
         tournamentDecklist: [DeckImportLine] = [],
         initialDeckName: String = ""
@@ -58,6 +64,7 @@ final class DeckImportViewModel {
         self.resolveDeckImportLinesUseCase = resolveDeckImportLinesUseCase
         self.buildDeckFromResolvedImportUseCase = buildDeckFromResolvedImportUseCase
         self.userProfileRepository = userProfileRepository
+        self.decklistURLFetcher = decklistURLFetcher
         self.logger = logger
         self.deckName = initialDeckName
         self.importText = text
@@ -121,6 +128,58 @@ final class DeckImportViewModel {
 
     func pasteFromClipboard(text: String) {
         importText = text
+    }
+
+    var canFetchURL: Bool {
+        decklistURLFetcher != nil && !isFetchingURL
+            && !urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Fetches a decklist page and fills the same text field the manual
+    /// paste uses, so preview/resolution stay identical. Every failure is
+    /// reported as what it is; a page without a readable list (JavaScript
+    /// rendering, RK9) says to paste the text instead.
+    func fetchDecklistFromURL() async {
+        guard let decklistURLFetcher, canFetchURL else { return }
+        let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), url.host != nil else {
+            urlError = L10n.Decks.Import.urlInvalid
+            return
+        }
+        isFetchingURL = true
+        urlError = nil
+        defer { isFetchingURL = false }
+        do {
+            let fetched = try await decklistURLFetcher.fetchText(from: url)
+            guard let extracted = extractDecklistTextUseCase.execute(fetchedText: fetched) else {
+                urlError = L10n.Decks.Import.urlNoDecklist
+                return
+            }
+            importText = extracted
+        } catch let error as DecklistURLFetchError {
+            logger?.warning("Decklist URL fetch failed: \(error)")
+            urlError = Self.urlErrorMessage(for: error)
+        } catch {
+            logger?.warning("Decklist URL fetch failed: \(error)")
+            urlError = L10n.Decks.Import.urlNetworkError
+        }
+    }
+
+    private static func urlErrorMessage(for error: DecklistURLFetchError) -> String {
+        switch error {
+        case .invalidURL:
+            L10n.Decks.Import.urlInvalid
+        case .unsupportedScheme:
+            L10n.Decks.Import.urlHTTPSOnly
+        case let .httpStatus(status):
+            L10n.Decks.Import.urlHTTPError(status)
+        case .responseTooLarge:
+            L10n.Decks.Import.urlTooLarge
+        case .unsupportedContentType:
+            L10n.Decks.Import.urlUnsupportedContent
+        case .network:
+            L10n.Decks.Import.urlNetworkError
+        }
     }
 
     func saveDeck() async -> Deck? {

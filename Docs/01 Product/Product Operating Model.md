@@ -201,12 +201,12 @@ Il piano originale propone Claude API. La scelta del servizio e il modello di co
 
 ### Backlog senza versione assegnata
 
-- **Scanner per la collezione** — riconoscere numero e set tramite fotocamera, proporre le stampe corrispondenti e consentire la correzione prima di aggiornare le quantità.
-- **Ban list automatica** — aggiornare gli elenchi per formato e riflettere le nuove restrizioni nella validazione dei mazzi.
-- **Import decklist da URL** — incollare un link Limitless o RK9 e visualizzare un'anteprima prima del salvataggio. Si affianca all'import dal browser tornei (5.2).
-- **Onboarding guidato** — accompagnare il primo avvio fino alla scelta della lingua delle carte e al primo inserimento in collezione o import di un mazzo.
-- **Notifiche** — avvisare per nuovi set e rotazioni imminenti.
-- **Ricerca nel catalogo** — includere le espansioni tra i risultati e aggiornare l'indice delle carte durante la sincronizzazione.
-- **Rilevanza competitiva in collezione** — evidenziare nelle espansioni le carte mancanti che servono nei mazzi e renderle filtrabili.
+- **Onboarding primo valore** · Disponibile — una schermata al primo avvio senza mazzi né collezione: importa un mazzo o apri la collezione. Utenti esistenti non la vedono mai; completamento/skip persistito.
+- **Import decklist da URL** · Disponibile con limiti dichiarati — fetch HTTPS con cap di dimensione e content-type testuale, estrazione da testo/`pre`/`code`, stesso parser e anteprima dell'import manuale, errori onesti per HTTP/rete/pagina senza lista leggibile. Pagine JavaScript e RK9 (termini che vietano l'estrazione automatizzata): incolla il testo.
+- **Ricerca espansioni nel catalogo** · Disponibile — la Search mostra anche le espansioni (nome/abbreviazione/codice) con navigazione all'espansione, accanto ai risultati carta.
+- **Rilevanza competitiva in collezione** · Disponibile — badge "Nei mazzi · xN" (copie massime in un mazzo, per `deckLimitID`, qualsiasi stampa) e filtro "Solo carte nei mazzi" nelle opzioni dell'espansione.
+- **Notifiche rotazione** · Disponibile opt-in — notifiche locali attivate solo dall'utente in Impostazioni, autorizzazione richiesta al toggle; promemoria settimanale finché carte con la marca in rotazione restano nei mazzi. Nessuna data di rotazione è nota all'app e nessuna viene dichiarata.
+- **Scanner per la collezione** · Saltato dichiarato — VisionKit richiede permesso fotocamera, tuning OCR su carte reali e verifica su dispositivo; senza poterlo provare bene qui, niente codice mezzo rotto. Da fare con sessione su device.
+- **Ban list automatica** · Saltata dichiarata — nessuna fonte affidabile e verificata è disponibile nel repo (la legalità accetta già una ban list iniettabile, spedita vuota). Popolarla da una fonte non verificata rischierebbe di dichiarare illegali carte legali; serve una fonte mantenuta verificata prima di automatizzare.
 
 Le idee di interfaccia e fondazione sono raccolte nella [Frontend Roadmap](../tasks/frontend-roadmap.md). I dettagli dei flussi sono in [Collezione](../04%20Features/Collection.md), [Mazzi](../04%20Features/Decks.md) e [Ricerca](../04%20Features/Search.md).

@@ -98,6 +98,20 @@ extension L10n {
             static let supportedFormatsTitle = String(localized: "decks.import.supported_formats_title")
             static let formatPtcgl = String(localized: "decks.import.format_ptcgl")
             static let formatItalian = String(localized: "decks.import.format_italian")
+            static let urlSectionTitle = String(localized: "decks.import.url_section_title")
+            static let urlPlaceholder = String(localized: "decks.import.url_placeholder")
+            static let urlFetch = String(localized: "decks.import.url_fetch")
+            static let urlFooter = String(localized: "decks.import.url_footer")
+            static let urlInvalid = String(localized: "decks.import.url_invalid")
+            static let urlHTTPSOnly = String(localized: "decks.import.url_https_only")
+            static let urlTooLarge = String(localized: "decks.import.url_too_large")
+            static let urlUnsupportedContent = String(localized: "decks.import.url_unsupported_content")
+            static let urlNetworkError = String(localized: "decks.import.url_network_error")
+            static let urlNoDecklist = String(localized: "decks.import.url_no_decklist")
+
+            static func urlHTTPError(_ status: Int) -> String {
+                String(format: String(localized: "decks.import.url_http_error"), Int64(status))
+            }
         }
 
         enum Shopping {

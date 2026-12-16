@@ -10,6 +10,7 @@ final class ExpansionViewModel {
     private(set) var filteredSlots: [CardCollectionSlot] = []
     private(set) var slotOwnershipSummariesByID: [String: CardCollectionSlotOwnershipSummary] = [:]
     private(set) var ownershipSummary: ExpansionOwnershipSummary?
+    private(set) var relevanceByDeckLimitID: [String: CompetitiveRelevance] = [:]
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var syncWarningMessage: String?
@@ -52,6 +53,13 @@ final class ExpansionViewModel {
         }
     }
 
+    /// Only cards played by the user's decks (any printing, by deckLimitID).
+    var competitiveOnly = false {
+        didSet {
+            applyFilters()
+        }
+    }
+
     let set: CardSet
 
     var activeFiltersCount: Int {
@@ -60,12 +68,16 @@ final class ExpansionViewModel {
         if selectedCardType != nil {
             count += 1
         }
+        if competitiveOnly {
+            count += 1
+        }
 
         return count
     }
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
     private let syncOrchestrator: (any CardSyncService)?
     private let filterCardsUseCase: FilterCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
@@ -84,6 +96,7 @@ final class ExpansionViewModel {
         set: CardSet,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         syncOrchestrator: (any CardSyncService)? = nil,
         filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
@@ -98,6 +111,7 @@ final class ExpansionViewModel {
         self.set = set
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.syncOrchestrator = syncOrchestrator
         self.filterCardsUseCase = filterCardsUseCase
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
@@ -119,6 +133,8 @@ final class ExpansionViewModel {
     func load() async {
         guard allCards.isEmpty else {
             await refreshOwnership()
+            await loadCompetitiveRelevance()
+            applyFilters()
             return
         }
         isLoading = true
@@ -151,6 +167,7 @@ final class ExpansionViewModel {
             cardSearchIndex = buildCardSearchIndexUseCase.execute(cards: cards)
 
             rebuildExpansionOwnershipSummary()
+            await loadCompetitiveRelevance()
             applyFilters()
         } catch {
             logger?.error("Failed loading expansion \(set.code): \(error)")
@@ -278,6 +295,24 @@ final class ExpansionViewModel {
         )
     }
 
+    private func loadCompetitiveRelevance() async {
+        guard let deckRepository else {
+            relevanceByDeckLimitID = [:]
+            return
+        }
+        do {
+            let decks = try await deckRepository.decks()
+            relevanceByDeckLimitID = ComputeCompetitiveRelevanceUseCase().execute(decks: decks)
+        } catch {
+            logger?.warning("Failed loading decks for competitive relevance: \(error)")
+            relevanceByDeckLimitID = [:]
+        }
+    }
+
+    func relevance(for card: PokemonCard) -> CompetitiveRelevance? {
+        relevanceByDeckLimitID[card.identity.deckLimitID]
+    }
+
     // Internal (not private) because resetFilters() in
     // ExpansionViewModel+Selection.swift calls it from another file.
     func applyFilters() {
@@ -290,6 +325,9 @@ final class ExpansionViewModel {
                 tags: selectedTags
             )
         )
+        if competitiveOnly {
+            filteredCards = filteredCards.filter { relevance(for: $0) != nil }
+        }
 
         filteredSlots = ExpansionSlotSorter.sort(
             buildCollectionSlotsUseCase.execute(cards: filteredCards),
