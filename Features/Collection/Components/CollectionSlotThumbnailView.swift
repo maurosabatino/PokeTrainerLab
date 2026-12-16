@@ -37,6 +37,24 @@ struct CollectionSlotThumbnailView: View {
             }
             .padding(.horizontal, PTLSpacing.xxs)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    private var accessibilityLabel: String {
+        let name = slot.representativeCard.name
+        let ownership: String
+        if let ownershipSummary, ownershipSummary.isOwned {
+            ownership = L10n.Common.Accessibility.ownedCopies(
+                name: name, count: ownershipSummary.totalOwnedCopiesCount
+            )
+        } else {
+            ownership = L10n.Common.Accessibility.notOwned(name: name)
+        }
+        let selection = isSelectionModeEnabled && isSelected
+            ? ", \(L10n.Common.Accessibility.selected)" : ""
+        return "\(ownership), \(metadataText)\(selection)"
     }
 
     private var cardImageContainer: some View {
@@ -77,9 +95,7 @@ struct CollectionSlotThumbnailView: View {
                     Spacer()
 
                     VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
-                        if let ownershipSummary,
-                           ownershipSummary.isOwned
-                        {
+                        if let ownershipSummary, ownershipSummary.isOwned {
                             PTLOwnershipBadge(
                                 copiesCount: ownershipSummary.totalOwnedCopiesCount
                             )

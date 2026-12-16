@@ -10,6 +10,7 @@
 - [Headroom Spike](architecture/headroom-spike.md) - optional evaluation of context compression for long agent tool output.
 - [Frontend Roadmap](tasks/frontend-roadmap.md) - milestone-level roadmap for the app UI and local data path.
 - [ADR-0001: Agent-Ready Repository](decisions/ADR-0001-agent-ready-repository.md) - why this repository is structured for AI-assisted work.
+- [Assessment Checklist](assessment-checklist.md) - living status of the 2026-12-15 technical/UX assessment fixes (P0/P1/P2 gates).
 - [AI Engineering Lab](../AIEngineering/README.md) - token-efficiency experiments, maturity model, and agent workflow playbooks.
 - [Agent Repo Map](agents/repo-map.md) - minimal token-efficient map for locating code.
 - ASEF CLI: `../Tools/ASEF` - local agentic/token-efficiency repository report.
@@ -54,6 +55,7 @@ Architecture Decision Records (ADRs): key technical decisions and their rational
 - [[ADR-001-CleanArchitecture]] - why Clean Architecture with constructor injection
 - [[ADR-002-MalieDataSource]] - why Malie as primary card data source
 - [[ADR-003-BackgroundFirstLoading]] - why background-first progressive loading
+- [[ADR-004-FeaturesDataBoundary]] - Features depend on Domain protocols, concretes only in App (Proposed until residuals are filled in)
 - [ADR-0001: Agent-Ready Repository](decisions/ADR-0001-agent-ready-repository.md)
 
 ### 06 Retrospectives

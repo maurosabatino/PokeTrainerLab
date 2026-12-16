@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import PokeTrainerLabDomain
-import PokeTrainerLabData
 
 @Observable
 @MainActor
@@ -9,16 +8,17 @@ final class InitialSyncViewModel {
     private(set) var error: String?
     private(set) var isCompleted: Bool = false
     private(set) var isRunning: Bool = false
-    private(set) var lastResult: SyncResult?
+    private(set) var lastResult: CardSyncSummary?
+    private(set) var partialWarning: String?
 
-    private let orchestrator: SyncOrchestrator
+    private let orchestrator: any CardSyncService
     private let languages: [CardLanguage]
     private let syncStateRepository: SyncStateRepository
     private let onCompleted: () -> Void
     private let logger: AppLogger?
 
     init(
-        orchestrator: SyncOrchestrator,
+        orchestrator: any CardSyncService,
         languages: [CardLanguage],
         syncStateRepository: SyncStateRepository,
         onCompleted: @escaping () -> Void,
@@ -33,6 +33,7 @@ final class InitialSyncViewModel {
 
     func startSync() async {
         error = nil
+        partialWarning = nil
         isRunning = true
         defer { isRunning = false }
 
@@ -40,6 +41,17 @@ final class InitialSyncViewModel {
         // the user opens a set — see ExpansionViewModel.load.
         let result = await orchestrator.syncMetadata(languages: languages)
         lastResult = result
+        if result.isPartial {
+            let partial = result.partialCoverage.first
+            partialWarning = L10n.InitialSync.partialSync(
+                obtained: partial?.obtainedCount ?? 0,
+                expected: partial?.expectedCount ?? 0
+            )
+            logger?.warning(
+                "InitialSync partial coverage detailFailures=\(result.detailFailures.count) "
+                    + "complete=\(result.isComplete)"
+            )
+        }
         if !result.failures.isEmpty {
             logger?.warning("InitialSync completed with \(result.failures.count) failures")
             for failure in result.failures {
@@ -50,14 +62,25 @@ final class InitialSyncViewModel {
         }
 
         guard result.setsUpserted + result.setsSkipped > 0 else {
-            error = result.failures.first?.message ?? "Catalogo carte vuoto dopo la sincronizzazione."
+            error = result.failures.first?.message ?? L10n.InitialSync.emptyCatalogError
             logger?.warning("InitialSync did not persist any sets; keeping sync incomplete")
             return
         }
 
-        // Mark complete when at least one set is available. Per-language
-        // failures are surfaced via logs/lastResult instead of blocking a
-        // usable partial catalogue.
+        // A required scope below the completeness threshold is not silently
+        // checkpointed: the view offers a targeted retry, or an explicit
+        // choice to continue with the partial catalog.
+        guard result.isComplete else { return }
+        completeSync()
+    }
+
+    func continueWithPartialCatalog() {
+        guard lastResult?.isPartial == true else { return }
+        logger?.warning("User chose to continue with a partial initial catalog")
+        completeSync()
+    }
+
+    private func completeSync() {
         syncStateRepository.markSyncCompleted(version: 1)
         isCompleted = true
         onCompleted()

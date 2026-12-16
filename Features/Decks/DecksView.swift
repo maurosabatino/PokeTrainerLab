@@ -1,4 +1,3 @@
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 
@@ -17,7 +16,7 @@ struct DecksView: View {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository,
-        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
+        userProfileRepository: any UserProfileRepository,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(

@@ -30,7 +30,7 @@ struct CardDetailFullscreenSheet: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            PTLColors.fullscreenBackground
 
             if let url = card.images.front {
                 CachedAsyncImage(url: url) { phase in
@@ -59,7 +59,7 @@ struct CardDetailFullscreenSheet: View {
         .ignoresSafeArea()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(.black)
+        .presentationBackground(PTLColors.fullscreenBackground)
         .onAppear {
             isEffectActive = true
             startMotionTracking()
@@ -86,7 +86,7 @@ struct CardDetailFullscreenSheet: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 18))
-        .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
+        .shadow(color: PTLColors.overlayShadow, radius: 24, y: 12)
     }
 
     // MARK: - Foil layers

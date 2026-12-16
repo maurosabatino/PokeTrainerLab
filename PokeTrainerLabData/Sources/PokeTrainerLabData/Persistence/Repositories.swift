@@ -91,12 +91,12 @@ struct GRDBCardRepository: CardRepository {
         }
     }
 
-    func card(id: PokemonCard.ID) async throws -> PokemonCard {
+    func card(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard {
         try await database.dbWriter.read { db in
-            // PK is composite (id, language) — fetch by id only and pick the first.
-            // Callers expecting a specific language should use `cards(set:)` instead.
+            // PK is composite (id, language): filter on both so the same id in
+            // another language can never be returned non-deterministically.
             guard let record = try PokemonCardRecord
-                .filter(Column("id") == id)
+                .filter(Column("id") == id && Column("language") == language.identifier)
                 .fetchOne(db)
             else {
                 throw CardRepositoryError.cardNotFound(id: id)

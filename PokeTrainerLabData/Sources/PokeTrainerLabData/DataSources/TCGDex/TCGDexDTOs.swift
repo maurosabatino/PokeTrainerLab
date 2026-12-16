@@ -240,3 +240,22 @@ struct TCGDexTCGPlayerVariantPricingDTO: Decodable {
         case directLowPrice
     }
 }
+
+// Detail payloads carry their own identity, checked against the request.
+// Protocol and conformances live here, beside the DTO declarations, so the
+// Sendable conformance is checked in the same file as each struct.
+protocol TCGDexDetailDTO: Decodable, Sendable {
+    var detailID: String? { get }
+}
+
+extension TCGDexSeriesDetailDTO: TCGDexDetailDTO {
+    var detailID: String? { id }
+}
+
+extension TCGDexSetDetailDTO: TCGDexDetailDTO {
+    var detailID: String? { id }
+}
+
+extension TCGDexCardDetailDTO: TCGDexDetailDTO {
+    var detailID: String? { id }
+}

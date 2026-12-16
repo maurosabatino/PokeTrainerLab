@@ -14,16 +14,16 @@ enum TestCardFactory {
         var collectorNumberNumerator: String = "1"
         var collectorNumberDenominator: String = "100"
         var collectorNumberNumeric: Int? = 1
-        var functionalCardID: String? = nil
-        var deckLimitID: String? = nil
+        var functionalCardID: String?
+        var deckLimitID: String?
         var regulationMark: String? = "I"
         var ruleMarks: Set<CardRuleMark> = []
-        var foil: CardFoil? = nil
-        var energyKind: EnergyCardKind? = nil
+        var foil: CardFoil?
+        var energyKind: EnergyCardKind?
         var pokemonStage: String? = "Basic"
         var retreatCost: Int? = 1
         var hp: Int? = 60
-        var trainerSubtype: TrainerSubtype? = nil
+        var trainerSubtype: TrainerSubtype?
         var attacks: [CardAttack] = []
         var abilities: [CardAbility] = []
     }

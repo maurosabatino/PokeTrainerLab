@@ -45,7 +45,7 @@ struct PokeTrainerLabApp: App {
                     let language = dependencyContainer.userProfileRepository.load().cardLanguage
                     InitialSyncView(
                         viewModel: InitialSyncViewModel(
-                            orchestrator: dependencyContainer.makeSyncOrchestrator(),
+                            orchestrator: dependencyContainer.makeCardSyncService(),
                             languages: [language],
                             syncStateRepository: dependencyContainer.syncStateRepository,
                             onCompleted: { isSyncComplete = true },

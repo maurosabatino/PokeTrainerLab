@@ -194,8 +194,10 @@ private struct OfflineCardsStub: CardRepository {
         values.filter { $0.setCode == set.code }
     }
 
-    func card(id: PokemonCard.ID) async throws -> PokemonCard {
-        guard let card = values.first(where: { $0.id == id }) else { throw URLError(.fileDoesNotExist) }
+    func card(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard {
+        guard let card = values.first(where: { $0.id == id && $0.language == language }) else {
+            throw URLError(.fileDoesNotExist)
+        }
         return card
     }
 

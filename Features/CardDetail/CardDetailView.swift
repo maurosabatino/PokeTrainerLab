@@ -26,6 +26,7 @@ struct CardDetailView: View {
 
     init(
         cardID: PokemonCard.ID,
+        cardLanguage: CardLanguage,
         variants: [PokemonCard] = [],
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
@@ -34,6 +35,7 @@ struct CardDetailView: View {
         _viewModel = State(
             initialValue: CardDetailViewModel(
                 cardID: cardID,
+                cardLanguage: cardLanguage,
                 variants: variants,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
@@ -310,8 +312,8 @@ struct CardDetailView: View {
                 title: viewModel.variantTitle(for: variant),
                 copiesCount: viewModel.copiesCount(for: variant),
                 isUpdating: viewModel.isUpdatingOwnership,
-                onDecrement: { Task { [weak viewModel] in await viewModel?.decrementOwnership(for: variant) } },
-                onIncrement: { Task { [weak viewModel] in await viewModel?.incrementOwnership(for: variant) } }
+                onDecrement: { Task { [weak viewModel = viewModel] in await viewModel?.decrementOwnership(for: variant) } },
+                onIncrement: { Task { [weak viewModel = viewModel] in await viewModel?.incrementOwnership(for: variant) } }
             )
         }
         .padding(.vertical, PTLSpacing.xs)

@@ -49,11 +49,11 @@ actor InMemoryCardRepository: CardRepository {
     func cards() async throws -> [PokemonCard] { allCards }
 
     func cards(set: CardSet) async throws -> [PokemonCard] {
-        allCards.filter { $0.setCode == set.code }
+        allCards.filter { $0.setCode == set.code && $0.language == set.language }
     }
 
-    func card(id: PokemonCard.ID) async throws -> PokemonCard {
-        guard let match = allCards.first(where: { $0.id == id }) else {
+    func card(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard {
+        guard let match = allCards.first(where: { $0.id == id && $0.language == language }) else {
             throw CardRepositoryError.cardNotFound(id: id)
         }
         return match
@@ -75,6 +75,7 @@ actor InMemoryCardRepository: CardRepository {
         return allCards.filter {
             $0.setAbbreviation == setAbbreviation
                 && $0.collectorNumber.numerator == collectorNumber
+                && $0.language == language
         }
     }
 }

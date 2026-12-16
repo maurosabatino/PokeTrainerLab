@@ -1,14 +1,14 @@
 import Foundation
 import Observation
 import PokeTrainerLabDomain
-import PokeTrainerLabData
 
 @Observable
 @MainActor
 final class UserProfileViewModel {
     private(set) var profile: UserProfile
     private(set) var isChangingLanguage = false
-    private(set) var lastSyncResult: SyncResult?
+    private(set) var lastSyncResult: CardSyncSummary?
+    private(set) var syncWarning: String?
     private(set) var error: String?
     private(set) var downloadedLanguages: Set<CardLanguage> = []
 
@@ -22,12 +22,12 @@ final class UserProfileViewModel {
     ]
 
     private let userProfileRepository: any UserProfileRepository
-    private let syncOrchestrator: SyncOrchestrator
+    private let syncOrchestrator: any CardSyncService
     private let cardRepository: CardRepository
 
     init(
         userProfileRepository: any UserProfileRepository,
-        syncOrchestrator: SyncOrchestrator,
+        syncOrchestrator: any CardSyncService,
         cardRepository: CardRepository
     ) {
         self.userProfileRepository = userProfileRepository
@@ -54,6 +54,7 @@ final class UserProfileViewModel {
         guard !isChangingLanguage else { return }
         isChangingLanguage = true
         error = nil
+        syncWarning = nil
 
         if downloadedLanguages.contains(language) {
             // Already on disk; just flip the user profile.
@@ -69,9 +70,18 @@ final class UserProfileViewModel {
         // the user opens an expansion. Same approach as InitialSync.
         let result = await syncOrchestrator.syncMetadata(languages: [language])
         lastSyncResult = result
-        if result.hasFailures {
-            error = L10n.Settings.Profile.downloadError(
-                "\(result.failures.count) failures during sync"
+        if result.isPartial {
+            let partial = result.partialCoverage.first
+            syncWarning = L10n.Settings.Profile.partialSync(
+                obtained: partial?.obtainedCount ?? 0,
+                expected: partial?.expectedCount ?? 0
+            )
+        }
+        if !result.isComplete {
+            // Required metadata is below the completeness threshold: keep the
+            // previous language instead of checkpointing a partial catalog.
+            error = syncWarning ?? L10n.Settings.Profile.downloadError(
+                result.failures.first?.message ?? ""
             )
         } else {
             var updated = profile

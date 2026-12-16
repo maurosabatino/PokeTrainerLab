@@ -22,16 +22,16 @@ extension EnergyType {
 
     var energyColor: Color {
         switch self {
-        case .grass: Color(red: 0.22, green: 0.76, blue: 0.32)
-        case .fire: Color(red: 0.91, green: 0.25, blue: 0.11)
-        case .water: Color(red: 0.23, green: 0.56, blue: 0.91)
-        case .lightning: Color(red: 0.98, green: 0.80, blue: 0.00)
-        case .psychic: Color(red: 0.62, green: 0.32, blue: 0.88)
-        case .fighting: Color(red: 0.60, green: 0.32, blue: 0.12)
-        case .darkness: Color(red: 0.18, green: 0.18, blue: 0.22)
-        case .metal: Color(red: 0.57, green: 0.63, blue: 0.72)
-        case .colorless: Color(red: 0.84, green: 0.80, blue: 0.74)
-        case .dragon: Color(red: 0.36, green: 0.28, blue: 0.82)
+        case .grass: PTLColors.energyGrass
+        case .fire: PTLColors.energyFire
+        case .water: PTLColors.energyWater
+        case .lightning: PTLColors.energyLightning
+        case .psychic: PTLColors.energyPsychic
+        case .fighting: PTLColors.energyFighting
+        case .darkness: PTLColors.energyDarkness
+        case .metal: PTLColors.energyMetal
+        case .colorless: PTLColors.energyColorless
+        case .dragon: PTLColors.energyDragon
         case .unknown: Color.secondary
         }
     }
@@ -57,7 +57,7 @@ extension EnergyType {
     }
 
     var energyLabelColor: Color {
-        needsDarkLabel ? Color.black.opacity(0.65) : .white
+        needsDarkLabel ? PTLColors.energyLabelDark : PTLColors.overlayText
     }
 }
 
