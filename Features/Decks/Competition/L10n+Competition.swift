@@ -106,6 +106,58 @@ extension L10n.Decks {
             String(format: String(localized: "decks.competition.wilson_interval"), count, lower, upper)
         }
 
+        static let consistencyTitle = String(localized: "decks.competition.consistency_title")
+        static let consistencyExplanation = String(localized: "decks.competition.consistency_explanation")
+        static let mulliganRate = String(localized: "decks.competition.mulligan_rate")
+        static let benchSetupRate = String(localized: "decks.competition.bench_setup_rate")
+        static let loneActiveRate = String(localized: "decks.competition.lone_active_rate")
+        static let averageBench = String(localized: "decks.competition.average_bench")
+        static let firstPrizeRate = String(localized: "decks.competition.first_prize_rate")
+        static let averageFirstPrizeTurn = String(localized: "decks.competition.average_first_prize_turn")
+        static let averagePrizesTaken = String(localized: "decks.competition.average_prizes_taken")
+        static let averagePrizesConceded = String(localized: "decks.competition.average_prizes_conceded")
+        static let averageTurns = String(localized: "decks.competition.average_turns")
+        static let setupActive = String(localized: "decks.competition.setup_active")
+        static let setupBench = String(localized: "decks.competition.setup_bench")
+        static let setupMulligans = String(localized: "decks.competition.setup_mulligans")
+        static let previewTitle = String(localized: "decks.competition.preview_title")
+        static let previewExplanation = String(localized: "decks.competition.preview_explanation")
+        static let previewPrizes = String(localized: "decks.competition.preview_prizes")
+        static let previewPrizesTaken = String(localized: "decks.competition.preview_prizes_taken")
+        static let previewTruncated = String(localized: "decks.competition.preview_truncated")
+        static let previewDuplicate = String(localized: "decks.competition.preview_duplicate")
+        static let previewSaveAnyway = String(localized: "decks.competition.preview_save_anyway")
+        static let previewApply = String(localized: "decks.competition.preview_apply")
+        static let previewUnknownPlayer = String(localized: "decks.competition.preview_unknown_player")
+
+        static func consistencyAnalyzed(_ analyzed: Int, _ excluded: Int) -> String {
+            String(format: String(localized: "decks.competition.consistency_analyzed"), analyzed, excluded)
+        }
+
+        static func rateWithCount(_ rate: String, _ numerator: Int, _ denominator: Int) -> String {
+            String(format: String(localized: "decks.competition.rate_with_count"), rate, numerator, denominator)
+        }
+
+        static func metricWithCount(_ value: String, _ count: Int) -> String {
+            String(format: String(localized: "decks.competition.metric_with_count"), value, count)
+        }
+
+        static func openingActive(_ pokemon: String) -> String {
+            String(format: String(localized: "decks.competition.opening_active"), pokemon)
+        }
+
+        static func previewPlayers(_ user: String, _ opponent: String) -> String {
+            String(format: String(localized: "decks.competition.preview_players"), user, opponent)
+        }
+
+        static func previewUnrecognized(_ count: Int) -> String {
+            String(format: String(localized: "decks.competition.preview_unrecognized"), count)
+        }
+
+        static func previewVariantProposal(_ name: String) -> String {
+            String(format: String(localized: "decks.competition.preview_variant_proposal"), name)
+        }
+
         static func record(_ stats: MatchStatistics) -> String {
             String(
                 format: String(localized: "decks.competition.record"),

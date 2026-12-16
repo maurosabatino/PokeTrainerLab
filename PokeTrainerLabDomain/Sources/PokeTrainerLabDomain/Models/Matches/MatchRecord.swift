@@ -49,6 +49,10 @@ public struct MatchRecord: Sendable, Hashable, Identifiable, Codable {
     public let wentFirst: Bool?
     public let notes: String?
     public let battleLog: String?
+    /// Hash of the normalized battle log, for duplicate detection. Optional
+    /// for records saved before it existed; `effectiveBattleLogHash`
+    /// recomputes it from the stored log text.
+    public let battleLogHash: String?
 
     public init(
         id: UUID = UUID(),
@@ -61,7 +65,8 @@ public struct MatchRecord: Sendable, Hashable, Identifiable, Codable {
         playedAt: Date = Date(),
         wentFirst: Bool? = nil,
         notes: String? = nil,
-        battleLog: String? = nil
+        battleLog: String? = nil,
+        battleLogHash: String? = nil
     ) {
         self.id = id
         self.deckID = deckID
@@ -74,6 +79,13 @@ public struct MatchRecord: Sendable, Hashable, Identifiable, Codable {
         self.wentFirst = wentFirst
         self.notes = notes
         self.battleLog = battleLog
+        self.battleLogHash = battleLogHash
+    }
+
+    public var effectiveBattleLogHash: String? {
+        if let battleLogHash { return battleLogHash }
+        guard let battleLog, !battleLog.isEmpty else { return nil }
+        return ParseMatchLogUseCase.logHash(for: battleLog)
     }
 
     /// Copy linked to a variant, used when migrating legacy records.
@@ -89,7 +101,8 @@ public struct MatchRecord: Sendable, Hashable, Identifiable, Codable {
             playedAt: playedAt,
             wentFirst: wentFirst,
             notes: notes,
-            battleLog: battleLog
+            battleLog: battleLog,
+            battleLogHash: battleLogHash
         )
     }
 }

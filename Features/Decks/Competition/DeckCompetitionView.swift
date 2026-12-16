@@ -58,6 +58,7 @@ struct DeckCompetitionView: View {
                     renameNotes: $renameNotes
                 )
                 statistics
+                consistency
                 matchHistory
                 matchupMatrix
                 if let tournaments, let competitionRepository {
@@ -205,6 +206,68 @@ struct DeckCompetitionView: View {
                     name: L10n.Decks.Competition.globalStatistics,
                     statistics: model.globalStatistics
                 )
+            }
+        }
+    }
+
+    /// Consistency aggregates from the selected variant's battle logs.
+    /// Every rate shows its denominator; excluded matches are declared.
+    @ViewBuilder
+    private var consistency: some View {
+        let analytics = model.consistencyAnalytics
+        if analytics.analyzedMatches > 0 {
+            Section {
+                Text(L10n.Decks.Competition.consistencyAnalyzed(
+                    analytics.analyzedMatches, analytics.excludedMatches
+                ))
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+                .accessibilityIdentifier("competition.consistency")
+                rateRow(L10n.Decks.Competition.mulliganRate, analytics.mulliganRate)
+                rateRow(L10n.Decks.Competition.benchSetupRate, analytics.benchSetupRate)
+                rateRow(L10n.Decks.Competition.loneActiveRate, analytics.loneActiveRate)
+                averageRow(L10n.Decks.Competition.averageBench, analytics.averageBenchAtSetup)
+                rateRow(L10n.Decks.Competition.firstPrizeRate, analytics.firstPrizeRate)
+                averageRow(L10n.Decks.Competition.averageFirstPrizeTurn, analytics.averageFirstPrizeTurn)
+                averageRow(L10n.Decks.Competition.averagePrizesTaken, analytics.averagePrizesTaken)
+                averageRow(L10n.Decks.Competition.averagePrizesConceded, analytics.averagePrizesConceded)
+                averageRow(L10n.Decks.Competition.averageTurns, analytics.averageTurnsPlayed)
+                ForEach(analytics.openingActive.prefix(5)) { opening in
+                    DeckMatchStatisticsRow(
+                        name: L10n.Decks.Competition.openingActive(opening.pokemon),
+                        statistics: opening.statistics
+                    )
+                }
+            } header: {
+                Text(L10n.Decks.Competition.consistencyTitle)
+            } footer: {
+                Text(L10n.Decks.Competition.consistencyExplanation)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func rateRow(_ title: String, _ rate: RateMetric) -> some View {
+        if let value = rate.value {
+            LabeledContent(title) {
+                Text(L10n.Decks.Competition.rateWithCount(
+                    value.formatted(.percent.precision(.fractionLength(0))),
+                    rate.numerator, rate.denominator
+                ))
+                .monospacedDigit()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func averageRow(_ title: String, _ average: AverageMetric) -> some View {
+        if let value = average.value {
+            LabeledContent(title) {
+                Text(L10n.Decks.Competition.metricWithCount(
+                    value.formatted(.number.precision(.fractionLength(1))),
+                    average.count
+                ))
+                .monospacedDigit()
             }
         }
     }

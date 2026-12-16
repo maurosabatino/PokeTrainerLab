@@ -96,6 +96,28 @@ final class DeckCompetitionViewModel {
         statisticsUseCase.firstSecondSplit(matches: selectedVariantMatches)
     }
 
+    @ObservationIgnored private var consistencyCache: (key: String, value: ConsistencyAnalytics)?
+
+    /// Consistency aggregates for the selected variant, from its battle
+    /// logs only. Excluded matches are counted inside the result. Cached
+    /// because computing them re-parses every recorded log.
+    var consistencyAnalytics: ConsistencyAnalytics {
+        let selected = selectedVariantMatches
+        let key = selected.map { "\($0.id.uuidString):\($0.effectiveBattleLogHash ?? "-")" }
+            .joined(separator: ",")
+        if let consistencyCache, consistencyCache.key == key {
+            return consistencyCache.value
+        }
+        let value = ComputeConsistencyAnalyticsUseCase().execute(matches: selected)
+        consistencyCache = (key, value)
+        return value
+    }
+
+    /// Another recorded match with the same battle log, if any.
+    func duplicateMatch(battleLogHash: String, excluding matchID: MatchRecord.ID) -> MatchRecord? {
+        matches.first { $0.id != matchID && $0.effectiveBattleLogHash == battleLogHash }
+    }
+
     var byArchetype: [(name: String, stats: MatchStatistics)] {
         statisticsUseCase.byOpponentArchetype(matches: selectedVariantMatches).entries
             .map { ($0.key.name, $0.value) }.sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }

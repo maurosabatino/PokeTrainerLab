@@ -139,12 +139,15 @@ PokeTrainerLabDomain:
     SimulateHandUseCase.swift: shuffle deck copies and draw opening hand
     ValidateDeckUseCase.swift: 60-card / copy-limit / format validation
   UseCases/Matches:
+    ParseMatchLogUseCase.swift: English battle-log grouping, log hash for dedupe
+    BattleLogAnalyzer.swift: setup/result extraction, variant proposal from cards played
     RecordMatchUseCase.swift: persist a MatchRecord
     ResolveDeckVariantUseCase.swift: reuse / silent snapshot / proposal decision for current list
     UpdateDeckNoteUseCase.swift: write/update DeckNote
     UpdateMatchupAssessmentUseCase.swift: update MatchupMatrix cell
   UseCases/Stats:
     ComputeMatchStatisticsUseCase.swift: derive MatchStatistics from records
+    ComputeConsistencyAnalyticsUseCase.swift: battle-log consistency aggregates with denominators
   Tests:
     TestCardFactory.swift: card builder with defaults for every field
     InMemoryRepositories.swift: domain-only test doubles (no GRDB)
@@ -169,6 +172,8 @@ PokeTrainerLabDomain:
     Matches/RecordMatchUseCaseTests.swift: tests for RecordMatchUseCase
     Matches/DeckVariantTests.swift: hash, diff, resolution, Wilson, per-variant stats
     Stats/ComputeMatchStatisticsUseCaseTests.swift: tests for ComputeMatchStatisticsUseCase
+    Matches/ParseMatchLogUseCaseTests.swift: parser/setup/dedupe tests (synthetic fixtures)
+    Stats/ComputeConsistencyAnalyticsUseCaseTests.swift: consistency aggregates (synthetic fixtures)
 
 # --------------------------------------------------------------------------
 # Data package (PokeTrainerLabData)
@@ -311,10 +316,10 @@ Features:
     DeckDetail/DeckDetailView.swift: single deck detail
     DeckDetail/DeckDetailViewModel.swift: load + validate + gap + alternative printings + export
     DeckDetail/DeckValidationSection.swift: format and deck validation feedback
-    Competition/DeckCompetitionView.swift: per-variant matches, statistics, and matchup matrix
+    Competition/DeckCompetitionView.swift: per-variant matches, statistics, consistency, matchup matrix
     Competition/DeckCompetitionViewModel.swift: variant resolution, competition actions and statistics
     Competition/DeckVariantSectionView.swift: variant picker, proposal banner, rename/archive/delete
-    Competition/BattleLogView.swift: pasted PTCG Live timeline and first recorded prize
+    Competition/BattleLogView.swift: pasted PTCG Live timeline, setup metrics, editor confirmation preview
     Competition/PlayerHistoryView.swift: monthly results chart and history groups
     Competition/PlayerHistoryViewModel.swift: aggregates results from the local tracker
     Competition/MatchEditorView.swift: editors for match records and matchup assessments
