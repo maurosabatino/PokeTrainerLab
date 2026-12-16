@@ -61,6 +61,28 @@ extension L10n {
             static let assumption = String(localized: "decks.hand_simulator.assumption")
         }
 
+        enum Builder {
+            static let addCard = String(localized: "decks.builder.add_card")
+            static let searchPrompt = String(localized: "decks.builder.search_prompt")
+            static let searchIdle = String(localized: "decks.builder.search_idle")
+            static let inDeck = String(localized: "decks.builder.in_deck")
+            static let done = String(localized: "decks.builder.done")
+            static let removeCard = String(localized: "decks.builder.remove_card")
+            static let decreaseQuantity = String(localized: "decks.builder.decrease_quantity")
+            static let increaseQuantity = String(localized: "decks.builder.increase_quantity")
+            static let copyLimitReached = String(localized: "decks.builder.copy_limit_reached")
+            static let saveFailed = String(localized: "decks.builder.save_failed")
+            static let emptyDeck = String(localized: "decks.builder.empty_deck")
+        }
+
+        enum Create {
+            static let newDeck = String(localized: "decks.create.new_deck")
+            static let namePlaceholder = String(localized: "decks.create.name_placeholder")
+            static let create = String(localized: "decks.create.create")
+            static let cancel = String(localized: "decks.create.cancel")
+            static let failed = String(localized: "decks.create.failed")
+        }
+
         enum Import {
             static let listSectionTitle = String(localized: "decks.import.list_section_title")
             static let supportedFormatsTitle = String(localized: "decks.import.supported_formats_title")

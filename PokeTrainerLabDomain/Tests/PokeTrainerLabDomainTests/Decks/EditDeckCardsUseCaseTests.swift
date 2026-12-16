@@ -1,0 +1,352 @@
+import XCTest
+@testable import PokeTrainerLabDomain
+
+final class EditDeckCardsUseCaseTests: XCTestCase {
+
+    private let useCase = EditDeckCardsUseCase()
+
+    // MARK: - Fixtures
+
+    private func deckCard(_ card: PokemonCard, quantity: Int) -> DeckCard {
+        DeckCard(
+            variantID: card.id,
+            functionalCardID: card.identity.functionalCardID,
+            deckLimitID: card.identity.deckLimitID,
+            section: section(for: card.cardType),
+            quantity: quantity
+        )
+    }
+
+    private func section(for type: CardType) -> DeckSection {
+        switch type {
+        case .pokemon: .pokemon
+        case .trainer: .trainer
+        case .energy: .energy
+        case .unknown: .unknown
+        }
+    }
+
+    private func updatedDeck(from result: DeckEditResult) -> Deck? {
+        guard case let .updated(deck) = result else { return nil }
+        return deck
+    }
+
+    // MARK: - Add
+
+    func test_addNewCard_appendsRowWithQuantityOne() {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let deck = Deck(name: "Empty")
+
+        let result = useCase.execute(deck: deck, edit: .add(card: card), catalog: [card])
+
+        let updated = updatedDeck(from: result)
+        XCTAssertEqual(updated?.cards.count, 1)
+        XCTAssertEqual(updated?.cards.first?.variantID, "p1")
+        XCTAssertEqual(updated?.cards.first?.quantity, 1)
+        XCTAssertEqual(updated?.cards.first?.section, .pokemon)
+        XCTAssertEqual(updated?.cards.first?.deckLimitID, card.identity.deckLimitID)
+    }
+
+    func test_addExistingPrinting_incrementsSameRow() {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 2)])
+
+        let result = useCase.execute(deck: deck, edit: .add(card: card), catalog: [card])
+
+        let updated = updatedDeck(from: result)
+        XCTAssertEqual(updated?.cards.count, 1)
+        XCTAssertEqual(updated?.cards.first?.quantity, 3)
+    }
+
+    func test_addUpToLimit_thenNextCopyIsRejected() {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        var deck = Deck(name: "Test")
+
+        for _ in 1...4 {
+            let result = useCase.execute(deck: deck, edit: .add(card: card), catalog: [card])
+            deck = updatedDeck(from: result) ?? deck
+        }
+        XCTAssertEqual(deck.cards.first?.quantity, 4)
+        XCTAssertFalse(useCase.canAddCopy(of: card, to: deck))
+
+        let rejected = useCase.execute(deck: deck, edit: .add(card: card), catalog: [card])
+        XCTAssertEqual(
+            rejected,
+            .copyLimitReached(deckLimitID: card.identity.deckLimitID, maximum: 4)
+        )
+    }
+
+    func test_addEquivalentPrinting_sumsCopiesByDeckLimitID() {
+        // Two printings of the same card: 3 + 1 already reaches the limit.
+        let first = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let second = TestCardFactory.make(.init(id: "p2", name: "Dreepy"))
+        XCTAssertEqual(first.identity.deckLimitID, second.identity.deckLimitID)
+        let deck = Deck(
+            name: "Test",
+            cards: [deckCard(first, quantity: 3), deckCard(second, quantity: 1)]
+        )
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .add(card: second),
+            catalog: [first, second]
+        )
+
+        XCTAssertEqual(
+            result,
+            .copyLimitReached(deckLimitID: first.identity.deckLimitID, maximum: 4)
+        )
+        XCTAssertEqual(useCase.copiesInDeck(deck, deckLimitID: first.identity.deckLimitID), 4)
+    }
+
+    func test_addBasicEnergy_beyondFourIsAllowed() {
+        let energy = TestCardFactory.make(.init(
+            id: "e1", name: "Basic Darkness Energy", cardType: .energy, energyKind: .basic
+        ))
+        let deck = Deck(name: "Test", cards: [deckCard(energy, quantity: 12)])
+
+        XCTAssertTrue(useCase.canAddCopy(of: energy, to: deck))
+        let result = useCase.execute(deck: deck, edit: .add(card: energy), catalog: [energy])
+
+        XCTAssertEqual(updatedDeck(from: result)?.cards.first?.quantity, 13)
+        XCTAssertEqual(updatedDeck(from: result)?.cards.first?.section, .energy)
+    }
+
+    func test_addSpecialEnergy_isCopyLimited() {
+        let energy = TestCardFactory.make(.init(
+            id: "e1", name: "Special Energy", cardType: .energy, energyKind: .special
+        ))
+        let deck = Deck(name: "Test", cards: [deckCard(energy, quantity: 4)])
+
+        let result = useCase.execute(deck: deck, edit: .add(card: energy), catalog: [energy])
+
+        XCTAssertEqual(
+            result,
+            .copyLimitReached(deckLimitID: energy.identity.deckLimitID, maximum: 4)
+        )
+    }
+
+    // MARK: - Set quantity
+
+    func test_setQuantity_updatesRow() {
+        let card = TestCardFactory.make(.init(id: "t1", name: "Poffin", cardType: .trainer))
+        let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 1)])
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .setQuantity(variantID: card.id, quantity: 4),
+            catalog: [card]
+        )
+
+        XCTAssertEqual(updatedDeck(from: result)?.cards.first?.quantity, 4)
+    }
+
+    func test_setQuantityBeyondLimit_isRejected() {
+        let card = TestCardFactory.make(.init(id: "t1", name: "Poffin", cardType: .trainer))
+        let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 3)])
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .setQuantity(variantID: card.id, quantity: 5),
+            catalog: [card]
+        )
+
+        XCTAssertEqual(
+            result,
+            .copyLimitReached(deckLimitID: card.identity.deckLimitID, maximum: 4)
+        )
+    }
+
+    func test_setQuantityBeyondLimitAcrossPrintings_isRejected() {
+        let first = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let second = TestCardFactory.make(.init(id: "p2", name: "Dreepy"))
+        let deck = Deck(
+            name: "Test",
+            cards: [deckCard(first, quantity: 2), deckCard(second, quantity: 2)]
+        )
+
+        // Raising one printing to 3 would make 5 copies in total.
+        let result = useCase.execute(
+            deck: deck,
+            edit: .setQuantity(variantID: first.id, quantity: 3),
+            catalog: [first, second]
+        )
+
+        XCTAssertEqual(
+            result,
+            .copyLimitReached(deckLimitID: first.identity.deckLimitID, maximum: 4)
+        )
+    }
+
+    func test_setQuantityBasicEnergy_beyondFourIsAllowed() {
+        let energy = TestCardFactory.make(.init(
+            id: "e1", name: "Basic Darkness Energy", cardType: .energy, energyKind: .basic
+        ))
+        let deck = Deck(name: "Test", cards: [deckCard(energy, quantity: 4)])
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .setQuantity(variantID: energy.id, quantity: 14),
+            catalog: [energy]
+        )
+
+        XCTAssertEqual(updatedDeck(from: result)?.cards.first?.quantity, 14)
+    }
+
+    func test_decrementToZero_removesRow() {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 1)])
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .setQuantity(variantID: card.id, quantity: 0),
+            catalog: [card]
+        )
+
+        XCTAssertEqual(updatedDeck(from: result)?.cards.count, 0)
+    }
+
+    func test_setQuantityNegative_removesRow() {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 2)])
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .setQuantity(variantID: card.id, quantity: -1),
+            catalog: [card]
+        )
+
+        XCTAssertEqual(updatedDeck(from: result)?.cards.count, 0)
+    }
+
+    func test_setQuantityForMissingCard_doesNotCrash() {
+        let deck = Deck(name: "Test")
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .setQuantity(variantID: "missing", quantity: 2),
+            catalog: []
+        )
+
+        XCTAssertEqual(result, .cardNotInDeck(variantID: "missing"))
+    }
+
+    func test_decrementAlwaysAllowed_evenAboveLimit() {
+        // Imported decks can already be over the limit; editing must let
+        // the user walk back down.
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 6)])
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .setQuantity(variantID: card.id, quantity: 5),
+            catalog: [card]
+        )
+
+        XCTAssertEqual(updatedDeck(from: result)?.cards.first?.quantity, 5)
+        XCTAssertFalse(useCase.canIncrement(deck.cards[0], in: deck, catalog: [card]))
+    }
+
+    // MARK: - Remove
+
+    func test_removeExistingCard_removesRow() {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let other = TestCardFactory.make(.init(id: "p2", name: "Dragapult"))
+        let deck = Deck(
+            name: "Test",
+            cards: [deckCard(card, quantity: 4), deckCard(other, quantity: 2)]
+        )
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .remove(variantID: card.id),
+            catalog: [card, other]
+        )
+
+        let updated = updatedDeck(from: result)
+        XCTAssertEqual(updated?.cards.count, 1)
+        XCTAssertEqual(updated?.cards.first?.variantID, other.id)
+    }
+
+    func test_removeMissingCard_doesNotCrash() {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 1)])
+
+        let result = useCase.execute(
+            deck: deck,
+            edit: .remove(variantID: "missing"),
+            catalog: [card]
+        )
+
+        XCTAssertEqual(result, .cardNotInDeck(variantID: "missing"))
+    }
+
+    // MARK: - Persistence
+
+    func test_executeWithRepository_persistsUpdatedDeck() async throws {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let deck = Deck(name: "Test")
+        let repository = FakeDeckRepository(initial: [deck])
+
+        let result = try await useCase.execute(
+            deck: deck,
+            edit: .add(card: card),
+            catalog: [card],
+            repository: repository
+        )
+
+        let saved = try await repository.deck(id: deck.id)
+        XCTAssertEqual(saved, updatedDeck(from: result))
+        XCTAssertEqual(saved?.cards.first?.quantity, 1)
+    }
+
+    func test_executeWithRepository_rejectedEditDoesNotPersist() async throws {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 4)])
+        let repository = FakeDeckRepository(initial: [deck])
+
+        let result = try await useCase.execute(
+            deck: deck,
+            edit: .add(card: card),
+            catalog: [card],
+            repository: repository
+        )
+
+        XCTAssertEqual(
+            result,
+            .copyLimitReached(deckLimitID: card.identity.deckLimitID, maximum: 4)
+        )
+        let saved = try await repository.deck(id: deck.id)
+        XCTAssertEqual(saved, deck)
+        let saveCount = await repository.saveCount
+        XCTAssertEqual(saveCount, 0)
+    }
+}
+
+/// In-memory `DeckRepository` double: `save` is an upsert keyed by deck id,
+/// mirroring `FileDeckRepository` semantics without touching disk.
+private actor FakeDeckRepository: DeckRepository {
+    private var storage: [Deck.ID: Deck]
+    private(set) var saveCount = 0
+
+    init(initial: [Deck] = []) {
+        storage = Dictionary(uniqueKeysWithValues: initial.map { ($0.id, $0) })
+    }
+
+    func decks() async throws -> [Deck] {
+        Array(storage.values)
+    }
+
+    func deck(id: Deck.ID) async throws -> Deck? {
+        storage[id]
+    }
+
+    func save(_ deck: Deck) async throws {
+        saveCount += 1
+        storage[deck.id] = deck
+    }
+
+    func delete(id: Deck.ID) async throws {
+        storage[id] = nil
+    }
+}

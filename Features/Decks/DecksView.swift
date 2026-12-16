@@ -5,6 +5,8 @@ struct DecksView: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
+    @State private var isNewDeckPresented = false
+    @State private var newDeckName = ""
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -61,11 +63,30 @@ struct DecksView: View {
                             .foregroundStyle(PTLColors.accent(for: appTheme))
                     }
                     Button {
+                        isNewDeckPresented = true
+                    } label: {
+                        Label(L10n.Decks.Create.newDeck, systemImage: "plus")
+                            .foregroundStyle(PTLColors.accent(for: appTheme))
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
                         isImportPresented = true
                     } label: {
                         Label("Importa", systemImage: "square.and.arrow.down")
                             .foregroundStyle(PTLColors.accent(for: appTheme))
                     }
+                }
+            }
+            .alert(L10n.Decks.Create.newDeck, isPresented: $isNewDeckPresented) {
+                TextField(L10n.Decks.Create.namePlaceholder, text: $newDeckName)
+                Button(L10n.Decks.Create.cancel, role: .cancel) {
+                    newDeckName = ""
+                }
+                Button(L10n.Decks.Create.create) {
+                    let name = newDeckName
+                    newDeckName = ""
+                    Task { await viewModel.createDeck(name: name) }
                 }
             }
             .sheet(isPresented: $isImportPresented) {
@@ -125,10 +146,16 @@ struct DecksView: View {
         } description: {
             Text(L10n.Decks.emptyDescription)
         } actions: {
+            Button(L10n.Decks.Create.newDeck) {
+                isNewDeckPresented = true
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(PTLColors.accent(for: appTheme))
+
             Button("Importa mazzo") {
                 isImportPresented = true
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .tint(PTLColors.accent(for: appTheme))
         }
     }
@@ -144,8 +171,11 @@ struct DecksView: View {
                         deck: deck,
                         cardRepository: cardRepository,
                         cardOwnershipRepository: cardOwnershipRepository,
+                        deckRepository: deckRepository,
                         logger: logger
-                    )
+                    ) { updatedDeck in
+                        viewModel.deckAdded(updatedDeck)
+                    }
                 } label: {
                     deckCardRow(deck: deck, index: index + 1)
                 }
