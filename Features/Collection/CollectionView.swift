@@ -10,6 +10,7 @@ struct CollectionView: View {
     private let logger: AppLogger?
     private let expansionViewPreferencesStore: ExpansionViewPreferencesStore?
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
     private let syncOrchestrator: (any CardSyncService)?
     private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator?
 
@@ -17,6 +18,7 @@ struct CollectionView: View {
         cardRepository: CardRepository,
         cardSetRepository: CardSetRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore? = nil,
         imagePrefetchCoordinator: ImagePrefetchCoordinator,
@@ -27,6 +29,7 @@ struct CollectionView: View {
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.expansionViewPreferencesStore = expansionViewPreferencesStore
         self.imagePrefetchCoordinator = imagePrefetchCoordinator
         self.syncOrchestrator = syncOrchestrator
@@ -197,6 +200,7 @@ struct CollectionView: View {
                                     set: summary.cardSet,
                                     cardRepository: cardRepository,
                                     cardOwnershipRepository: cardOwnershipRepository,
+                                    deckRepository: deckRepository,
                                     syncOrchestrator: syncOrchestrator,
                                     preferencesStore: expansionViewPreferencesStore,
                                     logger: logger
