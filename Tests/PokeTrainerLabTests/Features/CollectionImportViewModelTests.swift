@@ -74,8 +74,7 @@ private actor ImportRepositoryStub: CollectionImportRepository {
 
 private struct TestCSVFileLoader: CollectionImportFileLoading {
     func load(_ url: URL) throws -> ParsedCollectionImport {
-        let data = try Data(contentsOf: url)
-        let text = String(decoding: data, as: UTF16.self)
+        let text = try String(contentsOf: url, encoding: .utf16)
         return try ParseCollectionCSVUseCase().execute(text)
     }
 }
