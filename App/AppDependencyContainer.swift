@@ -17,6 +17,10 @@ struct AppDependencyContainer {
     let cardSetRepository: CardSetRepository
     let cardOwnershipRepository: CardOwnershipRepository
     let deckRepository: DeckRepository
+    let tournamentRepository: TournamentRepository = LimitlessTournamentRepository()
+    var competitionBackupRepository: CompetitionBackupRepository? { competitionRepository as? CompetitionBackupRepository }
+    let competitionRepository: (any MatchRecordRepository & MatchupMatrixRepository)?
+    var deckNoteRepository: DeckNoteRepository? { deckRepository as? any DeckNoteRepository }
     let expansionMetadataCacheStore: ExpansionMetadataCacheStore?
     let expansionViewPreferencesStore: ExpansionViewPreferencesStore
     let syncStateRepository: SyncStateRepository
@@ -42,6 +46,13 @@ struct AppDependencyContainer {
         deckRepository = (try? FileDeckRepository())
             .map { $0 as DeckRepository }
             ?? AppDependencyContainer.makeFallbackDeckRepository(logger: logger)
+
+        do {
+            competitionRepository = try FileMatchRepository()
+        } catch {
+            logger.error("Could not open competition archive: \(error)")
+            competitionRepository = nil
+        }
 
         // Database + repositories — both environments use the Data package.
         // In-memory in `.bundled` keeps SwiftUI previews snappy and isolated.

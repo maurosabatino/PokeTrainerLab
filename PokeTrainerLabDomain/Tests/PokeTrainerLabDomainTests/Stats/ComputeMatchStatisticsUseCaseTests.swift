@@ -72,6 +72,19 @@ final class ComputeMatchStatisticsUseCaseTests: XCTestCase {
         XCTAssertEqual(grouped.entries["Cup1"]?.totalMatches, 2)
     }
 
+    func test_archetypeAndEventGroupsMergeCapitalizationAndWhitespace() {
+        let matches = [
+            match(archetype: "Gardevoir ex", outcome: .win, event: "League Cup"),
+            match(archetype: " GARDEVOIR EX ", outcome: .tie, event: " league cup ")
+        ]
+
+        XCTAssertEqual(
+            useCase.byOpponentArchetype(matches: matches).entries,
+            [DeckArchetype(name: "Gardevoir ex"): MatchStatistics(wins: 1, ties: 1)]
+        )
+        XCTAssertEqual(useCase.byEvent(matches: matches).entries, ["League Cup": MatchStatistics(wins: 1, ties: 1)])
+    }
+
     func test_byFormat_groups() {
         let matches = [
             match(outcome: .win, format: .standard),

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct RootView: View {
     @State private var collectionRevision = 0
+    @State private var tournamentImportRevision = 0
     @State private var selectedTab: AppTab = .home
     @State private var isCollectionImportPresented = false
     private enum AppTab: Hashable { case home, collection, decks, search, settings }
@@ -24,6 +25,16 @@ struct RootView: View {
         }
         .tint(dependencyContainer.appearance.theme.palette.accent)
         .environment(\.cardPricingProvider, dependencyContainer.cardPricingProvider)
+        .environment(\.deckNoteRepository, dependencyContainer.deckNoteRepository)
+        .environment(\.competitionRepository, dependencyContainer.competitionRepository)
+        .environment(\.tournamentWorkspace, TournamentWorkspace(
+            repository: dependencyContainer.tournamentRepository,
+            cardRepository: dependencyContainer.cardRepository,
+            deckRepository: dependencyContainer.deckRepository,
+            userProfileRepository: dependencyContainer.userProfileRepository,
+            logger: dependencyContainer.logger,
+            onDeckImported: { _ in tournamentImportRevision += 1 }
+        ))
         .sheet(isPresented: $isCollectionImportPresented) {
             NavigationStack {
                 CollectionImportView(
@@ -121,6 +132,7 @@ struct RootView: View {
             cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
             deckRepository: dependencyContainer.deckRepository,
             userProfileRepository: dependencyContainer.userProfileRepository,
+            tournamentImportRevision: tournamentImportRevision,
             logger: dependencyContainer.logger
         )
     }

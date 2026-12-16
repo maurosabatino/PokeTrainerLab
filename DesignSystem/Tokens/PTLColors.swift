@@ -140,6 +140,7 @@ enum PTLColors {
     )
     static let missingSlotBackground = Color(.secondarySystemFill)
     static let success = Color.green
+    static let validationError = Color.red
     static let warning = amber
 
     static let cardThumbnailBackground = Color(.secondarySystemBackground)

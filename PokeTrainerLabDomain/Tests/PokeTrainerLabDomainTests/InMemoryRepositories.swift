@@ -110,7 +110,7 @@ actor InMemoryMatchupMatrixRepository: MatchupMatrixRepository {
         storage.values.filter { $0.deckID == deckID }
     }
     func save(_ entry: MatchupEntry) async throws { storage[entry.id] = entry }
-    func delete(id: MatchupEntry.ID) async throws { storage[id] = nil }
+    func deleteEntry(id: MatchupEntry.ID) async throws { storage[id] = nil }
 }
 
 actor InMemoryDeckNoteRepository: DeckNoteRepository {

@@ -35,6 +35,27 @@ final class DataQualityValidatorTests: XCTestCase {
         XCTAssertTrue(report.issues.contains { $0.severity == .warning && $0.code == "card_type_unknown" })
     }
 
+    func test_persistedCardTypesAreCountedAndCheckedForMissingDetails() {
+        let report = DataQualityValidator().validate(
+            snapshot: snapshot(cards: [
+                card(id: "pokemon", cardType: "pokemon", variantID: "pokemon"),
+                card(id: "trainer", cardType: "trainer", variantID: "trainer"),
+                card(id: "energy", cardType: "energy", variantID: "energy"),
+                card(id: "unknown", cardType: "unknown", variantID: "unknown")
+            ]),
+            databasePath: "test.sqlite",
+            scope: .database
+        )
+
+        XCTAssertEqual(report.summary.pokemonCount, 1)
+        XCTAssertEqual(report.summary.trainerCount, 1)
+        XCTAssertEqual(report.summary.energyCount, 1)
+        XCTAssertEqual(report.summary.unknownTypeCount, 1)
+        XCTAssertTrue(report.issues.contains { $0.code == "card_type_unknown" })
+        XCTAssertTrue(report.issues.contains { $0.code == "trainer_missing_details" })
+        XCTAssertTrue(report.issues.contains { $0.code == "energy_missing_details" })
+    }
+
     func test_exitCodeFailsWhenBlockingErrorsExist() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [card(variantID: "")]),

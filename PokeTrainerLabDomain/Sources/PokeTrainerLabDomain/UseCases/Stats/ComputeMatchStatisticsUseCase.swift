@@ -22,21 +22,26 @@ public struct ComputeMatchStatisticsUseCase: Sendable {
     }
 
     public func byOpponentArchetype(matches: [MatchRecord]) -> GroupedMatchStatistics<DeckArchetype> {
-        var buckets: [DeckArchetype: [MatchRecord]] = [:]
-        for match in matches {
-            buckets[match.opponentArchetype, default: []].append(match)
+        let grouped = Dictionary(grouping: matches) { $0.opponentArchetype.normalized }
+        var entries: [DeckArchetype: MatchStatistics] = [:]
+        for group in grouped.values {
+            guard let representative = group.first else { continue }
+            entries[representative.opponentArchetype] = aggregate(matches: group)
         }
-        let entries = buckets.mapValues(aggregate(matches:))
         return GroupedMatchStatistics(entries: entries)
     }
 
     public func byEvent(matches: [MatchRecord]) -> GroupedMatchStatistics<String> {
-        var buckets: [String: [MatchRecord]] = [:]
-        for match in matches {
-            guard let event = match.event, !event.isEmpty else { continue }
-            buckets[event, default: []].append(match)
+        let withEvent = matches.compactMap { match -> (name: String, match: MatchRecord)? in
+            guard let event = match.event?.trimmingCharacters(in: .whitespacesAndNewlines), !event.isEmpty else { return nil }
+            return (event, match)
         }
-        let entries = buckets.mapValues(aggregate(matches:))
+        let grouped = Dictionary(grouping: withEvent) { $0.name.normalizedForSearch }
+        var entries: [String: MatchStatistics] = [:]
+        for group in grouped.values {
+            guard let representative = group.first else { continue }
+            entries[representative.name] = aggregate(matches: group.map(\.match))
+        }
         return GroupedMatchStatistics(entries: entries)
     }
 

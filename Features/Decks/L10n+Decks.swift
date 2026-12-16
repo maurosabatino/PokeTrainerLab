@@ -36,6 +36,16 @@ extension L10n {
             }
         }
 
+        enum Notes {
+            static let section = String(localized: "decks.notes.section")
+            static let noteTitle = String(localized: "decks.notes.title")
+            static let body = String(localized: "decks.notes.body")
+            static let save = String(localized: "decks.notes.save")
+            static let retry = String(localized: "decks.notes.retry")
+            static let loadError = String(localized: "decks.notes.load_error")
+            static let saveError = String(localized: "decks.notes.save_error")
+        }
+
         enum Probability {
             static let section = String(localized: "decks.probability.section")
             static let card = String(localized: "decks.probability.card")

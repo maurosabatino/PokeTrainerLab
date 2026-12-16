@@ -6,6 +6,7 @@ import PokeTrainerLabDomain
 @MainActor
 final class DeckDetailViewModel {
     private(set) var cardsByVariantID: [String: PokemonCard] = [:]
+    private(set) var rotationWarningIDs: Set<PokemonCard.ID> = []
     private(set) var validationIssues: [DeckValidationIssue] = []
     private(set) var gapAnalysis: DeckGapAnalysis?
     private(set) var alternativePrintingsByDeckCardID: [DeckCard.ID: [OwnedAlternativePrinting]] = [:]
@@ -46,10 +47,6 @@ final class DeckDetailViewModel {
     var probabilityGoingFirst = true
 
     private(set) var deck: Deck
-
-    var isValid: Bool {
-        validationIssues.isEmpty
-    }
 
     private(set) var cardsBySection: [(section: DeckSection, cards: [DeckCard])] = []
 
@@ -280,7 +277,7 @@ final class DeckDetailViewModel {
     }
 
     private func refreshDerivedState() {
-        validationIssues = validateDeckUseCase.execute(deck: deck, catalog: catalog, format: format)
+        revalidate()
         gapAnalysis = analyzeDeckGapUseCase.execute(
             deck: deck,
             ownerships: ownerships,
@@ -300,9 +297,15 @@ final class DeckDetailViewModel {
     }
 
     private func revalidate() {
-        guard !cardsByVariantID.isEmpty else { return }
-        let catalog = Array(cardsByVariantID.values)
         validationIssues = validateDeckUseCase.execute(deck: deck, catalog: catalog, format: format)
+        let report = DetectDeckRotationUseCase().execute(
+            deck: deck,
+            cardsByVariantID: cardsByVariantID,
+            format: format,
+            rotatingSoonMarks: DeckFormat.standardLegalMarks.min().map { [$0] } ?? [],
+            catalog: catalog
+        )
+        rotationWarningIDs = Set(report.alerts.lazy.filter { $0.severity == .rotatingSoon }.map(\.variantID))
     }
 
     private func updateCardsBySection() {

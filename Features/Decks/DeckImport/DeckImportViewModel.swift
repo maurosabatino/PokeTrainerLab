@@ -12,11 +12,19 @@ final class DeckImportViewModel {
         case error(String)
     }
 
-    var deckName: String = ""
-    var importText: String = ""
+    var deckName: String = "" {
+        didSet { invalidatePreview() }
+    }
+    var importText: String = "" {
+        didSet { invalidatePreview() }
+    }
+    private(set) var saveError: String?
     private(set) var state: State = .idle
     private(set) var isSaving = false
 
+    private var previewRevision = 0
+    private let tournamentDecklist: [DeckImportLine]
+    private let originalImportText: String
     private let cardRepository: CardRepository
     private let deckRepository: DeckRepository
     private let parseDeckImportUseCase: ParseDeckImportUseCase
@@ -37,8 +45,13 @@ final class DeckImportViewModel {
         resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase = ResolveDeckImportLinesUseCase(),
         buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase = BuildDeckFromResolvedImportUseCase(),
         userProfileRepository: any UserProfileRepository,
-        logger: AppLogger? = nil
+        logger: AppLogger? = nil,
+        tournamentDecklist: [DeckImportLine] = [],
+        initialDeckName: String = ""
     ) {
+        let text = Self.decklistText(tournamentDecklist)
+        self.tournamentDecklist = tournamentDecklist
+        self.originalImportText = text
         self.cardRepository = cardRepository
         self.deckRepository = deckRepository
         self.parseDeckImportUseCase = parseDeckImportUseCase
@@ -46,23 +59,31 @@ final class DeckImportViewModel {
         self.buildDeckFromResolvedImportUseCase = buildDeckFromResolvedImportUseCase
         self.userProfileRepository = userProfileRepository
         self.logger = logger
+        self.deckName = initialDeckName
+        self.importText = text
     }
 
     func importDeck() async {
         let name = deckName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else {
+        guard canImport, !isSaving else {
             return
         }
 
+        let text = importText
+        let revision = previewRevision
         state = .loading
 
         do {
-            let parseResult = parseDeckImportUseCase.execute(text: importText)
+            let isOriginalTournamentList = !tournamentDecklist.isEmpty && text == originalImportText
+            let lines = isOriginalTournamentList ? tournamentDecklist : parseDeckImportUseCase.execute(text: text).lines
             let resolution = try await resolveDeckImportLinesUseCase.execute(
-                lines: parseResult.lines,
+                lines: lines,
                 repository: cardRepository,
                 language: userProfileRepository.load().cardLanguage
             )
+
+            try Task.checkCancellation()
+            guard previewRevision == revision else { return }
 
             let unresolvedLines = resolution.issues.compactMap { issue -> DeckImportLine? in
                 switch issue {
@@ -83,13 +104,16 @@ final class DeckImportViewModel {
                 unresolvedLines: unresolvedLines
             )
 
-            guard !deck.cards.isEmpty else {
+            guard !deck.cards.isEmpty || (isOriginalTournamentList && !unresolvedLines.isEmpty) else {
                 state = .error("Nessuna carta riconosciuta. Controlla il formato del testo e riprova.")
                 return
             }
 
             state = .resolved(deck, resolvedLines: resolution.resolvedLines, issues: nameMismatchIssues)
+        } catch is CancellationError {
+            if previewRevision == revision { state = .idle }
         } catch {
+            guard previewRevision == revision else { return }
             logger?.error("Failed importing deck: \(error)")
             state = .error("Errore durante la ricerca delle carte, riprova.")
         }
@@ -100,26 +124,42 @@ final class DeckImportViewModel {
     }
 
     func saveDeck() async -> Deck? {
-        guard case let .resolved(deck, _, _) = state else {
+        guard !isSaving, case let .resolved(deck, _, _) = state else {
             return nil
         }
 
         isSaving = true
+        saveError = nil
+        defer { isSaving = false }
 
         do {
             try await deckRepository.save(deck)
-            isSaving = false
             return deck
         } catch {
             logger?.error("Failed saving deck: \(error)")
-            isSaving = false
+            saveError = L10n.Decks.Builder.saveFailed
             return nil
         }
     }
 
     func reset() {
-        state = .idle
         deckName = ""
         importText = ""
+        invalidatePreview()
+    }
+
+    private func invalidatePreview() {
+        previewRevision += 1
+        state = .idle
+        saveError = nil
+    }
+
+    private static func decklistText(_ lines: [DeckImportLine]) -> String {
+        [(DeckSection.pokemon, "Pokémon:"), (.trainer, "Trainer:"), (.energy, "Energy:")].compactMap { section, header in
+            let group = lines.filter { $0.section == section }
+            guard !group.isEmpty else { return nil }
+            return ([header] + group.map { "\($0.quantity) \($0.name) \($0.setCode) \($0.collectorNumber)" })
+                .joined(separator: "\n")
+        }.joined(separator: "\n\n")
     }
 }

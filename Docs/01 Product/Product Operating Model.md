@@ -108,7 +108,7 @@ Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indi
 | 2.1 | **Gap analysis** · Disponibile — per ogni carta nel mazzo, quante copie possiedi vs quante ne servono. Sommario "47/60 possedute". | Sai esattamente cosa comprare | Bassa — usa ownership + deck esistenti |
 | 2.2 | **Validazione del formato** · Disponibile con copertura parziale — selezione Standard/Expanded e segnalazione delle carte fuori formato in Standard. Resta da completare la copertura delle regole Expanded, delle ban list e degli aggiornamenti di rotazione. | Niente brutte sorprese all'arbitro | Media — Regulation Mark è già nel modello |
 | 2.3 | **Export mazzo** · Parziale — copia negli appunti la decklist in formato PTCGL. Verificare la compatibilità Limitless o aggiungere un export dedicato. | Condividi o incolla su PTCG Live | Bassa |
-| 2.4 | **Home dashboard competitivo** · Parziale — mazzo attivo con badge di validazione, carte mancanti, collezione e azioni rapide. Collegare le statistiche ai risultati registrati (4.2) e al meta reale (5.3). | Panoramica immediata all'avvio | Media |
+| 2.4 | **Home dashboard competitivo** · Parziale — mazzo attivo con badge di validazione, carte mancanti, collezione e azioni rapide. Le statistiche aprono i risultati registrati del mazzo in evidenza (4.2). Lo snapshot apre il campione Standard di Limitless Play (5.3). | Panoramica immediata all'avvio | Media |
 | 2.5 | **Stampe alternative in deck detail** · Disponibile — per ogni carta, mostra le altre versioni che possiedi (stesso `deckLimitID`, stampa diversa) con le copie possedute; energie base escluse. | "Ho il Supporter in MEG, posso usarlo?" | Bassa — usa `deckLimitID` già esistente |
 | 2.6 | **"Carte da acquistare"** · Disponibile — lista aggregata e deduplicata delle carte mancanti su tutti i mazzi (massimo richiesto per `deckLimitID`, non somma), con copia e condivisione della lista. | Una sola lista per il negozio | Bassa |
 | 2.7 | **Mazzi nel dettaglio carta** · Disponibile — mostra i mazzi che usano la carta, comprese le stampe giocabili equivalenti, con accesso al dettaglio del mazzo. | Capisci subito dove ti serve una carta | Bassa |
@@ -130,15 +130,15 @@ Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indi
 ### v0.4 — "Match tracker manuale"
 *Registra le partite, studia i pattern.*
 
-Per tracker, statistiche, matrice, note e rotazione esistono già modelli o use case di dominio. Il milestone completa persistenza, integrazione e schermate accessibili dall'app.
+Dal dettaglio mazzo, **Partite e matchup** raccoglie storico, statistiche e valutazioni. L’archivio è locale.
 
 | # | Feature | Valore competitivo | Complessità |
 |---|---|---|---|
-| 4.1 | **Match tracker** — per ogni mazzo registra W/L/T con: archetype avversario, evento (City/Regional/Online), formato, note. `MatchRepository` + `FileMatchRepository`. | Capisce se un mazzo funziona davvero | Media |
-| 4.2 | **Statistiche mazzo** — W/L% per mazzo, per archetype avversario, per evento. | Decide quale mazzo portare al prossimo regionale | Media — dipende da 4.1 |
-| 4.3 | **Matchup matrix** — per ogni mazzo, tabella degli archetype avversari con assessment: Autoloss / Sfavorito / Pari / Favorito / Autowin. Input manuale + note per matchup. | Prepara le linee di gioco e decide quale mazzo portare | Bassa — solo struttura dati + UI |
-| 4.4 | **Deck notes** — testo libero per linee di gioco, sequencing, tech slots, note matchup. | Il proprio "playbook" sempre in tasca | Bassa |
-| 4.5 | **Rotation alert** — badge sulle carte del mazzo che escono da Standard nel prossimo ciclo. | Pianifica le sostituzioni con anticipo | Media — richiede dati di rotazione |
+| 4.1 | **Match tracker** · Disponibile — registra, modifica ed elimina partite per mazzo, con esito, archetipo, evento, formato, data e note. | Capisce se un mazzo funziona davvero | Media |
+| 4.2 | **Statistiche mazzo** · Disponibile — vittorie, sconfitte, pareggi e percentuale (un pareggio vale mezza vittoria), per mazzo, archetipo avversario ed evento. | Decide quale mazzo portare al prossimo regionale | Media — dipende da 4.1 |
+| 4.3 | **Matchup matrix** · Disponibile — una valutazione manuale su cinque livelli e note per archetipo avversario, per mazzo. | Prepara le linee di gioco e decide quale mazzo portare | Bassa — solo struttura dati + UI |
+| 4.4 | **Deck notes** · Disponibile — titolo facoltativo e testo libero nel dettaglio mazzo, salvati offline. Svuotare entrambi i campi e salvare elimina la nota. | Il proprio "playbook" sempre in tasca | Bassa |
+| 4.5 | **Rotation alert** · Disponibile come previsione — badge sulle carte con la marca Standard più vecchia, salvo ristampe equivalenti con marca successiva nel catalogo locale. | Pianifica le sostituzioni con anticipo | Media — richiede dati di rotazione |
 
 ---
 
@@ -147,17 +147,17 @@ Per tracker, statistiche, matrice, note e rotazione esistono già modelli o use 
 
 | # | Feature | Valore competitivo | Complessità | Note tecniche |
 |---|---|---|---|---|
-| 5.1 | **Tournament browser** — naviga i risultati di RK9.gg e Limitless: top 8, decklists, placement, evento, data. | Studia cosa ha vinto il regionale del weekend | Alta — scraping HTML o API (da investigare) |
-| 5.2 | **Import decklist da torneo** — seleziona una lista dal tournament browser e importala direttamente in Mazzi. | Zero copia-incolla per le liste dei pro player | Dipende da 5.1 |
-| 5.3 | **Meta snapshot** — archetype più giocati nell'ultimo mese con % di presenza e win rate aggregato da Limitless. | Capisce cosa aspettarsi al prossimo torneo | Alta — richiede fonte dati strutturata |
-| 5.4 | **Confronto vs meta** — dato il tuo mazzo, qual è la distribuzione dei matchup contro il meta corrente? Usa la matchup matrix (4.3) + meta snapshot (5.3). | "Il tuo mazzo ha 3 autoloss tra i top 5 deck" | Alta — integra 4.3 + 5.3 |
+| 5.1 | **Tournament browser** · Parziale — tornei Standard di Limitless Play, data, top 8, classifica completa e liste pubblicate. Collegamenti al circuito dal vivo su Limitless e al sito RK9. | Consulta i risultati pubblicati | API pubblica Limitless Play |
+| 5.2 | **Import decklist da torneo** · Disponibile per le liste pubblicate su Limitless Play — anteprima e salvataggio in Mazzi, con le righe non risolte conservate. | Import diretto senza copia-incolla | Usa il risolutore del catalogo locale |
+| 5.3 | **Meta snapshot** · Disponibile su un campione degli ultimi 30 giorni — presenza e percentuale di vittoria per archetipo. | Confronta gli archetipi più frequenti nel campione | Fino a 12 eventi tra i 100 più recenti |
+| 5.4 | **Confronto vs meta** · Disponibile — distribuzione delle valutazioni della matrice del mazzo, pesata per presenza nel campione. | Mostra matchup sfavorevoli e quota senza valutazione | Abbinamento per nome dell’archetipo |
 
-Prima di implementare l'integrazione, verificare quali dati rendono disponibili RK9 e Limitless, quali condizioni ne regolano il riuso e se conviene accedervi direttamente o tramite un aggregatore con cache.
+Il [database dei tornei dal vivo di Limitless](https://limitlesstcg.com/tournaments) e [Limitless Labs](https://labs.limitlesstcg.com/) sono separati dall’[API pubblica di Limitless Play](https://docs.limitlesstcg.com/developer/tournaments.html). Per RK9 l’app apre il sito, con import manuale da testo quando la lista è disponibile. I [termini RK9](https://www.rk9.gg/terms#53-prohibited-uses) vietano l’estrazione automatizzata. L’API Play è consultata direttamente con cache in memoria e pausa su HTTP 429.
 
 ---
 
-### v0.6 — "AI Coaching"
-*Un coach in tasca che conosce il tuo mazzo, il meta e la tua storia di partite.*
+### v0.6 — "AI Coaching" · sospeso
+*Milestone sospeso. La roadmap prosegue con storico partite e condivisione, mantenendo la numerazione v0.7 e v0.8.*
 
 | # | Feature | Valore competitivo | Complessità | Note tecniche |
 |---|---|---|---|---|
@@ -176,15 +176,15 @@ Il piano originale propone Claude API. La scelta del servizio e il modello di co
 
 | # | Feature | Valore competitivo | Complessità | Note tecniche |
 |---|---|---|---|---|
-| 7.1 | **Import log PTCG Live** — importa i file di log delle partite dall'app ufficiale. `ParseMatchLogUseCase` per estrarre turni, carte giocate, premi presi, attacchi. | Storico oggettivo di ogni partita, non soggettivo | Molto alta — da investigare formato log |
-| 7.2 | **Turn-by-turn analysis** — per ogni log importato, visualizza la sequenza di azioni per turno: setup time, quando hai preso il primo premio, quanti turni è durata la partita. | Identifica pattern: "perdi quasi sempre quando non apri con Poffin" | Alta — dipende da 7.1 |
+| 7.1 | **Import log PTCG Live** · Parziale — incolla il Battle Log nella partita del tracker e salvalo nello storico. Il parser raggruppa i turni dell’esportazione inglese. | Storico oggettivo di ogni partita, non soggettivo | Molto alta — da investigare formato log |
+| 7.2 | **Turn-by-turn analysis** · Parziale — cronologia di preparazione e azioni raggruppate per turno e giocatore. Mostra turni registrati e turno del primo premio quando riconosciuto. Le metriche di setup restano aperte. | Identifica pattern: "perdi quasi sempre quando non apri con Poffin" | Alta — dipende da 7.1 |
 | 7.3 | **Consistency analytics** — dal log, estrae metriche oggettive: turn 1 setup %, dead hand frequency, average prizes per turn. | Valida o smentisce l'intuizione sulla consistenza del mazzo | Alta — dipende da 7.1 |
-| 7.4 | **AI game review** — invia un log a Claude API per una review della partita: errori di sequencing, plays alternative, momenti chiave. | "Al turno 3 avevi una linea di gioco migliore con X" | Molto alta — dipende da 7.1 + Claude API |
-| 7.5 | **Player profile** — storico aggregato nel tempo: win rate per mazzo, per formato, per evento. Grafico progressione. | Vede la propria curva di miglioramento | Media — dipende da 4.1 + 7.1 |
+| 7.4 | **AI game review** · Sospesa insieme al coaching — invia un log a Claude API per una review della partita: errori di sequencing, plays alternative, momenti chiave. | "Al turno 3 avevi una linea di gioco migliore con X" | Molto alta — dipende da 7.1 + Claude API |
+| 7.5 | **Player profile** · Disponibile — storico dal tracker con risultati per mazzo, formato ed evento e grafico mensile, accessibile dalla Home. | Vede la propria curva di miglioramento | Media — dipende da 4.1 + 7.1 |
 
 > **Note tecniche per v0.7:**
-> - **PTCG Live log format**: da investigare. L'app ufficiale ha storia delle partite ma l'esportabilità dei log è incerta. Possibili approcci: (a) formato file accessibile via iOS Files app, (b) copia/incolla di testo strutturato dall'app, (c) parsing di screenshot via Vision framework. Richiede ricerca approfondita prima di pianificare.
-> - Questo è il milestone più rischioso tecnicamente — se i log non sono esportabili, il fallback è il match tracker manuale (v0.4) arricchito.
+> - **PTCG Live log format**: il client espone un [export dalla schermata dei risultati](https://community.pokemon.com/en-us/discussion/9496/letter-to-the-community-feb-20-2024). Il testo copiato può essere incollato nel tracker.
+> - Il tracker resta la fonte per esito, mazzo e formato. Il registro conserva anche il testo non riconosciuto quando l’esportazione è in un’altra lingua.
 
 ---
 
@@ -193,8 +193,8 @@ Il piano originale propone Claude API. La scelta del servizio e il modello di co
 | # | Feature | Complessità |
 |---|---|---|
 | 8.1 | **iCloud sync** — ownership, mazzi, match history | Alta |
-| 8.2 | **Export/import backup** — JSON completo di tutto | Bassa |
-| 8.3 | **Condividi mazzo** — `ShareLink` con lista formattata + gap analysis + W/L% | Bassa |
+| 8.2 | **Export/import backup** · Disponibile — JSON con mazzi, note, profilo, collezione, partite, Battle Log e valutazioni matchup. Il ripristino unisce i dati e supporta i backup v1 | Bassa |
+| 8.3 | **Condividi mazzo** · Disponibile — decklist, carte mancanti e risultati registrati quando presenti | Bassa |
 | 8.4 | **Widget** — mazzo principale con W/L recente | Media |
 
 ---

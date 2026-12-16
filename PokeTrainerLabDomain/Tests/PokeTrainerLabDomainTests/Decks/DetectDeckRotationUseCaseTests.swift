@@ -31,6 +31,20 @@ final class DetectDeckRotationUseCaseTests: XCTestCase {
         XCTAssertEqual(report.rotatingSoonCount, 1)
     }
 
+    func test_forecastUsesEquivalentReprintsAndFlagsAllAffectedPrintings() {
+        let first = TestCardFactory.make(.init(id: "h1", name: "Example", functionalCardID: "one", regulationMark: "H"))
+        let second = TestCardFactory.make(.init(id: "h2", name: "Example", functionalCardID: "one", regulationMark: "H"))
+        let unrelated = TestCardFactory.make(.init(id: "j1", name: "Example", functionalCardID: "two", regulationMark: "J"))
+        let reprint = TestCardFactory.make(.init(id: "j2", name: "Example", functionalCardID: "one", regulationMark: "J"))
+        let deck = Deck(name: "Test", cards: [deckCard(first), deckCard(second)])
+        let printingByID = [first.id: first, second.id: second]
+        let atRisk = useCase.execute(deck: deck, cardsByVariantID: printingByID, rotatingSoonMarks: ["H"], catalog: [unrelated])
+        let resilient = useCase.execute(deck: deck, cardsByVariantID: printingByID, rotatingSoonMarks: ["H"], catalog: [reprint])
+
+        XCTAssertEqual(Set(atRisk.alerts.map(\.variantID)), [first.id, second.id])
+        XCTAssertTrue(resilient.alerts.isEmpty)
+    }
+
     func test_basicEnergyExempt() {
         let energy = TestCardFactory.make(.init(
             id: "e1", name: "Energy", cardType: .energy, regulationMark: nil, energyKind: .basic

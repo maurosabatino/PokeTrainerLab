@@ -41,6 +41,7 @@ public struct MatchRecord: Sendable, Hashable, Identifiable, Codable {
     public let format: DeckFormat
     public let playedAt: Date
     public let notes: String?
+    public let battleLog: String?
 
     public init(
         id: UUID = UUID(),
@@ -50,7 +51,8 @@ public struct MatchRecord: Sendable, Hashable, Identifiable, Codable {
         event: String? = nil,
         format: DeckFormat = .standard,
         playedAt: Date = Date(),
-        notes: String? = nil
+        notes: String? = nil,
+        battleLog: String? = nil
     ) {
         self.id = id
         self.deckID = deckID
@@ -60,5 +62,6 @@ public struct MatchRecord: Sendable, Hashable, Identifiable, Codable {
         self.format = format
         self.playedAt = playedAt
         self.notes = notes
+        self.battleLog = battleLog
     }
 }

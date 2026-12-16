@@ -1,4 +1,5 @@
 import Foundation
+import PokeTrainerLabDomain
 
 enum SQLDebugQueryCatalog {
     static func markdown(scope: DataQualityScope) -> String {
@@ -13,7 +14,7 @@ enum SQLDebugQueryCatalog {
         -- Cards with unknown type
         SELECT id, language, set_code, name, variant_id
         FROM pokemon_card
-        WHERE card_type = 'UNKNOWN'\(filter.cardAnd);
+        WHERE lower(card_type) = '\(CardType.unknown.rawValue)'\(filter.cardAnd);
 
         -- Duplicate variantID in the same language
         SELECT variant_id, language, COUNT(*) AS count

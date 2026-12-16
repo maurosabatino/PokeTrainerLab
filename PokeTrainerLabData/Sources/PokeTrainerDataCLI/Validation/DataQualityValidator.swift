@@ -1,4 +1,5 @@
 import Foundation
+import PokeTrainerLabDomain
 
 struct DataQualityValidator {
     func validate(
@@ -145,7 +146,7 @@ struct DataQualityValidator {
         localizedMissingRuleIDs: Set<String>,
         to issues: inout [DataQualityIssue]
     ) {
-        if card.cardType == "UNKNOWN" {
+        if card.cardType.lowercased() == CardType.unknown.rawValue {
             issues.append(warning("card_type_unknown", "Card has unknown cardType.", card))
         }
         if card.imageFront?.isEmpty != false {
@@ -157,13 +158,13 @@ struct DataQualityValidator {
         if card.hasEmptyRules && !localizedMissingRuleIDs.contains(card.variantID) {
             issues.append(warning("card_missing_rule_blocks", "Card has empty rule blocks.", card))
         }
-        if card.cardType == "POKEMON", card.pokemonDetailsJSON?.isEmpty != false {
+        if card.cardType.lowercased() == CardType.pokemon.rawValue, card.pokemonDetailsJSON?.isEmpty != false {
             issues.append(warning("pokemon_missing_details", "Pokemon card has no PokemonDetails.", card))
         }
-        if card.cardType == "TRAINER", card.trainerDetailsJSON?.isEmpty != false {
+        if card.cardType.lowercased() == CardType.trainer.rawValue, card.trainerDetailsJSON?.isEmpty != false {
             issues.append(warning("trainer_missing_details", "Trainer card has no TrainerDetails.", card))
         }
-        if card.cardType == "ENERGY", card.energyDetailsJSON?.isEmpty != false {
+        if card.cardType.lowercased() == CardType.energy.rawValue, card.energyDetailsJSON?.isEmpty != false {
             issues.append(warning("energy_missing_details", "Energy card has no EnergyDetails.", card))
         }
         if card.sourceProvider.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -196,10 +197,10 @@ struct DataQualityValidator {
             uniqueFunctionalCardIDCount: Set(cards.map(\.functionalCardID).filter { !$0.isEmpty }).count,
             uniqueDeckLimitIDCount: Set(cards.map(\.deckLimitID).filter { !$0.isEmpty }).count,
             duplicateVariantIDCount: duplicateVariantIDCount,
-            pokemonCount: cards.filter { $0.cardType == "POKEMON" }.count,
-            trainerCount: cards.filter { $0.cardType == "TRAINER" }.count,
-            energyCount: cards.filter { $0.cardType == "ENERGY" }.count,
-            unknownTypeCount: cards.filter { $0.cardType == "UNKNOWN" }.count,
+            pokemonCount: cards.filter { $0.cardType.lowercased() == CardType.pokemon.rawValue }.count,
+            trainerCount: cards.filter { $0.cardType.lowercased() == CardType.trainer.rawValue }.count,
+            energyCount: cards.filter { $0.cardType.lowercased() == CardType.energy.rawValue }.count,
+            unknownTypeCount: cards.filter { $0.cardType.lowercased() == CardType.unknown.rawValue }.count,
             cardsWithImageCount: cards.filter { $0.imageFront?.isEmpty == false }.count,
             cardsWithoutImageCount: cards.filter { $0.imageFront?.isEmpty != false }.count,
             totalOwnedCopies: snapshot.ownerships.reduce(0) { $0 + $1.copiesCount },
