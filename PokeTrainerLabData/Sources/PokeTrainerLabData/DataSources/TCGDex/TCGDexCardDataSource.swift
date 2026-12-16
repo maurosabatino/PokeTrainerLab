@@ -54,14 +54,23 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         // legal flags, releaseDate and accurate counts — all absent in the list.
         // A failed detail falls back to the list entry for display, but the
         // gap is reported in coverage instead of disappearing.
-        let batch: DetailBatch<TCGDexSetDetailDTO> = try await fetchDetails(
-            ids: entries.map(\.id),
-            scope: .sets,
-            language: language,
-            setCode: { $0 }
-        ) { [endpointBuilder] setID in
-            endpointBuilder.setDetailURL(language: language, setCode: setID)
+        var requests: [DetailRequest] = []
+        var missingFailures: [SyncDetailFailure] = []
+        for entry in entries {
+            if let url = endpointBuilder.setDetailURL(language: language, setCode: entry.id) {
+                requests.append(DetailRequest(id: entry.id, url: url, setCode: entry.id))
+            } else {
+                missingFailures.append(noEndpointFailure(
+                    id: entry.id, setCode: entry.id, scope: .sets, language: language
+                ))
+            }
         }
+        let batch: DetailBatch<TCGDexSetDetailDTO> = try await fetchDetails(
+            requests: requests,
+            initialFailures: missingFailures,
+            scope: .sets,
+            language: language
+        )
         let sets = entries.enumerated().map { index, entry in
             if let detail = batch.values[entry.id] {
                 return TCGDexMapper.mapSetFromDetail(detail, language: language, sortOrder: index, fallbackID: entry.id)
@@ -95,14 +104,23 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
                 detail: "series list (\(language.identifier)): \(error.localizedDescription)"
             )
         }
-        let batch: DetailBatch<TCGDexSeriesDetailDTO> = try await fetchDetails(
-            ids: list.map(\.id),
-            scope: .series,
-            language: language,
-            setCode: { _ in nil }
-        ) { [endpointBuilder] seriesID in
-            endpointBuilder.seriesDetailURL(language: language, seriesID: seriesID)
+        var requests: [DetailRequest] = []
+        var missingFailures: [SyncDetailFailure] = []
+        for series in list {
+            if let url = endpointBuilder.seriesDetailURL(language: language, seriesID: series.id) {
+                requests.append(DetailRequest(id: series.id, url: url, setCode: nil))
+            } else {
+                missingFailures.append(noEndpointFailure(
+                    id: series.id, setCode: nil, scope: .series, language: language
+                ))
+            }
         }
+        let batch: DetailBatch<TCGDexSeriesDetailDTO> = try await fetchDetails(
+            requests: requests,
+            initialFailures: missingFailures,
+            scope: .series,
+            language: language
+        )
         var setEntries: [TCGDexSetListEntryDTO] = []
         var setCountsBySeriesID: [String: Int] = [:]
         for series in list {
@@ -308,42 +326,53 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         language: CardLanguage,
         onProgress: (@Sendable (Int) -> Void)? = nil
     ) async throws -> DetailBatch<TCGDexCardDetailDTO> {
-        try await fetchDetails(
-            ids: cardIDs,
-            scope: language == .english ? .cards : .localizedCards,
-            language: language,
-            setCode: { _ in setCode },
-            onProgress: onProgress,
-            validate: { cardID, dto in dto.id == cardID }
-        ) { [endpointBuilder] cardID in
-            endpointBuilder.cardDetailURL(language: language, cardID: cardID)
-        }
-    }
-
-    /// Fetches one detail payload per id with capped concurrency, aggregating
-    /// every failure instead of dropping it. Cancellation still throws.
-    private func fetchDetails<DTO: Decodable>(
-        ids: [String],
-        scope: SyncCoverageScope,
-        language: CardLanguage,
-        setCode: @escaping @Sendable (String) -> String?,
-        onProgress: (@Sendable (Int) -> Void)? = nil,
-        validate: @escaping @Sendable (String, DTO) -> Bool = { _, _ in true },
-        urlForID: @Sendable (String) -> URL?
-    ) async throws -> DetailBatch<DTO> {
-        var values: [String: DTO] = [:]
-        var failures: [SyncDetailFailure] = []
-        var requests: [(id: String, url: URL)] = []
-        for id in ids {
-            if let url = urlForID(id) {
-                requests.append((id, url))
+        let scope: SyncCoverageScope = language == .english ? .cards : .localizedCards
+        var requests: [DetailRequest] = []
+        var missingFailures: [SyncDetailFailure] = []
+        for cardID in cardIDs {
+            if let url = endpointBuilder.cardDetailURL(language: language, cardID: cardID) {
+                requests.append(DetailRequest(id: cardID, url: url, setCode: setCode))
             } else {
-                failures.append(SyncDetailFailure(
-                    scope: scope, language: language, setCode: setCode(id), itemID: id,
-                    kind: .unknown, message: "No detail endpoint for \(id) in \(language.identifier)"
+                missingFailures.append(noEndpointFailure(
+                    id: cardID, setCode: setCode, scope: scope, language: language
                 ))
             }
         }
+        return try await fetchDetails(
+            requests: requests,
+            initialFailures: missingFailures,
+            scope: scope,
+            language: language,
+            onProgress: onProgress
+        )
+    }
+
+    private func noEndpointFailure(
+        id: String,
+        setCode: String?,
+        scope: SyncCoverageScope,
+        language: CardLanguage
+    ) -> SyncDetailFailure {
+        SyncDetailFailure(
+            scope: scope, language: language, setCode: setCode, itemID: id,
+            kind: .unknown, message: "No detail endpoint for \(id) in \(language.identifier)"
+        )
+    }
+
+    /// Fetches one detail payload per request with capped concurrency,
+    /// aggregating every failure instead of dropping it. Requests carry
+    /// already-resolved typed data (id, url, setCode); a payload whose
+    /// identity does not match the requested id is a malformed failure.
+    /// Cancellation still throws.
+    private func fetchDetails<DTO: TCGDexDetailDTO>(
+        requests: [DetailRequest],
+        initialFailures: [SyncDetailFailure] = [],
+        scope: SyncCoverageScope,
+        language: CardLanguage,
+        onProgress: (@Sendable (Int) -> Void)? = nil
+    ) async throws -> DetailBatch<DTO> {
+        var values: [String: DTO] = [:]
+        var failures = initialFailures
         let chunkSize = maxConcurrentFetches
         let client = httpClient
         let decoder = decoder
@@ -355,27 +384,27 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
             let end = min(cursor + chunkSize, requests.count)
             let chunk = Array(requests[cursor ..< end])
             try await withThrowingTaskGroup(of: (String, DTO?, SyncDetailFailure?).self) { group in
-                for (itemID, url) in chunk {
+                for request in chunk {
                     group.addTask {
                         do {
-                            let data = try await client.data(from: url)
+                            let data = try await client.data(from: request.url)
                             let decoded = try decoder.decode(DTO.self, from: data)
-                            guard validate(itemID, decoded) else {
+                            guard decoded.detailID == request.id else {
                                 throw CardDataSourceError.malformedResponse(
-                                    detail: "Detail identity mismatch for \(itemID)"
+                                    detail: "Detail identity mismatch for \(request.id)"
                                 )
                             }
-                            return (itemID, decoded, nil)
+                            return (request.id, decoded, nil)
                         } catch {
                             if Task.isCancelled || error is CancellationError {
                                 throw CancellationError()
                             }
                             let failure = SyncDetailFailure(
-                                scope: scope, language: language, setCode: setCode(itemID),
-                                itemID: itemID, kind: Self.failureKind(for: error),
+                                scope: scope, language: language, setCode: request.setCode,
+                                itemID: request.id, kind: Self.failureKind(for: error),
                                 message: String(describing: error)
                             )
-                            return (itemID, nil, failure)
+                            return (request.id, nil, failure)
                         }
                     }
                 }
@@ -411,6 +440,31 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
             return .unknown
         }
     }
+}
+
+/// One detail fetch, fully resolved by the caller: typed data instead of
+/// closures parameterizing the fetch logic.
+private struct DetailRequest: Sendable {
+    let id: String
+    let url: URL
+    let setCode: String?
+}
+
+/// Detail payloads carry their own identity, checked against the request.
+private protocol TCGDexDetailDTO: Decodable, Sendable {
+    var detailID: String? { get }
+}
+
+extension TCGDexSeriesDetailDTO: TCGDexDetailDTO {
+    var detailID: String? { id }
+}
+
+extension TCGDexSetDetailDTO: TCGDexDetailDTO {
+    var detailID: String? { id }
+}
+
+extension TCGDexCardDetailDTO: TCGDexDetailDTO {
+    var detailID: String? { id }
 }
 
 private struct DetailBatch<DTO> {
