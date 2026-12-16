@@ -1,32 +1,72 @@
 import CryptoKit
+import ImageIO
 import UIKit
 
 actor ImageDiskCache {
+    /// Default on-disk cap: 512 MiB. Card artwork for a full offline
+    /// catalog (possibly several languages) can otherwise grow to
+    /// gigabytes with no bound (assessment 2026-12-15, §2.6).
+    static let defaultMaxDiskBytes: Int64 = 512 * 1024 * 1024
+
     let directory: URL
+    let maxDiskBytes: Int64
 
     private let session: URLSession
+    private let memoryCache: NSCache<NSURL, UIImage> = {
+        let cache = NSCache<NSURL, UIImage>()
+        cache.totalCostLimit = 48 * 1024 * 1024
+        cache.countLimit = 120
+        return cache
+    }()
 
-    init(directory: URL, session: URLSession = {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 30
-        return URLSession(configuration: config)
-    }()) {
+    /// Approximate on-disk size, tracked incrementally so the common
+    /// write path does not rescan the whole directory. `nil` until the
+    /// first scan (first write over an unknown state, or a prune).
+    /// Overwrites of an existing file overcount until the next scan,
+    /// which only makes pruning happen slightly early, never late
+    /// beyond one write.
+    private var knownDiskBytes: Int64?
+
+    init(
+        directory: URL,
+        maxDiskBytes: Int64 = ImageDiskCache.defaultMaxDiskBytes,
+        session: URLSession = {
+            let config = URLSessionConfiguration.default
+            config.timeoutIntervalForRequest = 15
+            config.timeoutIntervalForResource = 30
+            return URLSession(configuration: config)
+        }()
+    ) {
         self.directory = directory
+        self.maxDiskBytes = maxDiskBytes
         self.session = session
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
     func image(for url: URL) async throws -> UIImage {
-        let file = cacheFile(for: url)
-        if let data = try? Data(contentsOf: file), let image = UIImage(data: data) {
+        if let image = memoryCache.object(forKey: url as NSURL) {
             return image
         }
-        let (data, _) = try await session.data(from: url)
-        guard let image = UIImage(data: data) else {
+        let file = cacheFile(for: url)
+        if let data = try? Data(contentsOf: file), let image = decodedImage(data) {
+            // Disk read counts as use for LRU ordering. Memory hits do
+            // not touch the file: grid scrolling would otherwise turn
+            // into a stream of metadata writes on this actor.
+            touch(file)
+            remember(image, for: url)
+            return image
+        }
+        let (data, response) = try await session.data(from: url)
+        try Task.checkCancellation()
+        if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
+            throw ImageCacheError.invalidResponse
+        }
+        guard let image = decodedImage(data) else {
             throw ImageCacheError.invalidImageData
         }
-        try? data.write(to: file, options: .atomic)
+        try data.write(to: file, options: .atomic)
+        remember(image, for: url)
+        noteWrite(bytes: Int64(data.count), protecting: file)
         return image
     }
 
@@ -47,13 +87,119 @@ actor ImageDiskCache {
         (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.count ?? 0
     }
 
+    /// Total bytes currently occupied on disk by cached images.
+    /// Scans the directory; call it when showing the value (e.g. in
+    /// Settings), not per image. UI wiring is intentionally left to
+    /// the Settings feature (see Docs/assessment-checklist.md).
+    var diskUsageBytes: Int64 {
+        cachedFiles().reduce(0) { $0 + $1.size }
+    }
+
+    /// Evicts least-recently-used files until the cache is within
+    /// `maxDiskBytes`. Runs automatically after writes that cross the
+    /// cap; call explicitly to shrink a pre-existing over-cap cache
+    /// (e.g. once at launch) without waiting for the next download.
+    func enforceDiskCap() {
+        pruneToCap(protecting: nil)
+    }
+
     func clearCache() throws {
+        memoryCache.removeAllObjects()
         let files = try FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
         )
         for file in files {
             try? FileManager.default.removeItem(at: file)
         }
+        knownDiskBytes = 0
+    }
+
+    // MARK: - Disk cap (LRU)
+
+    private struct CachedFile {
+        let url: URL
+        let size: Int64
+        let modifiedAt: Date
+    }
+
+    private func noteWrite(bytes: Int64, protecting file: URL) {
+        if let knownDiskBytes {
+            self.knownDiskBytes = knownDiskBytes + bytes
+        }
+        // Unknown state (first write of this process) or over the cap:
+        // scan once and evict oldest-first. The just-written file is
+        // protected so a single image larger than the cap is kept
+        // instead of being downloaded and immediately deleted.
+        if knownDiskBytes == nil || (knownDiskBytes ?? 0) > maxDiskBytes {
+            pruneToCap(protecting: file)
+        }
+    }
+
+    private func pruneToCap(protecting protectedFile: URL?) {
+        let files = cachedFiles()
+        var totalBytes = files.reduce(0) { $0 + $1.size }
+        if totalBytes > maxDiskBytes {
+            for file in files.sorted(by: { $0.modifiedAt < $1.modifiedAt }) {
+                if totalBytes <= maxDiskBytes {
+                    break
+                }
+                if file.url == protectedFile {
+                    continue
+                }
+                if (try? FileManager.default.removeItem(at: file.url)) != nil {
+                    totalBytes -= file.size
+                }
+            }
+        }
+        knownDiskBytes = totalBytes
+    }
+
+    private func cachedFiles() -> [CachedFile] {
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        guard let urls = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: keys
+        ) else {
+            return []
+        }
+        return urls.compactMap { url in
+            guard let values = try? url.resourceValues(forKeys: Set(keys)),
+                  values.isRegularFile == true else {
+                return nil
+            }
+            return CachedFile(
+                url: url,
+                size: Int64(values.fileSize ?? 0),
+                modifiedAt: values.contentModificationDate ?? .distantPast
+            )
+        }
+    }
+
+    /// Marks a file as recently used by refreshing its modification
+    /// date, which is the LRU ordering key. Reading size/timestamps of
+    /// files inside the app container is declared in
+    /// Resources/PrivacyInfo.xcprivacy (reason C617.1).
+    private func touch(_ file: URL) {
+        try? FileManager.default.setAttributes(
+            [.modificationDate: Date()],
+            ofItemAtPath: file.path
+        )
+    }
+
+    /// Decode outside the main actor and bound oversized artwork before SwiftUI displays it.
+    private func decodedImage(_ data: Data) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceShouldCacheImmediately: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 1600
+              ] as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
+    private func remember(_ image: UIImage, for url: URL) {
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        memoryCache.setObject(image, forKey: url as NSURL, cost: cost)
     }
 
     private nonisolated func cacheFile(for url: URL) -> URL {
@@ -65,4 +211,5 @@ actor ImageDiskCache {
 
 enum ImageCacheError: Error {
     case invalidImageData
+    case invalidResponse
 }

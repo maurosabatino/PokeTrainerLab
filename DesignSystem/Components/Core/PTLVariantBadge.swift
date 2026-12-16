@@ -18,7 +18,7 @@ struct PTLVariantBadge: View {
         .clipShape(Capsule())
         .overlay {
             Capsule()
-                .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
+                .strokeBorder(PTLColors.badgeStroke, lineWidth: 1)
         }
     }
 }

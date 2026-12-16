@@ -1,10 +1,12 @@
-import SwiftUI
 import PokeTrainerLabDomain
-import PokeTrainerLabData
+import SwiftUI
 
 struct DecksView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
+    @State private var isNewDeckPresented = false
+    @State private var newDeckName = ""
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -16,7 +18,7 @@ struct DecksView: View {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository,
-        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
+        userProfileRepository: any UserProfileRepository,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -34,23 +36,57 @@ struct DecksView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if viewModel.isLoading {
-                    ProgressView()
-                } else if viewModel.decks.isEmpty {
-                    emptyState
-                } else {
-                    deckList
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
+                    if viewModel.isLoading {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: 200)
+                    } else if viewModel.decks.isEmpty {
+                        emptyState
+                            .padding(.top, PTLSpacing.xxl)
+                    } else {
+                        shoppingListEntry
+                        deckListGrid
+                    }
                 }
+                .padding(.horizontal)
+                .padding(.bottom, PTLSpacing.xl)
             }
-            .navigationTitle("Mazzi")
+            .background(appTheme.palette.background)
+            .navigationTitle("I Miei Mazzi")
             .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    NavigationLink {
+                        shoppingListScreen
+                    } label: {
+                        Label(L10n.Decks.Shopping.title, systemImage: "cart")
+                            .foregroundStyle(PTLColors.accent(for: appTheme))
+                    }
+                    Button {
+                        isNewDeckPresented = true
+                    } label: {
+                        Label(L10n.Decks.Create.newDeck, systemImage: "plus")
+                            .foregroundStyle(PTLColors.accent(for: appTheme))
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         isImportPresented = true
                     } label: {
                         Label("Importa", systemImage: "square.and.arrow.down")
+                            .foregroundStyle(PTLColors.accent(for: appTheme))
                     }
+                }
+            }
+            .alert(L10n.Decks.Create.newDeck, isPresented: $isNewDeckPresented) {
+                TextField(L10n.Decks.Create.namePlaceholder, text: $newDeckName)
+                Button(L10n.Decks.Create.cancel, role: .cancel) {
+                    newDeckName = ""
+                }
+                Button(L10n.Decks.Create.create) {
+                    let name = newDeckName
+                    newDeckName = ""
+                    Task { await viewModel.createDeck(name: name) }
                 }
             }
             .sheet(isPresented: $isImportPresented) {
@@ -67,52 +103,131 @@ struct DecksView: View {
         }
     }
 
+    private var shoppingListScreen: some View {
+        ShoppingListView(
+            cardRepository: cardRepository,
+            cardOwnershipRepository: cardOwnershipRepository,
+            deckRepository: deckRepository,
+            logger: logger
+        )
+    }
+
+    private var shoppingListEntry: some View {
+        NavigationLink {
+            shoppingListScreen
+        } label: {
+            HStack(spacing: PTLSpacing.md) {
+                Image(systemName: "cart")
+                    .font(.title2)
+                    .foregroundStyle(appTheme.palette.accent)
+                    .frame(width: 46, height: 56)
+                    .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                    Text(L10n.Decks.Shopping.title)
+                        .font(.headline)
+                        .foregroundStyle(PTLColors.primaryText)
+                    Text(L10n.Decks.Shopping.entrySubtitle)
+                        .font(.caption)
+                        .foregroundStyle(PTLColors.secondaryText)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+            }
+            .padding(PTLSpacing.md)
+            .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+        }
+        .buttonStyle(.plain)
+        .padding(.top, PTLSpacing.xs)
+    }
+
     private var emptyState: some View {
         ContentUnavailableView {
             Label("Nessun mazzo", systemImage: "rectangle.stack.badge.plus")
         } description: {
             Text(L10n.Decks.emptyDescription)
         } actions: {
+            Button(L10n.Decks.Create.newDeck) {
+                isNewDeckPresented = true
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(PTLColors.accent(for: appTheme))
+
             Button("Importa mazzo") {
                 isImportPresented = true
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
+            .tint(PTLColors.accent(for: appTheme))
         }
     }
 
-    private var deckList: some View {
-        List {
-            ForEach(viewModel.decks) { deck in
+    private var deckListGrid: some View {
+        LazyVGrid(
+            columns: appTheme == .album ? [GridItem(.adaptive(minimum: 240))] : [GridItem(.flexible())],
+            spacing: PTLSpacing.md
+        ) {
+            ForEach(Array(viewModel.decks.enumerated()), id: \.element.id) { index, deck in
                 NavigationLink {
                     DeckDetailView(
                         deck: deck,
                         cardRepository: cardRepository,
                         cardOwnershipRepository: cardOwnershipRepository,
+                        deckRepository: deckRepository,
                         logger: logger
-                    )
+                    ) { updatedDeck in
+                        viewModel.deckAdded(updatedDeck)
+                    }
                 } label: {
-                    deckRow(deck)
+                    deckCardRow(deck: deck, index: index + 1)
                 }
-            }
-            .onDelete { indexSet in
-                Task { [weak viewModel] in
-                    guard let viewModel else { return }
-                    for index in indexSet {
-                        await viewModel.delete(deck: viewModel.decks[index])
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button(role: .destructive) {
+                        Task {
+                            await viewModel.delete(deck: deck)
+                        }
+                    } label: {
+                        Label("Elimina Mazzo", systemImage: "trash")
                     }
                 }
             }
         }
+        .padding(.top, PTLSpacing.xs)
     }
 
-    private func deckRow(_ deck: Deck) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(deck.name)
-                .font(.headline)
-            Text(verbatim: "\(deck.totalCardsCount) carte · P:\(deck.pokemonCount) T:\(deck.trainerCount) E:\(deck.energyCount)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    private func deckCardRow(deck: Deck, index _: Int) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if appTheme == .album {
+                VStack(alignment: .leading, spacing: PTLSpacing.md) {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.largeTitle.weight(.light))
+                        .foregroundStyle(appTheme.palette.accent)
+                        .frame(maxWidth: .infinity, minHeight: 90)
+                        .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 18))
+                    deckInformation(deck)
+                }
+            } else {
+                HStack(spacing: PTLSpacing.md) {
+                    Image(systemName: appTheme == .arena ? "bolt.shield" : "square.stack.3d.up")
+                        .font(.title2).foregroundStyle(appTheme.palette.accent)
+                        .frame(width: 46, height: 56)
+                        .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
+                    deckInformation(deck)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+                }
+            }
         }
-        .padding(.vertical, 2)
+        .padding(PTLSpacing.md)
+        .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+    }
+
+    private func deckInformation(_ deck: Deck) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            Text(deck.name).font(.headline).foregroundStyle(PTLColors.primaryText)
+            Text(deck.totalCardsCount, format: .number)
+                .font(.title2.weight(.semibold)).monospacedDigit().foregroundStyle(appTheme.palette.accent)
+            Text(verbatim: "P: \(deck.pokemonCount) · T: \(deck.trainerCount) · E: \(deck.energyCount)")
+                .font(.caption).foregroundStyle(PTLColors.secondaryText)
+        }
     }
 }

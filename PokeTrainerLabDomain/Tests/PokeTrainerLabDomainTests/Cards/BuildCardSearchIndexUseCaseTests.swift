@@ -22,8 +22,8 @@ final class BuildCardSearchIndexUseCaseTests: XCTestCase {
     }
 
     func test_buildBatch_returnsDictionaryKeyedByCardID() {
-        let cards = (0 ..< 3).map { i in
-            TestCardFactory.make(.init(id: "card-\(i)", name: "N\(i)"))
+        let cards = (0 ..< 3).map { index in
+            TestCardFactory.make(.init(id: "card-\(index)", name: "N\(index)"))
         }
         let map = useCase.execute(cards: cards)
         XCTAssertEqual(map.count, 3)

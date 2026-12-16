@@ -5,34 +5,47 @@ import PokeTrainerLabDomain
 @Observable
 @MainActor
 final class CardDetailViewModel {
+    private(set) var pricing: CardPricing?
+    private(set) var isLoadingPricing = false
+    private(set) var pricingErrorMessage: String?
     private(set) var card: PokemonCard?
     private(set) var variants: [PokemonCard] = []
     private(set) var ownershipsByVariantID: [String: CardOwnership] = [:]
+    private(set) var deckUsages: [CardDeckUsage] = []
     private(set) var isLoading = false
     private(set) var isUpdatingOwnership = false
     private(set) var errorMessage: String?
 
     private let cardID: PokemonCard.ID
+    private let cardLanguage: CardLanguage
     private let knownVariants: [PokemonCard]
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
+    private let findDecksUsingCardUseCase: FindDecksUsingCardUseCase
     private let buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase
     private let updateCardOwnershipUseCase: UpdateCardOwnershipUseCase
     private let logger: AppLogger?
 
     init(
         cardID: PokemonCard.ID,
+        cardLanguage: CardLanguage,
         variants: [PokemonCard] = [],
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
+        findDecksUsingCardUseCase: FindDecksUsingCardUseCase = FindDecksUsingCardUseCase(),
         buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase = BuildExpansionOwnershipSummaryUseCase(),
         updateCardOwnershipUseCase: UpdateCardOwnershipUseCase = UpdateCardOwnershipUseCase(),
         logger: AppLogger? = nil
     ) {
         self.cardID = cardID
+        self.cardLanguage = cardLanguage
         knownVariants = variants
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
+        self.findDecksUsingCardUseCase = findDecksUsingCardUseCase
         self.buildExpansionOwnershipSummaryUseCase = buildExpansionOwnershipSummaryUseCase
         self.updateCardOwnershipUseCase = updateCardOwnershipUseCase
         self.logger = logger
@@ -43,14 +56,14 @@ final class CardDetailViewModel {
         errorMessage = nil
 
         do {
-            let loadedCard = try await cardRepository.card(
-                id: cardID
-            )
+            let loadedCard = try await cardRepository.card(id: cardID, language: cardLanguage)
 
             card = loadedCard
             variants = sortedVariants(
                 knownVariants.isEmpty ? [loadedCard] : knownVariants
             )
+
+            await loadDeckUsages(for: loadedCard)
 
             if let cardOwnershipRepository {
                 let ownerships = try await cardOwnershipRepository.ownerships()
@@ -69,10 +82,54 @@ final class CardDetailViewModel {
             card = nil
             variants = []
             ownershipsByVariantID = [:]
-            errorMessage = "Non riesco a caricare questa carta. Riprova tra poco."
+            deckUsages = []
+            errorMessage = L10n.CardDetail.loadError
         }
 
         isLoading = false
+    }
+
+    /// Deck usage is shown only when a deck repository was injected.
+    var showsDeckUsage: Bool { deckRepository != nil }
+
+    private func loadDeckUsages(for card: PokemonCard) async {
+        guard let deckRepository else {
+            deckUsages = []
+            return
+        }
+        do {
+            let decks = try await deckRepository.decks()
+            deckUsages = findDecksUsingCardUseCase.execute(card: card, decks: decks)
+        } catch {
+            // Deck usage is supplementary: log and keep the detail usable.
+            logger?.error("Failed loading decks for card \(card.id): \(error)")
+            deckUsages = []
+        }
+    }
+
+    func loadPricing(using provider: (any CardPricingProvider)?) async {
+        guard let card, let provider, card.sourceMetadata.provider == .tcgDex, !isLoadingPricing else { return }
+        // The identity suffix also includes foil variants; the API ID uses set and collector number.
+        let remoteID = "\(card.setCode)-\(card.collectorNumber.numerator)"
+        isLoadingPricing = true
+        pricingErrorMessage = nil
+        defer { isLoadingPricing = false }
+        do {
+            pricing = try await provider.cachedPricing(cardID: remoteID, language: card.language)
+        } catch {
+            logger?.error("Failed loading cached prices: \(error)")
+        }
+        do {
+            let refreshed = try await provider.refreshPricing(cardID: remoteID, language: card.language)
+            try Task.checkCancellation()
+            pricing = refreshed
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            logger?.error("Failed refreshing prices: \(error)")
+            pricingErrorMessage = L10n.CardDetail.pricingError
+        }
     }
 
     func incrementOwnership(for variant: PokemonCard) async {
@@ -99,14 +156,14 @@ final class CardDetailViewModel {
 
     func variantTitle(for variant: PokemonCard) -> String {
         guard variants.count > 1 else {
-            return "Regular"
+            return variant.foil?.type ?? "Regular"
         }
 
         if variant.foil?.isReverse == true {
             return "Reverse"
         }
 
-        return "Regular"
+        return variant.foil?.type ?? "Regular"
     }
 
     private func updateOwnership(
@@ -144,7 +201,7 @@ final class CardDetailViewModel {
             }
         } catch {
             logger?.error("Failed updating ownership for variant \(variant.identity.variantID): \(error)")
-            errorMessage = "Non riesco ad aggiornare la collezione. Riprova tra poco."
+            errorMessage = L10n.CardDetail.ownershipError
         }
 
         isUpdatingOwnership = false

@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import PokeTrainerLabDomain
-import PokeTrainerLabData
 
 @Observable
 @MainActor
@@ -37,7 +36,7 @@ final class DeckImportViewModel {
         parseDeckImportUseCase: ParseDeckImportUseCase = ParseDeckImportUseCase(),
         resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase = ResolveDeckImportLinesUseCase(),
         buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase = BuildDeckFromResolvedImportUseCase(),
-        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
+        userProfileRepository: any UserProfileRepository,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository

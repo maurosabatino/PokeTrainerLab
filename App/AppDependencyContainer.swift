@@ -1,6 +1,6 @@
 import Foundation
-import PokeTrainerLabDomain
 import PokeTrainerLabData
+import PokeTrainerLabDomain
 
 /// Composition root. Builds concrete infrastructure (`PokeTrainerLabData` GRDB
 /// repositories, image cache, user-defaults stores) and exposes Domain-shaped
@@ -9,7 +9,10 @@ import PokeTrainerLabData
 /// Two environments:
 /// - `.remoteCached` — production. GRDB on disk + TCGDex network data source.
 /// - `.bundled` — used by Xcode Previews and UI tests. In-memory DB, no network.
+@MainActor
 struct AppDependencyContainer {
+    let appearance = AppAppearance()
+    let cardPricingProvider: (any CardPricingProvider)?
     let cardRepository: CardRepository
     let cardSetRepository: CardSetRepository
     let cardOwnershipRepository: CardOwnershipRepository
@@ -51,7 +54,7 @@ struct AppDependencyContainer {
                 preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
             }
             imageDiskCache = nil
-            cardDataSource = TCGDexCardDataSource()
+            cardDataSource = TCGDexCardDataSource(logger: logger)
 
         case .remoteCached:
             let dbURL: URL
@@ -77,8 +80,10 @@ struct AppDependencyContainer {
                 imageDiskCache = nil
                 logger.warning("ImageDiskCache: cannot resolve caches directory")
             }
-            cardDataSource = TCGDexCardDataSource()
+            cardDataSource = TCGDexCardDataSource(logger: logger)
         }
+        cardPricingProvider = environment == .remoteCached
+            ? TCGDexCardPricingProvider(repository: database.cardPricingRepository) : nil
         cardRepository = database.cardRepository
         cardSetRepository = database.cardSetRepository
         cardOwnershipRepository = database.cardOwnershipRepository
@@ -89,10 +94,26 @@ struct AppDependencyContainer {
         return InMemoryFallbackDeckRepository()
     }
 
+    func makeCollectionImportRepository() -> any CollectionImportRepository {
+        GRDBCollectionImportRepository(database: database, syncOrchestrator: makeSyncOrchestrator(), logger: logger)
+    }
+
     // MARK: - Use-case factories
 
+    func makeCardSyncService() -> any CardSyncService {
+        CardSyncServiceAdapter(orchestrator: makeSyncOrchestrator())
+    }
+
+    func makeHomeDashboardDataProvider() -> any HomeDashboardDataProviding {
+        HomeDashboardDataAdapter(database: database)
+    }
+
+    func makeCollectionImportFileLoader() -> any CollectionImportFileLoading {
+        CollectionImportFileLoaderAdapter()
+    }
+
     func makeSyncOrchestrator() -> SyncOrchestrator {
-        SyncOrchestrator(dataSource: cardDataSource, database: database)
+        SyncOrchestrator(dataSource: cardDataSource, database: database, logger: logger)
     }
 
     func makePreloadExpansionMetadataUseCase() -> PreloadExpansionMetadataUseCase {
@@ -124,8 +145,19 @@ struct AppDependencyContainer {
 /// app doesn't need a separate file just for the fallback path.
 private actor InMemoryFallbackDeckRepository: DeckRepository {
     private var decks: [Deck.ID: Deck] = [:]
-    func decks() async throws -> [Deck] { decks.values.sorted { $0.name < $1.name } }
-    func deck(id: Deck.ID) async throws -> Deck? { decks[id] }
-    func save(_ deck: Deck) async throws { decks[deck.id] = deck }
-    func delete(id: Deck.ID) async throws { decks.removeValue(forKey: id) }
+    func decks() async throws -> [Deck] {
+        decks.values.sorted { $0.name < $1.name }
+    }
+
+    func deck(id: Deck.ID) async throws -> Deck? {
+        decks[id]
+    }
+
+    func save(_ deck: Deck) async throws {
+        decks[deck.id] = deck
+    }
+
+    func delete(id: Deck.ID) async throws {
+        decks.removeValue(forKey: id)
+    }
 }

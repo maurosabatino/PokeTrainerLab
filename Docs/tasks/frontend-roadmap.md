@@ -1,6 +1,6 @@
 # Frontend Roadmap
 
-This roadmap is intentionally milestone-level. Each milestone should ship in small feature slices: Domain -> Repository -> Mock -> ViewModel -> View -> Preview -> Test.
+The [product roadmap](../01%20Product/Product%20Operating%20Model.md#roadmap) tracks feature scope, delivery status, and open items. This document describes the foundation and UI milestones. Each milestone should ship in small feature slices: Domain -> Repository -> Mock -> ViewModel -> View -> Preview -> Test.
 
 ## 1. Foundation
 
@@ -74,4 +74,4 @@ This roadmap is intentionally milestone-level. Each milestone should ship in sma
 
 - Add optional sync for ownership and deck data.
 - Keep local-first behavior.
-- Introduce price data only where it supports purchases, trades, and competitive decisions.
+- Cardmarket and TCGplayer prices are available in Card Detail via TCGdex for purchase and trade decisions.

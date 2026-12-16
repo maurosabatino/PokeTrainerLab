@@ -1,8 +1,8 @@
-import SwiftUI
 import PokeTrainerLabDomain
-import PokeTrainerLabData
+import SwiftUI
 
 struct CollectionView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: CollectionViewModel
     private let imagePrefetchCoordinator: ImagePrefetchCoordinator
 
@@ -10,23 +10,26 @@ struct CollectionView: View {
     private let logger: AppLogger?
     private let expansionViewPreferencesStore: ExpansionViewPreferencesStore?
     private let cardOwnershipRepository: CardOwnershipRepository?
-    private let syncOrchestrator: SyncOrchestrator?
+    private let deckRepository: DeckRepository?
+    private let syncOrchestrator: (any CardSyncService)?
     private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator?
 
     init(
         cardRepository: CardRepository,
         cardSetRepository: CardSetRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
         expansionViewPreferencesStore: ExpansionViewPreferencesStore? = nil,
         imagePrefetchCoordinator: ImagePrefetchCoordinator,
-        syncOrchestrator: SyncOrchestrator? = nil,
+        syncOrchestrator: (any CardSyncService)? = nil,
         backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator? = nil,
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.expansionViewPreferencesStore = expansionViewPreferencesStore
         self.imagePrefetchCoordinator = imagePrefetchCoordinator
         self.syncOrchestrator = syncOrchestrator
@@ -50,7 +53,7 @@ struct CollectionView: View {
             Group {
                 content
             }
-            .navigationTitle("Collection")
+            .navigationTitle(appTheme == .album ? L10n.Appearance.yourAlbums : L10n.Appearance.collection)
             .searchable(
                 text: Bindable(viewModel).searchText,
                 placement: .navigationBarDrawer(displayMode: .automatic),
@@ -83,12 +86,10 @@ struct CollectionView: View {
 
     private var content: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
                 header
 
-                if let errorMessage = viewModel.errorMessage,
-                   viewModel.groupedSummaries.isEmpty
-                {
+                if let errorMessage = viewModel.errorMessage, viewModel.groupedSummaries.isEmpty {
                     ContentUnavailableView(
                         "Non riesco a caricare le espansioni",
                         systemImage: "wifi.exclamationmark",
@@ -110,7 +111,7 @@ struct CollectionView: View {
             }
             .padding()
         }
-        .background(PTLColors.appBackground)
+        .background(appTheme.palette.background)
     }
 
     private var skeletonList: some View {
@@ -123,9 +124,6 @@ struct CollectionView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-            Text(verbatim: "Espansioni")
-                .font(.title2.weight(.bold))
-
             Text(summaryText)
                 .font(.subheadline)
                 .foregroundStyle(PTLColors.secondaryText)
@@ -140,7 +138,7 @@ struct CollectionView: View {
             if let progress = backgroundCardSyncCoordinator?.progress {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     HStack {
-                        PTLInlineLoadingText(text: "Sincronizzazione carte")
+                        PTLInlineLoadingText(text: progress.isDownloadingImages ? L10n.Offline.images : L10n.Offline.information)
                         Spacer()
                         Text(verbatim: "\(progress.completed)/\(progress.total) set")
                             .font(.caption)
@@ -152,7 +150,7 @@ struct CollectionView: View {
                             .foregroundStyle(PTLColors.secondaryText)
                     }
                     ProgressView(value: progress.fraction)
-                        .tint(PTLColors.accent)
+                        .tint(PTLColors.accent(for: appTheme))
                 }
                 .padding(.top, PTLSpacing.xxs)
             }
@@ -167,7 +165,7 @@ struct CollectionView: View {
                             .foregroundStyle(PTLColors.secondaryText)
                     }
                     ProgressView(value: progress.fraction)
-                        .tint(PTLColors.accent)
+                        .tint(PTLColors.accent(for: appTheme))
                 }
                 .padding(.top, PTLSpacing.xxs)
             }
@@ -190,20 +188,25 @@ struct CollectionView: View {
         LazyVStack(spacing: PTLSpacing.lg, pinnedViews: .sectionHeaders) {
             ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
                 Section {
-                    LazyVStack(spacing: PTLSpacing.sm) {
+                    LazyVGrid(
+                        columns: appTheme == .album
+                            ? [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)]
+                            : [GridItem(.flexible())],
+                        spacing: PTLSpacing.md
+                    ) {
                         ForEach(summaries) { summary in
                             NavigationLink {
                                 ExpansionView(
                                     set: summary.cardSet,
                                     cardRepository: cardRepository,
                                     cardOwnershipRepository: cardOwnershipRepository,
+                                    deckRepository: deckRepository,
                                     syncOrchestrator: syncOrchestrator,
                                     preferencesStore: expansionViewPreferencesStore,
                                     logger: logger
                                 )
                             } label: {
                                 CollectionSetCardView(summary: summary)
-                                    .ptlShadow(.subtle)
                             }
                             .buttonStyle(.plain)
                         }
@@ -214,10 +217,9 @@ struct CollectionView: View {
                         .foregroundStyle(PTLColors.primaryText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, PTLSpacing.xs)
-                        .background(PTLColors.appBackground)
+                        .background(appTheme.palette.background)
                 }
             }
         }
     }
 }
-

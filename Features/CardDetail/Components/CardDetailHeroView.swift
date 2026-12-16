@@ -1,126 +1,132 @@
-import SwiftUI
 import PokeTrainerLabDomain
+import SwiftUI
 
 struct CardDetailHeroView: View {
+    @Environment(\.appTheme) private var theme
     let card: PokemonCard
     let variants: [PokemonCard]
     let copiesCount: (PokemonCard) -> Int
     let variantTitle: (PokemonCard) -> String
     let onThumbnailTapped: () -> Void
 
-    @State private var isFavorite = false
-
     var body: some View {
-        HStack(alignment: .top, spacing: PTLSpacing.md) {
-            thumbnailButton
-            cardInfo
+        Group {
+            switch theme {
+            case .album:
+                VStack(spacing: PTLSpacing.lg) {
+                    thumbnail(width: 240)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, PTLSpacing.lg)
+                        .background {
+                            RoundedRectangle(cornerRadius: 32)
+                                .fill(LinearGradient(
+                                    colors: [theme.palette.tint, PTLColors.holoCyan.opacity(0.12), theme.palette.tint],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ))
+                        }
+                    cardInfo
+                }
+            case .studio:
+                VStack(alignment: .leading, spacing: PTLSpacing.lg) {
+                    cardInfo
+                    thumbnail(width: 190)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, PTLSpacing.md)
+                        .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+                }
+            case .arena:
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: PTLSpacing.md) {
+                        thumbnail(width: 100)
+                        cardInfo
+                    }
+                    VStack(alignment: .leading, spacing: PTLSpacing.md) {
+                        thumbnail(width: 140)
+                        cardInfo
+                    }
+                }
+                .padding(PTLSpacing.md)
+                .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+            }
         }
-        .padding(PTLSpacing.md)
     }
 
-    // MARK: - Thumbnail
-
-    private var thumbnailButton: some View {
+    private func thumbnail(width: CGFloat) -> some View {
         Button(action: onThumbnailTapped) {
-            ZStack(alignment: .topTrailing) {
-                CardThumbnailImageView(card: card)
-                    .frame(width: 100, height: 140)
-                    .shadow(color: PTLColors.cardThumbnailShadow, radius: 8, y: 4)
-
-                Button {
-                    isFavorite.toggle()
-                } label: {
-                    Image(systemName: isFavorite ? "heart.fill" : "heart")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isFavorite ? .red : .white)
-                        .padding(5)
-                        .background(.black.opacity(0.3))
-                        .clipShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .offset(x: -4, y: 4)
-                .accessibilityLabel(isFavorite ? L10n.CardDetail.removeFromFavorites : L10n.CardDetail.addToFavorites)
-            }
+            CardThumbnailImageView(card: card)
+                .frame(width: width, height: width * 1.4)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .shadow(color: theme.palette.accent.opacity(0.18), radius: 16, y: 10)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.CardDetail.openFullscreen)
     }
 
-    // MARK: - Card info
-
     private var cardInfo: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            typeStageLabel
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            Text(verbatim: [card.cardType.italianName, card.pokemonDetails?.italianStage]
+                .compactMap { $0 }.joined(separator: " · "))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(theme.palette.accent)
             Text(card.name)
-                .font(.title3.bold())
-                .foregroundStyle(PTLColors.primaryText)
-                .lineLimit(2)
+                .font(.system(theme == .arena ? .title2 : .largeTitle, design: theme == .studio ? .serif : .default).bold())
+                .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(PTLColors.secondaryText)
-            badgesRow
-            ownershipSummaryRow
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: PTLSpacing.xs) { badges }
+                VStack(alignment: .leading, spacing: PTLSpacing.xs) { badges }
+            }
+            Label {
+                Text(verbatim: "\(variants.reduce(0) { $0 + copiesCount($1) }) · \(L10n.CardDetail.ownedCopies)")
+            } icon: {
+                Image(systemName: "square.stack.fill")
+            }
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(theme.palette.accent)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var typeStageLabel: some View {
-        HStack(spacing: 4) {
-            Text(card.cardType.italianName)
-            if let stage = card.pokemonDetails?.italianStage {
-                Text("·")
-                Text(stage)
-            }
+    @ViewBuilder
+    private var badges: some View {
+        if let rarity = card.rarity {
+            PTLBadge(rarity.italianName)
         }
-        .font(.caption)
-        .foregroundStyle(PTLColors.secondaryText)
-    }
-
-    private var badgesRow: some View {
-        HStack(spacing: PTLSpacing.xxs) {
-            if let rarity = card.rarity {
-                PTLBadge(rarity.italianName)
-            }
-            if let foil = card.foil {
-                PTLBadge(
-                    foil.italianTypeName,
-                    foreground: PTLColors.variantBadgeText,
-                    background: PTLColors.variantBadgeBackground
-                )
-            }
-            if let mark = card.regulationMark {
-                PTLBadge(
-                    "Reg. \(mark)",
-                    foreground: PTLColors.secondaryText,
-                    background: Color(.secondarySystemFill)
-                )
-            }
+        if let foil = card.foil {
+            PTLBadge(foil.italianTypeName)
+        }
+        if let mark = card.regulationMark {
+            PTLBadge("Reg. \(mark)", foreground: theme.palette.accent, background: theme.palette.tint)
         }
     }
+}
 
-    // MARK: - Ownership summary
+#Preview("Album") {
+    CardDetailHeroView(
+        card: TestPreviewFactory.card(), variants: [TestPreviewFactory.card()],
+        copiesCount: { _ in 2 }, variantTitle: { _ in "Regular" }, onThumbnailTapped: {}
+    )
+    .padding()
+    .environment(\.appTheme, .album)
+}
 
-    private var ownershipSummaryRow: some View {
-        HStack(spacing: PTLSpacing.sm) {
-            ownershipCell(label: "Totali", count: totalCopies)
-            ForEach(variants) { variant in
-                ownershipCell(label: variantTitle(variant), count: copiesCount(variant))
-            }
-        }
-    }
+#Preview("Studio") {
+    CardDetailHeroView(
+        card: TestPreviewFactory.card(), variants: [], copiesCount: { _ in 0 },
+        variantTitle: { _ in "Regular" }, onThumbnailTapped: {}
+    )
+    .padding()
+    .environment(\.appTheme, .studio)
+}
 
-    private func ownershipCell(label: String, count: Int) -> some View {
-        VStack(spacing: 1) {
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(PTLColors.secondaryText)
-            Text(count, format: .number)
-                .font(.caption.monospacedDigit().bold())
-                .foregroundStyle(count > 0 ? PTLColors.primaryText : PTLColors.secondaryText)
-        }
-    }
-
-    private var totalCopies: Int {
-        variants.reduce(0) { $0 + copiesCount($1) }
-    }
+#Preview("Arena") {
+    CardDetailHeroView(
+        card: TestPreviewFactory.card(), variants: [], copiesCount: { _ in 0 },
+        variantTitle: { _ in "Regular" }, onThumbnailTapped: {}
+    )
+    .padding()
+    .environment(\.appTheme, .arena)
 }

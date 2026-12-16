@@ -1,7 +1,7 @@
 import Foundation
 import PokeTrainerLabDomain
 
-struct ImagePrefetchProgress {
+struct ImagePrefetchProgress: Sendable {
     let total: Int
     let completed: Int
 
@@ -11,7 +11,23 @@ struct ImagePrefetchProgress {
     }
 }
 
-struct ImagePrefetchUseCase {
+struct ImagePrefetchResult: Sendable {
+    let total: Int
+    let completed: Int
+    let failed: Int
+    var succeeded: Bool {
+        total == completed && failed == 0
+    }
+}
+
+protocol BackgroundImagePrefetching: Sendable {
+    func execute(
+        sets: [CardSet], language: CardLanguage,
+        onProgress: (@Sendable (ImagePrefetchProgress) -> Void)?
+    ) async -> ImagePrefetchResult
+}
+
+struct ImagePrefetchUseCase: BackgroundImagePrefetching {
     private let cardRepository: CardRepository
     private let imageCache: ImageDiskCache
     private let logger: AppLogger?
@@ -22,32 +38,42 @@ struct ImagePrefetchUseCase {
         self.logger = logger
     }
 
+    @discardableResult
     func execute(
         sets: [CardSet],
         language _: CardLanguage,
-        onProgress: ((ImagePrefetchProgress) -> Void)? = nil
-    ) async {
+        onProgress: (@Sendable (ImagePrefetchProgress) -> Void)? = nil
+    ) async -> ImagePrefetchResult {
         var allURLs: [URL] = []
+        var readFailures = 0
         for set in sets {
-            guard !Task.isCancelled else { return }
-            let cards = await (try? cardRepository.cards(set: set)) ?? []
-            allURLs.append(contentsOf: cards.compactMap(\.images.front))
+            guard !Task.isCancelled else { return .init(total: 0, completed: 0, failed: 1) }
+            do {
+                let cards = try await cardRepository.cards(set: set)
+                allURLs.append(contentsOf: cards.compactMap(\.images.front))
+            } catch {
+                readFailures += 1
+                logger?.warning("Image prefetch could not read \(set.code): \(error)")
+            }
         }
 
         var pending: [URL] = []
-        for url in allURLs {
-            if await !imageCache.isCached(url: url) { pending.append(url) } // swiftlint:disable:this for_where
+        for url in Set(allURLs) {
+            guard !Task.isCancelled else { return .init(total: 0, completed: 0, failed: 1) }
+            if await !imageCache.isCached(url: url) {
+                pending.append(url)
+            }
         }
         let total = pending.count
         guard total > 0 else {
             logger?.info("Image prefetch: all \(allURLs.count) images already cached")
-            return
+            return .init(total: 0, completed: 0, failed: readFailures)
         }
 
         logger?.info("Image prefetch: downloading \(total) images (\(allURLs.count - total) already cached)")
 
         var completed = 0
-        var failed = 0
+        var failed = readFailures
         let maxConcurrent = 6
 
         await withTaskGroup(of: Bool.self) { group in
@@ -62,8 +88,14 @@ struct ImagePrefetchUseCase {
             }
 
             for await success in group {
+                if Task.isCancelled {
+                    group.cancelAll()
+                    break
+                }
                 completed += 1
-                if !success { failed += 1 }
+                if !success {
+                    failed += 1
+                }
                 onProgress?(ImagePrefetchProgress(total: total, completed: completed))
 
                 if nextIndex < total {
@@ -77,5 +109,6 @@ struct ImagePrefetchUseCase {
         }
 
         logger?.info("Image prefetch: completed \(completed)/\(total), failed: \(failed)")
+        return .init(total: total, completed: completed, failed: failed)
     }
 }

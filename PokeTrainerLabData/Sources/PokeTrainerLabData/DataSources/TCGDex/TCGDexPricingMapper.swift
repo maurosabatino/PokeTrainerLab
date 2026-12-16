@@ -39,7 +39,10 @@ extension TCGDexMapper {
                 updatedAt: dto.updated?.nonEmpty,
                 low: dto.low,
                 average: dto.average,
-                trend: dto.trend
+                trend: dto.trend,
+                average1: dto.average1,
+                average7: dto.average7,
+                average30: dto.average30
             ))
         }
         if dto.averageHolo != nil || dto.lowHolo != nil || dto.trendHolo != nil {
@@ -51,7 +54,10 @@ extension TCGDexMapper {
                 updatedAt: dto.updated?.nonEmpty,
                 low: dto.lowHolo,
                 average: dto.averageHolo,
-                trend: dto.trendHolo
+                trend: dto.trendHolo,
+                average1: dto.average1Holo,
+                average7: dto.average7Holo,
+                average30: dto.average30Holo
             ))
         }
         return entries

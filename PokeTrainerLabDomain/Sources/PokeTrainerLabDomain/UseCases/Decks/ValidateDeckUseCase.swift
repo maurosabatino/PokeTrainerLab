@@ -8,9 +8,14 @@ public struct ValidateDeckUseCase: Sendable {
     public static let radiantMaximum = 1
 
     private let resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase
+    private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
 
-    public init(resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase()) {
+    public init(
+        resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase(),
+        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+    ) {
         self.resolveDeckCopyLimitUseCase = resolveDeckCopyLimitUseCase
+        self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
     }
 
     public func execute(
@@ -107,15 +112,17 @@ public struct ValidateDeckUseCase: Sendable {
         cardsByVariantID: [PokemonCard.ID: PokemonCard],
         issues: inout [DeckValidationIssue]
     ) {
+        // Only Standard is enforced today: Expanded / Unlimited decks are
+        // not flagged (Expanded ban-list coverage is still partial), which
+        // is why this does not simply check every format.
         guard format == .standard else { return }
         var reportedDeckLimitIDs: Set<String> = []
         for deckCard in deck.cards {
             guard let card = cardsByVariantID[deckCard.variantID],
                   !reportedDeckLimitIDs.contains(card.identity.deckLimitID)
             else { continue }
-            // Basic Energy is always Standard-legal regardless of regulation mark.
-            if card.energyDetails?.kind == .basic { continue }
-            if !DeckFormat.standardLegalMarks.contains(card.regulationMark ?? "") {
+            // Shared mark-based legality (Basic Energy always legal).
+            if !resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
                 reportedDeckLimitIDs.insert(card.identity.deckLimitID)
                 issues.append(.illegalInFormat(cardName: card.name, regulationMark: card.regulationMark))
             }

@@ -1,38 +1,55 @@
-import SwiftUI
 import PokeTrainerLabDomain
+import SwiftUI
 
 struct CardDetailView: View {
+    @Environment(\.appTheme) private var appTheme
+    @Environment(\.cardPricingProvider) private var pricingProvider
     @State private var viewModel: CardDetailViewModel
     @State private var selectedTab: DetailTab = .info
     @State private var isFullscreenPresented = false
+    @State private var rulesExpanded = false
+    @State private var pricesExpanded = false
 
     enum DetailTab: String, CaseIterable {
         case info = "Info"
         case variants = "Varianti"
         case decks = "Mazzi"
+        case prices = "Prices"
 
         var displayName: String {
             switch self {
             case .info: L10n.CardDetail.Tab.info
             case .variants: L10n.CardDetail.Tab.variants
             case .decks: L10n.CardDetail.Tab.decks
+            case .prices: L10n.CardDetail.pricesTitle
             }
         }
     }
 
+    private let cardRepository: CardRepository
+    private let cardOwnershipRepository: CardOwnershipRepository?
+    private let logger: AppLogger?
+
     init(
         cardID: PokemonCard.ID,
+        cardLanguage: CardLanguage,
         variants: [PokemonCard] = [],
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         logger: AppLogger? = nil
     ) {
+        self.cardRepository = cardRepository
+        self.cardOwnershipRepository = cardOwnershipRepository
+        self.logger = logger
         _viewModel = State(
             initialValue: CardDetailViewModel(
                 cardID: cardID,
+                cardLanguage: cardLanguage,
                 variants: variants,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository,
                 logger: logger
             )
         )
@@ -44,20 +61,23 @@ struct CardDetailView: View {
                 mainLayout(card: card)
             } else if let errorMessage = viewModel.errorMessage {
                 ContentUnavailableView(
-                    "Non riesco a caricare la carta",
+                    L10n.CardDetail.loadError,
                     systemImage: "wifi.exclamationmark",
                     description: Text(errorMessage)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ProgressView("Caricamento...")
+                ProgressView(L10n.CardDetail.loading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(PTLColors.groupedBackground)
-        .navigationTitle(viewModel.card?.name ?? "Carta")
+        .background(appTheme.palette.background)
+        .navigationTitle(viewModel.card?.name ?? L10n.CardDetail.title)
         .navigationBarTitleDisplayMode(.inline)
-        .task { await viewModel.load() }
+        .task {
+            await viewModel.load()
+            await viewModel.loadPricing(using: pricingProvider)
+        }
         .sheet(isPresented: $isFullscreenPresented) {
             if let card = viewModel.card {
                 CardDetailFullscreenSheet(card: card)
@@ -68,47 +88,123 @@ struct CardDetailView: View {
     // MARK: - Main layout
 
     private func mainLayout(card: PokemonCard) -> some View {
-        VStack(spacing: 0) {
-            CardDetailHeroView(
-                card: card,
-                variants: viewModel.variants,
-                copiesCount: viewModel.copiesCount(for:),
-                variantTitle: viewModel.variantTitle(for:),
-                onThumbnailTapped: { isFullscreenPresented = true }
-            )
-            .background(PTLColors.appBackground)
+        ScrollView {
+            VStack(spacing: PTLSpacing.lg) {
+                CardDetailHeroView(
+                    card: card,
+                    variants: viewModel.variants,
+                    copiesCount: viewModel.copiesCount(for:),
+                    variantTitle: viewModel.variantTitle(for:),
+                    onThumbnailTapped: { isFullscreenPresented = true }
+                )
 
-            Divider()
+                if let error = viewModel.errorMessage {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .foregroundStyle(PTLColors.warning)
+                }
 
+                switch appTheme {
+                case .studio:
+                    studioContent(card: card)
+                case .album:
+                    albumContent(card: card)
+                case .arena:
+                    arenaContent(card: card)
+                }
+            }
+            .padding(PTLSpacing.md)
+            .padding(.bottom, PTLSpacing.lg)
+            .frame(maxWidth: 700)
+            .frame(maxWidth: .infinity)
+        }
+        .tint(appTheme.palette.accent)
+        .refreshable { await viewModel.loadPricing(using: pricingProvider) }
+    }
+
+    private func studioContent(card: PokemonCard) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.lg) {
+            sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
+            variantsContent
+            PTLCardContainer {
+                DisclosureGroup(isExpanded: $rulesExpanded) {
+                    infoTabContent(card: card).padding(.top, PTLSpacing.md)
+                } label: {
+                    Label(L10n.CardDetail.rules, systemImage: "text.alignleft")
+                        .font(.headline)
+                }
+            }
+            PTLCardContainer {
+                DisclosureGroup(isExpanded: $pricesExpanded) {
+                    pricingContent.padding(.top, PTLSpacing.md)
+                } label: {
+                    Label(L10n.CardDetail.pricesTitle, systemImage: "chart.line.uptrend.xyaxis")
+                        .font(.headline)
+                }
+            }
+            if viewModel.showsDeckUsage {
+                sectionHeading(L10n.CardDetail.Tab.decks, icon: "square.stack.3d.up")
+                decksContent
+            }
+        }
+    }
+
+    private func albumContent(card: PokemonCard) -> some View {
+        VStack(spacing: PTLSpacing.md) {
             Picker(L10n.CardDetail.sectionPickerLabel, selection: $selectedTab) {
                 ForEach(DetailTab.allCases, id: \.self) { tab in
                     Text(tab.displayName).tag(tab)
                 }
             }
-            .labelsHidden()
             .pickerStyle(.segmented)
-            .padding(.horizontal, PTLSpacing.md)
-            .padding(.vertical, PTLSpacing.sm)
-            .background(PTLColors.appBackground)
-
-            Divider()
-
-            ScrollView {
-                VStack(spacing: PTLSpacing.md) {
-                    switch selectedTab {
-                    case .info:
-                        infoTabContent(card: card)
-                    case .variants:
-                        variantsContent
-                    case .decks:
-                        decksPlaceholder
-                    }
-                }
-                .padding(PTLSpacing.md)
+            switch selectedTab {
+            case .info: infoTabContent(card: card)
+            case .variants: variantsContent
+            case .decks: decksContent
+            case .prices: pricingContent
             }
-            .background(PTLColors.groupedBackground)
-            .frame(maxHeight: .infinity)
         }
+    }
+
+    private func arenaContent(card: PokemonCard) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.lg) {
+            sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
+            variantsContent
+            if !card.rules.isEmpty { movesCard(card: card) }
+            if let details = card.pokemonDetails { statsCard(details: details) }
+            sectionHeading(L10n.CardDetail.pricesTitle, icon: "chart.line.uptrend.xyaxis")
+            pricingContent
+            if viewModel.showsDeckUsage {
+                sectionHeading(L10n.CardDetail.Tab.decks, icon: "square.stack.3d.up")
+                decksContent
+            }
+        }
+    }
+
+    private var decksContent: some View {
+        CardDeckUsageSection(usages: viewModel.deckUsages) { deck in
+            DeckDetailView(
+                deck: deck,
+                cardRepository: cardRepository,
+                cardOwnershipRepository: cardOwnershipRepository,
+                logger: logger
+            )
+        }
+    }
+
+    private var pricingContent: some View {
+        CardPricingSection(
+            pricing: viewModel.pricing,
+            isLoading: viewModel.isLoadingPricing,
+            errorMessage: viewModel.pricingErrorMessage,
+            onRefresh: { await viewModel.loadPricing(using: pricingProvider) }
+        )
+    }
+
+    private func sectionHeading(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.system(.headline, design: appTheme == .studio ? .serif : .default))
+            .foregroundStyle(appTheme.palette.accent)
     }
 
     // MARK: - Info tab
@@ -126,7 +222,7 @@ struct CardDetailView: View {
     private func statsCard(details: PokemonDetails) -> some View {
         PTLCardContainer {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                Label("Statistiche", systemImage: "chart.bar.fill")
+                Label(L10n.CardDetail.statistics, systemImage: "chart.bar.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PTLColors.primaryText)
 
@@ -134,14 +230,14 @@ struct CardDetailView: View {
                     columns: [GridItem(.flexible()), GridItem(.flexible())],
                     spacing: PTLSpacing.sm
                 ) {
-                    statCell(label: "PS") {
+                    statCell(label: L10n.CardDetail.hp) {
                         Text(details.hp.map(String.init) ?? "—")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(PTLColors.primaryText)
                     }
-                    statCell(label: "Tipo") { energyRow(types: details.types) }
-                    statCell(label: "Debolezza") { weaknessContent(details.weakness) }
-                    statCell(label: "Ritirata") { retreatContent(details.retreatCost) }
+                    statCell(label: L10n.CardDetail.type) { energyRow(types: details.types) }
+                    statCell(label: L10n.CardDetail.weakness) { weaknessContent(details.weakness) }
+                    statCell(label: L10n.CardDetail.retreat) { retreatContent(details.retreatCost) }
                 }
             }
         }
@@ -156,7 +252,7 @@ struct CardDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(PTLSpacing.sm)
-        .background(Color(.secondarySystemFill))
+        .background(appTheme.palette.tint)
         .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
     }
 
@@ -207,13 +303,15 @@ struct CardDetailView: View {
     private func movesCard(card: PokemonCard) -> some View {
         PTLCardContainer {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                Label("Testo carta", systemImage: "doc.text.fill")
+                Label(L10n.CardDetail.rules, systemImage: "doc.text.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PTLColors.primaryText)
 
                 VStack(spacing: 0) {
                     ForEach(Array(card.rules.enumerated()), id: \.offset) { index, rule in
-                        if index > 0 { Divider() }
+                        if index > 0 {
+                            Divider()
+                        }
                         CardRuleBlockView(rule: rule)
                     }
                 }
@@ -227,7 +325,9 @@ struct CardDetailView: View {
         PTLCardContainer {
             VStack(spacing: 0) {
                 ForEach(Array(viewModel.variants.enumerated()), id: \.element.id) { index, variant in
-                    if index > 0 { Divider().padding(.leading, 68) }
+                    if index > 0 {
+                        Divider().padding(.leading, 68)
+                    }
                     variantRow(variant)
                 }
             }
@@ -243,22 +343,11 @@ struct CardDetailView: View {
                 title: viewModel.variantTitle(for: variant),
                 copiesCount: viewModel.copiesCount(for: variant),
                 isUpdating: viewModel.isUpdatingOwnership,
-                onDecrement: { Task { [weak viewModel] in await viewModel?.decrementOwnership(for: variant) } },
-                onIncrement: { Task { [weak viewModel] in await viewModel?.incrementOwnership(for: variant) } }
+                onDecrement: { Task { [weak viewModel = viewModel] in await viewModel?.decrementOwnership(for: variant) } },
+                onIncrement: { Task { [weak viewModel = viewModel] in await viewModel?.incrementOwnership(for: variant) } }
             )
         }
         .padding(.vertical, PTLSpacing.xs)
     }
 
-    // MARK: - Decks tab
-
-    private var decksPlaceholder: some View {
-        ContentUnavailableView(
-            "Prossimamente",
-            systemImage: "rectangle.stack.badge.play",
-            description: Text(verbatim: "Vedrai qui i mazzi che contengono questa carta.")
-        )
-        .padding(.top, PTLSpacing.xl)
-    }
 }
-

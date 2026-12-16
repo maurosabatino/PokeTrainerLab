@@ -42,7 +42,10 @@ Returned by every entry point. Fields:
 - `languages: [CardLanguage]`
 - `seriesUpserted`, `seriesSkipped`, `setsUpserted`, `setsSkipped`, `cardsUpserted`, `cardsSkipped` — counters
 - `failures: [SyncFailure]` — each tagged with `stage` (`.series` | `.sets` | `.cards`), `language`, optional `setCode`, and a message
+- `coverage: [SyncCoverage]` — expected vs obtained per scope/set/language, with aggregated `SyncDetailFailure`s; detail failures are never silently dropped
 - `hasFailures: Bool` — convenience
+- `isPartial: Bool` — some expected data is missing (including best-effort scopes)
+- `isComplete: Bool` — safe to checkpoint as fully synced: no stage failures and every required scope reached the completeness threshold (100% by default)
 
 ## CardDataSource
 
@@ -50,7 +53,7 @@ Protocol in `PokeTrainerLabData/Sources/PokeTrainerLabData/DataSources/Protocols
 - `TCGDexCardDataSource` — wired in `AppDependencyContainer` (production default)
 - `MalieCardDataSource` — present in the package but not wired
 
-Both implement `fetchSeries(language:)`, `fetchSets(language:)`, `fetchCards(setCode:language:)`, plus `providerID: String`.
+Both implement `fetchSeries(language:)`, `fetchSets(language:)`, `fetchCards(setCode:language:)`, plus `providerID: String`. Fetches return `SyncFetchOutcome` so partial detail failures travel with the value instead of being absorbed by `try?`/`compactMap`.
 
 ## Language switch
 
@@ -58,3 +61,29 @@ There is no dedicated `ChangeLanguageUseCase` anymore. To add a new language:
 1. Update `UserProfile.cardLanguage` via `userProfileRepository.save(_:)`.
 2. Call `syncOrchestrator.syncMetadata(languages: [newLanguage])` to populate series + sets for that language.
 3. Cards are synced on-demand per expansion as the user navigates.
+
+## Offline/background downloads
+
+`App/OfflineDownloadManager.swift` owns system execution. `BackgroundCardSyncCoordinator` is the shared
+foreground/background pipeline, driven by `BackgroundDownloadConfiguration`. It downloads a set and then
+its images, rather than racing a one-shot image prefetch against a changing card catalog.
+
+- Settings → Offline download is an explicit user action. On iOS 26+ it submits a `BGContinuedProcessingTaskRequest`,
+  updates system progress per card response/image, and can continue when the person switches apps or locks the screen.
+- `BGProcessingTaskRequest` schedules network-dependent resumption at iOS's discretion. A finite UIApplication
+  background lease provides handoff time when no continued-processing task is running.
+- Force-quitting the app stops execution. Completed sets and cached images remain reusable after reopening.
+- A Stop action (including continued-task expiration, which cannot be distinguished from system UI cancellation)
+  pauses automatic bulk downloads until the person explicitly resumes. Ordinary processing-task expiration retains
+  the resume request and cooperatively cancels current network work.
+- `Data/Sync/OfflineDownloadState.swift` stores request/language/pause and set hash/count checkpoints in injected
+  UserDefaults. No database schema change is required. Images are checked on disk on every pass, so cache clearing
+  does not leave a false image-completion marker. Existing imported finish variants do not inflate completeness.
+- TCGDex exposes optional `CardDataSourceDownloadProgressReporting`. Missing canonical English cards, transport
+  failures and cancellation cannot produce a successful partial set. Genuine missing translations (404) still fall
+  back to English. `syncCards` checks cancellation before persistence.
+- Background modes and permitted identifiers live in `Resources/Info.plist`; the BackgroundTasks framework is in
+  `project.yml`. Register handlers once during application initialization, before launch completes.
+
+Apple references: [continued processing](https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados),
+[processing requests](https://developer.apple.com/documentation/backgroundtasks/bgprocessingtaskrequest).

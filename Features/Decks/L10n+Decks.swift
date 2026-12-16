@@ -1,11 +1,15 @@
+import Foundation
 import PokeTrainerLabDomain
 
 extension L10n {
     enum Decks {
         static let emptyDescription = String(localized: "decks.empty_description")
+        static let loadError = String(localized: "decks.load_error")
+        static let deleteError = String(localized: "decks.delete_error")
 
         enum Detail {
             static let copied = String(localized: "decks.detail.copied")
+            static let loadError = String(localized: "decks.detail.load_error")
             static let missingCardsHeader = String(localized: "decks.detail.missing_cards_header")
             static let illegal = String(localized: "decks.detail.illegal")
             static let totalCards = String(localized: "decks.detail.total_cards")
@@ -14,6 +18,69 @@ extension L10n {
             static let energy = String(localized: "decks.detail.energy")
             static let validationSection = String(localized: "decks.detail.validation_section")
             static let validDeck = String(localized: "decks.detail.valid_deck")
+            static let alternativePrintingsHeader = String(
+                localized: "decks.detail.alternative_printings_header"
+            )
+
+            static func alternativePrinting(
+                setAbbreviation: String,
+                collectorNumber: String,
+                ownedCopies: Int
+            ) -> String {
+                String(
+                    format: String(localized: "decks.detail.alternative_printing_owned"),
+                    setAbbreviation,
+                    collectorNumber,
+                    ownedCopies
+                )
+            }
+        }
+
+        enum Probability {
+            static let section = String(localized: "decks.probability.section")
+            static let card = String(localized: "decks.probability.card")
+            static let goingFirst = String(localized: "decks.probability.going_first")
+            static let copiesInDeck = String(localized: "decks.probability.copies_in_deck")
+            static let openingHand = String(localized: "decks.probability.opening_hand")
+            static let turn = String(localized: "decks.probability.turn")
+            static let cardsSeen = String(localized: "decks.probability.cards_seen")
+            static let assumption = String(localized: "decks.probability.assumption")
+        }
+
+        enum HandSimulator {
+            static let section = String(localized: "decks.hand_simulator.section")
+            static let reshuffle = String(localized: "decks.hand_simulator.reshuffle")
+            static let drawNext = String(localized: "decks.hand_simulator.draw_next")
+            static let mulligan = String(localized: "decks.hand_simulator.mulligan")
+            static let ambiguousBasic = String(localized: "decks.hand_simulator.ambiguous_basic")
+            static let basicInHand = String(localized: "decks.hand_simulator.basic_in_hand")
+            static let basicBadge = String(localized: "decks.hand_simulator.basic_badge")
+            static let cardsInHand = String(localized: "decks.hand_simulator.cards_in_hand")
+            static let cardsInDeck = String(localized: "decks.hand_simulator.cards_in_deck")
+            static let emptyDeck = String(localized: "decks.hand_simulator.empty_deck")
+            static let assumption = String(localized: "decks.hand_simulator.assumption")
+        }
+
+        enum Builder {
+            static let addCard = String(localized: "decks.builder.add_card")
+            static let searchPrompt = String(localized: "decks.builder.search_prompt")
+            static let searchIdle = String(localized: "decks.builder.search_idle")
+            static let inDeck = String(localized: "decks.builder.in_deck")
+            static let done = String(localized: "decks.builder.done")
+            static let removeCard = String(localized: "decks.builder.remove_card")
+            static let decreaseQuantity = String(localized: "decks.builder.decrease_quantity")
+            static let increaseQuantity = String(localized: "decks.builder.increase_quantity")
+            static let copyLimitReached = String(localized: "decks.builder.copy_limit_reached")
+            static let saveFailed = String(localized: "decks.builder.save_failed")
+            static let emptyDeck = String(localized: "decks.builder.empty_deck")
+        }
+
+        enum Create {
+            static let newDeck = String(localized: "decks.create.new_deck")
+            static let namePlaceholder = String(localized: "decks.create.name_placeholder")
+            static let create = String(localized: "decks.create.create")
+            static let cancel = String(localized: "decks.create.cancel")
+            static let failed = String(localized: "decks.create.failed")
         }
 
         enum Import {
@@ -21,6 +88,42 @@ extension L10n {
             static let supportedFormatsTitle = String(localized: "decks.import.supported_formats_title")
             static let formatPtcgl = String(localized: "decks.import.format_ptcgl")
             static let formatItalian = String(localized: "decks.import.format_italian")
+        }
+
+        enum Shopping {
+            static let title = String(localized: "decks.shopping.title")
+            static let entrySubtitle = String(localized: "decks.shopping.entry_subtitle")
+            static let emptyTitle = String(localized: "decks.shopping.empty_title")
+            static let emptyDescription = String(localized: "decks.shopping.empty_description")
+            static let noDecksTitle = String(localized: "decks.shopping.no_decks_title")
+            static let noDecksDescription = String(localized: "decks.shopping.no_decks_description")
+            static let loadError = String(localized: "decks.shopping.load_error")
+            static let copyList = String(localized: "decks.shopping.copy_list")
+            static let shareList = String(localized: "decks.shopping.share_list")
+            static let retry = String(localized: "decks.shopping.retry")
+
+            static func summary(copies: Int, distinct: Int) -> String {
+                String(
+                    format: String(localized: "decks.shopping.summary_format"),
+                    Int64(copies),
+                    Int64(distinct)
+                )
+            }
+
+            static func ownedRequired(owned: Int, required: Int) -> String {
+                String(
+                    format: String(localized: "decks.shopping.owned_required_format"),
+                    Int64(owned),
+                    Int64(required)
+                )
+            }
+
+            static func neededBy(deckNames: String) -> String {
+                String(
+                    format: String(localized: "decks.shopping.needed_by_format"),
+                    deckNames
+                )
+            }
         }
 
         enum Section {

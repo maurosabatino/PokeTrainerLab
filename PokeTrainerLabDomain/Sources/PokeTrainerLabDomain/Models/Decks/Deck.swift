@@ -23,6 +23,14 @@ public enum DeckFormat: String, Sendable, Hashable, Codable, CaseIterable {
     /// Regulation marks legal in Standard (H-series onward; E/F/G rotated out).
     /// Updated as upstream rotation announcements land.
     public static let standardLegalMarks: Set<String> = ["H", "I", "J"]
+
+    /// Regulation marks known to be legal in Expanded: every mark issued so
+    /// far (D onward), since Expanded does not rotate. Cards printed before
+    /// regulation marks existed (Black & White / XY / Sun & Moon era) carry
+    /// no mark in the model, so mark-based checks cannot prove them
+    /// Expanded-legal; ban lists are not modelled yet either. Updated
+    /// alongside `standardLegalMarks` when a new mark is announced.
+    public static let expandedLegalMarks: Set<String> = ["D", "E", "F", "G", "H", "I", "J"]
 }
 
 public struct DeckCard: Sendable, Hashable, Identifiable, Codable {

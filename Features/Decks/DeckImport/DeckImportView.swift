@@ -1,8 +1,8 @@
-import SwiftUI
 import PokeTrainerLabDomain
-import PokeTrainerLabData
+import SwiftUI
 
 struct DeckImportView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DeckImportViewModel
     @Environment(\.dismiss) private var dismiss
 
@@ -11,7 +11,7 @@ struct DeckImportView: View {
     init(
         cardRepository: CardRepository,
         deckRepository: DeckRepository,
-        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
+        userProfileRepository: any UserProfileRepository,
         logger: AppLogger? = nil,
         onDeckImported: @escaping (Deck) -> Void
     ) {
@@ -91,7 +91,7 @@ struct DeckImportView: View {
         }
         .labelStyle(.titleAndIcon)
         .buttonBorderShape(.capsule)
-        .tint(PTLColors.accent)
+        .tint(PTLColors.accent(for: appTheme))
     }
 
     @ViewBuilder
@@ -100,7 +100,7 @@ struct DeckImportView: View {
             ProgressView()
         } else if case .resolved = viewModel.state {
             Button("Salva") {
-                Task { [weak viewModel] in
+                Task { [weak viewModel = viewModel] in
                     guard let viewModel else { return }
                     if let deck = await viewModel.saveDeck() {
                         onDeckImported(deck)
@@ -111,7 +111,7 @@ struct DeckImportView: View {
             .disabled(viewModel.isSaving)
         } else {
             Button("Importa") {
-                Task { [weak viewModel] in await viewModel?.importDeck() }
+                Task { [weak viewModel = viewModel] in await viewModel?.importDeck() }
             }
             .disabled(!viewModel.canImport)
         }

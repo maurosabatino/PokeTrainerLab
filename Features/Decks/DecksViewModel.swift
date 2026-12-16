@@ -28,7 +28,7 @@ final class DecksViewModel {
             decks = try await deckRepository.decks()
         } catch {
             logger?.error("Failed loading decks: \(error)")
-            errorMessage = "Non riesco a caricare i mazzi. Riprova tra poco."
+            errorMessage = L10n.Decks.loadError
         }
 
         isLoading = false
@@ -40,7 +40,25 @@ final class DecksViewModel {
             decks.removeAll { $0.id == deck.id }
         } catch {
             logger?.error("Failed deleting deck \(deck.id): \(error)")
-            errorMessage = "Non riesco a eliminare il mazzo."
+            errorMessage = L10n.Decks.deleteError
+        }
+    }
+
+    /// Creates and persists an empty deck to build manually from the
+    /// detail screen (slice 3.3). Returns `nil` for a blank name or when
+    /// saving fails; the failure is surfaced through `errorMessage`.
+    func createDeck(name: String) async -> Deck? {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else { return nil }
+        let deck = Deck(name: trimmedName)
+        do {
+            try await deckRepository.save(deck)
+            deckAdded(deck)
+            return deck
+        } catch {
+            logger?.error("Failed creating deck: \(error)")
+            errorMessage = L10n.Decks.Create.failed
+            return nil
         }
     }
 

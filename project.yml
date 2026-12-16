@@ -1,9 +1,6 @@
 name: PokeTrainerLab
 
 packages:
-  GRDB:
-    url: https://github.com/groue/GRDB.swift
-    from: 6.0.0
   PokeTrainerLabDomain:
     path: PokeTrainerLabDomain
   PokeTrainerLabData:
@@ -32,9 +29,8 @@ targets:
     platform: iOS
     deploymentTarget: "17.0"
     dependencies:
+      - sdk: BackgroundTasks.framework
       - sdk: CoreMotion.framework
-      - package: GRDB
-        product: GRDB
       - package: PokeTrainerLabDomain
         product: PokeTrainerLabDomain
       - package: PokeTrainerLabData
@@ -53,14 +49,21 @@ targets:
         buildPhase: resources
       - path: Resources/InfoPlist.xcstrings
         buildPhase: resources
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab
         PRODUCT_NAME: PokeTrainerLab
         INFOPLIST_FILE: Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        DEVELOPMENT_TEAM: 8CA7MUH5E9
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Development
     preBuildScripts:
       - name: SwiftLint
         script: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
           if command -v swiftlint >/dev/null 2>&1; then
             swiftlint
           else
@@ -80,8 +83,6 @@ targets:
       - path: Tests/PokeTrainerLabTests
     dependencies:
       - target: PokeTrainerLab
-      - package: GRDB
-        product: GRDB
       - package: PokeTrainerLabDomain
         product: PokeTrainerLabDomain
       - package: PokeTrainerLabData

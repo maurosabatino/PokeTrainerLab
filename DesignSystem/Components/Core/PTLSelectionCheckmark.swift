@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PTLSelectionCheckmark: View {
+    @Environment(\.appTheme) private var appTheme
     let isSelected: Bool
 
     var body: some View {
@@ -14,18 +15,18 @@ struct PTLSelectionCheckmark: View {
             if isSelected {
                 Image(systemName: "checkmark")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(appTheme.palette.background)
             }
         }
         .frame(width: 24, height: 24)
     }
 
     private var background: Color {
-        isSelected ? PTLColors.accent : Color.white.opacity(0.88)
+        isSelected ? PTLColors.accent(for: appTheme) : appTheme.palette.surface.opacity(0.88)
     }
 
     private var border: Color {
-        isSelected ? PTLColors.accent : PTLColors.secondaryText.opacity(0.35)
+        isSelected ? PTLColors.accent(for: appTheme) : PTLColors.secondaryText.opacity(0.35)
     }
 }
 
