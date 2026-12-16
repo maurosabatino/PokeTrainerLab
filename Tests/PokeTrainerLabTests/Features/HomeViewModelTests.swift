@@ -55,9 +55,10 @@ final class HomeViewModelTests: XCTestCase {
     ) throws -> HomeViewModel {
         HomeViewModel(
             cardRepository: StubCardRepository(catalog: catalog),
+            cardSetRepository: StubHomeCardSetRepository(),
             cardOwnershipRepository: StubCardOwnershipRepository(),
             deckRepository: StubDeckRepository(decks: decks),
-            database: try AppDatabase.inMemory(),
+            dashboardData: HomeDashboardDataAdapter(database: try AppDatabase.inMemory()),
             userProfileRepository: StubUserProfileRepository(
                 profile: UserProfile(cardLanguage: .appDefault, appLanguage: "it", competitiveFormat: format)
             )
@@ -98,16 +99,23 @@ private struct StubCardRepository: CardRepository {
 
     func cards() async throws -> [PokemonCard] { catalog }
     func cards(set _: CardSet) async throws -> [PokemonCard] { catalog }
-    func card(id: PokemonCard.ID) async throws -> PokemonCard {
+    func card(id: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard {
         guard let card = catalog.first(where: { $0.id == id }) else { throw StubError.notFound }
         return card
     }
 
-    func cards(matchingDeckLimitID _: String, language _: CardLanguage) async throws -> [PokemonCard] { catalog }
+    func cards(matchingDeckLimitID deckLimitID: String, language _: CardLanguage) async throws -> [PokemonCard] {
+        catalog.filter { $0.identity.deckLimitID == deckLimitID }
+    }
     func cards(matchingName _: String, language _: CardLanguage) async throws -> [PokemonCard] { catalog }
     func cards(setAbbreviation _: String, collectorNumber _: String, language _: CardLanguage) async throws -> [PokemonCard] {
         catalog
     }
+}
+
+private struct StubHomeCardSetRepository: CardSetRepository {
+    func sets(language _: CardLanguage) async throws -> [CardSet] { [] }
+    func setsBySeries(language _: CardLanguage) async throws -> [(Series, [CardSet])] { [] }
 }
 
 private struct StubCardOwnershipRepository: CardOwnershipRepository {

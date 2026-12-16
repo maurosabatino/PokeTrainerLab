@@ -114,65 +114,9 @@ final class HomeViewModel {
             let ownerships = try await ownershipsTask
             let decks = try await decksTask
             let sets = try await setsTask
-            let ownedIDsForArtwork = Set(ownerships.filter(\.isOwned).map(\.variantID))
-            let ownedSetCodes = Set(cards.filter { ownedIDsForArtwork.contains($0.id) }.map(\.setCode))
-            let illustratedCards = Dictionary(grouping: cards.filter { $0.images.front != nil }, by: \.setCode)
-            featuredSet = sets.first { ownedSetCodes.contains($0.code) }
-                ?? sets.first { illustratedCards[$0.code] != nil }
-            let candidates = featuredSet.flatMap { illustratedCards[$0.code] } ?? []
-            featuredCards = Array(candidates.sorted {
-                let lhs = ownedIDsForArtwork.contains($0.id) ? 0 : 1
-                let rhs = ownedIDsForArtwork.contains($1.id) ? 0 : 1
-                return (lhs, $0.id) < (rhs, $1.id)
-            }.prefix(3))
-
-            cardsByLanguage = byLanguage.sorted { $0.key < $1.key }
-            cardsByProvider = byProvider.sorted { $0.key < $1.key }
-
-            // Diagnostic stats
-            applyCardStats(cards: cards)
-            applySetCoverage(rows: diagnosticSetRows)
-
-            // Collection Progress Calculations
-            totalCardsCount = cards.count
-            let ownedIDs = Set(ownerships.filter { $0.copiesCount > 0 }.map(\.variantID))
-            totalOwnedCardsCount = cards.filter { ownedIDs.contains($0.id) }.count
-            overallProgress = totalCardsCount > 0 ? Double(totalOwnedCardsCount) / Double(totalCardsCount) : 0.0
-
-            // Group by series
-            calculateSeriesProgresses(cards: cards, ownedIDs: ownedIDs)
-
-            // Active deck gap analysis
-            if let firstDeck = decks.first {
-                activeDeck = firstDeck
-                featuredDeckCard = firstDeck.cards.compactMap { entry in allCards.first { $0.id == entry.variantID } }.first
-                activeDeckTotalCount = firstDeck.totalCardsCount
-
-                let cardsMap = Dictionary(uniqueKeysWithValues: allCards.map { ($0.id, $0) })
-                let gapAnalysis = analyzeDeckGapUseCase.execute(
-                    deck: firstDeck,
-                    ownerships: ownerships,
-                    cardsByVariantID: cardsMap
-                )
-                activeDeckGaps = gapAnalysis.gaps.filter { $0.missing > 0 }
-                activeDeckOwnedCount = gapAnalysis.totalOwned
-
-                activeDeckValidationFormat = profile.competitiveFormat
-                activeDeckValidationIssues = validateDeckUseCase.execute(
-                    deck: firstDeck,
-                    catalog: allCards,
-                    format: profile.competitiveFormat
-                )
-            } else {
-                activeDeck = nil
-                featuredDeckCard = nil
-                activeDeckGaps = []
-                activeDeckOwnedCount = 0
-                activeDeckValidationIssues = []
-            }
-
             applyAggregates(aggregates)
             try await loadFeatured(setCode: aggregates.featuredSetCode, sets: sets, ownerships: ownerships)
+            activeDeckValidationFormat = profile.competitiveFormat
             try await loadActiveDeck(
                 decks: decks,
                 language: language,
@@ -238,6 +182,8 @@ final class HomeViewModel {
             featuredDeckCard = nil
             activeDeckGaps = []
             activeDeckOwnedCount = 0
+            activeDeckTotalCount = 0
+            activeDeckValidationIssues = []
             return
         }
         activeDeck = firstDeck
@@ -273,5 +219,10 @@ final class HomeViewModel {
         )
         activeDeckGaps = gapAnalysis.gaps.filter { $0.missing > 0 }
         activeDeckOwnedCount = gapAnalysis.totalOwned
+        activeDeckValidationIssues = validateDeckUseCase.execute(
+            deck: firstDeck,
+            catalog: Array(cardsByVariantID.values),
+            format: activeDeckValidationFormat
+        )
     }
 }

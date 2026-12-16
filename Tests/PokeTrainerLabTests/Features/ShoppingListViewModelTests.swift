@@ -81,7 +81,7 @@ private struct ShoppingStubCardRepository: CardRepository {
 
     func cards() async throws -> [PokemonCard] { cards }
     func cards(set _: CardSet) async throws -> [PokemonCard] { cards }
-    func card(id _: PokemonCard.ID) async throws -> PokemonCard { cards[0] }
+    func card(id _: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard { cards[0] }
 
     func cards(matchingDeckLimitID _: String, language _: CardLanguage) async throws -> [PokemonCard] {
         cards

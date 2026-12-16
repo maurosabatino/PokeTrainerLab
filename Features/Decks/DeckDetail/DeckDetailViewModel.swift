@@ -252,6 +252,7 @@ final class DeckDetailViewModel {
                 deck = updatedDeck
                 editMessage = nil
                 refreshDerivedState()
+                simulateHand()
             case .copyLimitReached:
                 editMessage = L10n.Decks.Builder.copyLimitReached
             case .cardNotInDeck:

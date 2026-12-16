@@ -209,7 +209,7 @@ struct ShoppingListView: View {
 private struct PreviewShoppingCardRepository: CardRepository {
     func cards() async throws -> [PokemonCard] { [TestPreviewFactory.card()] }
     func cards(set _: CardSet) async throws -> [PokemonCard] { [TestPreviewFactory.card()] }
-    func card(id _: PokemonCard.ID) async throws -> PokemonCard { TestPreviewFactory.card() }
+    func card(id _: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard { TestPreviewFactory.card() }
 
     func cards(matchingDeckLimitID _: String, language _: CardLanguage) async throws -> [PokemonCard] {
         [TestPreviewFactory.card()]
