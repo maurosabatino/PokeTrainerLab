@@ -17,6 +17,22 @@ extension L10n {
             static let energy = String(localized: "decks.detail.energy")
             static let validationSection = String(localized: "decks.detail.validation_section")
             static let validDeck = String(localized: "decks.detail.valid_deck")
+            static let alternativePrintingsHeader = String(
+                localized: "decks.detail.alternative_printings_header"
+            )
+
+            static func alternativePrinting(
+                setAbbreviation: String,
+                collectorNumber: String,
+                ownedCopies: Int
+            ) -> String {
+                String(
+                    format: String(localized: "decks.detail.alternative_printing_owned"),
+                    setAbbreviation,
+                    collectorNumber,
+                    ownedCopies
+                )
+            }
         }
 
         enum Import {

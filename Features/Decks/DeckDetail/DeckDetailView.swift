@@ -235,6 +235,9 @@ struct DeckDetailView: View {
                 Text(verbatim: "\(viewModel.setCode(deckCard)) \(viewModel.collectorNumber(deckCard))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                AlternativePrintingsView(
+                    alternatives: viewModel.alternativePrintings(for: deckCard)
+                )
             }
             if viewModel.isIllegalInCurrentFormat(deckCard) {
                 Spacer()
@@ -258,5 +261,43 @@ struct DeckDetailView: View {
             try? await Task.sleep(for: .seconds(1.5))
             showCopiedFeedback = false
         }
+    }
+}
+
+// MARK: - Alternative printings
+
+private struct AlternativePrintingsView: View {
+    let alternatives: [OwnedAlternativePrinting]
+
+    var body: some View {
+        if !alternatives.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.Decks.Detail.alternativePrintingsHeader)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(PTLColors.success)
+                ForEach(alternatives) { alternative in
+                    Text(
+                        L10n.Decks.Detail.alternativePrinting(
+                            setAbbreviation: alternative.card.setAbbreviation,
+                            collectorNumber: alternative.card.collectorNumber.full,
+                            ownedCopies: alternative.ownedCopies
+                        )
+                    )
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+                }
+            }
+            .padding(.top, 2)
+        }
+    }
+}
+
+#Preview {
+    List {
+        AlternativePrintingsView(
+            alternatives: [
+                OwnedAlternativePrinting(card: TestPreviewFactory.card(), ownedCopies: 3)
+            ]
+        )
     }
 }
