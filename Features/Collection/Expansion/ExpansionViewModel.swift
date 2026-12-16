@@ -14,8 +14,10 @@ final class ExpansionViewModel {
     private(set) var errorMessage: String?
     private(set) var syncWarningMessage: String?
     private(set) var lastSyncSummary: CardSyncSummary?
-    internal(set) var isSelectionModeEnabled = false
-    internal(set) var selectedSlotIDs: Set<String> = []
+    // Written by the selection actions in ExpansionViewModel+Selection.swift,
+    // so these two cannot be private(set) like the rest of the state.
+    var isSelectionModeEnabled = false
+    var selectedSlotIDs: Set<String> = []
     private(set) var isApplyingBulkOwnership = false
 
     var displayMode: CollectionDisplayMode = .regular {

@@ -3,7 +3,7 @@ import PokeTrainerLabDomain
 
 /// Filter and bulk-selection actions for `ExpansionViewModel`, split into
 /// their own file so the main type body stays focused on loading and state.
-/// The two selection state properties are `internal(set)` for this extension.
+/// The two selection state properties stay internal-writable for this extension.
 extension ExpansionViewModel {
     func selectDisplayMode(_ mode: CollectionDisplayMode) {
         displayMode = mode
