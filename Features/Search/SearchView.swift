@@ -8,11 +8,13 @@ struct SearchView: View {
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
     private let logger: AppLogger?
 
     init(
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -23,6 +25,7 @@ struct SearchView: View {
         )
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.logger = logger
     }
 
@@ -121,7 +124,7 @@ struct SearchView: View {
     private func cardDetail(_ card: PokemonCard) -> some View {
         CardDetailView(
             cardID: card.id, cardLanguage: card.language, cardRepository: cardRepository,
-            cardOwnershipRepository: cardOwnershipRepository, logger: logger
+            cardOwnershipRepository: cardOwnershipRepository, deckRepository: deckRepository, logger: logger
         )
     }
 

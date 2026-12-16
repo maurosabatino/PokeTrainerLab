@@ -75,6 +75,7 @@ PokeTrainerLabDomain:
     CollectionSetSummary.swift: per-set ownership summary
     CollectionSlot.swift: slot in master-set grid (regular/reverse/etc.)
   Models/Decks:
+    CardDeckUsage.swift: deck that plays a card (exact or equivalent printing)
     CardGap.swift: missing-card gap analysis output
     Deck.swift: list of DeckCard + name + format
     DeckImport.swift: parsed/resolved import line + result types
@@ -120,6 +121,7 @@ PokeTrainerLabDomain:
     BuildDeckFromResolvedImportUseCase.swift: convert resolved lines to a Deck
     DetectDeckRotationUseCase.swift: surface RotationAlerts for a deck
     ExportDeckUseCase.swift: render Deck back to import-format text
+    FindDecksUsingCardUseCase.swift: decks using a card by deckLimitID
     ParseDeckImportUseCase.swift: text → DeckImportLine[]
     ResolveDeckCopyLimitUseCase.swift: max copies for a card (basic energy = unlimited)
     ResolveDeckImportLinesUseCase.swift: match import lines to actual PokemonCards
@@ -141,6 +143,7 @@ PokeTrainerLabDomain:
     Decks/BuildDeckFromResolvedImportUseCaseTests.swift: tests for BuildDeckFromResolvedImportUseCase
     Decks/DetectDeckRotationUseCaseTests.swift: tests for DetectDeckRotationUseCase
     Decks/ExportDeckUseCaseTests.swift: tests for ExportDeckUseCase
+    Decks/FindDecksUsingCardUseCaseTests.swift: tests for FindDecksUsingCardUseCase
     Decks/ParseDeckImportUseCaseTests.swift: tests for ParseDeckImportUseCase
     Decks/ResolveDeckImportLinesUseCaseTests.swift: tests for ResolveDeckImportLinesUseCase
     Decks/ValidateDeckUseCaseTests.swift: tests for ValidateDeckUseCase
@@ -293,6 +296,7 @@ Features:
     Components/TrainerDetailsView.swift: trainer subtype + rules
     Components/CardOwnershipSectionView.swift: ownership section wrapper
     Components/CardOwnershipCounterRow.swift: +/- copies row
+    Components/CardDeckUsageSection.swift: decks using the card, links to deck detail
   Settings:
     SettingsView.swift: settings root
     AppearancePicker.swift: live Studio/Album/Arena selection with visual previews
