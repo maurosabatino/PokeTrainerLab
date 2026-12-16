@@ -12,26 +12,35 @@ final class TCGDexOfflineDownloadTests: XCTestCase {
         ])
         let recorder = LockedDownloadProgress()
         let source = TCGDexCardDataSource(httpClient: client, maxConcurrentFetches: 1)
-        let cards = try await source.fetchCards(setCode: "sv01", language: .appDefault) { done, total in
+        let outcome = try await source.fetchCards(setCode: "sv01", language: .appDefault) { done, total in
             recorder.record(done: done, total: total)
         }
-        XCTAssertEqual(cards.count, 1)
+        XCTAssertEqual(outcome.value.count, 1)
+        XCTAssertFalse(outcome.isPartial)
+        XCTAssertTrue(outcome.isComplete)
         XCTAssertEqual(recorder.values.map(\.0), [1, 2])
         XCTAssertEqual(recorder.values.map(\.1), [2, 2])
     }
 
-    func test_missingEnglishCardDoesNotSilentlyReturnPartialSet() async throws {
+    func test_missingEnglishCardReturnsExplicitPartialSet() async throws {
         let client = try OfflineHTTPStub(responses: [
             "/v2/en/sets/sv01": .data(setPayload(ids: ["sv01-001", "sv01-002"])),
             "/v2/en/cards/sv01-001": .data(FixtureLoader.data("tcgdex_card_sv01-001_en"))
         ])
-        do {
-            _ = try await TCGDexCardDataSource(httpClient: client).fetchCards(setCode: "sv01", language: .english)
-            XCTFail("Missing canonical cards must be retryable")
-        } catch { XCTAssertTrue(error is CardDataSourceError) }
+        let outcome = try await TCGDexCardDataSource(httpClient: client)
+            .fetchCards(setCode: "sv01", language: .english)
+        XCTAssertEqual(outcome.value.count, 1, "obtained cards are returned")
+        XCTAssertTrue(outcome.isPartial)
+        XCTAssertFalse(outcome.isComplete, "missing canonical cards must stay retryable, never complete")
+        let coverage = try XCTUnwrap(outcome.coverage.first { $0.scope == .cards })
+        XCTAssertEqual(coverage.expectedCount, 2)
+        XCTAssertEqual(coverage.obtainedCount, 1)
+        XCTAssertEqual(coverage.setCode, "sv01")
+        XCTAssertEqual(coverage.failures.map(\.itemID), ["sv01-002"])
+        XCTAssertEqual(coverage.failures.first?.kind, .notFound)
     }
 
-    func test_missingTranslationFallsBackButTransportFailureDoesNot() async throws {
+    func test_missingTranslationIsBestEffortPartialButTransportFailureBlocks() async throws {
         let detail = try FixtureLoader.data("tcgdex_card_sv01-001_en")
         let responses: [String: OfflineHTTPStub.Response] = [
             "/v2/en/sets/sv01": .data(setPayload(ids: ["sv01-001"])),
@@ -39,14 +48,25 @@ final class TCGDexOfflineDownloadTests: XCTestCase {
         ]
         let missing = TCGDexCardDataSource(httpClient: OfflineHTTPStub(responses: responses))
         let fallback = try await missing.fetchCards(setCode: "sv01", language: .appDefault)
-        XCTAssertEqual(fallback.count, 1)
+        XCTAssertEqual(fallback.value.count, 1)
+        XCTAssertTrue(fallback.isPartial, "missing translation is reported, not hidden")
+        XCTAssertTrue(fallback.isComplete, "genuine missing translation does not block the set")
+        let fallbackCoverage = try XCTUnwrap(fallback.coverage.first { $0.scope == .localizedCards })
+        XCTAssertEqual(fallbackCoverage.expectedCount, 1)
+        XCTAssertEqual(fallbackCoverage.obtainedCount, 0)
+        XCTAssertEqual(fallbackCoverage.requirement, .bestEffort)
+        XCTAssertEqual(fallbackCoverage.failures.first?.kind, .notFound)
+
         var timeout = responses
         timeout["/v2/it/cards/sv01-001"] = .timeout
-        do {
-            _ = try await TCGDexCardDataSource(httpClient: OfflineHTTPStub(responses: timeout))
-                .fetchCards(setCode: "sv01", language: .appDefault)
-            XCTFail("A network failure must not be treated as a missing translation")
-        } catch { XCTAssertEqual((error as? URLError)?.code, .timedOut) }
+        let timedOut = try await TCGDexCardDataSource(httpClient: OfflineHTTPStub(responses: timeout))
+            .fetchCards(setCode: "sv01", language: .appDefault)
+        XCTAssertEqual(timedOut.value.count, 1, "English fallback card is still returned")
+        XCTAssertTrue(timedOut.isPartial)
+        XCTAssertFalse(timedOut.isComplete, "a network failure must not be treated as a missing translation")
+        let timeoutCoverage = try XCTUnwrap(timedOut.coverage.first { $0.scope == .localizedCards })
+        XCTAssertEqual(timeoutCoverage.requirement, .required)
+        XCTAssertEqual(timeoutCoverage.failures.first?.kind, .transport)
     }
 
     func test_cancellationPropagatesOutOfCardTaskGroup() async throws {

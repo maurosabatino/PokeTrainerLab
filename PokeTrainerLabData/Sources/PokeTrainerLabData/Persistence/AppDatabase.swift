@@ -134,4 +134,96 @@ public final class AppDatabase: @unchecked Sendable {
             }
         }
     }
+
+    // MARK: - Home dashboard aggregates (language-scoped, no catalog load)
+
+    public struct SeriesProgressRow: Sendable, Hashable {
+        public let seriesID: String
+        public let totalCards: Int
+        public let ownedCards: Int
+    }
+
+    public func ownedCardCount(language: String) async throws -> Int {
+        try await dbWriter.read { db in
+            try Int.fetchOne(
+                db,
+                sql: """
+                SELECT COUNT(*) FROM pokemon_card pc
+                JOIN card_ownership co ON co.variant_id = pc.id AND co.copies_count > 0
+                WHERE pc.language = ?
+                """,
+                arguments: [language]
+            ) ?? 0
+        }
+    }
+
+    public func seriesProgressRows(language: String) async throws -> [SeriesProgressRow] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT cs.series_id AS series_id,
+                       COUNT(pc.id) AS total,
+                       SUM(CASE WHEN co.copies_count > 0 THEN 1 ELSE 0 END) AS owned
+                FROM card_set cs
+                LEFT JOIN pokemon_card pc ON pc.set_code = cs.code AND pc.language = cs.language
+                LEFT JOIN card_ownership co ON co.variant_id = pc.id
+                WHERE cs.language = ?
+                GROUP BY cs.series_id
+                ORDER BY cs.series_id
+                """,
+                arguments: [language]
+            )
+            return rows.map {
+                SeriesProgressRow(seriesID: $0["series_id"], totalCards: $0["total"] ?? 0, ownedCards: $0["owned"] ?? 0)
+            }
+        }
+    }
+
+    /// Most recent set (by sort order) containing owned cards, falling back to
+    /// the most recent set with card artwork. `nil` when the catalog is empty.
+    public func featuredSetCode(language: String) async throws -> String? {
+        try await dbWriter.read { db in
+            if let owned = try String.fetchOne(
+                db,
+                sql: """
+                SELECT cs.code FROM card_set cs
+                JOIN pokemon_card pc ON pc.set_code = cs.code AND pc.language = cs.language
+                JOIN card_ownership co ON co.variant_id = pc.id AND co.copies_count > 0
+                WHERE cs.language = ?
+                ORDER BY cs.sort_order DESC LIMIT 1
+                """,
+                arguments: [language]
+            ) {
+                return owned
+            }
+            return try String.fetchOne(
+                db,
+                sql: """
+                SELECT cs.code FROM card_set cs
+                JOIN pokemon_card pc ON pc.set_code = cs.code AND pc.language = cs.language
+                WHERE cs.language = ? AND pc.image_front IS NOT NULL
+                ORDER BY cs.sort_order DESC LIMIT 1
+                """,
+                arguments: [language]
+            )
+        }
+    }
+
+    /// Owned copies aggregated by deck-limit identity across all printings.
+    public func ownedCopiesByDeckLimitID() async throws -> [String: Int] {
+        try await dbWriter.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT pc.deck_limit_id AS deck_limit_id, SUM(co.copies_count) AS copies
+                FROM card_ownership co
+                JOIN pokemon_card pc ON pc.id = co.variant_id
+                WHERE co.copies_count > 0
+                GROUP BY pc.deck_limit_id
+                """
+            )
+            return rows.reduce(into: [:]) { $0[$1["deck_limit_id"]] = $1["copies"] ?? 0 }
+        }
+    }
 }

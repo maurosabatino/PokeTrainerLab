@@ -1,4 +1,3 @@
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 
@@ -12,7 +11,7 @@ struct DeckImportView: View {
     init(
         cardRepository: CardRepository,
         deckRepository: DeckRepository,
-        userProfileRepository: any UserProfileRepository = UserDefaultsUserProfileRepository(),
+        userProfileRepository: any UserProfileRepository,
         logger: AppLogger? = nil,
         onDeckImported: @escaping (Deck) -> Void
     ) {
@@ -101,7 +100,7 @@ struct DeckImportView: View {
             ProgressView()
         } else if case .resolved = viewModel.state {
             Button("Salva") {
-                Task { [weak viewModel] in
+                Task { [weak viewModel = viewModel] in
                     guard let viewModel else { return }
                     if let deck = await viewModel.saveDeck() {
                         onDeckImported(deck)
@@ -112,7 +111,7 @@ struct DeckImportView: View {
             .disabled(viewModel.isSaving)
         } else {
             Button("Importa") {
-                Task { [weak viewModel] in await viewModel?.importDeck() }
+                Task { [weak viewModel = viewModel] in await viewModel?.importDeck() }
             }
             .disabled(!viewModel.canImport)
         }

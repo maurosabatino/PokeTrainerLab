@@ -11,14 +11,14 @@ struct PTLOwnershipBadge: View {
             Text(copiesCount, format: .number)
                 .font(.caption.weight(.bold))
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(PTLColors.overlayText)
         .padding(.horizontal, PTLSpacing.xs)
         .padding(.vertical, PTLSpacing.xxs)
         .background(PTLColors.success)
         .clipShape(Capsule())
         .overlay {
             Capsule()
-                .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
+                .strokeBorder(PTLColors.badgeStroke, lineWidth: 1)
         }
     }
 }

@@ -140,14 +140,14 @@ enum MalieMapper {
         )
         return englishByKey.compactMap { key, english -> PokemonCard? in
             let localized = localizedByKey[key] ?? english
-            return makeCard(
+            return makeCard(CardMappingInput(
                 key: key,
                 english: english,
                 localized: localized,
                 language: language,
                 setCode: setCode,
                 setAbbreviation: setAbbreviation
-            )
+            ))
         }
     }
 
@@ -189,23 +189,28 @@ enum MalieMapper {
         return nil
     }
 
-    static func makeCard(
-        key: String,
-        english: MalieCardDTO,
-        localized: MalieCardDTO,
-        language: CardLanguage,
-        setCode: String,
-        setAbbreviation: String
-    ) -> PokemonCard? {
+    /// Typed input for `makeCard`: one named value instead of six parameters.
+    struct CardMappingInput {
+        let key: String
+        let english: MalieCardDTO
+        let localized: MalieCardDTO
+        let language: CardLanguage
+        let setCode: String
+        let setAbbreviation: String
+    }
+
+    static func makeCard(_ input: CardMappingInput) -> PokemonCard? {
+        let english = input.english
+        let localized = input.localized
         guard let englishName = english.name?.nonEmpty else { return nil }
         let cardType = resolveCardType(english.cardType)
         let canonicalName = TCGDexMapper.normalizeCanonical(englishName)
         let archetypeID = english.ext?.tcgl?.archetypeID?.nonEmpty
         // baseID := variantID without language suffix. Prefer the upstream
         // tcgl cardID — it's the closest thing to a stable Malie key.
-        let baseID = english.ext?.tcgl?.cardID?.nonEmpty ?? key
+        let baseID = english.ext?.tcgl?.cardID?.nonEmpty ?? input.key
         let identity = CardIdentity(
-            variantID: "\(baseID)_\(language.identifier)",
+            variantID: "\(baseID)_\(input.language.identifier)",
             functionalCardID: archetypeID.map { "malie_arch_\($0)" } ?? "malie_func_\(canonicalName)",
             deckLimitID: "decklimit_\(cardType.rawValue)_\(canonicalName)",
             localizedNameKey: "malie_loc_\(cardType.rawValue)_\(canonicalName)",
@@ -217,9 +222,9 @@ enum MalieMapper {
             identity: identity,
             name: localized.name?.nonEmpty ?? englishName,
             cardType: cardType,
-            language: language,
-            setCode: setCode,
-            setAbbreviation: setAbbreviation,
+            language: input.language,
+            setCode: input.setCode,
+            setAbbreviation: input.setAbbreviation,
             setIcon: localized.setIcon?.nonEmpty ?? english.setIcon?.nonEmpty,
             regulationMark: english.regulationMark?.nonEmpty,
             collectorNumber: mapCollectorNumber(dto: english.collectorNumber, fallback: baseID),

@@ -19,6 +19,8 @@ struct CardThumbnailView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(card.name), \(card.collectorNumber.full)")
     }
 
     private var cardImage: some View {

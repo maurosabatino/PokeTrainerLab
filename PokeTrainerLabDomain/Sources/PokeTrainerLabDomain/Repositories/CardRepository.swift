@@ -3,7 +3,10 @@ import Foundation
 public protocol CardRepository: Sendable {
     func cards() async throws -> [PokemonCard]
     func cards(set: CardSet) async throws -> [PokemonCard]
-    func card(id: PokemonCard.ID) async throws -> PokemonCard
+    /// Deterministic lookup by composite identity `(id, language)`: the same
+    /// card id can exist once per language, so language is never optional.
+    /// Throws `CardRepositoryError.cardNotFound` when that exact row is absent.
+    func card(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard
     func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard]
     func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard]
     /// Returns all variants (regular, reverse-holo, etch, …) for the given set

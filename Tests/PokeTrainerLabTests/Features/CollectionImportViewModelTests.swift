@@ -8,7 +8,7 @@ final class CollectionImportViewModelTests: XCTestCase {
         let url = try csvFile()
         defer { try? FileManager.default.removeItem(at: url) }
         let repository = ImportRepositoryStub()
-        let model = CollectionImportViewModel(repository: repository, language: .appDefault)
+        let model = CollectionImportViewModel(repository: repository, fileLoader: TestCSVFileLoader(), language: .appDefault)
         await model.prepare(url: url)
         XCTAssertNotNil(model.plan)
         XCTAssertFalse(model.didImport)
@@ -27,7 +27,9 @@ final class CollectionImportViewModelTests: XCTestCase {
     func test_failedSaveKeepsPreviewAvailableForRetry() async throws {
         let url = try csvFile()
         defer { try? FileManager.default.removeItem(at: url) }
-        let model = CollectionImportViewModel(repository: ImportRepositoryStub(fail: true), language: .english)
+        let model = CollectionImportViewModel(
+            repository: ImportRepositoryStub(fail: true), fileLoader: TestCSVFileLoader(), language: .english
+        )
         await model.prepare(url: url)
         await model.importCollection()
         XCTAssertFalse(model.didImport)
@@ -67,5 +69,13 @@ private actor ImportRepositoryStub: CollectionImportRepository {
             throw URLError(.cannotWriteToFile)
         }
         applyCount += 1
+    }
+}
+
+private struct TestCSVFileLoader: CollectionImportFileLoading {
+    func load(_ url: URL) throws -> ParsedCollectionImport {
+        let data = try Data(contentsOf: url)
+        let text = String(decoding: data, as: UTF16.self)
+        return try ParseCollectionCSVUseCase().execute(text)
     }
 }

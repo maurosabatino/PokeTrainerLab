@@ -206,21 +206,27 @@ enum TCGDexMapper {
         )
     }
 
+    private static let suffixMarks: [String: CardRuleMark] = [
+        "ex": .pokemonEx,
+        "gx": .pokemonGX,
+        "v": .pokemonV,
+        "vmax": .pokemonVMAX,
+        "vstar": .pokemonVSTAR
+    ]
+
+    private static let stageMarks: [String: CardRuleMark] = [
+        "mega": .megaPokemonEx,
+        "vmax": .pokemonVMAX,
+        "vstar": .pokemonVSTAR
+    ]
+
     static func buildRuleIdentity(englishDetail: TCGDexCardDetailDTO) -> CardRuleIdentity {
         var marks: Set<CardRuleMark> = []
-        switch englishDetail.suffix?.lowercased() {
-        case "ex": marks.insert(.pokemonEx)
-        case "gx": marks.insert(.pokemonGX)
-        case "v": marks.insert(.pokemonV)
-        case "vmax": marks.insert(.pokemonVMAX)
-        case "vstar": marks.insert(.pokemonVSTAR)
-        default: break
+        if let suffix = englishDetail.suffix?.lowercased(), let mark = suffixMarks[suffix] {
+            marks.insert(mark)
         }
-        switch englishDetail.stage?.lowercased() {
-        case "mega": marks.insert(.megaPokemonEx)
-        case "vmax": marks.insert(.pokemonVMAX)
-        case "vstar": marks.insert(.pokemonVSTAR)
-        default: break
+        if let stage = englishDetail.stage?.lowercased(), let mark = stageMarks[stage] {
+            marks.insert(mark)
         }
         if englishDetail.trainerType?.lowercased() == "ace spec" {
             marks.insert(.aceSpec)
