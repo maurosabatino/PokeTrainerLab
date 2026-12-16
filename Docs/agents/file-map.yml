@@ -38,6 +38,9 @@ concepts:
   sync state storage: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/UserDefaults/UserDefaultsSyncStateRepository.swift
   L10n namespace: App/L10n.swift
   L10n strings catalog: Resources/Localizable.xcstrings
+  widget snapshot: Shared/WidgetSnapshot.swift + Shared/WidgetSnapshotStore.swift (App Group)
+  widget extension: Widget/PokeTrainerLabWidget.swift
+  iCloud sync status/blocker: Docs/03 Architecture/iCloud Sync.md
   test card factory: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/TestCardFactory.swift
   in-memory domain repos: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/InMemoryRepositories.swift
   data fixture loader: PokeTrainerLabData/Tests/PokeTrainerLabDataTests/FixtureLoader.swift
@@ -97,6 +100,8 @@ PokeTrainerLabDomain:
     Series.swift: series id + sort order
   Models/Stats:
     MatchStatistics.swift: aggregated win rate, deck performance
+  Models/Sync:
+    UserDataSync.swift: sync envelope, provider boundary, deterministic conflict resolver (iCloud not active)
   Repositories:
     CardRepository.swift: cards by set/language, upsert
     CardPricingProvider.swift: cached and refreshed single-card marketplace snapshots
@@ -206,7 +211,7 @@ PokeTrainerLabData:
     SyncDeltaStrategy.swift: HashEqualityDeltaStrategy (default) — skip upserts when hashes match
     SyncResult.swift: counters + failures aggregator
   CloudSync:
-    CloudSyncProvider.swift: protocol for remote backup/restore (in development)
+    CloudSyncProvider.swift: no-op provider only; iCloud blocked, see Docs/03 Architecture/iCloud Sync.md
   Infrastructure/Collection:
     GRDBCollectionImportRepository.swift: CSV file decoding, missing-set sync and transactional idempotent ownership merge
   Infrastructure/Decks:
@@ -248,6 +253,7 @@ App:
   L10n+Offline.swift: offline download controls and system scheduling messages
   CardLanguage+DisplayName.swift: localised display name for CardLanguage
   RootView.swift: adaptive native tabs + navigation root
+  WidgetSnapshotPublisher.swift: publishes active deck/record/next league to the widget App Group
   CardPricingEnvironment.swift: injected pricing provider propagated to card detail
   L10n.swift: empty enum namespace; all keys live in L10n+*.swift files
   L10n+Appearance.swift: theme descriptions, dashboard copy and actions in six languages
@@ -370,3 +376,11 @@ DesignSystem:
   Components/Feedback: PTLCardSkeletonGrid, PTLInlineLoadingText, PTLSkeletonCard
   Components/Headers: PTLSectionHeader
   PreviewSupport: TestPreviewFactory — for SwiftUI previews only
+
+Shared + Widget (8.4):
+  Shared/WidgetSnapshot.swift: widget snapshot model + pure builder (no invented deck/record/league)
+  Shared/WidgetSnapshotStore.swift: App Group UserDefaults storage, nil-safe without entitlement
+  Widget/PokeTrainerLabWidget.swift: WidgetKit timeline provider, small/medium views, preview
+  Widget/Info.plist: widget extension declaration
+  Widget/PokeTrainerLabWidget.entitlements: App Group (verify in Apple portal + signing on Mac)
+  Resources/PokeTrainerLab.entitlements: same App Group for the app target

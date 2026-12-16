@@ -192,10 +192,10 @@ Il piano originale propone Claude API. La scelta del servizio e il modello di co
 
 | # | Feature | Complessità |
 |---|---|---|
-| 8.1 | **iCloud sync** — ownership, mazzi, match history | Alta |
+| 8.1 | **iCloud sync** · Bloccato dichiarato, non attivo — astrazione `UserDataSyncProvider`/`SyncRecordEnvelope` e merge deterministico con test; nessun dato caricato. Blocchi: entitlements CloudKit da registrare/verificare su Mac e `card_ownership.updated_at` (migrazione schema v2). Dettagli in `Docs/03 Architecture/iCloud Sync.md`. | Alta |
 | 8.2 | **Export/import backup** · Disponibile — JSON con mazzi, note, profilo, collezione, partite, Battle Log e valutazioni matchup. Il ripristino unisce i dati e supporta i backup v1 | Bassa |
 | 8.3 | **Condividi mazzo** · Disponibile — decklist, carte mancanti e risultati registrati quando presenti | Bassa |
-| 8.4 | **Widget** — mazzo principale con W/L recente | Media |
+| 8.4 | **Widget** · Disponibile, da verificare su Mac — target WidgetKit in `project.yml` (small/medium), mazzo attivo + record reale W–L–T e prossima lega solo se esiste un evento futuro registrato (nessun calendario lega nell'app). Snapshot via App Group `group.com.maurosabatino.poketrainerlab` dichiarato in entrambi gli entitlements: registrazione nel portale Apple e firma reale da verificare su Mac/dispositivo, altrimenti il widget resta nello stato vuoto. | Media |
 
 ---
 

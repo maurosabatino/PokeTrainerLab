@@ -35,6 +35,13 @@ struct RootView: View {
             logger: dependencyContainer.logger,
             onDeckImported: { _ in tournamentImportRevision += 1 }
         ))
+        .task {
+            await WidgetSnapshotPublisher(
+                deckRepository: dependencyContainer.deckRepository,
+                matchRepository: dependencyContainer.competitionRepository,
+                logger: dependencyContainer.logger
+            ).refresh()
+        }
         .sheet(isPresented: $isCollectionImportPresented) {
             NavigationStack {
                 CollectionImportView(

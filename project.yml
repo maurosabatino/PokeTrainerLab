@@ -29,6 +29,8 @@ targets:
     platform: iOS
     deploymentTarget: "17.0"
     dependencies:
+      - target: PokeTrainerLabWidget
+        embed: true
       - sdk: BackgroundTasks.framework
       - sdk: CoreMotion.framework
       - package: PokeTrainerLabDomain
@@ -37,6 +39,7 @@ targets:
         product: PokeTrainerLabData
     sources:
       - path: App
+      - path: Shared
       - path: DesignSystem
       - path: Domain
       - path: Data
@@ -60,6 +63,10 @@ targets:
         DEVELOPMENT_TEAM: 8CA7MUH5E9
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Development
+        # App Group shared with the widget. The group must also be
+        # registered for both App IDs in the Apple Developer portal and
+        # verified with real signing on a Mac/device (see 8.4 notes).
+        CODE_SIGN_ENTITLEMENTS: Resources/PokeTrainerLab.entitlements
     preBuildScripts:
       - name: SwiftLint
         script: |
@@ -75,6 +82,32 @@ targets:
         - PokeTrainerLabTests
       gatherCoverageData: true
   
+  PokeTrainerLabWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    sources:
+      - path: Widget
+        excludes:
+          - Info.plist
+          - PokeTrainerLabWidget.entitlements
+      - path: Shared
+      - path: Resources/Localizable.xcstrings
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.widget
+        PRODUCT_NAME: PokeTrainerLabWidget
+        INFOPLIST_FILE: Widget/Info.plist
+        DEVELOPMENT_TEAM: 8CA7MUH5E9
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Development
+        CODE_SIGN_ENTITLEMENTS: Widget/PokeTrainerLabWidget.entitlements
+        SKIP_INSTALL: YES
+
   PokeTrainerLabTests:
     type: bundle.unit-test
     platform: iOS
