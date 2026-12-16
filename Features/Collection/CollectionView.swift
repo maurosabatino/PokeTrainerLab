@@ -86,9 +86,7 @@ struct CollectionView: View {
             LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
                 header
 
-                if let errorMessage = viewModel.errorMessage,
-                   viewModel.groupedSummaries.isEmpty
-                {
+                if let errorMessage = viewModel.errorMessage, viewModel.groupedSummaries.isEmpty {
                     ContentUnavailableView(
                         "Non riesco a caricare le espansioni",
                         systemImage: "wifi.exclamationmark",

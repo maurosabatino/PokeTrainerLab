@@ -162,6 +162,7 @@ PokeTrainerLabData:
     MalieMapper.swift: Malie DTOs → Domain models
   DataSources/TCGDex:
     TCGDexCardDataSource.swift: implements CardDataSource against tcgdex.net (production default)
+    TCGDexDetailFetcher.swift: capped-concurrency detail fetch, aggregated failures
     TCGDexDTOs.swift: TCGDex JSON decode types
     TCGDexEndpointBuilder.swift: URL builder for /series, /sets, /cards
     TCGDexMapper.swift: TCGDex DTOs → Domain models
@@ -251,6 +252,9 @@ Features:
     Components/CollectionSlotThumbnailView.swift: slot tile in master-set grid
     Expansion/ExpansionView.swift: per-expansion drill-down
     Expansion/ExpansionViewModel.swift: loads cards + ownership for one set
+    Expansion/ExpansionViewModel+Selection.swift: filter + bulk-selection actions
+    Expansion/ExpansionSlotSorter.swift: pure slot ordering
+    Expansion/ExpansionOwnershipSummaryBuilder.swift: ownership summaries from use cases
     Expansion/ExpansionSortMode.swift: enum for sort options
     Expansion/ExpansionSelectionActionBar.swift: multi-select action bar
     Expansion/ExpansionViewOptionsSheet.swift: sort / display options sheet

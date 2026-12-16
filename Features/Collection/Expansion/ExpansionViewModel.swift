@@ -14,8 +14,8 @@ final class ExpansionViewModel {
     private(set) var errorMessage: String?
     private(set) var syncWarningMessage: String?
     private(set) var lastSyncSummary: CardSyncSummary?
-    private(set) var isSelectionModeEnabled = false
-    private(set) var selectedSlotIDs: Set<String> = []
+    internal(set) var isSelectionModeEnabled = false
+    internal(set) var selectedSlotIDs: Set<String> = []
     private(set) var isApplyingBulkOwnership = false
 
     var displayMode: CollectionDisplayMode = .regular {
@@ -68,9 +68,7 @@ final class ExpansionViewModel {
     private let filterCardsUseCase: FilterCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase
-    private let buildExpansionMetadataUseCase: BuildExpansionMetadataUseCase
-    private let buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase
-    private let buildSlotOwnershipSummaryUseCase: CardSlotOwnershipSummaryUseCase
+    private let ownershipSummaryBuilder: ExpansionOwnershipSummaryBuilder
     private let preferencesStore: ExpansionViewPreferencesStore?
     private let logger: AppLogger?
     private let addCardsToCollectionUseCase: AddCardsToCollectionUseCase
@@ -102,9 +100,11 @@ final class ExpansionViewModel {
         self.filterCardsUseCase = filterCardsUseCase
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.buildCollectionSlotsUseCase = buildCollectionSlotsUseCase
-        self.buildExpansionMetadataUseCase = buildExpansionMetadataUseCase
-        self.buildExpansionOwnershipSummaryUseCase = buildExpansionOwnershipSummaryUseCase
-        self.buildSlotOwnershipSummaryUseCase = buildSlotOwnershipSummaryUseCase
+        ownershipSummaryBuilder = ExpansionOwnershipSummaryBuilder(
+            buildExpansionMetadataUseCase: buildExpansionMetadataUseCase,
+            buildExpansionOwnershipSummaryUseCase: buildExpansionOwnershipSummaryUseCase,
+            buildSlotOwnershipSummaryUseCase: buildSlotOwnershipSummaryUseCase
+        )
         self.preferencesStore = preferencesStore
         self.logger = logger
         self.addCardsToCollectionUseCase = addCardsToCollectionUseCase
@@ -211,54 +211,6 @@ final class ExpansionViewModel {
         )
     }
 
-    func selectDisplayMode(_ mode: CollectionDisplayMode) {
-        displayMode = mode
-    }
-
-    func selectSortMode(_ mode: ExpansionSortMode) {
-        sortMode = mode
-    }
-
-    func selectCardType(_ cardType: CardType?) {
-        selectedCardType = cardType
-    }
-
-    func toggleTag(_ tag: CompetitiveTag) {
-        if selectedTags.contains(tag) {
-            selectedTags.remove(tag)
-        } else {
-            selectedTags.insert(tag)
-        }
-    }
-
-    func resetFilters() {
-        searchText = ""
-        selectedCardType = nil
-        selectedTags = []
-        applyFilters()
-    }
-
-    func enterSelectionMode() {
-        isSelectionModeEnabled = true
-    }
-
-    func exitSelectionMode() {
-        isSelectionModeEnabled = false
-        selectedSlotIDs = []
-    }
-
-    func toggleSelection(slotID: String) {
-        guard isSelectionModeEnabled else {
-            return
-        }
-
-        if selectedSlotIDs.contains(slotID) {
-            selectedSlotIDs.remove(slotID)
-        } else {
-            selectedSlotIDs.insert(slotID)
-        }
-    }
-
     func addSelectedSlotsToCollection() async {
         guard let cardOwnershipRepository,
               !selectedSlotIDs.isEmpty
@@ -318,18 +270,9 @@ final class ExpansionViewModel {
     }
 
     private func rebuildSlotOwnershipSummaries() {
-        slotOwnershipSummariesByID = Dictionary(
-            uniqueKeysWithValues: filteredSlots.map { slot in
-                let summary = buildSlotOwnershipSummaryUseCase.execute(
-                    slot: slot,
-                    ownershipsByVariantID: ownershipsByVariantID
-                )
-
-                return (
-                    slot.id,
-                    summary
-                )
-            }
+        slotOwnershipSummariesByID = ownershipSummaryBuilder.slotSummaries(
+            slots: filteredSlots,
+            ownershipsByVariantID: ownershipsByVariantID
         )
     }
 
@@ -344,54 +287,20 @@ final class ExpansionViewModel {
             )
         )
 
-        filteredSlots = sortSlots(
-            buildCollectionSlotsUseCase.execute(cards: filteredCards)
+        filteredSlots = ExpansionSlotSorter.sort(
+            buildCollectionSlotsUseCase.execute(cards: filteredCards),
+            mode: sortMode
         )
 
         rebuildSlotOwnershipSummaries()
     }
 
     private func rebuildExpansionOwnershipSummary() {
-        let metadata = buildExpansionMetadataUseCase.execute(
-            set: set,
-            cards: allCards
-        )
-
-        ownershipSummary = buildExpansionOwnershipSummaryUseCase.execute(
+        ownershipSummary = ownershipSummaryBuilder.expansionSummary(
             set: set,
             cards: allCards,
-            metadata: metadata,
             ownerships: Array(ownershipsByVariantID.values)
         )
-    }
-
-    private func sortSlots(_ slots: [CardCollectionSlot]) -> [CardCollectionSlot] {
-        switch sortMode {
-        case .collectorNumber:
-            slots.sorted { lhs, rhs in
-                collectorSortValue(lhs) < collectorSortValue(rhs)
-            }
-
-        case .name:
-            slots.sorted { lhs, rhs in
-                lhs.representativeCard.name.localizedCaseInsensitiveCompare(
-                    rhs.representativeCard.name
-                ) == .orderedAscending
-            }
-
-        case .cardType:
-            slots.sorted { lhs, rhs in
-                if lhs.representativeCard.cardType == rhs.representativeCard.cardType {
-                    return collectorSortValue(lhs) < collectorSortValue(rhs)
-                }
-
-                return lhs.representativeCard.cardType.sortPriority < rhs.representativeCard.cardType.sortPriority
-            }
-        }
-    }
-
-    private func collectorSortValue(_ slot: CardCollectionSlot) -> Int {
-        slot.representativeCard.collectorNumber.numeric ?? Int.max
     }
 
     private func persistPreferences() {

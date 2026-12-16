@@ -162,9 +162,7 @@ struct ExpansionView: View {
         } else if viewModel.isLoading, viewModel.filteredSlots.isEmpty {
             PTLCardSkeletonGrid()
                 .padding(.top, PTLSpacing.xs)
-        } else if let errorMessage = viewModel.errorMessage,
-                  viewModel.filteredSlots.isEmpty
-        {
+        } else if let errorMessage = viewModel.errorMessage, viewModel.filteredSlots.isEmpty {
             VStack(spacing: PTLSpacing.md) {
                 ContentUnavailableView(
                     "Non riesco a caricare l'espansione",

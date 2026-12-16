@@ -95,9 +95,7 @@ struct CollectionSlotThumbnailView: View {
                     Spacer()
 
                     VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
-                        if let ownershipSummary,
-                           ownershipSummary.isOwned
-                        {
+                        if let ownershipSummary, ownershipSummary.isOwned {
                             PTLOwnershipBadge(
                                 copiesCount: ownershipSummary.totalOwnedCopiesCount
                             )

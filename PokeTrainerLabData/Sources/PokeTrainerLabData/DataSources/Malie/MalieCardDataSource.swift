@@ -90,17 +90,17 @@ public actor MalieCardDataSource: CardDataSource {
                 ))
             case .missing:
                 localizedCards = englishCards
-                coverage.append(localizedFailureCoverage(
-                    setCode: setCode, language: language, expected: englishCards.count,
+                coverage.append(localizedFailureCoverage(LocalizedFailure(
+                    setCode: setCode, language: language, expectedCount: englishCards.count,
                     kind: .notFound, requirement: .bestEffort,
                     message: "No localised payload for \(setCode) in \(language.identifier)"
-                ))
+                )))
             case let .failed(message):
                 localizedCards = englishCards
-                coverage.append(localizedFailureCoverage(
-                    setCode: setCode, language: language, expected: englishCards.count,
+                coverage.append(localizedFailureCoverage(LocalizedFailure(
+                    setCode: setCode, language: language, expectedCount: englishCards.count,
                     kind: .transport, requirement: .required, message: message
-                ))
+                )))
             }
         }
 
@@ -138,22 +138,26 @@ public actor MalieCardDataSource: CardDataSource {
 
     // MARK: - Private
 
-    private func localizedFailureCoverage(
-        setCode: String,
-        language: CardLanguage,
-        expected: Int,
-        kind: SyncDetailFailure.Kind,
-        requirement: SyncCoverageRequirement,
-        message: String
-    ) -> SyncCoverage {
+    /// Typed input for `localizedFailureCoverage`: one named value instead
+    /// of six parameters.
+    private struct LocalizedFailure {
+        let setCode: String
+        let language: CardLanguage
+        let expectedCount: Int
+        let kind: SyncDetailFailure.Kind
+        let requirement: SyncCoverageRequirement
+        let message: String
+    }
+
+    private func localizedFailureCoverage(_ failure: LocalizedFailure) -> SyncCoverage {
         SyncCoverage(
-            scope: .localizedCards, language: language, setCode: setCode,
-            expectedCount: expected, obtainedCount: 0,
+            scope: .localizedCards, language: failure.language, setCode: failure.setCode,
+            expectedCount: failure.expectedCount, obtainedCount: 0,
             failures: [SyncDetailFailure(
-                scope: .localizedCards, language: language, setCode: setCode,
-                itemID: setCode, kind: kind, message: message
+                scope: .localizedCards, language: failure.language, setCode: failure.setCode,
+                itemID: failure.setCode, kind: failure.kind, message: failure.message
             )],
-            requirement: requirement
+            requirement: failure.requirement
         )
     }
 

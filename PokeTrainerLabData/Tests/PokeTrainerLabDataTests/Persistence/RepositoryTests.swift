@@ -73,7 +73,6 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(fetched.identity.deckLimitID, "decklimit_pokemon_bulbasaur")
     }
 
-
     func test_card_sameIDInTwoLanguages_lookupIsLanguageScoped() async throws {
         let database = try makeDatabase()
         let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)

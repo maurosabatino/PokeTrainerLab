@@ -54,94 +54,112 @@ public actor SyncOrchestrator {
 
     /// Series + sets, no cards. Cheap — completes in seconds.
     public func syncMetadata(languages: [CardLanguage]) async -> SyncResult {
+        var state = MetadataSyncState()
+        for language in languages {
+            let seriesResult = await syncSeries(language: language, state: state)
+            state = seriesResult.state
+            guard seriesResult.succeeded else { continue }
+            state = await syncSets(language: language, state: state)
+        }
+        return SyncResult(
+            provider: dataSource.providerID,
+            languages: languages,
+            seriesUpserted: state.seriesUpserted,
+            seriesSkipped: state.seriesSkipped,
+            setsUpserted: state.setsUpserted,
+            setsSkipped: state.setsSkipped,
+            failures: state.failures,
+            coverage: state.coverage
+        )
+    }
+
+    /// Accumulators for one `syncMetadata` run, passed as typed state
+    /// instead of a pile of inout counters.
+    private struct MetadataSyncState {
         var failures: [SyncFailure] = []
         var coverage: [SyncCoverage] = []
         var seriesUpserted = 0
         var seriesSkipped = 0
         var setsUpserted = 0
         var setsSkipped = 0
+    }
 
-        for language in languages {
-            // Series
-            do {
-                let outcome = try await dataSource.fetchSeries(language: language)
-                record(outcome.coverage, into: &coverage, failures: &failures)
-                let remote = outcome.value
-                let seriesRepo = seriesRepository
-                let existingSeries = await existingOrEmpty(label: "series") { try await seriesRepo.all() }
-                let existingByID = Dictionary(uniqueKeysWithValues: existingSeries.map { ($0.id, $0) })
-                var toWrite: [Series] = []
-                for candidate in remote {
-                    if deltaStrategy.shouldUpsertSeries(candidate, existing: existingByID[candidate.id]) {
-                        toWrite.append(candidate)
-                    } else {
-                        seriesSkipped += 1
-                    }
-                }
-                if !toWrite.isEmpty {
-                    try await seriesRepository.upsert(toWrite)
-                    seriesUpserted += toWrite.count
-                }
-            } catch {
-                failures.append(SyncFailure(
-                    stage: .series, language: language, setCode: nil,
-                    message: String(describing: error)
-                ))
-                logger?.error("Series sync failed language=\(language.identifier): \(error)")
-                continue
-            }
-
-            // Sets
-            let remoteSets: [CardSet]
-            do {
-                let outcome = try await dataSource.fetchSets(language: language)
-                record(outcome.coverage, into: &coverage, failures: &failures)
-                remoteSets = outcome.value
-            } catch {
-                failures.append(SyncFailure(
-                    stage: .sets, language: language, setCode: nil,
-                    message: String(describing: error)
-                ))
-                logger?.error("Sets sync failed language=\(language.identifier): \(error)")
-                continue
-            }
-            let setRepo = cardSetRepository
-            let existingSets = await existingOrEmpty(label: "sets") {
-                try await setRepo.sets(language: language)
-            }
-            let existingSetsByCode = Dictionary(uniqueKeysWithValues: existingSets.map { ($0.code, $0) })
-            var setsToWrite: [CardSet] = []
-            for candidate in remoteSets {
-                if deltaStrategy.shouldUpsertSet(candidate, existing: existingSetsByCode[candidate.code]) {
-                    setsToWrite.append(candidate)
+    /// Returns false when the series pass failed, so the caller skips sets
+    /// for this language (same isolation as before the extraction).
+    private func syncSeries(
+        language: CardLanguage,
+        state: MetadataSyncState
+    ) async -> (state: MetadataSyncState, succeeded: Bool) {
+        var state = state
+        do {
+            let outcome = try await dataSource.fetchSeries(language: language)
+            record(outcome.coverage, into: &state.coverage, failures: &state.failures)
+            let seriesRepo = seriesRepository
+            let existingSeries = await existingOrEmpty(label: "series") { try await seriesRepo.all() }
+            let existingByID = Dictionary(uniqueKeysWithValues: existingSeries.map { ($0.id, $0) })
+            var toWrite: [Series] = []
+            for candidate in outcome.value {
+                if deltaStrategy.shouldUpsertSeries(candidate, existing: existingByID[candidate.id]) {
+                    toWrite.append(candidate)
                 } else {
-                    setsSkipped += 1
+                    state.seriesSkipped += 1
                 }
             }
-            if !setsToWrite.isEmpty {
-                do {
-                    try await cardSetRepository.upsert(setsToWrite)
-                    setsUpserted += setsToWrite.count
-                } catch {
-                    failures.append(SyncFailure(
-                        stage: .sets, language: language, setCode: nil,
-                        message: String(describing: error)
-                    ))
-                    logger?.error("Sets persist failed language=\(language.identifier): \(error)")
-                }
+            if !toWrite.isEmpty {
+                try await seriesRepository.upsert(toWrite)
+                state.seriesUpserted += toWrite.count
+            }
+            return (state, true)
+        } catch {
+            state.failures.append(SyncFailure(
+                stage: .series, language: language, setCode: nil,
+                message: String(describing: error)
+            ))
+            logger?.error("Series sync failed language=\(language.identifier): \(error)")
+            return (state, false)
+        }
+    }
+
+    private func syncSets(language: CardLanguage, state: MetadataSyncState) async -> MetadataSyncState {
+        var state = state
+        let remoteSets: [CardSet]
+        do {
+            let outcome = try await dataSource.fetchSets(language: language)
+            record(outcome.coverage, into: &state.coverage, failures: &state.failures)
+            remoteSets = outcome.value
+        } catch {
+            state.failures.append(SyncFailure(
+                stage: .sets, language: language, setCode: nil,
+                message: String(describing: error)
+            ))
+            logger?.error("Sets sync failed language=\(language.identifier): \(error)")
+            return state
+        }
+        let setRepo = cardSetRepository
+        let existingSets = await existingOrEmpty(label: "sets") {
+            try await setRepo.sets(language: language)
+        }
+        let existingSetsByCode = Dictionary(uniqueKeysWithValues: existingSets.map { ($0.code, $0) })
+        var setsToWrite: [CardSet] = []
+        for candidate in remoteSets {
+            if deltaStrategy.shouldUpsertSet(candidate, existing: existingSetsByCode[candidate.code]) {
+                setsToWrite.append(candidate)
+            } else {
+                state.setsSkipped += 1
             }
         }
-
-        return SyncResult(
-            provider: dataSource.providerID,
-            languages: languages,
-            seriesUpserted: seriesUpserted,
-            seriesSkipped: seriesSkipped,
-            setsUpserted: setsUpserted,
-            setsSkipped: setsSkipped,
-            failures: failures,
-            coverage: coverage
-        )
+        guard !setsToWrite.isEmpty else { return state }
+        do {
+            try await cardSetRepository.upsert(setsToWrite)
+            state.setsUpserted += setsToWrite.count
+        } catch {
+            state.failures.append(SyncFailure(
+                stage: .sets, language: language, setCode: nil,
+                message: String(describing: error)
+            ))
+            logger?.error("Sets persist failed language=\(language.identifier): \(error)")
+        }
+        return state
     }
 
     // MARK: - On-demand single-set card sync

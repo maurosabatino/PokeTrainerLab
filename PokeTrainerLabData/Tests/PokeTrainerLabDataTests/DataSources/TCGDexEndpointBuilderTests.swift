@@ -74,7 +74,6 @@ final class TCGDexEndpointBuilderTests: XCTestCase {
         XCTAssertFalse(httpClient.requestedURLs.map(\.pathAndQuery).contains("/v2/en/sets"))
     }
 
-
     func test_detailFailuresAreAggregatedIntoCoverageAndSyncResult() async throws {
         // "me" series detail and the "sv01" set detail have no stub response,
         // so both detail requests fail and must be reported, not dropped.
