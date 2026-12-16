@@ -57,7 +57,7 @@ struct TCGDexDetailFetcher {
             try await withThrowingTaskGroup(of: (String, DTO?, SyncDetailFailure?).self) { group in
                 for request in chunk {
                     group.addTask {
-                        await Self.fetchOne(request, client: client, scope: scope, language: language)
+                        try await Self.fetchOne(request, client: client, scope: scope, language: language)
                     }
                 }
                 for try await (itemID, dto, failure) in group {
