@@ -12,7 +12,7 @@ let package = Package(
         .executable(name: "PokeTrainerDataCLI", targets: ["PokeTrainerDataCLI"])
     ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift", from: "6.0.0"),
+        .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
         .package(path: "../PokeTrainerLabDomain")
     ],
     targets: [
