@@ -32,6 +32,11 @@ struct DeckDetailView: View {
                 goingFirst: Bindable(viewModel).probabilityGoingFirst,
                 breakdown: viewModel.selectedProbabilityBreakdown
             )
+            DeckHandSimulatorSection(
+                simulation: viewModel.handSimulation,
+                onReshuffle: { viewModel.simulateHand() },
+                onDrawNext: { viewModel.drawNextCard() }
+            )
             unresolvedSection
             cardSections
         }

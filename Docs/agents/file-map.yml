@@ -83,6 +83,7 @@ PokeTrainerLabDomain:
     DeckImport.swift: parsed/resolved import line + result types
     DeckNote.swift: user-authored note attached to a deck
     RotationAlert.swift: warning when format rotation removes a card
+    SimulatedHand.swift: hand simulation result + mulligan status
   Models/Matches:
     MatchRecord.swift: single recorded play (opponent deck + W/L)
     MatchupMatrix.swift: aggregated win-rate per opponent archetype
@@ -106,6 +107,7 @@ PokeTrainerLabDomain:
     AppLogger.swift: protocol — debug/info/warning/error
   Support:
     String+Search.swift: diacritics-folding + tokenisation helpers
+    SeededRandomNumberGenerator.swift: deterministic RNG for tests/previews
   Errors:
     DomainErrors.swift: shared Domain-layer error enums
   UseCases/Cards:
@@ -129,6 +131,7 @@ PokeTrainerLabDomain:
     ParseDeckImportUseCase.swift: text → DeckImportLine[]
     ResolveDeckCopyLimitUseCase.swift: max copies for a card (basic energy = unlimited)
     ResolveDeckImportLinesUseCase.swift: match import lines to actual PokemonCards
+    SimulateHandUseCase.swift: shuffle deck copies and draw opening hand
     ValidateDeckUseCase.swift: 60-card / copy-limit / format validation
   UseCases/Matches:
     RecordMatchUseCase.swift: persist a MatchRecord
@@ -152,6 +155,7 @@ PokeTrainerLabDomain:
     Decks/FindDecksUsingCardUseCaseTests.swift: tests for FindDecksUsingCardUseCase
     Decks/ParseDeckImportUseCaseTests.swift: tests for ParseDeckImportUseCase
     Decks/ResolveDeckImportLinesUseCaseTests.swift: tests for ResolveDeckImportLinesUseCase
+    Decks/SimulateHandUseCaseTests.swift: tests for SimulateHandUseCase
     Decks/ValidateDeckUseCaseTests.swift: tests for ValidateDeckUseCase
     Matches/MatchupAndNotesTests.swift: tests for UpdateMatchupAssessment + UpdateDeckNote
     Matches/RecordMatchUseCaseTests.swift: tests for RecordMatchUseCase
@@ -283,6 +287,7 @@ Features:
     DeckDetail/DeckDetailView.swift: single deck detail
     DeckDetail/DeckDetailViewModel.swift: load + validate + gap + alternative printings + export
     DeckDetail/DeckProbabilitySection.swift: draw-probability section in deck detail
+    DeckDetail/DeckHandSimulatorSection.swift: opening-hand simulation section
     DeckImport/DeckImportView.swift: paste-to-import UI
     DeckImport/DeckImportViewModel.swift: parse + resolve + build
   CardDetail:
