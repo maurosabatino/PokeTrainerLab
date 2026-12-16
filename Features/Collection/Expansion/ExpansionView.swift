@@ -102,7 +102,7 @@ struct ExpansionView: View {
                         selectedCount: viewModel.selectedSlotIDs.count,
                         isApplying: viewModel.isApplyingBulkOwnership
                     ) {
-                        Task { [weak viewModel] in
+                        Task { [weak viewModel = viewModel] in
                             await viewModel?.addSelectedSlotsToCollection()
                         }
                     }

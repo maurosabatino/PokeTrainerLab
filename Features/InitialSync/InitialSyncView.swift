@@ -80,7 +80,7 @@ struct InitialSyncView: View {
                 .multilineTextAlignment(.center)
 
             Button(L10n.InitialSync.retry) {
-                Task { [weak viewModel] in await viewModel?.retry() }
+                Task { [weak viewModel = viewModel] in await viewModel?.retry() }
             }
             .buttonStyle(.borderedProminent)
             .tint(PTLColors.binderBlue)
@@ -95,7 +95,7 @@ struct InitialSyncView: View {
                 .multilineTextAlignment(.center)
 
             Button(L10n.InitialSync.retry) {
-                Task { [weak viewModel] in await viewModel?.retry() }
+                Task { [weak viewModel = viewModel] in await viewModel?.retry() }
             }
             .buttonStyle(.borderedProminent)
             .tint(PTLColors.binderBlue)

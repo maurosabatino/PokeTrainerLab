@@ -450,23 +450,6 @@ private struct DetailRequest: Sendable {
     let setCode: String?
 }
 
-/// Detail payloads carry their own identity, checked against the request.
-private protocol TCGDexDetailDTO: Decodable, Sendable {
-    var detailID: String? { get }
-}
-
-extension TCGDexSeriesDetailDTO: TCGDexDetailDTO {
-    var detailID: String? { id }
-}
-
-extension TCGDexSetDetailDTO: TCGDexDetailDTO {
-    var detailID: String? { id }
-}
-
-extension TCGDexCardDetailDTO: TCGDexDetailDTO {
-    var detailID: String? { id }
-}
-
 private struct DetailBatch<DTO> {
     let values: [String: DTO]
     let failures: [SyncDetailFailure]
