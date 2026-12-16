@@ -63,6 +63,7 @@ targets:
     preBuildScripts:
       - name: SwiftLint
         script: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
           if command -v swiftlint >/dev/null 2>&1; then
             swiftlint
           else
