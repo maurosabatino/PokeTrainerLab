@@ -322,8 +322,6 @@ Features:
   InitialSync:
     InitialSyncView.swift: startup-blocking screen
     InitialSyncViewModel.swift: drives SyncOrchestrator.syncMetadata
-  Sets:
-    SetsView.swift: placeholder for the future sets browser
 
 DesignSystem:
   Tokens: PTLColors (semantic theme palettes), AppTheme (styles, injected AppAppearance persistence and environment), PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow
