@@ -37,6 +37,7 @@ let package = Package(
             name: "PokeTrainerLabDataTests",
             dependencies: [
                 "PokeTrainerLabData",
+                .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "PokeTrainerLabDomain", package: "PokeTrainerLabDomain")
             ],
             path: "Tests/PokeTrainerLabDataTests",

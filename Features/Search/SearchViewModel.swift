@@ -65,7 +65,7 @@ final class SearchViewModel {
             await updateResults(debounce: false)
         } catch {
             logger?.error("Failed loading search catalog: \(error)")
-            errorMessage = "Non riesco a caricare le carte. Riprova tra poco."
+            errorMessage = L10n.Search.loadError
         }
 
         isLoading = false

@@ -1,4 +1,3 @@
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 
@@ -13,9 +12,10 @@ struct HomeView: View {
 
     init(
         cardRepository: CardRepository,
+        cardSetRepository: CardSetRepository,
         cardOwnershipRepository: CardOwnershipRepository,
         deckRepository: DeckRepository,
-        database: AppDatabase,
+        dashboardData: any HomeDashboardDataProviding,
         userProfileRepository: any UserProfileRepository,
         logger: AppLogger? = nil,
         onOpenCollection: @escaping () -> Void = {},
@@ -23,9 +23,10 @@ struct HomeView: View {
         onImportCollection: @escaping () -> Void = {}
     ) {
         _viewModel = State(initialValue: HomeViewModel(
-            cardRepository: cardRepository, cardOwnershipRepository: cardOwnershipRepository,
-            deckRepository: deckRepository, database: database,
-            userProfileRepository: userProfileRepository, logger: logger
+            cardRepository: cardRepository, cardSetRepository: cardSetRepository,
+            cardOwnershipRepository: cardOwnershipRepository, deckRepository: deckRepository,
+            dashboardData: dashboardData, userProfileRepository: userProfileRepository,
+            logger: logger
         ))
         self.onOpenCollection = onOpenCollection
         self.onOpenDecks = onOpenDecks

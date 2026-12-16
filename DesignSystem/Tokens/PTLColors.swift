@@ -114,6 +114,30 @@ enum PTLColors {
         dark: Color(.separator)
     )
 
+    /// Text/icon color on top of card artwork and photo overlays.
+    static let overlayText = Color.white
+    static let overlayScrim = Color.black.opacity(0.75)
+    static let overlayShadow = Color.black.opacity(0.4)
+    static let fullscreenBackground = Color.black
+    static let badgeStroke = Color.white.opacity(0.55)
+    static let energyLabelDark = Color.black.opacity(0.65)
+
+    // Energy type colors (card-game semantics, theme-independent).
+    static let energyGrass = Color(red: 0.22, green: 0.76, blue: 0.32)
+    static let energyFire = Color(red: 0.91, green: 0.25, blue: 0.11)
+    static let energyWater = Color(red: 0.23, green: 0.56, blue: 0.91)
+    static let energyLightning = Color(red: 0.98, green: 0.80, blue: 0.00)
+    static let energyPsychic = Color(red: 0.62, green: 0.32, blue: 0.88)
+    static let energyFighting = Color(red: 0.60, green: 0.32, blue: 0.12)
+    static let energyDarkness = Color(red: 0.18, green: 0.18, blue: 0.22)
+    static let energyMetal = Color(red: 0.57, green: 0.63, blue: 0.72)
+    static let energyColorless = Color(red: 0.84, green: 0.80, blue: 0.74)
+    static let energyDragon = Color(red: 0.36, green: 0.28, blue: 0.82)
+
+    static let progressTrack = Color(
+        light: Color(red: 0.93, green: 0.94, blue: 0.95),
+        dark: Color(.systemGray6)
+    )
     static let missingSlotBackground = Color(.secondarySystemFill)
     static let success = Color.green
     static let warning = amber

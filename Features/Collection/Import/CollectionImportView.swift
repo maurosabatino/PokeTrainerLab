@@ -9,8 +9,16 @@ struct CollectionImportView: View {
     private let onImported: () -> Void
     private let languages = ["it-IT", "en-US", "fr-FR", "de-DE", "es-ES", "pt-BR"].map(CardLanguage.init(identifier:))
 
-    init(repository: CollectionImportRepository, language: CardLanguage, logger: AppLogger? = nil, onImported: @escaping () -> Void = {}) {
-        _viewModel = State(initialValue: CollectionImportViewModel(repository: repository, language: language, logger: logger))
+    init(
+        repository: CollectionImportRepository,
+        fileLoader: any CollectionImportFileLoading,
+        language: CardLanguage,
+        logger: AppLogger? = nil,
+        onImported: @escaping () -> Void = {}
+    ) {
+        _viewModel = State(initialValue: CollectionImportViewModel(
+            repository: repository, fileLoader: fileLoader, language: language, logger: logger
+        ))
         self.onImported = onImported
     }
 
@@ -142,7 +150,10 @@ struct CollectionImportView: View {
 
 #Preview {
     NavigationStack {
-        CollectionImportView(repository: PreviewCollectionImporter(), language: .appDefault)
+        CollectionImportView(
+            repository: PreviewCollectionImporter(), fileLoader: PreviewCollectionFileLoader(),
+            language: .appDefault
+        )
     }
 }
 
@@ -152,4 +163,10 @@ private struct PreviewCollectionImporter: CollectionImportRepository {
     }
 
     func apply(_: CollectionImportPlan) async throws {}
+}
+
+private struct PreviewCollectionFileLoader: CollectionImportFileLoading {
+    func load(_: URL) throws -> ParsedCollectionImport {
+        ParsedCollectionImport(rows: [], issues: [], skippedRows: 0)
+    }
 }

@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import PokeTrainerLabDomain
-import PokeTrainerLabData
 
 @Observable
 @MainActor
@@ -13,8 +12,12 @@ final class ExpansionViewModel {
     private(set) var ownershipSummary: ExpansionOwnershipSummary?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
-    private(set) var isSelectionModeEnabled = false
-    private(set) var selectedSlotIDs: Set<String> = []
+    private(set) var syncWarningMessage: String?
+    private(set) var lastSyncSummary: CardSyncSummary?
+    // Written by the selection actions in ExpansionViewModel+Selection.swift,
+    // so these two cannot be private(set) like the rest of the state.
+    var isSelectionModeEnabled = false
+    var selectedSlotIDs: Set<String> = []
     private(set) var isApplyingBulkOwnership = false
 
     var displayMode: CollectionDisplayMode = .regular {
@@ -63,13 +66,11 @@ final class ExpansionViewModel {
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
-    private let syncOrchestrator: SyncOrchestrator?
+    private let syncOrchestrator: (any CardSyncService)?
     private let filterCardsUseCase: FilterCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase
-    private let buildExpansionMetadataUseCase: BuildExpansionMetadataUseCase
-    private let buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase
-    private let buildSlotOwnershipSummaryUseCase: CardSlotOwnershipSummaryUseCase
+    private let ownershipSummaryBuilder: ExpansionOwnershipSummaryBuilder
     private let preferencesStore: ExpansionViewPreferencesStore?
     private let logger: AppLogger?
     private let addCardsToCollectionUseCase: AddCardsToCollectionUseCase
@@ -83,7 +84,7 @@ final class ExpansionViewModel {
         set: CardSet,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
-        syncOrchestrator: SyncOrchestrator? = nil,
+        syncOrchestrator: (any CardSyncService)? = nil,
         filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase = BuildCollectionSlotsUseCase(),
@@ -101,9 +102,11 @@ final class ExpansionViewModel {
         self.filterCardsUseCase = filterCardsUseCase
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.buildCollectionSlotsUseCase = buildCollectionSlotsUseCase
-        self.buildExpansionMetadataUseCase = buildExpansionMetadataUseCase
-        self.buildExpansionOwnershipSummaryUseCase = buildExpansionOwnershipSummaryUseCase
-        self.buildSlotOwnershipSummaryUseCase = buildSlotOwnershipSummaryUseCase
+        ownershipSummaryBuilder = ExpansionOwnershipSummaryBuilder(
+            buildExpansionMetadataUseCase: buildExpansionMetadataUseCase,
+            buildExpansionOwnershipSummaryUseCase: buildExpansionOwnershipSummaryUseCase,
+            buildSlotOwnershipSummaryUseCase: buildSlotOwnershipSummaryUseCase
+        )
         self.preferencesStore = preferencesStore
         self.logger = logger
         self.addCardsToCollectionUseCase = addCardsToCollectionUseCase
@@ -135,11 +138,12 @@ final class ExpansionViewModel {
                 isDownloadingCards = true
                 logger?.info("Set \(set.code)/\(set.language.identifier) is empty; downloading cards on demand")
                 let result = await orchestrator.syncCards(setCode: set.code, language: set.language)
-                if result.hasFailures {
-                    logger?.warning("On-demand sync failed for \(set.code): \(result.failures.first?.message ?? "?")")
-                }
+                applySyncResult(result)
                 cards = try await cardRepository.cards(set: set)
                 isDownloadingCards = false
+                if cards.isEmpty, result.isPartial {
+                    errorMessage = syncWarningMessage ?? L10n.Collection.Expansion.loadError
+                }
             }
 
             allCards = cards
@@ -163,52 +167,50 @@ final class ExpansionViewModel {
         isLoading = false
     }
 
-    func selectDisplayMode(_ mode: CollectionDisplayMode) {
-        displayMode = mode
+    var canRetrySync: Bool {
+        syncOrchestrator != nil && !isDownloadingCards && lastSyncSummary?.isPartial == true
     }
 
-    func selectSortMode(_ mode: ExpansionSortMode) {
-        sortMode = mode
-    }
-
-    func selectCardType(_ cardType: CardType?) {
-        selectedCardType = cardType
-    }
-
-    func toggleTag(_ tag: CompetitiveTag) {
-        if selectedTags.contains(tag) {
-            selectedTags.remove(tag)
-        } else {
-            selectedTags.insert(tag)
+    /// Targeted retry for a partial set: re-syncs only this set/language,
+    /// even when some cards are already persisted.
+    func retrySync() async {
+        guard let syncOrchestrator, !isDownloadingCards else { return }
+        isDownloadingCards = true
+        errorMessage = nil
+        let result = await syncOrchestrator.syncCards(setCode: set.code, language: set.language)
+        applySyncResult(result)
+        do {
+            allCards = try await cardRepository.cards(set: set)
+            let ownerships = try await cardOwnershipRepository?.ownerships() ?? []
+            ownershipsByVariantID = ownerships.dictionaryByVariantID()
+            cardSearchIndex = buildCardSearchIndexUseCase.execute(cards: allCards)
+            rebuildExpansionOwnershipSummary()
+            applyFilters()
+            if allCards.isEmpty, result.isPartial {
+                errorMessage = syncWarningMessage ?? L10n.Collection.Expansion.loadError
+            }
+        } catch {
+            logger?.error("Failed reloading expansion \(set.code) after retry: \(error)")
+            errorMessage = L10n.Collection.Expansion.loadError
         }
+        isDownloadingCards = false
     }
 
-    func resetFilters() {
-        searchText = ""
-        selectedCardType = nil
-        selectedTags = []
-        applyFilters()
-    }
-
-    func enterSelectionMode() {
-        isSelectionModeEnabled = true
-    }
-
-    func exitSelectionMode() {
-        isSelectionModeEnabled = false
-        selectedSlotIDs = []
-    }
-
-    func toggleSelection(slotID: String) {
-        guard isSelectionModeEnabled else {
+    private func applySyncResult(_ result: CardSyncSummary) {
+        lastSyncSummary = result
+        guard result.isPartial else {
+            syncWarningMessage = nil
             return
         }
-
-        if selectedSlotIDs.contains(slotID) {
-            selectedSlotIDs.remove(slotID)
-        } else {
-            selectedSlotIDs.insert(slotID)
-        }
+        let partial = result.partialCoverage.first { $0.scope == .cards } ?? result.partialCoverage.first
+        syncWarningMessage = L10n.Collection.Expansion.partialSync(
+            obtained: partial?.obtainedCount ?? 0,
+            expected: partial?.expectedCount ?? 0
+        )
+        logger?.warning(
+            "Partial sync for \(set.code): failures=\(result.failures.count) "
+                + "detailFailures=\(result.detailFailures.count) complete=\(result.isComplete)"
+        )
     }
 
     func addSelectedSlotsToCollection() async {
@@ -270,22 +272,15 @@ final class ExpansionViewModel {
     }
 
     private func rebuildSlotOwnershipSummaries() {
-        slotOwnershipSummariesByID = Dictionary(
-            uniqueKeysWithValues: filteredSlots.map { slot in
-                let summary = buildSlotOwnershipSummaryUseCase.execute(
-                    slot: slot,
-                    ownershipsByVariantID: ownershipsByVariantID
-                )
-
-                return (
-                    slot.id,
-                    summary
-                )
-            }
+        slotOwnershipSummariesByID = ownershipSummaryBuilder.slotSummaries(
+            slots: filteredSlots,
+            ownershipsByVariantID: ownershipsByVariantID
         )
     }
 
-    private func applyFilters() {
+    // Internal (not private) because resetFilters() in
+    // ExpansionViewModel+Selection.swift calls it from another file.
+    func applyFilters() {
         filteredCards = filterCardsUseCase.execute(
             cards: allCards,
             index: cardSearchIndex,
@@ -296,54 +291,20 @@ final class ExpansionViewModel {
             )
         )
 
-        filteredSlots = sortSlots(
-            buildCollectionSlotsUseCase.execute(cards: filteredCards)
+        filteredSlots = ExpansionSlotSorter.sort(
+            buildCollectionSlotsUseCase.execute(cards: filteredCards),
+            mode: sortMode
         )
 
         rebuildSlotOwnershipSummaries()
     }
 
     private func rebuildExpansionOwnershipSummary() {
-        let metadata = buildExpansionMetadataUseCase.execute(
-            set: set,
-            cards: allCards
-        )
-
-        ownershipSummary = buildExpansionOwnershipSummaryUseCase.execute(
+        ownershipSummary = ownershipSummaryBuilder.expansionSummary(
             set: set,
             cards: allCards,
-            metadata: metadata,
             ownerships: Array(ownershipsByVariantID.values)
         )
-    }
-
-    private func sortSlots(_ slots: [CardCollectionSlot]) -> [CardCollectionSlot] {
-        switch sortMode {
-        case .collectorNumber:
-            slots.sorted { lhs, rhs in
-                collectorSortValue(lhs) < collectorSortValue(rhs)
-            }
-
-        case .name:
-            slots.sorted { lhs, rhs in
-                lhs.representativeCard.name.localizedCaseInsensitiveCompare(
-                    rhs.representativeCard.name
-                ) == .orderedAscending
-            }
-
-        case .cardType:
-            slots.sorted { lhs, rhs in
-                if lhs.representativeCard.cardType == rhs.representativeCard.cardType {
-                    return collectorSortValue(lhs) < collectorSortValue(rhs)
-                }
-
-                return lhs.representativeCard.cardType.sortPriority < rhs.representativeCard.cardType.sortPriority
-            }
-        }
-    }
-
-    private func collectorSortValue(_ slot: CardCollectionSlot) -> Int {
-        slot.representativeCard.collectorNumber.numeric ?? Int.max
     }
 
     private func persistPreferences() {

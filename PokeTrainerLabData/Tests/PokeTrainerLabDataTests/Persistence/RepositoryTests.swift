@@ -16,12 +16,13 @@ final class RepositoryTests: XCTestCase {
         setAbbreviation: String = "DRI",
         language: CardLanguage,
         deckLimitID: String? = nil,
+        explicitID: String? = nil,
         collectorNumber: CollectorNumber = CollectorNumber(full: "001/200", numerator: "001", denominator: "200", numeric: 1),
         rules: [CardRuleBlock] = []
     ) -> PokemonCard {
         let canonical = TCGDexMapper.normalizeCanonical(name)
         let identity = CardIdentity(
-            variantID: "\(baseID)_\(language.identifier)",
+            variantID: explicitID ?? "\(baseID)_\(language.identifier)",
             functionalCardID: "func_\(canonical)",
             deckLimitID: deckLimitID ?? "decklimit_pokemon_\(canonical)",
             localizedNameKey: "loc_pokemon_\(canonical)"
@@ -67,9 +68,35 @@ final class RepositoryTests: XCTestCase {
         try await repo.upsert([card])
         let stored = try await repo.cards()
         XCTAssertEqual(stored.count, 1)
-        let fetched = try await repo.card(id: card.id)
+        let fetched = try await repo.card(id: card.id, language: english)
         XCTAssertEqual(fetched.name, "Bulbasaur")
         XCTAssertEqual(fetched.identity.deckLimitID, "decklimit_pokemon_bulbasaur")
+    }
+
+    func test_card_sameIDInTwoLanguages_lookupIsLanguageScoped() async throws {
+        let database = try makeDatabase()
+        let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let englishCard = makeCard(
+            baseID: "sv10-001", name: "Bulbasaur", language: english, explicitID: "sv10-001"
+        )
+        let italianCard = makeCard(
+            baseID: "sv10-001", name: "Bulbasaur IT", language: italian, explicitID: "sv10-001"
+        )
+        try await repo.upsert([englishCard, italianCard])
+
+        let fetchedEnglish = try await repo.card(id: "sv10-001", language: english)
+        let fetchedItalian = try await repo.card(id: "sv10-001", language: italian)
+        XCTAssertEqual(fetchedEnglish.language, english)
+        XCTAssertEqual(fetchedEnglish.name, "Bulbasaur")
+        XCTAssertEqual(fetchedItalian.language, italian)
+        XCTAssertEqual(fetchedItalian.name, "Bulbasaur IT")
+
+        do {
+            _ = try await repo.card(id: "sv10-001", language: CardLanguage(identifier: "de-DE"))
+            XCTFail("A language without that id must not fall back to another language")
+        } catch {
+            XCTAssertEqual(error as? CardRepositoryError, .cardNotFound(id: "sv10-001"))
+        }
     }
 
     func test_card_separateRowsPerLanguage_andCommonDeckLimit() async throws {

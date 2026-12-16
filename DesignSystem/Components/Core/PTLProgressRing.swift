@@ -18,8 +18,7 @@ public struct PTLProgressRing: View {
                 // Background Track
                 Circle()
                     .stroke(
-                        Color(light: Color(red: 0.93, green: 0.94, blue: 0.95),
-                              dark: Color(.systemGray6)),
+                        PTLColors.progressTrack,
                         lineWidth: 8
                     )
 

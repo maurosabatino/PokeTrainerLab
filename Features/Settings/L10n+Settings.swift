@@ -27,6 +27,35 @@ extension L10n {
             static func downloadError(_ message: String) -> String {
                 String(format: String(localized: "settings.profile.language.error"), message)
             }
+
+            static func partialSync(obtained: Int, expected: Int) -> String {
+                String(
+                    format: String(localized: "settings.profile.language.partial_sync"),
+                    obtained, expected
+                )
+            }
+        }
+
+        enum Backup {
+            static let sectionTitle = String(localized: "settings.backup.section.title")
+            static let footer = String(localized: "settings.backup.footer")
+            static let exportCollection = String(localized: "settings.backup.export_collection")
+            static let shareCollection = String(localized: "settings.backup.share_collection")
+            static let exportBackup = String(localized: "settings.backup.export_backup")
+            static let shareBackup = String(localized: "settings.backup.share_backup")
+            static let restore = String(localized: "settings.backup.restore")
+            static let collectionExported = String(localized: "settings.backup.collection_exported")
+            static let backupExported = String(localized: "settings.backup.backup_exported")
+            static let operationError = String(localized: "settings.backup.operation_error")
+            static let restoreError = String(localized: "settings.backup.restore_error")
+
+            static func collectionExportedSkipping(_ count: Int) -> String {
+                String(format: String(localized: "settings.backup.collection_exported_skipping"), count)
+            }
+
+            static func restoreCompleted(_ deckCount: Int) -> String {
+                String(format: String(localized: "settings.backup.restore_completed"), deckCount)
+            }
         }
 
         enum Database {
@@ -40,6 +69,7 @@ extension L10n {
         enum Debug {
             static let sectionTitle = String(localized: "settings.debug.section.title")
             static let imageCacheLabel = String(localized: "settings.debug.image_cache.label")
+            static let imageCacheSizeLabel = String(localized: "settings.debug.image_cache_size.label")
             static let clearImageCacheButton = String(localized: "settings.debug.clear_image_cache.button")
             static let clearImageCacheDialogTitle = String(localized: "settings.debug.clear_image_cache.dialog.title")
             static let clearImageCacheDialogButton = String(localized: "settings.debug.clear_image_cache.dialog.button")
@@ -48,6 +78,10 @@ extension L10n {
             static let resetDatabaseDialogTitle = String(localized: "settings.debug.reset_database.dialog.title")
             static let resetDatabaseDialogButton = String(localized: "settings.debug.reset_database.dialog.button")
             static let resetDatabaseDialogMessage = String(localized: "settings.debug.reset_database.dialog.message")
+
+            static func clearImageCacheError(_ message: String) -> String {
+                String(format: String(localized: "settings.debug.clear_image_cache.error"), message)
+            }
         }
     }
 }

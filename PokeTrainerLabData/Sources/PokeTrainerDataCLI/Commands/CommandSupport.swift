@@ -22,6 +22,15 @@ enum CommandSupport {
         print("sets skipped: \(result.setsSkipped)")
         print("cards upserted: \(result.cardsUpserted)")
         print("cards skipped: \(result.cardsSkipped)")
+        print("partial: \(result.isPartial) complete: \(result.isComplete)")
+        for entry in result.coverage {
+            let set = entry.setCode.map { " set=\($0)" } ?? ""
+            print(
+                "coverage scope=\(entry.scope.rawValue) language=\(entry.language.identifier)\(set) "
+                    + "obtained=\(entry.obtainedCount)/\(entry.expectedCount) "
+                    + "requirement=\(entry.requirement.rawValue) detailFailures=\(entry.failures.count)"
+            )
+        }
         print("failures: \(result.failures.count)")
         for failure in result.failures {
             let set = failure.setCode.map { " set=\($0)" } ?? ""

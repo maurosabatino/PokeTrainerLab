@@ -125,8 +125,11 @@ final class BackgroundCardSyncCoordinator {
             }
         }
         try Task.checkCancellation()
-        guard !result.hasFailures else {
-            config.logger?.warning("Offline catalog failed for \(set.code): \(result.failures.first?.message ?? "unknown")")
+        guard result.isComplete else {
+            config.logger?.warning(
+                "Offline catalog partial for \(set.code): "
+                    + "\(result.failures.first?.message ?? "incomplete coverage")"
+            )
             return false
         }
         config.checkpoints.markComplete(set)

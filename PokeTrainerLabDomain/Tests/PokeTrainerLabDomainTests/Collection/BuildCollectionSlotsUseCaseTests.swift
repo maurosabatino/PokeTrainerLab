@@ -23,15 +23,15 @@ final class BuildCollectionSlotsUseCaseTests: XCTestCase {
     }
 
     func test_sortKeyOrdersByCollectorNumber() {
-        let a = TestCardFactory.make(.init(
+        let firstCard = TestCardFactory.make(.init(
             id: "v1", name: "A", setCode: "x",
             collectorNumberFull: "1", collectorNumberNumerator: "1", collectorNumberNumeric: 1
         ))
-        let b = TestCardFactory.make(.init(
+        let tenthCard = TestCardFactory.make(.init(
             id: "v2", name: "B", setCode: "x",
             collectorNumberFull: "10", collectorNumberNumerator: "10", collectorNumberNumeric: 10
         ))
-        let slots = useCase.execute(cards: [b, a])
+        let slots = useCase.execute(cards: [tenthCard, firstCard])
         XCTAssertEqual(slots.map(\.representativeCard.id), ["v1", "v2"])
     }
 

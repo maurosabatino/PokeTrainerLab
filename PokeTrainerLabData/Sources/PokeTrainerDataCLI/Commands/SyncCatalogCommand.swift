@@ -43,6 +43,7 @@ struct SyncCatalogSummary: Equatable {
     private(set) var totalSetsProcessed: Int
     private(set) var successfulSets: Int
     private(set) var failedSets: Int
+    private(set) var partialSets: Int
     private(set) var totalCardsUpserted: Int
     private(set) var totalCardsSkipped: Int
     private(set) var totalFailures: Int
@@ -55,6 +56,7 @@ struct SyncCatalogSummary: Equatable {
         self.totalSetsProcessed = 0
         self.successfulSets = 0
         self.failedSets = 0
+        self.partialSets = 0
         self.totalCardsUpserted = 0
         self.totalCardsSkipped = 0
         self.totalFailures = metadataResult.failures.count
@@ -65,6 +67,9 @@ struct SyncCatalogSummary: Equatable {
         totalCardsUpserted += setResult.cardsUpserted
         totalCardsSkipped += setResult.cardsSkipped
         totalFailures += setResult.failures.count
+        if setResult.isPartial {
+            partialSets += 1
+        }
         if setResult.failures.isEmpty {
             successfulSets += 1
         } else {
@@ -86,6 +91,7 @@ struct SyncCatalogSummary: Equatable {
         print("total sets processed: \(totalSetsProcessed)")
         print("successful sets: \(successfulSets)")
         print("failed sets: \(failedSets)")
+        print("partial sets: \(partialSets)")
         print("total cards upserted: \(totalCardsUpserted)")
         print("total cards skipped: \(totalCardsSkipped)")
         print("total failures: \(totalFailures)")

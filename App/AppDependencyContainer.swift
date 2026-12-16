@@ -54,7 +54,7 @@ struct AppDependencyContainer {
                 preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
             }
             imageDiskCache = nil
-            cardDataSource = TCGDexCardDataSource()
+            cardDataSource = TCGDexCardDataSource(logger: logger)
 
         case .remoteCached:
             let dbURL: URL
@@ -80,7 +80,7 @@ struct AppDependencyContainer {
                 imageDiskCache = nil
                 logger.warning("ImageDiskCache: cannot resolve caches directory")
             }
-            cardDataSource = TCGDexCardDataSource()
+            cardDataSource = TCGDexCardDataSource(logger: logger)
         }
         cardPricingProvider = environment == .remoteCached
             ? TCGDexCardPricingProvider(repository: database.cardPricingRepository) : nil
@@ -100,8 +100,20 @@ struct AppDependencyContainer {
 
     // MARK: - Use-case factories
 
+    func makeCardSyncService() -> any CardSyncService {
+        CardSyncServiceAdapter(orchestrator: makeSyncOrchestrator())
+    }
+
+    func makeHomeDashboardDataProvider() -> any HomeDashboardDataProviding {
+        HomeDashboardDataAdapter(database: database)
+    }
+
+    func makeCollectionImportFileLoader() -> any CollectionImportFileLoading {
+        CollectionImportFileLoaderAdapter()
+    }
+
     func makeSyncOrchestrator() -> SyncOrchestrator {
-        SyncOrchestrator(dataSource: cardDataSource, database: database)
+        SyncOrchestrator(dataSource: cardDataSource, database: database, logger: logger)
     }
 
     func makePreloadExpansionMetadataUseCase() -> PreloadExpansionMetadataUseCase {
