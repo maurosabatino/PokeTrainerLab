@@ -2,12 +2,15 @@ import SwiftUI
 import PokeTrainerLabDomain
 
 struct DeckDetailView: View {
+    @Environment(\.deckNoteRepository) private var deckNoteRepository
+    @State private var isNotePresented = false
     @State private var viewModel: DeckDetailViewModel
     @State private var showCopiedFeedback = false
     @State private var isAddCardPresented = false
 
     /// Called with the (possibly edited) deck when the detail disappears,
     /// so the deck list can refresh its row without reloading.
+    private let logger: AppLogger?
     private let onDeckChanged: ((Deck) -> Void)?
 
     init(
@@ -18,6 +21,7 @@ struct DeckDetailView: View {
         logger: AppLogger? = nil,
         onDeckChanged: ((Deck) -> Void)? = nil
     ) {
+        self.logger = logger
         self.onDeckChanged = onDeckChanged
         _viewModel = State(
             initialValue: DeckDetailViewModel(
@@ -34,8 +38,20 @@ struct DeckDetailView: View {
         List {
             headerSection
             editMessageSection
-            validationSection
+            DeckValidationSection(
+                issues: viewModel.validationIssues,
+                format: viewModel.format,
+                isLoading: viewModel.isLoading
+            )
             gapSection
+            DeckCompetitionLink(deck: viewModel.deck, format: viewModel.format, logger: logger)
+            if deckNoteRepository != nil {
+                Section {
+                    Button { isNotePresented = true } label: {
+                        Label(L10n.Decks.Notes.section, systemImage: "note.text")
+                    }
+                }
+            }
             DeckProbabilitySection(
                 options: viewModel.probabilityOptions,
                 selectedDeckLimitID: Bindable(viewModel).selectedProbabilityDeckLimitID,
@@ -65,16 +81,20 @@ struct DeckDetailView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    exportDeck()
-                } label: {
-                    Label("Esporta", systemImage: "square.and.arrow.up")
-                }
+                DeckExportMenu(
+                    deck: viewModel.deck, list: viewModel.exportText(),
+                    gaps: viewModel.relevantGaps, logger: logger, onCopy: exportDeck
+                )
                 .disabled(viewModel.isLoading)
             }
         }
         .sheet(isPresented: $isAddCardPresented) {
             DeckCardSearchSheet(viewModel: viewModel)
+        }
+        .sheet(isPresented: $isNotePresented) {
+            if let deckNoteRepository {
+                DeckNoteView(deckID: viewModel.deck.id, repository: deckNoteRepository, logger: logger)
+            }
         }
         .task { await viewModel.load() }
         .onDisappear { onDeckChanged?(viewModel.deck) }
@@ -140,72 +160,6 @@ struct DeckDetailView: View {
                 Text(L10n.Decks.Builder.emptyDeck)
                     .foregroundStyle(PTLColors.secondaryText)
             }
-        }
-    }
-
-    // MARK: - Validation
-
-    @ViewBuilder
-    private var validationSection: some View {
-        if !viewModel.isLoading {
-            Section(L10n.Decks.Detail.validationSection) {
-                if viewModel.isValid {
-                    Label(L10n.Decks.Detail.validDeck, systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.green)
-                } else {
-                    ForEach(viewModel.validationIssues, id: \.self) { issue in
-                        validationIssueRow(issue)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func validationIssueRow(_ issue: DeckValidationIssue) -> some View {
-        switch issue {
-        case let .invalidTotalCards(current, expected):
-            Label(
-                "\(current) carte invece di \(expected)",
-                systemImage: "exclamationmark.triangle.fill"
-            )
-            .foregroundStyle(.red)
-
-        case let .tooManyCopies(deckLimitID, quantity, maximum):
-            Label(
-                "\(deckLimitID): \(quantity) copie (max \(maximum))",
-                systemImage: "exclamationmark.triangle.fill"
-            )
-            .foregroundStyle(.red)
-
-        case let .tooManyAceSpec(quantity, maximum):
-            Label(
-                "ACE SPEC: \(quantity) copie (max \(maximum))",
-                systemImage: "exclamationmark.triangle.fill"
-            )
-            .foregroundStyle(.red)
-
-        case let .tooManyRadiant(quantity, maximum):
-            Label(
-                "Radiant: \(quantity) copie (max \(maximum))",
-                systemImage: "exclamationmark.triangle.fill"
-            )
-            .foregroundStyle(.red)
-
-        case let .unresolvedVariant(variantID):
-            Label(
-                "Variante non trovata: \(variantID)",
-                systemImage: "questionmark.circle.fill"
-            )
-            .foregroundStyle(.orange)
-
-        case let .illegalInFormat(cardName, regulationMark):
-            let markText = regulationMark.map { " (\($0))" } ?? ""
-            Label(
-                "\(cardName): illegale in Standard\(markText)",
-                systemImage: "exclamationmark.triangle.fill"
-            )
-            .foregroundStyle(.red)
         }
     }
 
@@ -307,15 +261,10 @@ struct DeckDetailView: View {
                 )
             }
             Spacer()
-            if viewModel.isIllegalInCurrentFormat(deckCard) {
-                Text(L10n.Decks.Detail.illegal)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(PTLColors.overlayText)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.red)
-                    .clipShape(Capsule())
-            }
+            DeckCardLegalityBadge(
+                isIllegal: viewModel.isIllegalInCurrentFormat(deckCard),
+                rotationRisk: viewModel.rotationWarningIDs.contains(deckCard.variantID)
+            )
             if viewModel.canEdit {
                 quantityStepper(deckCard)
             }

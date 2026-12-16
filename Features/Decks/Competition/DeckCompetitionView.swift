@@ -1,0 +1,249 @@
+import PokeTrainerLabDomain
+import SwiftUI
+
+struct DeckCompetitionView: View {
+    @Environment(\.tournamentWorkspace) private var tournaments
+    @Environment(\.competitionRepository) private var competitionRepository
+    private enum Editor: Identifiable {
+        case match(MatchRecord)
+        case matchup(MatchupEntry)
+
+        var id: UUID {
+            switch self {
+            case .match(let record): record.id
+            case .matchup(let entry): entry.id
+            }
+        }
+    }
+
+    @State private var model: DeckCompetitionViewModel
+    @State private var editor: Editor?
+    private let deck: Deck
+    private let format: DeckFormat
+
+    init(
+        deck: Deck, format: DeckFormat,
+        matchRepository: MatchRecordRepository, matchupRepository: MatchupMatrixRepository, logger: AppLogger? = nil
+    ) {
+        self.deck = deck
+        self.format = format
+        _model = State(initialValue: DeckCompetitionViewModel(
+            deckID: deck.id, matchRepository: matchRepository, matchupRepository: matchupRepository, logger: logger
+        ))
+    }
+
+    var body: some View {
+        List {
+            if let error = model.errorMessage, editor == nil {
+                Section {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                    if !model.hasLoaded {
+                        Button(L10n.Decks.Notes.retry) { Task { await model.load() } }
+                    }
+                }
+            }
+            if model.hasLoaded {
+                statistics
+                matchHistory
+                matchupMatrix
+                if let tournaments, let competitionRepository {
+                    Section {
+                        NavigationLink {
+                            MetagameView(
+                                repository: tournaments.repository, deck: deck, matchupRepository: competitionRepository,
+                                logger: tournaments.logger
+                            )
+                        } label: {
+                            Label(L10n.Tournaments.comparison, systemImage: "chart.bar.xaxis")
+                        }
+                        .accessibilityIdentifier("metagame.compare")
+                    }
+                }
+            } else if model.isWorking {
+                ProgressView()
+            }
+        }
+        .navigationTitle(L10n.Decks.Competition.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if model.hasLoaded {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editor = .match(MatchRecord(
+                            deckID: deck.id, opponentArchetype: DeckArchetype(name: ""), outcome: .win, format: format
+                        ))
+                    } label: {
+                        Label(L10n.Decks.Competition.addMatch, systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("competition.addMatch")
+                }
+            }
+        }
+        .disabled(model.isWorking && editor == nil)
+        .task { await model.load() }
+        .sheet(item: $editor) { edit in
+            switch edit {
+            case .match(let record):
+                MatchEditorView(record: record, model: model)
+            case .matchup(let entry):
+                MatchupEditorView(entry: entry, model: model)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var statistics: some View {
+        Section {
+            if model.matches.isEmpty {
+                Text(L10n.Decks.Competition.emptyMatches)
+                    .foregroundStyle(PTLColors.secondaryText)
+            } else {
+                DeckMatchStatisticsRow(name: deck.name, statistics: model.statistics)
+                    .accessibilityIdentifier("competition.overall")
+            }
+        } header: {
+            Text(L10n.Decks.Competition.statistics)
+        } footer: {
+            if !model.matches.isEmpty {
+                Text(L10n.Decks.Competition.rateExplanation)
+            }
+        }
+
+        if !model.byArchetype.isEmpty {
+            Section(L10n.Decks.Competition.byArchetype) {
+                ForEach(model.byArchetype, id: \.name) { group in
+                    DeckMatchStatisticsRow(name: group.name, statistics: group.stats)
+                }
+            }
+        }
+        if !model.byEvent.isEmpty {
+            Section(L10n.Decks.Competition.byEvent) {
+                ForEach(model.byEvent, id: \.name) { group in
+                    DeckMatchStatisticsRow(name: group.name, statistics: group.stats)
+                }
+            }
+        }
+    }
+
+    private var matchHistory: some View {
+        Section(L10n.Decks.Competition.history) {
+            ForEach(model.matches) { match in
+                Button { editor = .match(match) } label: {
+                    VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                        LabeledContent(match.opponentArchetype.name, value: L10n.Decks.Competition.outcome(match.outcome))
+                        Text(match.playedAt, format: .dateTime.day().month().year())
+                            .font(.caption)
+                            .foregroundStyle(PTLColors.secondaryText)
+                        Text(verbatim: [match.format.displayName, match.event].compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption)
+                            .foregroundStyle(PTLColors.secondaryText)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("competition.match")
+                .swipeActions(allowsFullSwipe: false) {
+                    Button(role: .destructive) {
+                        Task { await model.delete(match) }
+                    } label: {
+                        Label(L10n.Decks.Competition.delete, systemImage: "trash")
+                    }
+                }
+            }
+        }
+    }
+
+    private var matchupMatrix: some View {
+        Section(L10n.Decks.Competition.matrix) {
+            ForEach(model.assessments) { entry in
+                Button { editor = .matchup(entry) } label: {
+                    VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                        LabeledContent(entry.opponentArchetype.name, value: L10n.Decks.Competition.assessment(entry.assessment))
+                        if let notes = entry.notes {
+                            Text(notes)
+                                .font(.caption)
+                                .foregroundStyle(PTLColors.secondaryText)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("competition.matchup")
+                .swipeActions(allowsFullSwipe: false) {
+                    Button(role: .destructive) {
+                        Task { await model.delete(entry) }
+                    } label: {
+                        Label(L10n.Decks.Competition.delete, systemImage: "trash")
+                    }
+                }
+            }
+            Button {
+                editor = .matchup(MatchupEntry(
+                    deckID: deck.id, opponentArchetype: DeckArchetype(name: ""), assessment: .even
+                ))
+            } label: {
+                Label(L10n.Decks.Competition.addMatchup, systemImage: "plus")
+            }
+            .accessibilityIdentifier("competition.addMatchup")
+        }
+    }
+}
+
+struct DeckMatchStatisticsRow: View {
+    let name: String
+    let statistics: MatchStatistics
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            LabeledContent {
+                Text(statistics.winRate, format: .percent.precision(.fractionLength(0...1)))
+                    .monospacedDigit()
+            } label: {
+                Text(name)
+                    .font(.subheadline.weight(.semibold))
+            }
+            Text(L10n.Decks.Competition.record(statistics))
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+        }
+    }
+}
+
+#Preview {
+    let deck = Deck(name: "Dragapult ex")
+    let repository = PreviewCompetitionRepository(deckID: deck.id)
+    return NavigationStack {
+        DeckCompetitionView(deck: deck, format: .standard, matchRepository: repository, matchupRepository: repository)
+    }
+}
+
+private actor PreviewCompetitionRepository: MatchRecordRepository, MatchupMatrixRepository {
+    private var records: [MatchRecord]
+    private var assessments: [MatchupEntry]
+
+    init(deckID: Deck.ID) {
+        let opponent = DeckArchetype(name: "Gardevoir ex")
+        records = [MatchRecord(deckID: deckID, opponentArchetype: opponent, outcome: .win, event: "League Cup")]
+        assessments = [MatchupEntry(deckID: deckID, opponentArchetype: opponent, assessment: .even)]
+    }
+
+    func matches() -> [MatchRecord] { records }
+    func match(id: MatchRecord.ID) -> MatchRecord? { records.first { $0.id == id } }
+    func matches(deckID: Deck.ID) -> [MatchRecord] { records.filter { $0.deckID == deckID } }
+    func matches(in dateRange: ClosedRange<Date>) -> [MatchRecord] { records.filter { dateRange.contains($0.playedAt) } }
+    func save(_ match: MatchRecord) {
+        records.removeAll { $0.id == match.id }
+        records.append(match)
+    }
+
+    func delete(id: MatchRecord.ID) { records.removeAll { $0.id == id } }
+    func entries(deckID: Deck.ID) -> [MatchupEntry] { assessments.filter { $0.deckID == deckID } }
+    func save(_ entry: MatchupEntry) {
+        assessments.removeAll {
+            $0.id == entry.id || ($0.deckID == entry.deckID && $0.opponentArchetype.normalized == entry.opponentArchetype.normalized)
+        }
+        assessments.append(entry)
+    }
+
+    func deleteEntry(id: MatchupEntry.ID) { assessments.removeAll { $0.id == id } }
+}

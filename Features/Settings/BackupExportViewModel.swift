@@ -2,27 +2,37 @@ import Foundation
 import Observation
 import PokeTrainerLabDomain
 
-/// Versioned envelope for the user-data backup file (decks + profile).
-/// Collection ownership travels separately as CSV, symmetric with the
-/// existing collection import format.
+/// Versioned export of private user data. Public catalog records are downloaded separately.
 struct UserDataBackup: Codable, Sendable {
-    static let currentVersion = 1
+    static let currentVersion = 2
     let version: Int
     let exportedAt: Date
     let decks: [Deck]
     let profile: UserProfile
+    let deckNotes: [DeckNote]?
+    let ownership: [CardOwnership]?
+    let competition: CompetitionBackup?
 
-    init(exportedAt: Date, decks: [Deck], profile: UserProfile) {
+    init(
+        exportedAt: Date, decks: [Deck], profile: UserProfile, deckNotes: [DeckNote]? = nil,
+        ownership: [CardOwnership]? = nil, competition: CompetitionBackup? = nil
+    ) {
         version = Self.currentVersion
         self.exportedAt = exportedAt
         self.decks = decks
         self.profile = profile
+        self.deckNotes = deckNotes
+        self.ownership = ownership
+        self.competition = competition
     }
 }
 
 enum BackupSerializer {
     static func collectionCSV(cards: [PokemonCard], ownerships: [CardOwnership]) -> (csv: String, skipped: Int) {
-        let cardsByID = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0) })
+        let cardsByID = Dictionary(
+            cards.sorted { $0.language.identifier < $1.language.identifier }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         var lines = ["Type,Locale,Id,Number,Name,Variant,Quantity"]
         var skipped = 0
         for ownership in ownerships.filter({ $0.copiesCount > 0 }).sorted(by: { $0.variantID < $1.variantID }) {
@@ -60,14 +70,29 @@ enum BackupSerializer {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let backup = try decoder.decode(UserDataBackup.self, from: data)
-        guard backup.version == UserDataBackup.currentVersion else {
+        guard (1...UserDataBackup.currentVersion).contains(backup.version) else {
             throw BackupError.unsupportedVersion(backup.version)
+        }
+        let deckIDs = Set(backup.decks.map(\.id))
+        guard (backup.deckNotes ?? []).allSatisfy({ deckIDs.contains($0.deckID) }) else {
+            throw BackupError.orphanedDeckNote
+        }
+        let ownership = backup.ownership ?? []
+        let matches = backup.competition?.matches ?? []
+        guard Set(ownership.map(\.variantID)).count == ownership.count,
+              ownership.allSatisfy({ !$0.variantID.isEmpty && $0.copiesCount >= 0 }),
+              Set(matches.map(\.id)).count == matches.count else {
+            throw BackupError.invalidContents
         }
         return backup
     }
 
     enum BackupError: Error {
         case unsupportedVersion(Int)
+        case orphanedDeckNote
+        case deckNotesUnavailable
+        case competitionUnavailable
+        case invalidContents
     }
 }
 
@@ -83,6 +108,8 @@ final class BackupExportViewModel {
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository
     private let deckRepository: DeckRepository
+    private let deckNoteRepository: DeckNoteRepository?
+    private let competitionRepository: CompetitionBackupRepository?
     private let userProfileRepository: any UserProfileRepository
     private let logger: AppLogger?
 
@@ -91,11 +118,15 @@ final class BackupExportViewModel {
         cardOwnershipRepository: CardOwnershipRepository,
         deckRepository: DeckRepository,
         userProfileRepository: any UserProfileRepository,
+        deckNoteRepository: DeckNoteRepository? = nil,
+        competitionRepository: CompetitionBackupRepository? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
+        self.deckNoteRepository = deckNoteRepository
+        self.competitionRepository = competitionRepository
         self.userProfileRepository = userProfileRepository
         self.logger = logger
     }
@@ -118,10 +149,20 @@ final class BackupExportViewModel {
 
     func prepareBackupExport() async {
         await run {
+            backupExportURL = nil
+            let decks = try await deckRepository.decks()
+            var notes: [DeckNote] = []
+            if let deckNoteRepository {
+                for deck in decks {
+                    if let note = try await deckNoteRepository.note(for: deck.id) {
+                        notes.append(note)
+                    }
+                }
+            }
             let backup = UserDataBackup(
-                exportedAt: Date(),
-                decks: try await deckRepository.decks(),
-                profile: userProfileRepository.load()
+                exportedAt: Date(), decks: decks, profile: userProfileRepository.load(), deckNotes: notes,
+                ownership: try await cardOwnershipRepository.ownerships().sorted { $0.variantID < $1.variantID },
+                competition: try await competitionRepository?.competitionBackup()
             )
             backupExportURL = try writeTemporaryFile(
                 named: "poketrainerlab-backup.json", contents: BackupSerializer.backupJSON(backup)
@@ -139,8 +180,26 @@ final class BackupExportViewModel {
                 }
             }
             let backup = try BackupSerializer.decodeBackup(Data(contentsOf: url))
+            let notes = backup.deckNotes ?? []
+            if !notes.isEmpty, deckNoteRepository == nil {
+                throw BackupSerializer.BackupError.deckNotesUnavailable
+            }
+            if backup.competition != nil, competitionRepository == nil {
+                throw BackupSerializer.BackupError.competitionUnavailable
+            }
             for deck in backup.decks {
                 try await deckRepository.save(deck)
+            }
+            if let deckNoteRepository {
+                for note in notes {
+                    try await UpdateDeckNoteUseCase().execute(note, repository: deckNoteRepository)
+                }
+            }
+            if let competition = backup.competition {
+                try await competitionRepository?.mergeCompetitionBackup(competition)
+            }
+            for ownership in backup.ownership ?? [] {
+                try await cardOwnershipRepository.save(ownership)
             }
             userProfileRepository.save(backup.profile)
             statusMessage = L10n.Settings.Backup.restoreCompleted(backup.decks.count)

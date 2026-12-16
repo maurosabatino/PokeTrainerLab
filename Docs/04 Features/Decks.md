@@ -36,6 +36,24 @@ Import, validate, and analyze competitive decks. The app knows what you own and 
 4. Gap section: `AnalyzeDeckGapUseCase` — shows missing cards with owned/required counts
 5. Card sections: Pokémon / Trainer / Energia lists with illegality badges for current format
 
+### Browse tournaments and compare the metagame
+
+Open **Tornei** from **Mazzi** to see published Standard events from Limitless Play. Select an event for the top eight or full standings. A published list opens a prefilled import preview. Saving preserves cards unresolved against the local catalog. The paper tournament database and RK9 open in the browser.
+
+Open **Meta Standard** from **Home** or **Tornei**, or **Confronto con il meta** from a deck’s match history. The app samples up to 12 of the largest events with published placings among the 100 most recent within 30 days. It checks at most 18 standings to complete the sample. It shows the date range and how many standings were available. Usage and matchup shares include players without an identified archetype. Win rate comes from the published match records, with a tie worth half a win. Comparison uses the archetype names displayed by Limitless and highlights the share with no assessment.
+
+### Record matches and assess matchups
+
+Open **Partite e matchup** from a deck and tap **Registra partita**. Enter the opposing archetype, outcome, format and date, plus an optional event and notes. Tap a history row to edit it or swipe left to delete. The statistics show wins, losses and ties for the deck, each opposing archetype and each event. Each tie counts as half a win for the displayed percentage.
+
+Add an assessment in **Matrice matchup**. Saving another assessment for the same opposing archetype replaces the previous one. Capitalization and surrounding spaces do not affect grouping. Matches and assessments are stored in the local competition archive.
+
+In Standard, **Rischio rotazione** flags printings with the oldest currently legal regulation mark when the local catalog has no equivalent printing with a newer legal mark. The badge is a forecast and leaves current legality unchanged. [Play! Pokémon rules and formats](https://play.pokemon.com/en-us/resources/rules/)
+
+### Edit deck notes
+
+Open **Note del mazzo** from a deck to edit its optional title and playbook. Save with both fields blank to remove the note. Notes are local and travel with decks in the JSON backup.
+
 ### Export a deck
 
 1. Tap "Esporta" (toolbar)

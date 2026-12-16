@@ -1,0 +1,51 @@
+import PokeTrainerLabDomain
+import SwiftUI
+
+struct DeckExportMenu: View {
+    @Environment(\.competitionRepository) private var repository
+    @State private var statistics: MatchStatistics?
+
+    let deck: Deck
+    let list: String
+    let gaps: [CardGap]
+    let logger: AppLogger?
+    let onCopy: () -> Void
+
+    var body: some View {
+        Menu {
+            Button(action: onCopy) {
+                Label(L10n.Decks.Competition.copyDeck, systemImage: "doc.on.doc")
+            }
+            ShareLink(item: report) {
+                Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")
+            }
+        } label: {
+            Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")
+        }
+        .task(id: deck.id) {
+            do {
+                guard let repository else { return }
+                let records = try await repository.matches(deckID: deck.id)
+                try Task.checkCancellation()
+                statistics = ComputeMatchStatisticsUseCase().overall(matches: records)
+            } catch is CancellationError {
+                return
+            } catch {
+                logger?.error("Could not load results for deck sharing: \(error)")
+            }
+        }
+    }
+
+    private var report: String {
+        var sections = [deck.name, list]
+        if !gaps.isEmpty {
+            let missing = gaps.map { "\($0.missing) × \($0.name)" }.joined(separator: "\n")
+            sections.append("\(L10n.Decks.Detail.missingCardsHeader)\n\(missing)")
+        }
+        if let statistics, statistics.totalMatches > 0 {
+            let percentage = statistics.winRate.formatted(.percent.precision(.fractionLength(0...1)))
+            sections.append("\(L10n.Decks.Competition.statistics)\n\(L10n.Decks.Competition.record(statistics)) · \(percentage)")
+        }
+        return sections.joined(separator: "\n\n")
+    }
+}

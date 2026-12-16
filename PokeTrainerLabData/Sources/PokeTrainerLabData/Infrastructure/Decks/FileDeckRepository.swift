@@ -1,7 +1,7 @@
 import Foundation
 import PokeTrainerLabDomain
 
-public actor FileDeckRepository: DeckRepository {
+public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
     private let fileURL: URL
     private let fileManager: FileManager
     private let encoder: JSONEncoder
@@ -49,24 +49,42 @@ public actor FileDeckRepository: DeckRepository {
     }
 
     public func save(_ deck: Deck) async throws {
-        var envelope = try loadEnvelope()
-        var decksByID = Dictionary(
-            uniqueKeysWithValues: envelope.decks.map { ($0.id, $0) }
-        )
-
-        decksByID[deck.id] = deck
-
-        envelope = DeckStorageEnvelope(
-            decks: decksByID.values.sorted { $0.name < $1.name }
-        )
-
-        try saveEnvelope(envelope)
+        let envelope = try loadEnvelope()
+        let decks = envelope.decks.filter { $0.id != deck.id } + [deck]
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: decks.sorted { $0.name < $1.name },
+            notes: envelope.notes
+        ))
     }
 
     public func delete(id: Deck.ID) async throws {
         let envelope = try loadEnvelope()
-        let updated = envelope.decks.filter { $0.id != id }
-        try saveEnvelope(DeckStorageEnvelope(decks: updated))
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: envelope.decks.filter { $0.id != id },
+            notes: envelope.notes?.filter { $0.deckID != id }
+        ))
+    }
+
+    public func note(for deckID: Deck.ID) async throws -> DeckNote? {
+        try loadEnvelope().notes?.first { $0.deckID == deckID }
+    }
+
+    public func save(_ note: DeckNote) async throws {
+        let envelope = try loadEnvelope()
+        guard envelope.decks.contains(where: { $0.id == note.deckID }) else {
+            throw FileDeckRepositoryError.deckNotFound(note.deckID)
+        }
+        let notes = (envelope.notes ?? []).filter { $0.deckID != note.deckID } + [note]
+        try saveEnvelope(DeckStorageEnvelope(decks: envelope.decks, notes: notes))
+    }
+
+    public func delete(for deckID: Deck.ID) async throws {
+        let envelope = try loadEnvelope()
+        guard let notes = envelope.notes, notes.contains(where: { $0.deckID == deckID }) else { return }
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: envelope.decks,
+            notes: notes.filter { $0.deckID != deckID }
+        ))
     }
 
     private func loadEnvelope() throws -> DeckStorageEnvelope {

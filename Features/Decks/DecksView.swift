@@ -2,6 +2,7 @@ import PokeTrainerLabDomain
 import SwiftUI
 
 struct DecksView: View {
+    @Environment(\.tournamentWorkspace) private var tournaments
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
@@ -12,6 +13,7 @@ struct DecksView: View {
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository
     private let userProfileRepository: any UserProfileRepository
+    private let tournamentImportRevision: Int
     private let logger: AppLogger?
 
     init(
@@ -19,6 +21,7 @@ struct DecksView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository,
         userProfileRepository: any UserProfileRepository,
+        tournamentImportRevision: Int = 0,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -31,6 +34,7 @@ struct DecksView: View {
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.userProfileRepository = userProfileRepository
+        self.tournamentImportRevision = tournamentImportRevision
         self.logger = logger
     }
 
@@ -38,6 +42,18 @@ struct DecksView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
+                    if let tournaments {
+                        NavigationLink {
+                            TournamentBrowserView(repository: tournaments.repository, logger: tournaments.logger)
+                        } label: {
+                            Label(L10n.Tournaments.title, systemImage: "trophy")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("tournaments.open")
+                    }
                     if viewModel.isLoading {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: 200)
@@ -99,7 +115,7 @@ struct DecksView: View {
                     viewModel.deckAdded(deck)
                 }
             }
-            .task { await viewModel.load() }
+            .task(id: tournamentImportRevision) { await viewModel.load() }
         }
     }
 

@@ -58,6 +58,8 @@ struct SettingsView: View {
                 cardOwnershipRepository: container.cardOwnershipRepository,
                 deckRepository: container.deckRepository,
                 userProfileRepository: container.userProfileRepository,
+                deckNoteRepository: container.deckNoteRepository,
+                competitionRepository: container.competitionBackupRepository,
                 logger: container.logger
             )
         )

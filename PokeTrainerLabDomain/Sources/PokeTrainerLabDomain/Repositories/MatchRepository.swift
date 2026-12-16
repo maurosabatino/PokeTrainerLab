@@ -12,5 +12,20 @@ public protocol MatchRecordRepository: Sendable {
 public protocol MatchupMatrixRepository: Sendable {
     func entries(deckID: Deck.ID) async throws -> [MatchupEntry]
     func save(_ entry: MatchupEntry) async throws
-    func delete(id: MatchupEntry.ID) async throws
+    func deleteEntry(id: MatchupEntry.ID) async throws
+}
+
+public struct CompetitionBackup: Codable, Sendable, Equatable {
+    public let matches: [MatchRecord]
+    public let assessments: [MatchupEntry]
+
+    public init(matches: [MatchRecord], assessments: [MatchupEntry]) {
+        self.matches = matches
+        self.assessments = assessments
+    }
+}
+
+public protocol CompetitionBackupRepository: Sendable {
+    func competitionBackup() async throws -> CompetitionBackup
+    func mergeCompetitionBackup(_ backup: CompetitionBackup) async throws
 }

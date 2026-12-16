@@ -6,6 +6,7 @@ struct DeckImportView: View {
     @State private var viewModel: DeckImportViewModel
     @Environment(\.dismiss) private var dismiss
 
+    private let previewsTournamentDeck: Bool
     let onDeckImported: (Deck) -> Void
 
     init(
@@ -13,6 +14,8 @@ struct DeckImportView: View {
         deckRepository: DeckRepository,
         userProfileRepository: any UserProfileRepository,
         logger: AppLogger? = nil,
+        tournamentDecklist: [DeckImportLine] = [],
+        initialDeckName: String = "",
         onDeckImported: @escaping (Deck) -> Void
     ) {
         _viewModel = State(
@@ -20,9 +23,12 @@ struct DeckImportView: View {
                 cardRepository: cardRepository,
                 deckRepository: deckRepository,
                 userProfileRepository: userProfileRepository,
-                logger: logger
+                logger: logger,
+                tournamentDecklist: tournamentDecklist,
+                initialDeckName: initialDeckName
             )
         )
+        self.previewsTournamentDeck = !tournamentDecklist.isEmpty
         self.onDeckImported = onDeckImported
     }
 
@@ -33,10 +39,19 @@ struct DeckImportView: View {
                     TextField("es. Dragapult ex", text: Bindable(viewModel).deckName)
                 }
 
+                if previewsTournamentDeck, case let .resolved(deck, _, _) = viewModel.state {
+                    summarySection(deck: deck)
+                }
+
                 textSection
 
                 if case let .resolved(deck, resolvedLines, issues) = viewModel.state {
+                    if !previewsTournamentDeck { summarySection(deck: deck) }
                     resolvedSection(deck: deck, resolvedLines: resolvedLines, issues: issues)
+                }
+
+                if let error = viewModel.saveError {
+                    Text(error).foregroundStyle(PTLColors.warning)
                 }
 
                 if case let .error(message) = viewModel.state {
@@ -47,6 +62,7 @@ struct DeckImportView: View {
                     }
                 }
             }
+            .disabled(viewModel.isSaving)
             .navigationTitle("Importa mazzo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -59,6 +75,10 @@ struct DeckImportView: View {
                 }
             }
         }
+        .task {
+            if previewsTournamentDeck, case .idle = viewModel.state { await viewModel.importDeck() }
+        }
+        .interactiveDismissDisabled(viewModel.isSaving)
     }
 
     private var textSection: some View {
@@ -109,6 +129,7 @@ struct DeckImportView: View {
                 }
             }
             .disabled(viewModel.isSaving)
+            .accessibilityIdentifier("tournament.saveDeck")
         } else {
             Button("Importa") {
                 Task { [weak viewModel = viewModel] in await viewModel?.importDeck() }
@@ -123,7 +144,6 @@ struct DeckImportView: View {
         resolvedLines: [DeckResolvedImportLine],
         issues: [DeckImportResolutionIssue]
     ) -> some View {
-        summarySection(deck: deck)
         cardsBySection(resolvedLines: resolvedLines, unresolvedLines: deck.unresolvedImportLines)
 
         if !issues.isEmpty {

@@ -19,25 +19,30 @@ public struct DetectDeckRotationUseCase: Sendable {
         deck: Deck,
         cardsByVariantID: [String: PokemonCard],
         format: DeckFormat = .standard,
-        rotatingSoonMarks: Set<String> = []
+        rotatingSoonMarks: Set<String> = [],
+        catalog: [PokemonCard] = []
     ) -> DeckRotationReport {
         guard format == .standard else {
             return DeckRotationReport(deckID: deck.id, alerts: [])
         }
-        var seenDeckLimitIDs: Set<String> = []
+        let survivingPrintings = Set(catalog.lazy.filter { card in
+            guard let mark = card.regulationMark, !rotatingSoonMarks.contains(mark) else { return false }
+            return resolveCardFormatLegalityUseCase.execute(card: card, format: .standard)
+        }.map { $0.identity.functionalCardID })
+        var seenRotatedDeckLimitIDs: Set<String> = []
+        var seenUpcomingVariantIDs: Set<PokemonCard.ID> = []
         var alerts: [CardRotationAlert] = []
         for deckCard in deck.cards {
-            guard let card = cardsByVariantID[deckCard.variantID],
-                  !seenDeckLimitIDs.contains(card.identity.deckLimitID)
-            else { continue }
+            guard let card = cardsByVariantID[deckCard.variantID] else { continue }
             // Basic Energy is exempt from rotation as a hard rule; the
             // shared legality check already covers it.
             if card.energyDetails?.kind == .basic { continue }
 
             let mark = card.regulationMark ?? ""
             if resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
-                if rotatingSoonMarks.contains(mark) {
-                    seenDeckLimitIDs.insert(card.identity.deckLimitID)
+                if rotatingSoonMarks.contains(mark),
+                   !survivingPrintings.contains(card.identity.functionalCardID),
+                   seenUpcomingVariantIDs.insert(deckCard.variantID).inserted {
                     alerts.append(CardRotationAlert(
                         deckID: deck.id,
                         variantID: deckCard.variantID,
@@ -47,8 +52,7 @@ public struct DetectDeckRotationUseCase: Sendable {
                         severity: .rotatingSoon
                     ))
                 }
-            } else {
-                seenDeckLimitIDs.insert(card.identity.deckLimitID)
+            } else if seenRotatedDeckLimitIDs.insert(card.identity.deckLimitID).inserted {
                 alerts.append(CardRotationAlert(
                     deckID: deck.id,
                     variantID: deckCard.variantID,

@@ -6,6 +6,7 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: HomeViewModel
     @State private var isDiagnosticsPresented = false
+    private let logger: AppLogger?
     private let onOpenCollection: () -> Void
     private let onOpenDecks: () -> Void
     private let onImportCollection: () -> Void
@@ -28,6 +29,7 @@ struct HomeView: View {
             dashboardData: dashboardData, userProfileRepository: userProfileRepository,
             logger: logger
         ))
+        self.logger = logger
         self.onOpenCollection = onOpenCollection
         self.onOpenDecks = onOpenDecks
         self.onImportCollection = onImportCollection
@@ -230,45 +232,10 @@ struct HomeView: View {
         }
     }
 
-    /// Entry points for deck statistics (roadmap 4.2, v0.4) and the meta
-    /// snapshot (roadmap 5.3, v0.5). Neither destination exists yet, so the
-    /// rows are explicitly marked as coming soon instead of linking to
-    /// placeholder screens or showing simulated data.
     private var competitiveOverview: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-            Text(L10n.Home.competitiveOverview).font(.headline)
-            PTLCardContainer {
-                VStack(spacing: PTLSpacing.md) {
-                    comingSoonRow(
-                        title: L10n.Home.deckStatistics,
-                        subtitle: L10n.Home.deckStatisticsComingSoon,
-                        icon: "chart.bar"
-                    )
-                    Divider()
-                    comingSoonRow(
-                        title: L10n.Home.metaSnapshot,
-                        subtitle: L10n.Home.metaSnapshotComingSoon,
-                        icon: "trophy"
-                    )
-                }
-            }
-        }
-    }
-
-    private func comingSoonRow(title: String, subtitle: String, icon: String) -> some View {
-        HStack(spacing: PTLSpacing.md) {
-            Image(systemName: icon)
-                .font(.title3).foregroundStyle(PTLColors.secondaryText)
-                .frame(width: 48, height: 56)
-                .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(subtitle).font(.caption).foregroundStyle(PTLColors.secondaryText)
-            }
-            Spacer(minLength: 0)
-            PTLBadge(L10n.Home.comingSoon)
-        }
-        .accessibilityElement(children: .combine)
+        HomeCompetitionOverview(
+            deck: viewModel.activeDeck, format: viewModel.activeDeckValidationFormat, logger: logger
+        )
     }
 
     @ViewBuilder

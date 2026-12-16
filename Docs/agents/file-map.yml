@@ -203,6 +203,11 @@ PokeTrainerLabData:
     DeckStorageEnvelope.swift: on-disk JSON wrapper (version + payload)
     FileDeckRepository.swift: file-backed DeckRepository impl
     FileDeckRepositoryError.swift: typed errors for the file repo
+  Infrastructure/Tournaments:
+    LimitlessTournamentRepository.swift: public Limitless Play pagination, standings, cache and rate limits
+    LimitlessTournamentDTO.swift: provider response mapping to tournament models
+  Infrastructure/Matches:
+    FileMatchRepository.swift: atomic local archive of match records and matchup assessments
   Infrastructure/ExpansionMetadata:
     FileExpansionMetadataCacheStore.swift: on-disk metadata cache
   Infrastructure/Logging:
@@ -248,8 +253,16 @@ Domain (app-only leftover):
   Repositories/ExpansionViewPreferencesStore.swift: protocol for the UI-only prefs store
 
 Features:
+  Tournaments:
+    TournamentBrowserView.swift: event list, search, pagination and source links
+    TournamentResultsView.swift: top eight, full standings and deck import preview
+    TournamentBrowserViewModel.swift: browser and standings loading state
+    MetagameView.swift: sampled archetype shares and matchup comparison
+    MetagameViewModel.swift: sampled tournament aggregation and matchup loading
+    L10n+Tournaments.swift: tournament feature localization
   Home:
     HomeView.swift: Studio, Album and Arena dashboard compositions with real catalog/deck data
+    HomeCompetitionOverview.swift: opens the featured deck’s competition screen
     HomeHeroView.swift: themed hero with cached artwork and accessible layout
     HomeDiagnosticsView.swift: catalog diagnostic sheet
     HomeViewModel.swift: aggregates diagnostics across cards/sets/types/assets
@@ -290,6 +303,19 @@ Features:
     L10n+Decks.swift: localized strings for Decks
     DeckDetail/DeckDetailView.swift: single deck detail
     DeckDetail/DeckDetailViewModel.swift: load + validate + gap + alternative printings + export
+    DeckDetail/DeckValidationSection.swift: format and deck validation feedback
+    Competition/DeckCompetitionView.swift: per-deck matches, statistics, and matchup matrix
+    Competition/DeckCompetitionViewModel.swift: competition archive actions and statistics
+    Competition/BattleLogView.swift: pasted PTCG Live timeline and first recorded prize
+    Competition/PlayerHistoryView.swift: monthly results chart and history groups
+    Competition/PlayerHistoryViewModel.swift: aggregates results from the local tracker
+    Competition/MatchEditorView.swift: editors for match records and matchup assessments
+    Competition/DeckCompetitionLink.swift: navigation from deck detail
+    Competition/L10n+Competition.swift: competition and rotation localization
+    DeckDetail/DeckExportMenu.swift: PTCGL clipboard export and competitive report sharing
+    DeckDetail/DeckCardLegalityBadge.swift: format legality and rotation forecast badges
+    DeckDetail/DeckNoteView.swift: local deck playbook editor
+    DeckDetail/DeckNoteViewModel.swift: load and save deck notes
     DeckDetail/DeckProbabilitySection.swift: draw-probability section in deck detail
     DeckDetail/DeckHandSimulatorSection.swift: opening-hand simulation section
     DeckDetail/DeckCardSearchSheet.swift: add-card catalog search sheet
