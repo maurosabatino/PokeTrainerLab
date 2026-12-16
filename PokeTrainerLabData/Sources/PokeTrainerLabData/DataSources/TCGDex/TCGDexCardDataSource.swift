@@ -326,9 +326,9 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         ids: [String],
         scope: SyncCoverageScope,
         language: CardLanguage,
-        setCode: @Sendable (String) -> String?,
+        setCode: @escaping @Sendable (String) -> String?,
         onProgress: (@Sendable (Int) -> Void)? = nil,
-        validate: @Sendable (String, DTO) -> Bool = { _, _ in true },
+        validate: @escaping @Sendable (String, DTO) -> Bool = { _, _ in true },
         urlForID: @Sendable (String) -> URL?
     ) async throws -> DetailBatch<DTO> {
         var values: [String: DTO] = [:]
