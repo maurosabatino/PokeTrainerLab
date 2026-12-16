@@ -9,13 +9,16 @@ public struct ValidateDeckUseCase: Sendable {
 
     private let resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase
     private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
+    private let banList: FormatBanList
 
     public init(
         resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase(),
-        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase(),
+        banList: FormatBanList = .empty
     ) {
         self.resolveDeckCopyLimitUseCase = resolveDeckCopyLimitUseCase
         self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
+        self.banList = banList
     }
 
     public func execute(
@@ -112,17 +115,20 @@ public struct ValidateDeckUseCase: Sendable {
         cardsByVariantID: [PokemonCard.ID: PokemonCard],
         issues: inout [DeckValidationIssue]
     ) {
-        // Only Standard is enforced today: Expanded / Unlimited decks are
-        // not flagged (Expanded ban-list coverage is still partial), which
-        // is why this does not simply check every format.
-        guard format == .standard else { return }
+        // Standard and Expanded are both enforced; Unlimited never flags.
+        // Expanded flags only proven-illegal cards (pre-Black & White sets,
+        // banned cards), while Standard also flags unmarked printings —
+        // see `ResolveCardFormatLegalityUseCase.isFlaggedInDeckValidation`.
+        guard format != .unlimited else { return }
         var reportedDeckLimitIDs: Set<String> = []
         for deckCard in deck.cards {
             guard let card = cardsByVariantID[deckCard.variantID],
                   !reportedDeckLimitIDs.contains(card.identity.deckLimitID)
             else { continue }
-            // Shared mark-based legality (Basic Energy always legal).
-            if !resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
+            let flagged = resolveCardFormatLegalityUseCase.isFlaggedInDeckValidation(
+                card: card, format: format, banList: banList
+            )
+            if flagged {
                 reportedDeckLimitIDs.insert(card.identity.deckLimitID)
                 issues.append(.illegalInFormat(cardName: card.name, regulationMark: card.regulationMark))
             }

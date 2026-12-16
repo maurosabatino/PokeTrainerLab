@@ -25,12 +25,32 @@ public enum DeckFormat: String, Sendable, Hashable, Codable, CaseIterable {
     public static let standardLegalMarks: Set<String> = ["H", "I", "J"]
 
     /// Regulation marks known to be legal in Expanded: every mark issued so
-    /// far (D onward), since Expanded does not rotate. Cards printed before
-    /// regulation marks existed (Black & White / XY / Sun & Moon era) carry
-    /// no mark in the model, so mark-based checks cannot prove them
-    /// Expanded-legal; ban lists are not modelled yet either. Updated
-    /// alongside `standardLegalMarks` when a new mark is announced.
+    /// far (D onward), since Expanded does not rotate. Updated alongside
+    /// `standardLegalMarks` when a new mark is announced; an unlisted mark
+    /// is `unknown`, never silently legal.
     public static let expandedLegalMarks: Set<String> = ["D", "E", "F", "G", "H", "I", "J"]
+
+    /// Marks that rotate out at the next Standard rotation: the oldest
+    /// currently legal mark. Derived, so a rotation update only edits
+    /// `standardLegalMarks`.
+    public static var nextRotationMarks: Set<String> {
+        standardLegalMarks.min().map { [$0] } ?? []
+    }
+
+    /// Set-code prefixes from the Expanded era (Black & White onward).
+    /// Pre-regulation-mark printings carry no mark, so the set code is the
+    /// only era signal in the model. Prefixes are matched against the
+    /// lowercased TCGDex/Malie set code (`bw7`, `sm12`, `sv10`, `me01`).
+    public static let expandedEraSetCodePrefixes = [
+        "bw", "xy", "sm", "swsh", "sv", "me", "cel", "pgo"
+    ]
+
+    /// Set-code prefixes that predate Expanded (Base Set through
+    /// HeartGold & SoulSilver). A printing from one of these sets is
+    /// provably not Expanded-legal.
+    public static let preExpandedSetCodePrefixes = [
+        "base", "gym", "neo", "ecard", "dp", "pl", "hgss"
+    ]
 }
 
 public struct DeckCard: Sendable, Hashable, Identifiable, Codable {

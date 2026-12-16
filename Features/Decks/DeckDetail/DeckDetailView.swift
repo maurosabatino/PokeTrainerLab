@@ -298,8 +298,8 @@ struct DeckDetailView: View {
 
     // MARK: - Export
 
-    private func exportDeck() {
-        UIPasteboard.general.string = viewModel.exportText()
+    private func exportDeck(format: DeckExportFormat) {
+        UIPasteboard.general.string = viewModel.exportText(format: format)
         showCopiedFeedback = true
         Task {
             try? await Task.sleep(for: .seconds(1.5))

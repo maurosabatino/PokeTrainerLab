@@ -174,16 +174,13 @@ final class DeckDetailViewModel {
         handSimulation = handSimulation?.drawingNext()
     }
 
-    func exportText() -> String {
-        exportDeckUseCase.execute(deck: deck, cardsByVariantID: cardsByVariantID)
+    func exportText(format: DeckExportFormat = .ptcgl) -> String {
+        exportDeckUseCase.execute(deck: deck, cardsByVariantID: cardsByVariantID, format: format)
     }
 
     func isIllegalInCurrentFormat(_ deckCard: DeckCard) -> Bool {
-        guard format == .standard,
-              let card = cardsByVariantID[deckCard.variantID],
-              card.energyDetails?.kind != .basic
-        else { return false }
-        return !DeckFormat.standardLegalMarks.contains(card.regulationMark ?? "")
+        guard let card = cardsByVariantID[deckCard.variantID] else { return false }
+        return ResolveCardFormatLegalityUseCase().isFlaggedInDeckValidation(card: card, format: format)
     }
 
     func alternativePrintings(for deckCard: DeckCard) -> [OwnedAlternativePrinting] {
@@ -302,7 +299,7 @@ final class DeckDetailViewModel {
             deck: deck,
             cardsByVariantID: cardsByVariantID,
             format: format,
-            rotatingSoonMarks: DeckFormat.standardLegalMarks.min().map { [$0] } ?? [],
+            rotatingSoonMarks: DeckFormat.nextRotationMarks,
             catalog: catalog
         )
         rotationWarningIDs = Set(report.alerts.lazy.filter { $0.severity == .rotatingSoon }.map(\.variantID))

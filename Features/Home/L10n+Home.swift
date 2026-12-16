@@ -8,8 +8,11 @@ extension L10n {
         static let competitiveOverview = String(localized: "home.competitive_overview")
         static let deckStatistics = String(localized: "home.deck_statistics")
         static let metaSnapshot = String(localized: "home.meta_snapshot")
-        static let metaSnapshotComingSoon = String(localized: "home.meta_snapshot_coming_soon")
-        static let comingSoon = String(localized: "home.coming_soon")
+        static let noRecordedMatches = String(localized: "home.no_recorded_matches")
+
+        static func metaTop(archetype: String, share: String, event: String) -> String {
+            String(format: String(localized: "home.meta_top"), archetype, share, event)
+        }
         static func validationIssues(_ count: Int) -> String {
             String(format: String(localized: "home.validation_issues"), count)
         }

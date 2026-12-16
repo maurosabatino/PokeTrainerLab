@@ -8,6 +8,7 @@ struct HomeCompetitionOverview: View {
     let deck: Deck?
     let format: DeckFormat
     let logger: AppLogger?
+    @State private var viewModel = HomeCompetitionOverviewViewModel()
 
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
@@ -21,7 +22,10 @@ struct HomeCompetitionOverview: View {
                                 variantRepository: repository as? DeckVariantRepository, logger: logger
                             )
                         } label: {
-                            overviewRow(title: L10n.Home.deckStatistics, subtitle: deck.name, icon: "chart.bar") {
+                            overviewRow(
+                                title: L10n.Home.deckStatistics, subtitle: deckStatisticsSubtitle(deck: deck),
+                                icon: "chart.bar"
+                            ) {
                                 Image(systemName: "chevron.right").foregroundStyle(PTLColors.secondaryText)
                             }
                         }
@@ -48,7 +52,9 @@ struct HomeCompetitionOverview: View {
                         NavigationLink {
                             MetagameView(repository: tournaments.repository, deck: deck, matchupRepository: repository, logger: logger)
                         } label: {
-                            overviewRow(title: L10n.Home.metaSnapshot, subtitle: L10n.Tournaments.source, icon: "trophy") {
+                            overviewRow(
+                                title: L10n.Home.metaSnapshot, subtitle: metaSnapshotSubtitle, icon: "trophy"
+                            ) {
                                 Image(systemName: "chevron.right").foregroundStyle(PTLColors.secondaryText)
                             }
                         }
@@ -58,6 +64,33 @@ struct HomeCompetitionOverview: View {
                 }
             }
         }
+        .task(id: deck?.id) { await viewModel.load(loadRequest) }
+    }
+
+    private var loadRequest: HomeCompetitionOverviewViewModel.LoadRequest {
+        HomeCompetitionOverviewViewModel.LoadRequest(
+            deckID: deck?.id,
+            matchRepository: repository,
+            tournamentRepository: tournaments?.repository,
+            logger: logger
+        )
+    }
+
+    private func deckStatisticsSubtitle(deck: Deck) -> String {
+        guard let statistics = viewModel.deckStatistics, statistics.totalMatches > 0 else {
+            return "\(deck.name) · \(L10n.Home.noRecordedMatches)"
+        }
+        let percentage = statistics.winRate.formatted(.percent.precision(.fractionLength(0)))
+        return "\(deck.name) · \(L10n.Decks.Competition.record(statistics)) · \(percentage)"
+    }
+
+    private var metaSnapshotSubtitle: String {
+        guard let top = viewModel.metaTopArchetype, let share = viewModel.metaTopShare,
+              let eventName = viewModel.metaEventName else {
+            return L10n.Tournaments.source
+        }
+        let percentage = share.formatted(.percent.precision(.fractionLength(0)))
+        return L10n.Home.metaTop(archetype: top.name, share: percentage, event: eventName)
     }
 
     private func overviewRow<Trailing: View>(

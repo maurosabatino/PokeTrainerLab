@@ -84,6 +84,7 @@ PokeTrainerLabDomain:
     DeckImport.swift: parsed/resolved import line + result types
     DeckNote.swift: user-authored note attached to a deck
     RotationAlert.swift: warning when format rotation removes a card
+    FormatLegality.swift: tri-state legality + injectable ban list
     SimulatedHand.swift: hand simulation result + mulligan status
   Models/Matches:
     MatchRecord.swift: single recorded play (opponent deck + W/L)
@@ -116,7 +117,7 @@ PokeTrainerLabDomain:
     BuildCardSearchIndexUseCase.swift: build CardSearchIndex from card list
     CardTagBuilder.swift: derive CompetitiveTag values
     FilterCardsUseCase.swift: apply CardFilter to a card list
-    ResolveCardFormatLegalityUseCase.swift: mark-based Standard/Expanded legality of one card
+    ResolveCardFormatLegalityUseCase.swift: tri-state Standard/Expanded legality (mark, set era, ban list)
   UseCases/Collection:
     BuildCollectionOwnershipSummaryUseCase.swift: aggregate ownership across sets
     BuildCollectionSlotsUseCase.swift: build master-set slot grid
@@ -130,7 +131,7 @@ PokeTrainerLabDomain:
     BuildDeckFromResolvedImportUseCase.swift: convert resolved lines to a Deck
     DetectDeckRotationUseCase.swift: surface RotationAlerts for a deck
     EditDeckCardsUseCase.swift: manual add/remove/quantity edits with copy-limit rules
-    ExportDeckUseCase.swift: render Deck back to import-format text
+    ExportDeckUseCase.swift: render Deck as PTCGL / Limitless decklist text
     FindDecksUsingCardUseCase.swift: decks using a card by deckLimitID
     ParseDeckImportUseCase.swift: text → DeckImportLine[]
     ResolveDeckCopyLimitUseCase.swift: max copies for a card (basic energy = unlimited)
@@ -267,7 +268,8 @@ Features:
     L10n+Tournaments.swift: tournament feature localization
   Home:
     HomeView.swift: Studio, Album and Arena dashboard compositions with real catalog/deck data
-    HomeCompetitionOverview.swift: opens the featured deck’s competition screen
+    HomeCompetitionOverview.swift: featured deck statistics + meta snapshot rows
+    HomeCompetitionOverviewViewModel.swift: real deck record and top meta archetype for Home
     HomeHeroView.swift: themed hero with cached artwork and accessible layout
     HomeDiagnosticsView.swift: catalog diagnostic sheet
     HomeViewModel.swift: aggregates diagnostics across cards/sets/types/assets

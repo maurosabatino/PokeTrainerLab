@@ -9,12 +9,15 @@ struct DeckExportMenu: View {
     let list: String
     let gaps: [CardGap]
     let logger: AppLogger?
-    let onCopy: () -> Void
+    let onCopy: (DeckExportFormat) -> Void
 
     var body: some View {
         Menu {
-            Button(action: onCopy) {
-                Label(L10n.Decks.Competition.copyDeck, systemImage: "doc.on.doc")
+            Button { onCopy(.ptcgl) } label: {
+                Label(L10n.Decks.Competition.copyDeckPTCGL, systemImage: "doc.on.doc")
+            }
+            Button { onCopy(.limitless) } label: {
+                Label(L10n.Decks.Competition.copyDeckLimitless, systemImage: "doc.on.doc")
             }
             ShareLink(item: report) {
                 Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")

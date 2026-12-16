@@ -36,6 +36,8 @@ extension L10n.Decks {
         static let month = String(localized: "decks.competition.month")
         static let playerHistory = String(localized: "decks.competition.player_history")
         static let copyDeck = String(localized: "decks.competition.copy_deck")
+        static let copyDeckPTCGL = String(localized: "decks.competition.copy_deck_ptcgl")
+        static let copyDeckLimitless = String(localized: "decks.competition.copy_deck_limitless")
         static let shareDeck = String(localized: "decks.competition.share_deck")
 
         static func battleTurn(_ number: Int, player: String) -> String {
