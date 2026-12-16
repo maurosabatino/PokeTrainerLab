@@ -1,16 +1,41 @@
 import Foundation
 
+/// Formats the public Limitless Play API exposes for PTCG tournaments
+/// (verified against its `/games` endpoint, 2026-12-16). PTCG has no
+/// Limited format there, so it is not offered.
+public enum TournamentFormat: String, Sendable, Hashable, CaseIterable {
+    case standard
+    case expanded
+    case gymLeaderChallenge
+
+    /// Format identifier used by the Limitless Play API.
+    public var apiID: String {
+        switch self {
+        case .standard: "STANDARD"
+        case .expanded: "EXPANDED"
+        case .gymLeaderChallenge: "GLC"
+        }
+    }
+
+    public init?(apiID: String) {
+        guard let match = Self.allCases.first(where: { $0.apiID == apiID }) else { return nil }
+        self = match
+    }
+}
+
 public struct Tournament: Sendable, Hashable, Identifiable {
     public let id: String
     public let name: String
     public let date: Date
     public let players: Int
+    public let format: TournamentFormat
 
-    public init(id: String, name: String, date: Date, players: Int) {
+    public init(id: String, name: String, date: Date, players: Int, format: TournamentFormat = .standard) {
         self.id = id
         self.name = name
         self.date = date
         self.players = players
+        self.format = format
     }
 }
 

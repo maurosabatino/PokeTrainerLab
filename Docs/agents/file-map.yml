@@ -209,7 +209,7 @@ PokeTrainerLabData:
     FileDeckRepository.swift: file-backed DeckRepository impl
     FileDeckRepositoryError.swift: typed errors for the file repo
   Infrastructure/Tournaments:
-    LimitlessTournamentRepository.swift: public Limitless Play pagination, standings, cache and rate limits
+    LimitlessTournamentRepository.swift: public Limitless Play pagination per format (Standard/Expanded/GLC), standings, cache and rate limits
     LimitlessTournamentDTO.swift: provider response mapping to tournament models
   Infrastructure/Matches:
     FileMatchRepository.swift: atomic local archive of matches, assessments and deck variants
@@ -260,10 +260,10 @@ Domain (app-only leftover):
 
 Features:
   Tournaments:
-    TournamentBrowserView.swift: event list, search, pagination and source links
+    TournamentBrowserView.swift: event list, format picker, search, pagination and source links
     TournamentResultsView.swift: top eight, full standings and deck import preview
     TournamentBrowserViewModel.swift: browser and standings loading state
-    MetagameView.swift: sampled archetype shares and matchup comparison
+    MetagameView.swift: per-format sampled archetype shares and matchup comparison
     MetagameViewModel.swift: sampled tournament aggregation and matchup loading
     L10n+Tournaments.swift: tournament feature localization
   Home:

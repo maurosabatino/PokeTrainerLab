@@ -6,15 +6,23 @@ struct MetagameView: View {
     private let deck: Deck?
 
     init(
-        repository: TournamentRepository, deck: Deck? = nil,
+        repository: TournamentRepository, deck: Deck? = nil, format: TournamentFormat = .standard,
         matchupRepository: MatchupMatrixRepository? = nil, logger: AppLogger? = nil
     ) {
         self.deck = deck
-        _model = State(initialValue: MetagameViewModel(repository: repository, matchupRepository: matchupRepository, logger: logger))
+        let viewModel = MetagameViewModel(
+            repository: repository, matchupRepository: matchupRepository, logger: logger, format: format
+        )
+        _model = State(initialValue: viewModel)
     }
 
     var body: some View {
         List {
+            Section {
+                TournamentFormatPicker(selection: model.format) { format in
+                    Task { await model.load(deckID: deck?.id, format: format) }
+                }
+            }
             if let error = model.errorMessage {
                 Section {
                     Text(error)

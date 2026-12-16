@@ -46,7 +46,7 @@ final class HomeCompetitionOverviewViewModel {
     private func loadMeta(_ request: LoadRequest) async {
         guard let repository = request.tournamentRepository else { return }
         do {
-            let page = try await repository.tournaments(page: 1)
+            let page = try await repository.tournaments(format: .standard, page: 1)
             let candidates = page.events.sorted { $0.date > $1.date }.prefix(3)
             for event in candidates {
                 try Task.checkCancellation()

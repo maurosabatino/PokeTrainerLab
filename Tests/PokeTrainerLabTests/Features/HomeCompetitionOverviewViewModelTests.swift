@@ -19,7 +19,7 @@ final class HomeCompetitionOverviewViewModelTests: XCTestCase {
         let events: [Tournament]
         let standingsByEvent: [String: [TournamentStanding]]
 
-        func tournaments(page: Int) async throws -> TournamentPage {
+        func tournaments(format: TournamentFormat, page: Int) async throws -> TournamentPage {
             TournamentPage(events: events, hasMore: false)
         }
 

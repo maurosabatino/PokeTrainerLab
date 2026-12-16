@@ -1,7 +1,8 @@
 import Foundation
 import PokeTrainerLabDomain
 
-/// Public Limitless Play API for completed Standard Pokémon TCG tournaments.
+/// Public Limitless Play API for completed Pokémon TCG tournaments
+/// (Standard, Expanded and Gym Leader Challenge).
 public actor LimitlessTournamentRepository: TournamentRepository {
     private struct Cached<Value> {
         let value: Value
@@ -11,7 +12,12 @@ public actor LimitlessTournamentRepository: TournamentRepository {
     private let session: URLSession
     private let endpoint: URL?
     private let pageSize = 50
-    private var pages: [Int: Cached<TournamentPage>] = [:]
+    private struct PageKey: Hashable {
+        let format: TournamentFormat
+        let page: Int
+    }
+
+    private var pages: [PageKey: Cached<TournamentPage>] = [:]
     private var results: [Tournament.ID: Cached<[TournamentStanding]>] = [:]
     private var retryAfter: Date?
 
@@ -20,19 +26,20 @@ public actor LimitlessTournamentRepository: TournamentRepository {
         self.endpoint = endpoint
     }
 
-    public func tournaments(page: Int) async throws -> TournamentPage {
-        if let cached = pages[page], cached.expires > Date() { return cached.value }
+    public func tournaments(format: TournamentFormat, page: Int) async throws -> TournamentPage {
+        let key = PageKey(format: format, page: page)
+        if let cached = pages[key], cached.expires > Date() { return cached.value }
         let items = [
-            URLQueryItem(name: "game", value: "PTCG"), URLQueryItem(name: "format", value: "STANDARD"),
+            URLQueryItem(name: "game", value: "PTCG"), URLQueryItem(name: "format", value: format.apiID),
             URLQueryItem(name: "limit", value: String(pageSize)), URLQueryItem(name: "page", value: String(page))
         ]
         let rows: [LimitlessEventDTO] = try await request("tournaments", query: items)
         let result = TournamentPage(
-            events: rows.filter { $0.game == "PTCG" && $0.format == "STANDARD" }.map(\.event),
+            events: rows.filter { $0.game == "PTCG" && $0.format == format.apiID }.compactMap(\.event),
             hasMore: rows.count >= pageSize
         )
         pages = pages.filter { $0.value.expires > Date() }
-        pages[page] = Cached(value: result, expires: Date().addingTimeInterval(300))
+        pages[key] = Cached(value: result, expires: Date().addingTimeInterval(300))
         return result
     }
 
