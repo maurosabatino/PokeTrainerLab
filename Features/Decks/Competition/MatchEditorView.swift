@@ -10,11 +10,24 @@ struct MatchEditorView: View {
     @State private var date: Date
     @State private var notes: String
     @State private var battleLog: String
+    @State private var variantSelection: String
+    @State private var wentFirstSelection: String
     @State private var didFail = false
     private let record: MatchRecord
     private let model: DeckCompetitionViewModel
+    private let variants: [DeckVariant]
+    private let proposal: DeckVariantProposal?
 
-    init(record: MatchRecord, model: DeckCompetitionViewModel) {
+    init(
+        record: MatchRecord,
+        model: DeckCompetitionViewModel,
+        variants: [DeckVariant] = [],
+        proposal: DeckVariantProposal? = nil
+    ) {
+        self.variants = variants
+        self.proposal = proposal
+        _variantSelection = State(initialValue: record.deckVariantID?.uuidString ?? "")
+        _wentFirstSelection = State(initialValue: record.wentFirst.map { $0 ? "first" : "second" } ?? "unknown")
         self.record = record
         self.model = model
         _opponent = State(initialValue: record.opponentArchetype.name)
@@ -47,6 +60,24 @@ struct MatchEditorView: View {
                         }
                     }
                     DatePicker(L10n.Decks.Competition.date, selection: $date, displayedComponents: .date)
+                    if !variants.isEmpty || proposal != nil {
+                        Picker(L10n.Decks.Competition.variant, selection: $variantSelection) {
+                            if let proposal {
+                                Text(L10n.Decks.Competition.newVariantOption(proposal.suggestedName))
+                                    .tag(Self.proposalSelection)
+                            }
+                            ForEach(variants) { variant in
+                                Text(variant.name).tag(variant.id.uuidString)
+                            }
+                        }
+                        .accessibilityIdentifier("match.variant")
+                    }
+                    Picker(L10n.Decks.Competition.wentFirstTitle, selection: $wentFirstSelection) {
+                        Text(L10n.Decks.Competition.wentFirstUnknown).tag("unknown")
+                        Text(L10n.Decks.Competition.goingFirst).tag("first")
+                        Text(L10n.Decks.Competition.goingSecond).tag("second")
+                    }
+                    .accessibilityIdentifier("match.wentFirst")
                 }
                 CompetitionNotesField(notes: $notes)
                 Section(L10n.Decks.Competition.battleLog) {
@@ -83,12 +114,21 @@ struct MatchEditorView: View {
         .interactiveDismissDisabled(model.isWorking)
     }
 
+    private static let proposalSelection = "proposal"
+
     private func save() async {
-        let saved = await model.save(MatchRecord(
-            id: record.id, deckID: record.deckID, opponentArchetype: DeckArchetype(name: opponentName),
-            outcome: outcome, event: event.trimmedCompetitionField, format: format, playedAt: date,
-            notes: notes.trimmedCompetitionField, battleLog: battleLog.trimmedCompetitionField
-        ))
+        let creatingVariant = variantSelection == Self.proposalSelection
+        let saved = await model.save(
+            MatchRecord(
+                id: record.id, deckID: record.deckID,
+                deckVariantID: creatingVariant ? nil : UUID(uuidString: variantSelection),
+                opponentArchetype: DeckArchetype(name: opponentName),
+                outcome: outcome, event: event.trimmedCompetitionField, format: format, playedAt: date,
+                wentFirst: wentFirstSelection == "unknown" ? nil : wentFirstSelection == "first",
+                notes: notes.trimmedCompetitionField, battleLog: battleLog.trimmedCompetitionField
+            ),
+            creatingProposedVariant: creatingVariant
+        )
         if saved { dismiss() } else { didFail = true }
     }
 }

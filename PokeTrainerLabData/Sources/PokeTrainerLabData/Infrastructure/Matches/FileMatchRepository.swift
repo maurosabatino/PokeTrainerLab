@@ -3,11 +3,15 @@ import PokeTrainerLabDomain
 
 /// One actor owns the local match and assessment archive. Each mutation
 /// completes its read, update and atomic write without an actor suspension.
-public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository, CompetitionBackupRepository {
+public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository, CompetitionBackupRepository,
+    DeckVariantRepository {
     private struct Archive: Codable {
         var version = 1
         var matches: [MatchRecord] = []
         var assessments: [MatchupEntry] = []
+        /// Optional so archives written before variant tracking decode as-is;
+        /// no schema migration is needed for this JSON store.
+        var variants: [DeckVariant]?
     }
 
     private enum ArchiveError: Error {
@@ -80,16 +84,75 @@ public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository
         try write(archive)
     }
 
+    // MARK: - Deck variants
+
+    public func variants(deckID: Deck.ID) throws -> [DeckVariant] {
+        try load().variants?.filter { $0.deckID == deckID }
+            .sorted { $0.createdAt < $1.createdAt } ?? []
+    }
+
+    public func allVariants() throws -> [DeckVariant] {
+        try load().variants?.sorted { $0.createdAt < $1.createdAt } ?? []
+    }
+
+    public func save(_ variant: DeckVariant) throws {
+        var archive = try load()
+        var variants = archive.variants ?? []
+        variants.removeAll { $0.id == variant.id }
+        if variant.isCurrent {
+            for index in variants.indices where variants[index].deckID == variant.deckID {
+                variants[index].isCurrent = false
+            }
+        }
+        variants.append(variant)
+        archive.variants = variants
+        try write(archive)
+    }
+
+    public func deleteVariant(id: DeckVariant.ID) throws {
+        var archive = try load()
+        archive.variants?.removeAll { $0.id == id }
+        archive.matches = archive.matches.map { match in
+            match.deckVariantID == id ? match.assigningVariant(nil) : match
+        }
+        try write(archive)
+    }
+
     public func competitionBackup() throws -> CompetitionBackup {
         let archive = try load()
-        return CompetitionBackup(matches: archive.matches, assessments: archive.assessments)
+        return CompetitionBackup(
+            matches: archive.matches,
+            assessments: archive.assessments,
+            variants: archive.variants ?? []
+        )
     }
 
     public func mergeCompetitionBackup(_ backup: CompetitionBackup) throws {
         var archive = try load()
-        let importedMatchIDs = Set(backup.matches.map(\.id))
+        // Variants merge by identity, then by content: the same list under a
+        // different id reuses the stored variant and imported matches are
+        // remapped to it, so statistics for one list stay summed.
+        var variants = archive.variants ?? []
+        var remappedVariantIDs: [DeckVariant.ID: DeckVariant.ID] = [:]
+        for imported in backup.variants ?? [] {
+            if let sameList = variants.first(where: {
+                $0.deckID == imported.deckID && $0.contentHash == imported.contentHash
+            }) {
+                remappedVariantIDs[imported.id] = sameList.id
+            } else {
+                variants.removeAll { $0.id == imported.id }
+                variants.append(imported)
+            }
+        }
+        archive.variants = variants
+        let importedMatches = backup.matches.map { match -> MatchRecord in
+            guard let variantID = match.deckVariantID,
+                  let remapped = remappedVariantIDs[variantID] else { return match }
+            return match.assigningVariant(remapped)
+        }
+        let importedMatchIDs = Set(importedMatches.map(\.id))
         archive.matches.removeAll { importedMatchIDs.contains($0.id) }
-        archive.matches.append(contentsOf: backup.matches)
+        archive.matches.append(contentsOf: importedMatches)
         for entry in backup.assessments {
             archive.assessments.removeAll {
                 $0.id == entry.id || ($0.deckID == entry.deckID && $0.opponentArchetype.normalized == entry.opponentArchetype.normalized)

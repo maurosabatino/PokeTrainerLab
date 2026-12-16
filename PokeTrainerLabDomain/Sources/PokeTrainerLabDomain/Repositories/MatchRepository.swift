@@ -18,10 +18,14 @@ public protocol MatchupMatrixRepository: Sendable {
 public struct CompetitionBackup: Codable, Sendable, Equatable {
     public let matches: [MatchRecord]
     public let assessments: [MatchupEntry]
+    /// Variant snapshots the matches refer to. Optional so backups written
+    /// before variant tracking still decode.
+    public let variants: [DeckVariant]?
 
-    public init(matches: [MatchRecord], assessments: [MatchupEntry]) {
+    public init(matches: [MatchRecord], assessments: [MatchupEntry], variants: [DeckVariant]? = nil) {
         self.matches = matches
         self.assessments = assessments
+        self.variants = variants
     }
 }
 

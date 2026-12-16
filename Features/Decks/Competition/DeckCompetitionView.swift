@@ -18,17 +18,24 @@ struct DeckCompetitionView: View {
 
     @State private var model: DeckCompetitionViewModel
     @State private var editor: Editor?
+    @State private var variantPendingDeletion: DeckVariant?
+    @State private var variantPendingRename: DeckVariant?
+    @State private var renameText = ""
+    @State private var renameNotes = ""
+
     private let deck: Deck
     private let format: DeckFormat
 
     init(
         deck: Deck, format: DeckFormat,
-        matchRepository: MatchRecordRepository, matchupRepository: MatchupMatrixRepository, logger: AppLogger? = nil
+        matchRepository: MatchRecordRepository, matchupRepository: MatchupMatrixRepository,
+        variantRepository: DeckVariantRepository? = nil, logger: AppLogger? = nil
     ) {
         self.deck = deck
         self.format = format
         _model = State(initialValue: DeckCompetitionViewModel(
-            deckID: deck.id, matchRepository: matchRepository, matchupRepository: matchupRepository, logger: logger
+            deck: deck, matchRepository: matchRepository, matchupRepository: matchupRepository,
+            variantRepository: variantRepository, logger: logger
         ))
     }
 
@@ -43,6 +50,13 @@ struct DeckCompetitionView: View {
                 }
             }
             if model.hasLoaded {
+                DeckVariantSectionView(
+                    model: model,
+                    variantPendingDeletion: $variantPendingDeletion,
+                    variantPendingRename: $variantPendingRename,
+                    renameText: $renameText,
+                    renameNotes: $renameNotes
+                )
                 statistics
                 matchHistory
                 matchupMatrix
@@ -70,7 +84,8 @@ struct DeckCompetitionView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         editor = .match(MatchRecord(
-                            deckID: deck.id, opponentArchetype: DeckArchetype(name: ""), outcome: .win, format: format
+                            deckID: deck.id, deckVariantID: model.selectedVariant?.id,
+                            opponentArchetype: DeckArchetype(name: ""), outcome: .win, format: format
                         ))
                     } label: {
                         Label(L10n.Decks.Competition.addMatch, systemImage: "plus")
@@ -84,10 +99,47 @@ struct DeckCompetitionView: View {
         .sheet(item: $editor) { edit in
             switch edit {
             case .match(let record):
-                MatchEditorView(record: record, model: model)
+                MatchEditorView(
+                    record: record, model: model,
+                    variants: model.selectableVariants, proposal: model.pendingProposal
+                )
             case .matchup(let entry):
                 MatchupEditorView(entry: entry, model: model)
             }
+        }
+        .alert(
+            L10n.Decks.Competition.deleteVariantTitle,
+            isPresented: Binding(
+                get: { variantPendingDeletion != nil },
+                set: { if !$0 { variantPendingDeletion = nil } }
+            ),
+            presenting: variantPendingDeletion
+        ) { variant in
+            Button(L10n.Decks.Competition.delete, role: .destructive) {
+                Task { await model.deleteVariant(variant) }
+            }
+            Button(L10n.Decks.Create.cancel, role: .cancel) {}
+        } message: { variant in
+            Text(L10n.Decks.Competition.deleteVariantMessage(model.matchCount(for: variant)))
+        }
+        .alert(
+            L10n.Decks.Competition.renameVariant,
+            isPresented: Binding(
+                get: { variantPendingRename != nil },
+                set: { if !$0 { variantPendingRename = nil } }
+            ),
+            presenting: variantPendingRename
+        ) { variant in
+            TextField(L10n.Decks.Competition.variantName, text: $renameText)
+            TextField(L10n.Decks.Notes.body, text: $renameNotes)
+            Button(L10n.Decks.Notes.save) {
+                let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                let notes = renameNotes.trimmingCharacters(in: .whitespacesAndNewlines)
+                Task {
+                    await model.rename(variant, to: name.isEmpty ? variant.name : name, notes: notes.isEmpty ? nil : notes)
+                }
+            }
+            Button(L10n.Decks.Create.cancel, role: .cancel) {}
         }
     }
 
@@ -97,6 +149,15 @@ struct DeckCompetitionView: View {
             if model.matches.isEmpty {
                 Text(L10n.Decks.Competition.emptyMatches)
                     .foregroundStyle(PTLColors.secondaryText)
+            } else if let variant = model.selectedVariant {
+                DeckMatchStatisticsRow(name: variant.name, statistics: model.selectedVariantStatistics)
+                    .accessibilityIdentifier("competition.variantStatistics")
+                if model.selectedVariantStatistics.isSmallSample,
+                   model.selectedVariantStatistics.totalMatches > 0 {
+                    Label(L10n.Decks.Competition.smallSample, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(PTLColors.secondaryText)
+                }
             } else {
                 DeckMatchStatisticsRow(name: deck.name, statistics: model.statistics)
                     .accessibilityIdentifier("competition.overall")
@@ -106,6 +167,20 @@ struct DeckCompetitionView: View {
         } footer: {
             if !model.matches.isEmpty {
                 Text(L10n.Decks.Competition.rateExplanation)
+            }
+        }
+
+        if model.selectedVariantFirstSecond.goingFirst.totalMatches > 0
+            || model.selectedVariantFirstSecond.goingSecond.totalMatches > 0 {
+            Section(L10n.Decks.Competition.firstSecond) {
+                DeckMatchStatisticsRow(
+                    name: L10n.Decks.Competition.goingFirst,
+                    statistics: model.selectedVariantFirstSecond.goingFirst
+                )
+                DeckMatchStatisticsRow(
+                    name: L10n.Decks.Competition.goingSecond,
+                    statistics: model.selectedVariantFirstSecond.goingSecond
+                )
             }
         }
 
@@ -121,6 +196,15 @@ struct DeckCompetitionView: View {
                 ForEach(model.byEvent, id: \.name) { group in
                     DeckMatchStatisticsRow(name: group.name, statistics: group.stats)
                 }
+            }
+        }
+        if model.selectedVariant != nil, !model.matches.isEmpty {
+            Section(L10n.Decks.Competition.deckAndGlobal) {
+                DeckMatchStatisticsRow(name: deck.name, statistics: model.statistics)
+                DeckMatchStatisticsRow(
+                    name: L10n.Decks.Competition.globalStatistics,
+                    statistics: model.globalStatistics
+                )
             }
         }
     }
@@ -205,6 +289,15 @@ struct DeckMatchStatisticsRow: View {
             Text(L10n.Decks.Competition.record(statistics))
                 .font(.caption)
                 .foregroundStyle(PTLColors.secondaryText)
+            if let interval = statistics.winRateWilsonInterval {
+                Text(L10n.Decks.Competition.wilsonInterval(
+                    statistics.totalMatches,
+                    interval.lowerBound.formatted(.percent.precision(.fractionLength(0))),
+                    interval.upperBound.formatted(.percent.precision(.fractionLength(0)))
+                ))
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+            }
         }
     }
 }
@@ -213,11 +306,14 @@ struct DeckMatchStatisticsRow: View {
     let deck = Deck(name: "Dragapult ex")
     let repository = PreviewCompetitionRepository(deckID: deck.id)
     return NavigationStack {
-        DeckCompetitionView(deck: deck, format: .standard, matchRepository: repository, matchupRepository: repository)
+        DeckCompetitionView(
+            deck: deck, format: .standard, matchRepository: repository,
+            matchupRepository: repository, variantRepository: repository
+        )
     }
 }
 
-private actor PreviewCompetitionRepository: MatchRecordRepository, MatchupMatrixRepository {
+private actor PreviewCompetitionRepository: MatchRecordRepository, MatchupMatrixRepository, DeckVariantRepository {
     private var records: [MatchRecord]
     private var assessments: [MatchupEntry]
 
@@ -246,4 +342,8 @@ private actor PreviewCompetitionRepository: MatchRecordRepository, MatchupMatrix
     }
 
     func deleteEntry(id: MatchupEntry.ID) { assessments.removeAll { $0.id == id } }
+    func variants(deckID: Deck.ID) -> [DeckVariant] { [] }
+    func allVariants() -> [DeckVariant] { [] }
+    func save(_ variant: DeckVariant) {}
+    func deleteVariant(id: DeckVariant.ID) {}
 }

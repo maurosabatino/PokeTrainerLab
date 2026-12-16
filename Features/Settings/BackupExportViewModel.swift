@@ -79,9 +79,15 @@ enum BackupSerializer {
         }
         let ownership = backup.ownership ?? []
         let matches = backup.competition?.matches ?? []
+        let variants = backup.competition?.variants ?? []
+        let variantIDs = Set(variants.map(\.id))
         guard Set(ownership.map(\.variantID)).count == ownership.count,
               ownership.allSatisfy({ !$0.variantID.isEmpty && $0.copiesCount >= 0 }),
-              Set(matches.map(\.id)).count == matches.count else {
+              Set(matches.map(\.id)).count == matches.count,
+              variantIDs.count == variants.count,
+              matches.allSatisfy({ match in
+                  match.deckVariantID.map { variantIDs.contains($0) } ?? true
+              }) else {
             throw BackupError.invalidContents
         }
         return backup

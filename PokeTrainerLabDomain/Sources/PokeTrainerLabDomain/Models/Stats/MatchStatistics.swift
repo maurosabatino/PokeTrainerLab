@@ -28,6 +28,52 @@ public struct MatchStatistics: Sendable, Hashable, Codable {
     }
 
     public static let empty = MatchStatistics()
+
+    /// Below this many matches a win rate is indicative, not conclusive.
+    /// The UI must say so instead of presenting the percentage as fact.
+    public var isSmallSample: Bool { totalMatches < 10 }
+
+    /// Wilson score interval (95%) for the win rate, suited to small
+    /// samples. Ties count as half a win, matching `winRate`.
+    /// `nil` when there are no matches.
+    public var winRateWilsonInterval: WilsonInterval? {
+        guard totalMatches > 0 else { return nil }
+        let n = Double(totalMatches)
+        let proportion = winRate
+        let z = 1.96
+        let denominator = 1 + z * z / n
+        let center = (proportion + z * z / (2 * n)) / denominator
+        let margin = z * ((proportion * (1 - proportion) + z * z / (4 * n)) / n).squareRoot() / denominator
+        return WilsonInterval(
+            lowerBound: max(0, center - margin),
+            upperBound: min(1, center + margin)
+        )
+    }
+}
+
+/// Confidence interval bounds in [0, 1].
+public struct WilsonInterval: Sendable, Hashable, Codable {
+    public let lowerBound: Double
+    public let upperBound: Double
+
+    public init(lowerBound: Double, upperBound: Double) {
+        self.lowerBound = lowerBound
+        self.upperBound = upperBound
+    }
+}
+
+/// Statistics split by who went first. Matches without that information
+/// are counted in `unknown` and excluded from both splits.
+public struct FirstSecondStatistics: Sendable, Hashable, Codable {
+    public let goingFirst: MatchStatistics
+    public let goingSecond: MatchStatistics
+    public let unknownCount: Int
+
+    public init(goingFirst: MatchStatistics, goingSecond: MatchStatistics, unknownCount: Int) {
+        self.goingFirst = goingFirst
+        self.goingSecond = goingSecond
+        self.unknownCount = unknownCount
+    }
 }
 
 /// Stats sliced by a particular dimension (deck / archetype / event / format).

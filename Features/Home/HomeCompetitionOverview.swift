@@ -17,7 +17,8 @@ struct HomeCompetitionOverview: View {
                     if let deck, let repository {
                         NavigationLink {
                             DeckCompetitionView(
-                                deck: deck, format: format, matchRepository: repository, matchupRepository: repository, logger: logger
+                                deck: deck, format: format, matchRepository: repository, matchupRepository: repository,
+                                variantRepository: repository as? DeckVariantRepository, logger: logger
                             )
                         } label: {
                             overviewRow(title: L10n.Home.deckStatistics, subtitle: deck.name, icon: "chart.bar") {

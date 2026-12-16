@@ -60,6 +60,50 @@ extension L10n.Decks {
             }
         }
 
+        static let variants = String(localized: "decks.competition.variants")
+        static let variant = String(localized: "decks.competition.variant")
+        static let variantName = String(localized: "decks.competition.variant_name")
+        static let currentVariant = String(localized: "decks.competition.current_variant")
+        static let archivedVariant = String(localized: "decks.competition.archived_variant")
+        static let variantProposalExplanation = String(localized: "decks.competition.variant_proposal_explanation")
+        static let createVariant = String(localized: "decks.competition.create_variant")
+        static let renameVariant = String(localized: "decks.competition.rename_variant")
+        static let archiveVariant = String(localized: "decks.competition.archive_variant")
+        static let unarchiveVariant = String(localized: "decks.competition.unarchive_variant")
+        static let deleteVariantTitle = String(localized: "decks.competition.delete_variant_title")
+        static let smallSample = String(localized: "decks.competition.small_sample")
+        static let firstSecond = String(localized: "decks.competition.first_second")
+        static let goingFirst = String(localized: "decks.competition.going_first")
+        static let goingSecond = String(localized: "decks.competition.going_second")
+        static let wentFirstTitle = String(localized: "decks.competition.went_first_title")
+        static let wentFirstUnknown = String(localized: "decks.competition.went_first_unknown")
+        static let deckAndGlobal = String(localized: "decks.competition.deck_and_global")
+        static let globalStatistics = String(localized: "decks.competition.global_statistics")
+
+        static func variantMatches(_ count: Int) -> String {
+            String(format: String(localized: "decks.competition.variant_matches"), count)
+        }
+
+        static func variantDiff(_ parentName: String, _ diff: String) -> String {
+            String(format: String(localized: "decks.competition.variant_diff"), parentName, diff)
+        }
+
+        static func variantProposal(_ suggestedName: String) -> String {
+            String(format: String(localized: "decks.competition.variant_proposal"), suggestedName)
+        }
+
+        static func newVariantOption(_ suggestedName: String) -> String {
+            String(format: String(localized: "decks.competition.new_variant_option"), suggestedName)
+        }
+
+        static func deleteVariantMessage(_ matchCount: Int) -> String {
+            String(format: String(localized: "decks.competition.delete_variant_message"), matchCount)
+        }
+
+        static func wilsonInterval(_ count: Int, _ lower: String, _ upper: String) -> String {
+            String(format: String(localized: "decks.competition.wilson_interval"), count, lower, upper)
+        }
+
         static func record(_ stats: MatchStatistics) -> String {
             String(
                 format: String(localized: "decks.competition.record"),

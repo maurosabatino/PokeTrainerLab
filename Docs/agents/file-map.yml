@@ -80,6 +80,7 @@ PokeTrainerLabDomain:
     DeckAlternativePrinting.swift: owned alternative printing output per deck card
     DrawProbability.swift: draw-probability breakdown + turn rows
     Deck.swift: list of DeckCard + name + format
+    DeckVariant.swift: immutable list snapshot (deckLimitID entries, content hash, diff)
     DeckImport.swift: parsed/resolved import line + result types
     DeckNote.swift: user-authored note attached to a deck
     RotationAlert.swift: warning when format rotation removes a card
@@ -101,6 +102,7 @@ PokeTrainerLabDomain:
     DeckRepository.swift: list/save/delete decks
     ExpansionMetadataCacheStore.swift: file-backed metadata cache (app-defined protocol mirrored here)
     MatchRepository.swift: matches + matchup matrix CRUD
+    DeckVariantRepository.swift: variant snapshot persistence protocol
     SyncStateRepository.swift: sync completion flag + last-run timestamps
     UserProfileRepository.swift: load/save UserProfile (sync API)
   Services:
@@ -137,6 +139,7 @@ PokeTrainerLabDomain:
     ValidateDeckUseCase.swift: 60-card / copy-limit / format validation
   UseCases/Matches:
     RecordMatchUseCase.swift: persist a MatchRecord
+    ResolveDeckVariantUseCase.swift: reuse / silent snapshot / proposal decision for current list
     UpdateDeckNoteUseCase.swift: write/update DeckNote
     UpdateMatchupAssessmentUseCase.swift: update MatchupMatrix cell
   UseCases/Stats:
@@ -163,6 +166,7 @@ PokeTrainerLabDomain:
     Decks/ValidateDeckUseCaseTests.swift: tests for ValidateDeckUseCase
     Matches/MatchupAndNotesTests.swift: tests for UpdateMatchupAssessment + UpdateDeckNote
     Matches/RecordMatchUseCaseTests.swift: tests for RecordMatchUseCase
+    Matches/DeckVariantTests.swift: hash, diff, resolution, Wilson, per-variant stats
     Stats/ComputeMatchStatisticsUseCaseTests.swift: tests for ComputeMatchStatisticsUseCase
 
 # --------------------------------------------------------------------------
@@ -207,7 +211,7 @@ PokeTrainerLabData:
     LimitlessTournamentRepository.swift: public Limitless Play pagination, standings, cache and rate limits
     LimitlessTournamentDTO.swift: provider response mapping to tournament models
   Infrastructure/Matches:
-    FileMatchRepository.swift: atomic local archive of match records and matchup assessments
+    FileMatchRepository.swift: atomic local archive of matches, assessments and deck variants
   Infrastructure/ExpansionMetadata:
     FileExpansionMetadataCacheStore.swift: on-disk metadata cache
   Infrastructure/Logging:
@@ -222,6 +226,7 @@ PokeTrainerLabData:
     Mappers/MalieMapperTests.swift: Malie DTOs → Domain mapping
     Mappers/TCGDexMapperTests.swift: TCGDex DTOs → Domain mapping
     Persistence/RepositoryTests.swift: GRDB integration with in-memory DB
+    Persistence/FileMatchRepositoryVariantTests.swift: variant archive, legacy decode, backup merge
     Sync/SyncOrchestratorTests.swift: orchestrator behaviour + delta strategy
     Sync/CloudSyncTests.swift: CloudSyncProvider
 
@@ -304,8 +309,9 @@ Features:
     DeckDetail/DeckDetailView.swift: single deck detail
     DeckDetail/DeckDetailViewModel.swift: load + validate + gap + alternative printings + export
     DeckDetail/DeckValidationSection.swift: format and deck validation feedback
-    Competition/DeckCompetitionView.swift: per-deck matches, statistics, and matchup matrix
-    Competition/DeckCompetitionViewModel.swift: competition archive actions and statistics
+    Competition/DeckCompetitionView.swift: per-variant matches, statistics, and matchup matrix
+    Competition/DeckCompetitionViewModel.swift: variant resolution, competition actions and statistics
+    Competition/DeckVariantSectionView.swift: variant picker, proposal banner, rename/archive/delete
     Competition/BattleLogView.swift: pasted PTCG Live timeline and first recorded prize
     Competition/PlayerHistoryView.swift: monthly results chart and history groups
     Competition/PlayerHistoryViewModel.swift: aggregates results from the local tracker

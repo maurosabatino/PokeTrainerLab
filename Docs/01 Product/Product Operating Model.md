@@ -134,8 +134,8 @@ Dal dettaglio mazzo, **Partite e matchup** raccoglie storico, statistiche e valu
 
 | # | Feature | Valore competitivo | Complessità |
 |---|---|---|---|
-| 4.1 | **Match tracker** · Disponibile — registra, modifica ed elimina partite per mazzo, con esito, archetipo, evento, formato, data e note. | Capisce se un mazzo funziona davvero | Media |
-| 4.2 | **Statistiche mazzo** · Disponibile — vittorie, sconfitte, pareggi e percentuale (un pareggio vale mezza vittoria), per mazzo, archetipo avversario ed evento. | Decide quale mazzo portare al prossimo regionale | Media — dipende da 4.1 |
+| 4.1 | **Match tracker** · Disponibile — registra, modifica ed elimina partite per mazzo e variante della lista (snapshot immutabile, proposta di nuova variante al cambio lista), con esito, archetipo, evento, formato, data, primo/secondo e note. | Capisce se un mazzo funziona davvero | Media |
+| 4.2 | **Statistiche mazzo** · Disponibile — vittorie, sconfitte, pareggi e percentuale (un pareggio vale mezza vittoria) per variante, mazzo e totale, con n, intervallo di Wilson, avviso campione piccolo, split primo/secondo e matchup per archetipo. | Decide quale mazzo portare al prossimo regionale | Media — dipende da 4.1 |
 | 4.3 | **Matchup matrix** · Disponibile — una valutazione manuale su cinque livelli e note per archetipo avversario, per mazzo. | Prepara le linee di gioco e decide quale mazzo portare | Bassa — solo struttura dati + UI |
 | 4.4 | **Deck notes** · Disponibile — titolo facoltativo e testo libero nel dettaglio mazzo, salvati offline. Svuotare entrambi i campi e salvare elimina la nota. | Il proprio "playbook" sempre in tasca | Bassa |
 | 4.5 | **Rotation alert** · Disponibile come previsione — badge sulle carte con la marca Standard più vecchia, salvo ristampe equivalenti con marca successiva nel catalogo locale. | Pianifica le sostituzioni con anticipo | Media — richiede dati di rotazione |
