@@ -123,9 +123,7 @@ actor ImageDiskCache {
     }
 
     private func noteWrite(bytes: Int64, protecting file: URL) {
-        if let knownDiskBytes {
-            self.knownDiskBytes = knownDiskBytes + bytes
-        }
+        knownDiskBytes? += bytes
         // Unknown state (first write of this process) or over the cap:
         // scan once and evict oldest-first. The just-written file is
         // protected so a single image larger than the cap is kept
@@ -139,7 +137,7 @@ actor ImageDiskCache {
         let files = cachedFiles()
         var totalBytes = files.reduce(0) { $0 + $1.size }
         if totalBytes > maxDiskBytes {
-            for file in files.sorted(by: { $0.modifiedAt < $1.modifiedAt }) {
+            for file in files.sorted { $0.modifiedAt < $1.modifiedAt } {
                 if totalBytes <= maxDiskBytes {
                     break
                 }

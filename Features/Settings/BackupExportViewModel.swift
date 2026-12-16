@@ -35,7 +35,8 @@ enum BackupSerializer {
         )
         var lines = ["Type,Locale,Id,Number,Name,Variant,Quantity"]
         var skipped = 0
-        for ownership in ownerships.filter({ $0.copiesCount > 0 }).sorted(by: { $0.variantID < $1.variantID }) {
+        let owned = ownerships.filter { $0.copiesCount > 0 }.sorted { $0.variantID < $1.variantID }
+        for ownership in owned {
             guard let card = cardsByID[ownership.variantID] else {
                 skipped += 1
                 continue
@@ -74,20 +75,23 @@ enum BackupSerializer {
             throw BackupError.unsupportedVersion(backup.version)
         }
         let deckIDs = Set(backup.decks.map(\.id))
-        guard (backup.deckNotes ?? []).allSatisfy({ deckIDs.contains($0.deckID) }) else {
+        let notesAreAttached = (backup.deckNotes ?? []).allSatisfy { deckIDs.contains($0.deckID) }
+        guard notesAreAttached else {
             throw BackupError.orphanedDeckNote
         }
         let ownership = backup.ownership ?? []
         let matches = backup.competition?.matches ?? []
         let variants = backup.competition?.variants ?? []
         let variantIDs = Set(variants.map(\.id))
+        let ownershipIsValid = ownership.allSatisfy { !$0.variantID.isEmpty && $0.copiesCount >= 0 }
+        let matchVariantsAreValid = matches.allSatisfy { match in
+            match.deckVariantID.map { variantIDs.contains($0) } ?? true
+        }
         guard Set(ownership.map(\.variantID)).count == ownership.count,
-              ownership.allSatisfy({ !$0.variantID.isEmpty && $0.copiesCount >= 0 }),
+              ownershipIsValid,
               Set(matches.map(\.id)).count == matches.count,
               variantIDs.count == variants.count,
-              matches.allSatisfy({ match in
-                  match.deckVariantID.map { variantIDs.contains($0) } ?? true
-              }) else {
+              matchVariantsAreValid else {
             throw BackupError.invalidContents
         }
         return backup

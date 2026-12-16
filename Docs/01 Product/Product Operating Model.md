@@ -88,9 +88,9 @@ TabBar
 
 ## Roadmap
 
-Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indicano i milestone già concordati e il backlog raccoglie le idee senza una versione assegnata.
+Stato verificato sul codice di `main` dopo il merge delle milestone v0.2–v0.8, con le varianti di mazzo (statistiche per variante) in corso su branch dedicato. I numeri indicano i milestone già concordati e il backlog raccoglie le idee senza una versione assegnata.
 
-### Già disponibile su v0.2
+### Già disponibile
 
 - Collezione per espansione con aggiornamento delle quantità e import CSV con risoluzione di carte e varianti.
 - Download offline di dati e immagini con avanzamento, pausa e ripresa.
@@ -120,7 +120,7 @@ Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indi
 
 | # | Feature | Valore competitivo | Complessità |
 |---|---|---|---|
-| 3.1 | **Probability calculator** · Disponibile — probabilità di avere una carta specifica nella mano iniziale o al turno N, distribuzione ipergeometrica. | "Con 4 Poffin ho il 71% di aprirlo al T1" | Media — solo matematica, nessuna dipendenza esterna |
+| 3.1 | **Probability calculator** · Disponibile — probabilità di avere una carta specifica nella mano iniziale o al turno N, distribuzione ipergeometrica. | "Con 4 Poffin ho circa il 40% di aprirlo in mano iniziale" | Media — solo matematica, nessuna dipendenza esterna |
 | 3.2 | **Hand simulator** · Disponibile — pesca 7 carte casuali rispettando le quantità del mazzo. Riesegui con un tap. | Testa la consistenza senza aprire il raccoglitore | Bassa |
 | 3.3 | **Deck builder manuale** · Disponibile — aggiungi/rimuovi carte da `DeckDetailView` cercando dal catalogo. Aggiorna quantità inline. | Costruisce mazzi da zero senza import | Media |
 | 3.4 | **Filtro Regulation Mark in Search** · Disponibile — filtra per Standard-only, Expanded, o tutti (default). Legalità basata sul Regulation Mark (`ResolveCardFormatLegalityUseCase`, condivisa con validazione mazzo e rotazione); carte senza mark o con mark sconosciuto restano visibili solo in "tutti", ban list non ancora modellate. | Cerca solo carte del tuo formato | Bassa — Regulation Mark è già nel modello |

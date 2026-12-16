@@ -42,6 +42,18 @@ final class MetagameViewModel {
 
     private func loadSnapshot(now: Date) async throws {
         let start = now.addingTimeInterval(-30 * 24 * 60 * 60)
+        let events = try await recentEvents(since: start, now: now)
+        let sampleLimit = 12
+        let candidates = Self.candidates(from: events, window: start...now, limit: 18)
+        let outcome = try await collectSamples(candidates: Array(candidates), sampleLimit: sampleLimit)
+        try Task.checkCancellation()
+        if outcome.samples.isEmpty, let lastFailure = outcome.lastFailure { throw lastFailure }
+        snapshot = BuildMetagameUseCase().execute(
+            samples: outcome.samples, requestedEvents: min(candidates.count, sampleLimit)
+        )
+    }
+
+    private func recentEvents(since start: Date, now: Date) async throws -> [Tournament] {
         let first = try await repository.tournaments(page: 1)
         var events = first.events
         if first.hasMore && (events.last?.date ?? now) >= start {
@@ -53,17 +65,27 @@ final class MetagameViewModel {
                 logger?.warning("Metagame second tournament page unavailable: \(error)")
             }
         }
+        return events
+    }
 
+    private static func candidates(
+        from events: [Tournament], window: ClosedRange<Date>, limit: Int
+    ) -> ArraySlice<Tournament> {
         var seen = Set<Tournament.ID>()
-        let sampleLimit = 12
-        let requestLimit = 18
-        let candidates = events.filter { event in
-            (start...now).contains(event.date) && seen.insert(event.id).inserted
+        return events.filter { event in
+            window.contains(event.date) && seen.insert(event.id).inserted
         }.sorted {
             if $0.players != $1.players { return $0.players > $1.players }
             return $0.date > $1.date
-        }.prefix(requestLimit)
+        }.prefix(limit)
+    }
 
+    private struct SampleOutcome {
+        let samples: [(event: Tournament, standings: [TournamentStanding])]
+        let lastFailure: (any Error)?
+    }
+
+    private func collectSamples(candidates: [Tournament], sampleLimit: Int) async throws -> SampleOutcome {
         var samples: [(event: Tournament, standings: [TournamentStanding])] = []
         var lastFailure: (any Error)?
         for event in candidates {
@@ -79,9 +101,7 @@ final class MetagameViewModel {
                 lastFailure = error
             }
         }
-        try Task.checkCancellation()
-        if samples.isEmpty, let lastFailure { throw lastFailure }
-        snapshot = BuildMetagameUseCase().execute(samples: samples, requestedEvents: min(candidates.count, sampleLimit))
+        return SampleOutcome(samples: samples, lastFailure: lastFailure)
     }
 
     private func loadAssessments(deckID: Deck.ID, repository: MatchupMatrixRepository) async throws {

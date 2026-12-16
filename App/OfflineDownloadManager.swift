@@ -180,7 +180,7 @@ final class OfflineDownloadManager {
             }
         }
         if #available(iOS 26.0, *), let continued = task as? BGContinuedProcessingTask {
-            continued.progress.totalUnitCount = 10000
+            continued.progress.totalUnitCount = 10_000
             continued.progress.completedUnitCount = 0
         }
         foregroundRunID = UUID()
@@ -234,7 +234,7 @@ final class OfflineDownloadManager {
 
     private func report(_ value: BackgroundCardSyncCoordinator.Progress) {
         if #available(iOS 26.0, *), let task = systemTask as? BGContinuedProcessingTask {
-            let units = Int64(value.fraction * 10000)
+            let units = Int64(value.fraction * 10_000)
             task.progress.completedUnitCount = max(task.progress.completedUnitCount, units)
             task.updateTitle(L10n.Offline.title, subtitle: value.currentSetName)
         }

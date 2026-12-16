@@ -38,12 +38,13 @@ public struct MatchStatistics: Sendable, Hashable, Codable {
     /// `nil` when there are no matches.
     public var winRateWilsonInterval: WilsonInterval? {
         guard totalMatches > 0 else { return nil }
-        let n = Double(totalMatches)
+        let sampleSize = Double(totalMatches)
         let proportion = winRate
-        let z = 1.96
-        let denominator = 1 + z * z / n
-        let center = (proportion + z * z / (2 * n)) / denominator
-        let margin = z * ((proportion * (1 - proportion) + z * z / (4 * n)) / n).squareRoot() / denominator
+        let zScore = 1.96
+        let denominator = 1 + zScore * zScore / sampleSize
+        let center = (proportion + zScore * zScore / (2 * sampleSize)) / denominator
+        let variance = (proportion * (1 - proportion) + zScore * zScore / (4 * sampleSize)) / sampleSize
+        let margin = zScore * variance.squareRoot() / denominator
         return WilsonInterval(
             lowerBound: max(0, center - margin),
             upperBound: min(1, center + margin)

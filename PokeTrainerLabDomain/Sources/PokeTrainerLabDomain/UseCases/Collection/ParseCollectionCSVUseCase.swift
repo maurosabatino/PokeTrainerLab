@@ -21,7 +21,8 @@ public struct ParseCollectionCSVUseCase: Sendable {
         var skipped = 0
         for (offset, fields) in records.dropFirst().enumerated() {
             let line = offset + 2
-            if fields.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+            let isBlankRow = fields.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+            if isBlankRow {
                 skipped += 1
                 continue
             }

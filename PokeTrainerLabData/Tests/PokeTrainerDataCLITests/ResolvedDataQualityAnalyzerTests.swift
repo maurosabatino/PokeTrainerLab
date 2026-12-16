@@ -19,13 +19,13 @@ final class ResolvedDataQualityAnalyzerTests: XCTestCase {
             card(id: "sv10-001_it-IT", language: .init(identifier: "it-IT"), setCode: "sv10", rules: [])
         ]
 
-        let report = ResolvedDataQualityAnalyzer().analyze(
+        let report = ResolvedDataQualityAnalyzer().analyze(ResolvedDataQualityAnalyzer.Input(
             databasePath: "db.sqlite",
             primaryLanguage: "it-IT",
             fallbackLanguage: "en-US",
             rawCards: rawCards,
             resolvedCards: resolvedCards
-        )
+        ))
 
         XCTAssertEqual(report.rawPrimaryCardsCount, 3)
         XCTAssertEqual(report.fallbackCardsCount, 2)

@@ -40,7 +40,7 @@ public actor GRDBCollectionImportRepository: CollectionImportRepository {
                 }
             }
             // Only expansions with owned cards in this import are requested.
-            for set in missingSets.sorted(by: { ($0.code, $0.language.identifier) < ($1.code, $1.language.identifier) }) {
+            for set in missingSets.sorted { ($0.code, $0.language.identifier) < ($1.code, $1.language.identifier) } {
                 try Task.checkCancellation()
                 let result = await syncOrchestrator.syncCards(setCode: set.code, language: set.language)
                 if result.hasFailures {

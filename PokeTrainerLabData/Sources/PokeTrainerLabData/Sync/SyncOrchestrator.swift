@@ -320,7 +320,11 @@ public actor SyncOrchestrator {
             return []
         }
     }
+}
 
+// MARK: - Coverage recording
+
+extension SyncOrchestrator {
     // MARK: - Coverage recording
 
     /// Normalises coverage to this orchestrator's threshold, deduplicates

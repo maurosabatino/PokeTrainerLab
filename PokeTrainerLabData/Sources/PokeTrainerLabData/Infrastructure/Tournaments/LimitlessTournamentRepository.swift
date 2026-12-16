@@ -37,9 +37,8 @@ public actor LimitlessTournamentRepository: TournamentRepository {
     }
 
     public func standings(tournamentID: Tournament.ID) async throws -> [TournamentStanding] {
-        guard tournamentID.count == 24, tournamentID.utf8.allSatisfy({
-            (48...57).contains($0) || (97...102).contains($0)
-        }) else { throw APIError.invalidTournament }
+        let isHexID = tournamentID.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+        guard tournamentID.count == 24, isHexID else { throw APIError.invalidTournament }
         if let cached = results[tournamentID], cached.expires > Date() { return cached.value }
         let rows: [LimitlessStandingDTO] = try await request("tournaments/\(tournamentID)/standings")
         let sorted = rows.map(\.standing).sorted {

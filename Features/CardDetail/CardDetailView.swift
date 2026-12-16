@@ -218,7 +218,11 @@ struct CardDetailView: View {
             movesCard(card: card)
         }
     }
+}
 
+// MARK: - Card detail sections
+
+private extension CardDetailView {
     private func statsCard(details: PokemonDetails) -> some View {
         PTLCardContainer {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
@@ -349,5 +353,4 @@ struct CardDetailView: View {
         }
         .padding(.vertical, PTLSpacing.xs)
     }
-
 }

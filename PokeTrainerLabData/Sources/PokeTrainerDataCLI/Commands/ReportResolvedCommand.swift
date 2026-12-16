@@ -17,13 +17,13 @@ struct ReportResolvedCommand {
             fallbackLanguage: fallback.identifier
         )
         let resolvedCards = try await database.cardRepository.cards()
-        let report = ResolvedDataQualityAnalyzer().analyze(
+        let report = ResolvedDataQualityAnalyzer().analyze(ResolvedDataQualityAnalyzer.Input(
             databasePath: databasePath,
             primaryLanguage: language.identifier,
             fallbackLanguage: fallback.identifier,
             rawCards: rawCards,
             resolvedCards: resolvedCards
-        )
+        ))
         let markdown = MarkdownResolvedReportRenderer().render(report)
         let outputURL = URL(fileURLWithPath: outputPath)
         try FileManager.default.createDirectory(
@@ -64,14 +64,22 @@ struct ReportResolvedCommand {
 }
 
 struct ResolvedDataQualityAnalyzer {
-    func analyze(
-        databasePath: String,
-        primaryLanguage: String,
-        fallbackLanguage: String,
-        rawCards: [ResolvedRawCardRow],
-        resolvedCards: [PokemonCard],
-        generatedAt: Date = Date()
-    ) -> ResolvedDataQualityReport {
+    struct Input {
+        let databasePath: String
+        let primaryLanguage: String
+        let fallbackLanguage: String
+        let rawCards: [ResolvedRawCardRow]
+        let resolvedCards: [PokemonCard]
+        var generatedAt: Date = Date()
+    }
+
+    func analyze(_ input: Input) -> ResolvedDataQualityReport {
+        let databasePath = input.databasePath
+        let primaryLanguage = input.primaryLanguage
+        let fallbackLanguage = input.fallbackLanguage
+        let rawCards = input.rawCards
+        let resolvedCards = input.resolvedCards
+        let generatedAt = input.generatedAt
         let rawPrimaryCards = rawCards.filter { $0.language == primaryLanguage }
         let fallbackCards = rawCards.filter { $0.language == fallbackLanguage }
         let rawMissingCards = rawPrimaryCards.filter(\.hasEmptyRules)

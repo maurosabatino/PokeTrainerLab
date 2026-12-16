@@ -4,7 +4,7 @@ import PokeTrainerLabDomain
 /// Builds TCGDex REST URLs. All URLs are language-scoped — the v2 API uses
 /// `/v2/{lang}/...` path segments and returns localised content there.
 struct TCGDexEndpointBuilder: Sendable {
-    static let defaultBaseURL = URL(string: "https://api.tcgdex.net/v2")!
+    static let defaultBaseURL = URL(string: "https://api.tcgdex.net/v2") ?? URL(fileURLWithPath: "/")
 
     let baseURL: URL
 

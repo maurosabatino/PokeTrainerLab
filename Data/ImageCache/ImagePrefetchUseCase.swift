@@ -44,25 +44,13 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
         language _: CardLanguage,
         onProgress: (@Sendable (ImagePrefetchProgress) -> Void)? = nil
     ) async -> ImagePrefetchResult {
-        var allURLs: [URL] = []
-        var readFailures = 0
-        for set in sets {
-            guard !Task.isCancelled else { return .init(total: 0, completed: 0, failed: 1) }
-            do {
-                let cards = try await cardRepository.cards(set: set)
-                allURLs.append(contentsOf: cards.compactMap(\.images.front))
-            } catch {
-                readFailures += 1
-                logger?.warning("Image prefetch could not read \(set.code): \(error)")
-            }
+        guard let collected = await collectURLs(sets: sets) else {
+            return .init(total: 0, completed: 0, failed: 1)
         }
-
-        var pending: [URL] = []
-        for url in Set(allURLs) {
-            guard !Task.isCancelled else { return .init(total: 0, completed: 0, failed: 1) }
-            if await !imageCache.isCached(url: url) {
-                pending.append(url)
-            }
+        let allURLs = collected.urls
+        let readFailures = collected.readFailures
+        guard let pending = await pendingURLs(from: allURLs) else {
+            return .init(total: 0, completed: 0, failed: 1)
         }
         let total = pending.count
         guard total > 0 else {
@@ -110,5 +98,39 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
 
         logger?.info("Image prefetch: completed \(completed)/\(total), failed: \(failed)")
         return .init(total: total, completed: completed, failed: failed)
+    }
+
+    private struct CollectedURLs {
+        let urls: [URL]
+        let readFailures: Int
+    }
+
+    /// `nil` when cancelled mid-collection.
+    private func collectURLs(sets: [CardSet]) async -> CollectedURLs? {
+        var allURLs: [URL] = []
+        var readFailures = 0
+        for set in sets {
+            guard !Task.isCancelled else { return nil }
+            do {
+                let cards = try await cardRepository.cards(set: set)
+                allURLs.append(contentsOf: cards.compactMap(\.images.front))
+            } catch {
+                readFailures += 1
+                logger?.warning("Image prefetch could not read \(set.code): \(error)")
+            }
+        }
+        return CollectedURLs(urls: allURLs, readFailures: readFailures)
+    }
+
+    /// `nil` when cancelled while probing the cache.
+    private func pendingURLs(from allURLs: [URL]) async -> [URL]? {
+        var pending: [URL] = []
+        for url in Set(allURLs) {
+            guard !Task.isCancelled else { return nil }
+            if await !imageCache.isCached(url: url) {
+                pending.append(url)
+            }
+        }
+        return pending
     }
 }

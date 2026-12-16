@@ -85,18 +85,8 @@ final class DeckImportViewModel {
             try Task.checkCancellation()
             guard previewRevision == revision else { return }
 
-            let unresolvedLines = resolution.issues.compactMap { issue -> DeckImportLine? in
-                switch issue {
-                case let .cardNotFound(line): return line
-                case let .setNotInCatalog(line): return line
-                case .nameMismatch: return nil
-                }
-            }
-
-            let nameMismatchIssues = resolution.issues.filter {
-                if case .nameMismatch = $0 { return true }
-                return false
-            }
+            let unresolvedLines = Self.unresolvedLines(from: resolution.issues)
+            let nameMismatchIssues = resolution.issues.filter(\.isNameMismatch)
 
             let deck = buildDeckFromResolvedImportUseCase.execute(
                 name: name,
@@ -116,6 +106,16 @@ final class DeckImportViewModel {
             guard previewRevision == revision else { return }
             logger?.error("Failed importing deck: \(error)")
             state = .error("Errore durante la ricerca delle carte, riprova.")
+        }
+    }
+
+    private static func unresolvedLines(from issues: [DeckImportResolutionIssue]) -> [DeckImportLine] {
+        issues.compactMap { issue -> DeckImportLine? in
+            switch issue {
+            case let .cardNotFound(line): return line
+            case let .setNotInCatalog(line): return line
+            case .nameMismatch: return nil
+            }
         }
     }
 

@@ -60,7 +60,7 @@ public struct ValidateDeckUseCase: Sendable {
         let groupedCards = Dictionary(grouping: deck.cards, by: \.deckLimitID)
         for (deckLimitID, deckCards) in groupedCards {
             let quantity = deckCards.reduce(0) { $0 + $1.quantity }
-            guard let representativeCard = deckCards.compactMap({ cardsByVariantID[$0.variantID] }).first else {
+            guard let representativeCard = deckCards.compactMap { cardsByVariantID[$0.variantID] }.first else {
                 continue
             }
             switch resolveDeckCopyLimitUseCase.execute(card: representativeCard) {
