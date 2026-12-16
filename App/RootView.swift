@@ -28,6 +28,7 @@ struct RootView: View {
             NavigationStack {
                 CollectionImportView(
                     repository: dependencyContainer.makeCollectionImportRepository(),
+                    fileLoader: dependencyContainer.makeCollectionImportFileLoader(),
                     language: dependencyContainer.userProfileRepository.load().cardLanguage,
                     logger: dependencyContainer.logger,
                     onImported: { collectionRevision += 1 }
@@ -86,9 +87,10 @@ struct RootView: View {
     private var homeScreen: some View {
         HomeView(
             cardRepository: dependencyContainer.cardRepository,
+            cardSetRepository: dependencyContainer.cardSetRepository,
             cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
             deckRepository: dependencyContainer.deckRepository,
-            database: dependencyContainer.database,
+            dashboardData: dependencyContainer.makeHomeDashboardDataProvider(),
             userProfileRepository: dependencyContainer.userProfileRepository,
             logger: dependencyContainer.logger,
             onOpenCollection: { selectedTab = .collection },
@@ -106,7 +108,7 @@ struct RootView: View {
             preloadExpansionMetadataUseCase: dependencyContainer.makePreloadExpansionMetadataUseCase(),
             expansionViewPreferencesStore: dependencyContainer.expansionViewPreferencesStore,
             imagePrefetchCoordinator: imagePrefetchCoordinator,
-            syncOrchestrator: dependencyContainer.makeSyncOrchestrator(),
+            syncOrchestrator: dependencyContainer.makeCardSyncService(),
             backgroundCardSyncCoordinator: backgroundCardSyncCoordinator,
             language: dependencyContainer.userProfileRepository.load().cardLanguage,
             logger: dependencyContainer.logger

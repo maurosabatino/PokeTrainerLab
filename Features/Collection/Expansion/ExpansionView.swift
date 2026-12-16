@@ -1,4 +1,3 @@
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 
@@ -22,7 +21,7 @@ struct ExpansionView: View {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
-        syncOrchestrator: SyncOrchestrator? = nil,
+        syncOrchestrator: (any CardSyncService)? = nil,
         preferencesStore: ExpansionViewPreferencesStore? = nil,
         logger: AppLogger? = nil
     ) {
@@ -106,7 +105,7 @@ struct ExpansionView: View {
                         selectedCount: viewModel.selectedSlotIDs.count,
                         isApplying: viewModel.isApplyingBulkOwnership
                     ) {
-                        Task { [weak viewModel] in
+                        Task { [weak viewModel = viewModel] in
                             await viewModel?.addSelectedSlotsToCollection()
                         }
                     }
@@ -128,7 +127,7 @@ struct ExpansionView: View {
             if viewModel.activeFiltersCount > 0 {
                 Text(viewModel.activeFiltersCount, format: .number)
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(PTLColors.overlayText)
                     .frame(width: 16, height: 16)
                     .background(PTLColors.accent(for: appTheme))
                     .clipShape(Circle())
@@ -141,6 +140,9 @@ struct ExpansionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.md) {
                 expansionHeader
+                if let syncWarningMessage = viewModel.syncWarningMessage, !viewModel.filteredSlots.isEmpty {
+                    partialSyncBanner(message: syncWarningMessage)
+                }
                 bodyContent
             }
             .padding()
@@ -163,14 +165,20 @@ struct ExpansionView: View {
         } else if viewModel.isLoading, viewModel.filteredSlots.isEmpty {
             PTLCardSkeletonGrid()
                 .padding(.top, PTLSpacing.xs)
-        } else if let errorMessage = viewModel.errorMessage,
-                  viewModel.filteredSlots.isEmpty
-        {
-            ContentUnavailableView(
-                "Non riesco a caricare l'espansione",
-                systemImage: "wifi.exclamationmark",
-                description: Text(errorMessage)
-            )
+        } else if let errorMessage = viewModel.errorMessage, viewModel.filteredSlots.isEmpty {
+            VStack(spacing: PTLSpacing.md) {
+                ContentUnavailableView(
+                    "Non riesco a caricare l'espansione",
+                    systemImage: "wifi.exclamationmark",
+                    description: Text(errorMessage)
+                )
+                if viewModel.canRetrySync {
+                    Button(L10n.Collection.Expansion.retrySync) {
+                        Task { await viewModel.retrySync() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
             .padding(.top, PTLSpacing.lg)
         } else if viewModel.filteredSlots.isEmpty {
             ContentUnavailableView(
@@ -182,6 +190,27 @@ struct ExpansionView: View {
         } else {
             cardsGrid
         }
+    }
+
+    private func partialSyncBanner(message: String) -> some View {
+        HStack(alignment: .top, spacing: PTLSpacing.sm) {
+            Image(systemName: "exclamationmark.triangle")
+                .foregroundStyle(PTLColors.warning)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(PTLColors.primaryText)
+            Spacer()
+            if viewModel.canRetrySync {
+                Button(L10n.Collection.Expansion.retrySync) {
+                    Task { await viewModel.retrySync() }
+                }
+                .font(.footnote.weight(.semibold))
+            }
+        }
+        .padding(PTLSpacing.sm)
+        .background(PTLColors.warning.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.md))
+        .accessibilityElement(children: .combine)
     }
 
     private var expansionHeader: some View {
@@ -247,10 +276,12 @@ struct ExpansionView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .sensoryFeedback(.selection, trigger: viewModel.selectedSlotIDs.contains(slot.id))
                 } else {
                     NavigationLink {
                         CardDetailView(
                             cardID: slot.representativeCard.id,
+                            cardLanguage: slot.representativeCard.language,
                             variants: slot.variants,
                             cardRepository: cardRepository,
                             cardOwnershipRepository: cardOwnershipRepository,
