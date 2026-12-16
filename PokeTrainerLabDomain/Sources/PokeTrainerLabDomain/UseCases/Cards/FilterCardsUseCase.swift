@@ -4,7 +4,13 @@ import Foundation
 /// per-call index rebuild has been dropped in this package — pre-build with
 /// `BuildCardSearchIndexUseCase.execute(cards:)` once and pass the result here.
 public struct FilterCardsUseCase: Sendable {
-    public init() {}
+    private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
+
+    public init(
+        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+    ) {
+        self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
+    }
 
     public func execute(
         cards: [PokemonCard],
@@ -32,6 +38,10 @@ public struct FilterCardsUseCase: Sendable {
         }
         if filter.onlyCardsWithAbilities, !index.tags.contains(.hasAbility) { return false }
         if filter.onlyCardsWithAttacks, !index.tags.contains(.hasAttack) { return false }
+        if let format = filter.formatFilter.deckFormat,
+           !resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
+            return false
+        }
         return true
     }
 }

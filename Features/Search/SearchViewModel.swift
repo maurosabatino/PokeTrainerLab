@@ -11,16 +11,22 @@ final class SearchViewModel {
 
     var selectedTags: Set<CompetitiveTag> = []
 
+    /// Regulation-mark format restriction. Defaults to `.all` (no
+    /// restriction) so Search behaves exactly as before until the user
+    /// picks Standard-only or Expanded in the filter sheet; the profile's
+    /// competitive format is deliberately not preselected.
+    var selectedFormatFilter: CardFormatFilter = .all
+
     private(set) var results: [PokemonCard] = []
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
     var hasActiveFilters: Bool {
-        selectedCardType != nil || !selectedTags.isEmpty
+        selectedCardType != nil || !selectedTags.isEmpty || selectedFormatFilter != .all
     }
 
     var activeFiltersCount: Int {
-        (selectedCardType != nil ? 1 : 0) + selectedTags.count
+        (selectedCardType != nil ? 1 : 0) + selectedTags.count + (selectedFormatFilter != .all ? 1 : 0)
     }
 
     var isSearchActive: Bool {
@@ -32,15 +38,18 @@ final class SearchViewModel {
 
     private let cardRepository: CardRepository
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
+    private let filterCardsUseCase: FilterCardsUseCase
     private let logger: AppLogger?
 
     init(
         cardRepository: CardRepository,
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
+        filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
+        self.filterCardsUseCase = filterCardsUseCase
         self.logger = logger
     }
 
@@ -83,19 +92,30 @@ final class SearchViewModel {
         }
     }
 
+    func selectFormatFilter(_ formatFilter: CardFormatFilter) {
+        selectedFormatFilter = formatFilter
+    }
+
     func resetFilters() {
         selectedCardType = nil
         selectedTags = []
+        selectedFormatFilter = .all
     }
 
     struct Criteria: Hashable {
         let text: String
         let type: CardType?
         let tags: Set<CompetitiveTag>
+        let formatFilter: CardFormatFilter
     }
 
     var criteria: Criteria {
-        Criteria(text: searchText, type: selectedCardType, tags: selectedTags)
+        Criteria(
+            text: searchText,
+            type: selectedCardType,
+            tags: selectedTags,
+            formatFilter: selectedFormatFilter
+        )
     }
 
     func updateResults(debounce: Bool = true) async {
@@ -108,29 +128,17 @@ final class SearchViewModel {
         if debounce {
             do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
         }
-        let query = request.text.normalizedForSearch
         let cards = allCards
         let indexByID = searchIndex
+        let filterUseCase = filterCardsUseCase
+        let filter = CardFilter(
+            query: request.text,
+            cardTypes: request.type.map { Set([$0]) } ?? [],
+            tags: request.tags,
+            formatFilter: request.formatFilter
+        )
         let filtered = await Task.detached(priority: .userInitiated) {
-            cards.filter { card in
-                guard let index = indexByID[card.id] else {
-                    return false
-                }
-
-                if !query.isEmpty, !index.normalizedText.contains(query) {
-                    return false
-                }
-
-                if let cardType = request.type, card.cardType != cardType {
-                    return false
-                }
-
-                if !request.tags.isEmpty, !request.tags.isSubset(of: index.tags) {
-                    return false
-                }
-
-                return true
-            }
+            filterUseCase.execute(cards: cards, index: indexByID, filter: filter)
         }.value
         guard !Task.isCancelled, criteria == request else { return }
         results = filtered
