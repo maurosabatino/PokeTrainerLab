@@ -1,0 +1,16 @@
+{
+    "expanded": [
+        {
+            "cardName": "Example Card",
+            "setAbbreviation": "ROS"
+        },
+        {
+            "cardName": "Another Example Card",
+            "deckLimitID": "example-deck-limit-id"
+        }
+    ],
+    "schemaVersion": 1,
+    "source": "EXAMPLE ONLY - placeholder entries, not real bans. Transcribe the official pokemon.com banned card list here.",
+    "standard": [],
+    "updatedAt": "2026-12-17"
+}

@@ -185,11 +185,11 @@ final class ValidateDeckUseCaseTests: XCTestCase {
             id: "bw7-2", name: "Banned Card", setCode: "bw7", setAbbreviation: "PLS",
             regulationMark: nil
         ))
-        let banList = FormatBanList(entries: [
+        let banLists = FormatBanLists(expanded: FormatBanList(entries: [
             FormatBanList.Entry(cardName: "Banned Card", setAbbreviation: "PLS")
-        ])
+        ]))
         let deck = Deck(name: "Banned", cards: [deckCard(banned, quantity: 4)])
-        let issues = ValidateDeckUseCase(banList: banList)
+        let issues = ValidateDeckUseCase(banLists: banLists)
             .execute(deck: deck, catalog: [banned], format: .expanded)
         XCTAssertTrue(issues.contains(where: {
             if case .illegalInFormat = $0 { return true }

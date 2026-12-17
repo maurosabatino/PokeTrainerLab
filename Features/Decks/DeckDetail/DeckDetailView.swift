@@ -18,6 +18,7 @@ struct DeckDetailView: View {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
+        banListRepository: (any BanListRepository)? = nil,
         logger: AppLogger? = nil,
         onDeckChanged: ((Deck) -> Void)? = nil
     ) {
@@ -29,6 +30,7 @@ struct DeckDetailView: View {
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
                 deckRepository: deckRepository,
+                banListRepository: banListRepository,
                 logger: logger
             )
         )

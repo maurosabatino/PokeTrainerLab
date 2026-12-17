@@ -31,6 +31,8 @@ struct AppDependencyContainer {
     let expansionViewPreferencesStore: ExpansionViewPreferencesStore
     let syncStateRepository: SyncStateRepository
     let userProfileRepository: any UserProfileRepository
+    /// User-imported ban list (Settings); empty until the user imports one.
+    let banListRepository: any BanListRepository = UserDefaultsBanListRepository()
     let logger: AppLogger
     let imageDiskCache: ImageDiskCache?
 

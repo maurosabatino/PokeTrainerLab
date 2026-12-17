@@ -5,11 +5,14 @@ import Foundation
 /// `BuildCardSearchIndexUseCase.execute(cards:)` once and pass the result here.
 public struct FilterCardsUseCase: Sendable {
     private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
+    private let banLists: FormatBanLists
 
     public init(
-        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase(),
+        banLists: FormatBanLists = .empty
     ) {
         self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
+        self.banLists = banLists
     }
 
     public func execute(
@@ -39,7 +42,9 @@ public struct FilterCardsUseCase: Sendable {
         if filter.onlyCardsWithAbilities, !index.tags.contains(.hasAbility) { return false }
         if filter.onlyCardsWithAttacks, !index.tags.contains(.hasAttack) { return false }
         if let format = filter.formatFilter.deckFormat,
-           !resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
+           !resolveCardFormatLegalityUseCase.execute(
+               card: card, format: format, banList: banLists.banList(for: format)
+           ) {
             return false
         }
         return true

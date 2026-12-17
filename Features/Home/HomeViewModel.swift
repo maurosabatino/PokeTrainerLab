@@ -72,7 +72,7 @@ final class HomeViewModel {
     private let dashboardData: any HomeDashboardDataProviding
     private let userProfileRepository: any UserProfileRepository
     private let analyzeDeckGapUseCase: AnalyzeDeckGapUseCase
-    private let validateDeckUseCase: ValidateDeckUseCase
+    private let banListRepository: (any BanListRepository)?
 
     init(
         cardRepository: CardRepository,
@@ -82,7 +82,7 @@ final class HomeViewModel {
         dashboardData: any HomeDashboardDataProviding,
         userProfileRepository: any UserProfileRepository,
         analyzeDeckGapUseCase: AnalyzeDeckGapUseCase = AnalyzeDeckGapUseCase(),
-        validateDeckUseCase: ValidateDeckUseCase = ValidateDeckUseCase(),
+        banListRepository: (any BanListRepository)? = nil,
         logger: AppLogger? = nil
     ) {
         self.logger = logger
@@ -93,7 +93,7 @@ final class HomeViewModel {
         self.dashboardData = dashboardData
         self.userProfileRepository = userProfileRepository
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
-        self.validateDeckUseCase = validateDeckUseCase
+        self.banListRepository = banListRepository
     }
 
     func load() async {
@@ -219,7 +219,9 @@ final class HomeViewModel {
         )
         activeDeckGaps = gapAnalysis.gaps.filter { $0.missing > 0 }
         activeDeckOwnedCount = gapAnalysis.totalOwned
-        activeDeckValidationIssues = validateDeckUseCase.execute(
+        activeDeckValidationIssues = ValidateDeckUseCase(
+            banLists: banListRepository?.banLists ?? .empty
+        ).execute(
             deck: firstDeck,
             catalog: Array(cardsByVariantID.values),
             format: activeDeckValidationFormat

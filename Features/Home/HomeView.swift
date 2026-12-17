@@ -18,6 +18,7 @@ struct HomeView: View {
         deckRepository: DeckRepository,
         dashboardData: any HomeDashboardDataProviding,
         userProfileRepository: any UserProfileRepository,
+        banListRepository: (any BanListRepository)? = nil,
         logger: AppLogger? = nil,
         onOpenCollection: @escaping () -> Void = {},
         onOpenDecks: @escaping () -> Void = {},
@@ -27,7 +28,7 @@ struct HomeView: View {
             cardRepository: cardRepository, cardSetRepository: cardSetRepository,
             cardOwnershipRepository: cardOwnershipRepository, deckRepository: deckRepository,
             dashboardData: dashboardData, userProfileRepository: userProfileRepository,
-            logger: logger
+            banListRepository: banListRepository, logger: logger
         ))
         self.logger = logger
         self.onOpenCollection = onOpenCollection

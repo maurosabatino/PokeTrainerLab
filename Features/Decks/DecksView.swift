@@ -4,6 +4,7 @@ import SwiftUI
 struct DecksView: View {
     @Environment(\.tournamentWorkspace) private var tournaments
     @Environment(\.decklistURLFetcher) private var decklistURLFetcher
+    @Environment(\.banListRepository) private var banListRepository
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
@@ -195,6 +196,7 @@ struct DecksView: View {
                         cardRepository: cardRepository,
                         cardOwnershipRepository: cardOwnershipRepository,
                         deckRepository: deckRepository,
+                        banListRepository: banListRepository,
                         logger: logger
                     ) { updatedDeck in
                         viewModel.deckAdded(updatedDeck)

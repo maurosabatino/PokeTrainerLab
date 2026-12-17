@@ -43,7 +43,7 @@ final class SearchViewModel {
     private let userProfileRepository: (any UserProfileRepository)?
     private let filterCardSetsUseCase = FilterCardSetsUseCase()
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
-    private let filterCardsUseCase: FilterCardsUseCase
+    private let banListRepository: (any BanListRepository)?
     private let logger: AppLogger?
 
     init(
@@ -51,14 +51,14 @@ final class SearchViewModel {
         cardSetRepository: CardSetRepository? = nil,
         userProfileRepository: (any UserProfileRepository)? = nil,
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
-        filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
+        banListRepository: (any BanListRepository)? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardSetRepository = cardSetRepository
         self.userProfileRepository = userProfileRepository
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
-        self.filterCardsUseCase = filterCardsUseCase
+        self.banListRepository = banListRepository
         self.logger = logger
     }
 
@@ -154,7 +154,8 @@ final class SearchViewModel {
         }
         let cards = allCards
         let indexByID = searchIndex
-        let filterUseCase = filterCardsUseCase
+        // Reloaded per query so a Settings import applies immediately.
+        let filterUseCase = FilterCardsUseCase(banLists: banListRepository?.banLists ?? .empty)
         let filter = CardFilter(
             query: request.text,
             cardTypes: request.type.map { Set([$0]) } ?? [],

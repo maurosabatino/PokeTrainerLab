@@ -80,6 +80,131 @@ extension L10n {
             }
         }
 
+        enum BanList {
+            static let sectionTitle = String(localized: "settings.banlist.section_title")
+            static let footer = String(localized: "settings.banlist.footer")
+            static let importButton = String(localized: "settings.banlist.import_button")
+            static let replaceButton = String(localized: "settings.banlist.replace_button")
+            static let removeButton = String(localized: "settings.banlist.remove_button")
+            static let removeConfirmTitle = String(localized: "settings.banlist.remove_confirm.title")
+            static let removeConfirmMessage = String(localized: "settings.banlist.remove_confirm.message")
+            static let statusLabel = String(localized: "settings.banlist.status.label")
+            static let statusNone = String(localized: "settings.banlist.status.none")
+            static let sourceLabel = String(localized: "settings.banlist.source.label")
+            static let updatedLabel = String(localized: "settings.banlist.updated.label")
+            static let importedLabel = String(localized: "settings.banlist.imported.label")
+            static let removedOK = String(localized: "settings.banlist.removed_ok")
+
+            static func statusImported(standard: Int, expanded: Int) -> String {
+                String(
+                    format: String(localized: "settings.banlist.status.imported"),
+                    Int64(standard), Int64(expanded)
+                )
+            }
+
+            static func importedOK(_ count: Int) -> String {
+                String(format: String(localized: "settings.banlist.imported_ok"), Int64(count))
+            }
+
+            static func readFailed(_ message: String) -> String {
+                String(format: String(localized: "settings.banlist.read_failed"), message)
+            }
+
+            enum Error {
+                static let emptyFile = String(localized: "settings.banlist.error.empty_file")
+                static let invalidJSON = String(localized: "settings.banlist.error.invalid_json")
+                static let rootNotObject = String(localized: "settings.banlist.error.root_not_object")
+                static let emptyList = String(localized: "settings.banlist.error.empty_list")
+
+                static func fileTooLarge(_ limitKB: Int) -> String {
+                    String(
+                        format: String(localized: "settings.banlist.error.file_too_large"),
+                        Int64(limitKB)
+                    )
+                }
+
+                static func unknownField(_ field: String) -> String {
+                    String(format: String(localized: "settings.banlist.error.unknown_field"), field)
+                }
+
+                static func missingField(_ field: String) -> String {
+                    String(format: String(localized: "settings.banlist.error.missing_field"), field)
+                }
+
+                static func invalidFieldType(_ field: String) -> String {
+                    String(
+                        format: String(localized: "settings.banlist.error.invalid_field_type"),
+                        field
+                    )
+                }
+
+                static func unsupportedVersion(_ version: Int) -> String {
+                    String(
+                        format: String(localized: "settings.banlist.error.unsupported_version"),
+                        Int64(version)
+                    )
+                }
+
+                static func invalidUpdatedAt(_ value: String) -> String {
+                    String(
+                        format: String(localized: "settings.banlist.error.invalid_updated_at"),
+                        value
+                    )
+                }
+
+                static func tooManyEntries(_ limit: Int) -> String {
+                    String(
+                        format: String(localized: "settings.banlist.error.too_many_entries"),
+                        Int64(limit)
+                    )
+                }
+
+                static func invalidEntry(format: String, index: Int, reason: String) -> String {
+                    String(
+                        format: String(localized: "settings.banlist.error.invalid_entry"),
+                        format, Int64(index), reason
+                    )
+                }
+
+                static func duplicateEntry(format: String, index: Int) -> String {
+                    String(
+                        format: String(localized: "settings.banlist.error.duplicate_entry"),
+                        format, Int64(index)
+                    )
+                }
+
+                enum Reason {
+                    static let notObject = String(
+                        localized: "settings.banlist.error.reason.not_object"
+                    )
+                    static let missingCardName = String(
+                        localized: "settings.banlist.error.reason.missing_card_name"
+                    )
+                    static let emptyCardName = String(
+                        localized: "settings.banlist.error.reason.empty_card_name"
+                    )
+                    static let cardNameTooLong = String(
+                        localized: "settings.banlist.error.reason.card_name_too_long"
+                    )
+                    static let invalidSetAbbreviation = String(
+                        localized: "settings.banlist.error.reason.invalid_set_abbreviation"
+                    )
+                    static let invalidDeckLimitID = String(
+                        localized: "settings.banlist.error.reason.invalid_deck_limit_id"
+                    )
+
+                    static func unknownField(_ field: String) -> String {
+                        String(
+                            format: String(
+                                localized: "settings.banlist.error.reason.unknown_field"
+                            ),
+                            field
+                        )
+                    }
+                }
+            }
+        }
+
         enum Notifications {
             static let sectionTitle = String(localized: "settings.notifications.section_title")
             static let rotationToggle = String(localized: "settings.notifications.rotation_toggle")

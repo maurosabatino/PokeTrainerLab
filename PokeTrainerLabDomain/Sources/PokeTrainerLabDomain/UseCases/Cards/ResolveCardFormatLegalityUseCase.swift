@@ -6,9 +6,9 @@ import Foundation
 ///
 /// Coverage, with the data the model actually carries:
 /// - Basic Energy is legal in every format, whatever its mark.
-/// - A card on the injected `FormatBanList` is illegal in Standard and
-///   Expanded (Unlimited ignores bans). The shipped list is empty: the
-///   repository has no verified ban-list source yet.
+/// - A card on the injected `FormatBanList` for that format is illegal
+///   (Unlimited ignores bans). The list comes from the user's validated
+///   import; with nothing imported it is empty.
 /// - Standard: regulation mark in `DeckFormat.standardLegalMarks` is
 ///   legal, any other mark is illegal, and a missing mark is `unknown`
 ///   (an old printing of a reprinted card may be legal; the printing
@@ -50,8 +50,12 @@ public struct ResolveCardFormatLegalityUseCase: Sendable {
 
     /// Proven-legal check for filters: `unknown` is not legal here, so a
     /// card only appears under a format filter when legality is proven.
-    public func execute(card: PokemonCard, format: DeckFormat) -> Bool {
-        resolve(card: card, format: format) == .legal
+    public func execute(
+        card: PokemonCard,
+        format: DeckFormat,
+        banList: FormatBanList = .empty
+    ) -> Bool {
+        resolve(card: card, format: format, banList: banList) == .legal
     }
 
     /// Whether deck validation should flag the card. Expanded flags only

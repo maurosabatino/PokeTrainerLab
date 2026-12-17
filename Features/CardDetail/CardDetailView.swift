@@ -4,6 +4,7 @@ import SwiftUI
 struct CardDetailView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.cardPricingProvider) private var pricingProvider
+    @Environment(\.banListRepository) private var banListRepository
     @State private var viewModel: CardDetailViewModel
     @State private var selectedTab: DetailTab = .info
     @State private var isFullscreenPresented = false
@@ -187,6 +188,7 @@ struct CardDetailView: View {
                 deck: deck,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
+                banListRepository: banListRepository,
                 logger: logger
             )
         }

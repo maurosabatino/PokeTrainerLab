@@ -61,7 +61,9 @@ final class DeckDetailViewModel {
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
-    private let validateDeckUseCase: ValidateDeckUseCase
+    /// Imported ban list, reloaded at each validation so a Settings
+    /// import applies without recreating this screen. Nil = no bans.
+    private let banListRepository: (any BanListRepository)?
     private let analyzeDeckGapUseCase: AnalyzeDeckGapUseCase
     private let findAlternativePrintingsUseCase: FindOwnedAlternativePrintingsUseCase
     private let exportDeckUseCase: ExportDeckUseCase
@@ -69,7 +71,6 @@ final class DeckDetailViewModel {
     private let simulateHandUseCase: SimulateHandUseCase
     private let editDeckCardsUseCase: EditDeckCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
-    private let filterCardsUseCase: FilterCardsUseCase
     private let logger: AppLogger?
 
     init(
@@ -77,7 +78,7 @@ final class DeckDetailViewModel {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
-        validateDeckUseCase: ValidateDeckUseCase = ValidateDeckUseCase(),
+        banListRepository: (any BanListRepository)? = nil,
         analyzeDeckGapUseCase: AnalyzeDeckGapUseCase = AnalyzeDeckGapUseCase(),
         findAlternativePrintingsUseCase: FindOwnedAlternativePrintingsUseCase =
             FindOwnedAlternativePrintingsUseCase(),
@@ -86,14 +87,13 @@ final class DeckDetailViewModel {
         simulateHandUseCase: SimulateHandUseCase = SimulateHandUseCase(),
         editDeckCardsUseCase: EditDeckCardsUseCase = EditDeckCardsUseCase(),
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
-        filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         logger: AppLogger? = nil
     ) {
         self.deck = deck
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
-        self.validateDeckUseCase = validateDeckUseCase
+        self.banListRepository = banListRepository
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
         self.findAlternativePrintingsUseCase = findAlternativePrintingsUseCase
         self.exportDeckUseCase = exportDeckUseCase
@@ -101,7 +101,6 @@ final class DeckDetailViewModel {
         self.simulateHandUseCase = simulateHandUseCase
         self.editDeckCardsUseCase = editDeckCardsUseCase
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
-        self.filterCardsUseCase = filterCardsUseCase
         self.logger = logger
         selectedProbabilityDeckLimitID = probabilityOptions.first?.deckLimitID
         updateCardsBySection()
@@ -180,7 +179,10 @@ final class DeckDetailViewModel {
 
     func isIllegalInCurrentFormat(_ deckCard: DeckCard) -> Bool {
         guard let card = cardsByVariantID[deckCard.variantID] else { return false }
-        return ResolveCardFormatLegalityUseCase().isFlaggedInDeckValidation(card: card, format: format)
+        return ResolveCardFormatLegalityUseCase().isFlaggedInDeckValidation(
+            card: card, format: format,
+            banList: (banListRepository?.banLists ?? .empty).banList(for: format)
+        )
     }
 
     func alternativePrintings(for deckCard: DeckCard) -> [OwnedAlternativePrinting] {
@@ -267,7 +269,8 @@ final class DeckDetailViewModel {
             return
         }
         let filter = CardFilter(query: searchText)
-        let matches = filterCardsUseCase.execute(cards: catalog, index: searchIndex, filter: filter)
+        let filterUseCase = FilterCardsUseCase(banLists: banListRepository?.banLists ?? .empty)
+        let matches = filterUseCase.execute(cards: catalog, index: searchIndex, filter: filter)
         // The sheet is a picker, not a browser: cap the rows and let the
         // user refine the query instead of scrolling the whole catalog.
         searchResults = Array(matches.prefix(50))
@@ -294,7 +297,8 @@ final class DeckDetailViewModel {
     }
 
     private func revalidate() {
-        validationIssues = validateDeckUseCase.execute(deck: deck, catalog: catalog, format: format)
+        validationIssues = ValidateDeckUseCase(banLists: banListRepository?.banLists ?? .empty)
+            .execute(deck: deck, catalog: catalog, format: format)
         let report = DetectDeckRotationUseCase().execute(
             deck: deck,
             cardsByVariantID: cardsByVariantID,

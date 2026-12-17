@@ -14,10 +14,10 @@ public enum CardFormatLegality: String, Sendable, Hashable, Codable, CaseIterabl
 /// abbreviation (a ban usually targets one printing, not every card that
 /// shares the name).
 ///
-/// The repository carries no verified ban-list source today, so the
-/// shipped lists are empty and legality stays regulation-mark/era based.
-/// Inject a populated list once a maintained source exists; do not
-/// hard-code bans from memory.
+/// No stable machine-readable ban-list source exists (see
+/// `FormatBanLists`), so the app ships no bans: lists come only from a
+/// validated document the user imports in Settings. Do not hard-code
+/// bans from memory.
 public struct FormatBanList: Sendable, Hashable, Codable {
     public struct Entry: Sendable, Hashable, Codable {
         public let cardName: String

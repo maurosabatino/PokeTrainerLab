@@ -19,6 +19,7 @@ struct SearchView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
         userProfileRepository: (any UserProfileRepository)? = nil,
+        banListRepository: (any BanListRepository)? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -26,6 +27,7 @@ struct SearchView: View {
                 cardRepository: cardRepository,
                 cardSetRepository: cardSetRepository,
                 userProfileRepository: userProfileRepository,
+                banListRepository: banListRepository,
                 logger: logger
             )
         )

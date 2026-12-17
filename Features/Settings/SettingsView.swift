@@ -13,6 +13,7 @@ struct SettingsView: View {
     private let logger: AppLogger
     private let onCollectionImported: () -> Void
     private let userDataSyncEngine: any UserDataSyncEngine
+    private let banListRepository: any BanListRepository
     let syncStateRepository: SyncStateRepository
     let imageCache: ImageDiskCache?
     let onDatabaseReset: () -> Void
@@ -48,6 +49,7 @@ struct SettingsView: View {
         logger = container.logger
         self.onCollectionImported = onCollectionImported
         userDataSyncEngine = container.userDataSyncEngine
+        banListRepository = container.banListRepository
         syncStateRepository = container.syncStateRepository
         imageCache = container.imageDiskCache
         self.onLanguageChanged = onLanguageChanged
@@ -102,6 +104,8 @@ struct SettingsView: View {
                 BackupSection(viewModel: backupViewModel)
 
                 CloudSyncSection(engine: userDataSyncEngine)
+
+                BanListSection(repository: banListRepository, logger: logger)
 
                 RotationNotificationsSection(
                     deckRepository: deckRepository,

@@ -9,16 +9,16 @@ public struct ValidateDeckUseCase: Sendable {
 
     private let resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase
     private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
-    private let banList: FormatBanList
+    private let banLists: FormatBanLists
 
     public init(
         resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase(),
         resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase(),
-        banList: FormatBanList = .empty
+        banLists: FormatBanLists = .empty
     ) {
         self.resolveDeckCopyLimitUseCase = resolveDeckCopyLimitUseCase
         self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
-        self.banList = banList
+        self.banLists = banLists
     }
 
     public func execute(
@@ -126,7 +126,7 @@ public struct ValidateDeckUseCase: Sendable {
                   !reportedDeckLimitIDs.contains(card.identity.deckLimitID)
             else { continue }
             let flagged = resolveCardFormatLegalityUseCase.isFlaggedInDeckValidation(
-                card: card, format: format, banList: banList
+                card: card, format: format, banList: banLists.banList(for: format)
             )
             if flagged {
                 reportedDeckLimitIDs.insert(card.identity.deckLimitID)

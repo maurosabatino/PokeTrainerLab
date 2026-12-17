@@ -58,6 +58,7 @@ struct RootView: View {
         .tint(dependencyContainer.appearance.theme.palette.accent)
         .environment(\.cardPricingProvider, dependencyContainer.cardPricingProvider)
         .environment(\.deckNoteRepository, dependencyContainer.deckNoteRepository)
+        .environment(\.banListRepository, dependencyContainer.banListRepository)
         .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
         .environment(\.tournamentWorkspace, TournamentWorkspace(
@@ -217,6 +218,7 @@ struct RootView: View {
             deckRepository: dependencyContainer.deckRepository,
             dashboardData: dependencyContainer.makeHomeDashboardDataProvider(),
             userProfileRepository: dependencyContainer.userProfileRepository,
+            banListRepository: dependencyContainer.banListRepository,
             logger: dependencyContainer.logger,
             onOpenCollection: { selectedTab = .collection },
             onOpenDecks: { selectedTab = .decks },
@@ -258,6 +260,7 @@ struct RootView: View {
             cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
             deckRepository: dependencyContainer.deckRepository,
             userProfileRepository: dependencyContainer.userProfileRepository,
+            banListRepository: dependencyContainer.banListRepository,
             logger: dependencyContainer.logger
         )
     }
