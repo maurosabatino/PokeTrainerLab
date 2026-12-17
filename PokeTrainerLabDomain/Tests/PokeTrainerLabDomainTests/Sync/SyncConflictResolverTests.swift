@@ -54,4 +54,14 @@ final class SyncConflictResolverTests: XCTestCase {
         XCTAssertEqual(merged.map(\.id), ["deck:deck-1", "ownership:sv10-001_it-IT"])
         XCTAssertEqual(merged.last, ownershipNew)
     }
+    func testMergeWithDuplicatedIDsWithinOneSideConverges() {
+        let old = envelope(updatedAt: older, payload: "1")
+        let new = envelope(updatedAt: newer, payload: "2")
+        XCTAssertEqual(resolver.merge(local: [old, new, old], remote: []), [new])
+        XCTAssertEqual(resolver.merge(local: [], remote: [new, old]), [new])
+    }
+
+    func testMergeEmptySidesIsEmpty() {
+        XCTAssertTrue(resolver.merge(local: [], remote: []).isEmpty)
+    }
 }

@@ -36,13 +36,27 @@ public struct ParseScannedCardTextUseCase: Sendable {
             let upper = line.uppercased()
             guard let match = firstMatch(of: pattern, in: upper),
                   let numerator = group(1, of: match, in: upper),
-                  let denominator = group(2, of: match, in: upper)
+                  let denominator = group(2, of: match, in: upper),
+                  isPlausibleCollectorCode(numerator: numerator, denominator: denominator)
             else { continue }
             let setAbbreviation = setAbbreviation(before: match.range, in: upper)
                 ?? standaloneSetAbbreviation(in: lines)
             return Code(setAbbreviation: setAbbreviation, numerator: numerator, denominator: denominator)
         }
         return nil
+    }
+
+    /// Collector numbers are small (secret rares stay well under 1000);
+    /// a pure-numeric pair like a copyright year range is not a code.
+    private func isPlausibleCollectorCode(numerator: String, denominator: String) -> Bool {
+        func numericPart(_ value: String) -> Int? {
+            let digits = value.filter(\.isNumber)
+            return digits.isEmpty ? nil : Int(digits)
+        }
+        guard let numeratorValue = numericPart(numerator),
+              let denominatorValue = numericPart(denominator)
+        else { return false }
+        return numeratorValue <= 999 && denominatorValue <= 999
     }
 
     /// Promo codes printed without a denominator: `SWSH262`, `SVP 001`.

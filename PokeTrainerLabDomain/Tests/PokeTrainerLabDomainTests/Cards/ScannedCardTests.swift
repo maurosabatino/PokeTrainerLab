@@ -55,6 +55,23 @@ final class ScannedCardTests: XCTestCase {
         XCTAssertTrue(parser.execute(lines: ["  ", ""]).isEmpty)
     }
 
+    func test_parse_lowercaseSetAbbreviationIsNormalized() {
+        let reference = parser.execute(lines: ["Charizard ex", "obf 125/197"])
+        XCTAssertEqual(reference.setAbbreviation, "OBF")
+        XCTAssertEqual(reference.collectorNumerator, "125")
+    }
+
+    func test_parse_hpTokenIsNotASetAbbreviation() {
+        let reference = parser.execute(lines: ["Pikachu", "HP 025/198"])
+        XCTAssertNil(reference.setAbbreviation)
+        XCTAssertEqual(reference.collectorNumerator, "025")
+    }
+
+    func test_parse_yearRangeIsNotACollectorCode() {
+        let reference = parser.execute(lines: ["Pikachu", "©2023/2024 Nintendo"])
+        XCTAssertNil(reference.collectorNumerator)
+    }
+
     // MARK: - Matching
 
     private func card(
