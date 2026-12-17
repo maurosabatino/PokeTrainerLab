@@ -23,4 +23,10 @@ enum PTLTypography {
     /// Capsule badges and chips: text is always present, never color alone.
     static let badge = Font.caption.weight(.bold)
     static let chip = Font.subheadline.weight(.semibold)
+    static let footnote = Font.footnote
+    static let footnoteSemibold = Font.footnote.weight(.semibold)
+    /// Section kickers/overlines; pair with tracking at the call site.
+    static let overline = Font.caption2.weight(.semibold)
+    /// Hero numbers larger than `metric` steps, still Dynamic Type.
+    static let metricLarge = Font.system(.largeTitle, design: .rounded).weight(.heavy)
 }

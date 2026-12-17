@@ -88,6 +88,17 @@ final class PTLDesignTokenTests: XCTestCase {
         }
     }
 
+    func test_spacingScaleIsMonotonicAndMotionRespectsReduceMotion() {
+        let scale = [
+            PTLSpacing.xxs, PTLSpacing.xs, PTLSpacing.sm, PTLSpacing.md,
+            PTLSpacing.lg, PTLSpacing.xl, PTLSpacing.xxl
+        ]
+        XCTAssertEqual(scale, scale.sorted())
+        XCTAssertGreaterThan(PTLSpacing.section, PTLSpacing.lg)
+        XCTAssertNil(PTLMotion.animation(PTLMotion.quick, reduceMotion: true))
+        XCTAssertNotNil(PTLMotion.animation(PTLMotion.quick, reduceMotion: false))
+    }
+
     private func contrastRatio(_ first: UInt32, _ second: UInt32) -> Double {
         let firstLuminance = relativeLuminance(first)
         let secondLuminance = relativeLuminance(second)

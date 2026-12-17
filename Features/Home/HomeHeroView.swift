@@ -30,17 +30,13 @@ struct HomeHeroView: View {
             .padding(PTLSpacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                LinearGradient(
-                    colors: [theme.palette.hero, theme.palette.hero.opacity(0.88)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                PTLGradient.hero(for: theme)
             }
             .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius))
             .contentShape(RoundedRectangle(cornerRadius: theme.cornerRadius))
             .ptlShadow(.subtle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PTLPressedButtonStyle())
         .accessibilityElement(children: .combine)
     }
 

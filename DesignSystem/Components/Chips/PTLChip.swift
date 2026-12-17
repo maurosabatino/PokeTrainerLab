@@ -20,7 +20,8 @@ struct PTLChip: View {
                         .strokeBorder(borderColor, lineWidth: 1)
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PTLPressedButtonStyle())
+        .ptlAnimation(PTLMotion.quick, value: isSelected)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .sensoryFeedback(.selection, trigger: isSelected)
     }

@@ -8,4 +8,7 @@ enum PTLSpacing {
     static let lg: CGFloat = 24
     static let xl: CGFloat = 32
     static let xxl: CGFloat = 48
+    /// Screen horizontal inset and vertical section rhythm.
+    static let screen: CGFloat = 20
+    static let section: CGFloat = 28
 }

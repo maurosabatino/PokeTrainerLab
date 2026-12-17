@@ -22,6 +22,14 @@ struct PTLShadow {
         y: 6
     )
 
+    /// Pressed/raised interactive surfaces.
+    static let elevated = PTLShadow(
+        color: PTLColors.shadowInk.opacity(0.12),
+        radius: 24,
+        x: 0,
+        y: 12
+    )
+
     /// Floating elements such as the tab bar.
     static let floating = PTLShadow(
         color: PTLColors.shadowInk.opacity(0.14),

@@ -33,14 +33,25 @@ struct PlayerHistoryView: View {
                     DeckMatchStatisticsRow(name: L10n.Decks.Competition.playerHistory, statistics: model.overall)
                     Chart {
                         ForEach(model.months) { month in
+                            AreaMark(
+                                x: .value(L10n.Decks.Competition.month, month.id),
+                                y: .value(L10n.Tournaments.winRate, month.stats.winRate)
+                            )
+                            .foregroundStyle(PTLColors.accent.opacity(0.14))
+                            .interpolationMethod(.catmullRom)
                             LineMark(
                                 x: .value(L10n.Decks.Competition.month, month.id),
                                 y: .value(L10n.Tournaments.winRate, month.stats.winRate)
                             )
+                            .foregroundStyle(PTLColors.accent)
+                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .interpolationMethod(.catmullRom)
                             PointMark(
                                 x: .value(L10n.Decks.Competition.month, month.id),
                                 y: .value(L10n.Tournaments.winRate, month.stats.winRate)
                             )
+                            .foregroundStyle(PTLColors.accent)
+                            .symbolSize(56)
                         }
                     }
                     .foregroundStyle(PTLColors.accent)
