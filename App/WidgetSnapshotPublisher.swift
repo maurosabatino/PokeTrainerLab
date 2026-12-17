@@ -5,26 +5,29 @@ import WidgetKit
 /// Publishes the active deck + its real record to the widget's App Group.
 ///
 /// "Active deck" is the same deck Home features (the first deck returned by
-/// the repository). The next league is shown only when a future-dated match
-/// with an event name exists in the tracker — there is no league calendar
-/// in the app, so nothing is invented. Publishing is best-effort: a missing
+/// the repository). The next league comes from the personal calendar when
+/// the player recorded one, or from a future-dated match with an event
+/// name; nothing is invented. Publishing is best-effort: a missing
 /// App Group entitlement must never break the app, it only leaves the
 /// widget in its empty state.
 @MainActor
 struct WidgetSnapshotPublisher {
     private let deckRepository: DeckRepository
     private let matchRepository: (any MatchRecordRepository)?
+    private let personalEventRepository: PersonalEventRepository?
     private let store: WidgetSnapshotStore
     private let logger: AppLogger?
 
     init(
         deckRepository: DeckRepository,
         matchRepository: (any MatchRecordRepository)?,
+        personalEventRepository: PersonalEventRepository? = nil,
         store: WidgetSnapshotStore = WidgetSnapshotStore(),
         logger: AppLogger? = nil
     ) {
         self.deckRepository = deckRepository
         self.matchRepository = matchRepository
+        self.personalEventRepository = personalEventRepository
         self.store = store
         self.logger = logger
     }
@@ -45,6 +48,12 @@ struct WidgetSnapshotPublisher {
                     guard let event = match.event, match.playedAt > now else { return nil }
                     return WidgetLeagueCandidate(name: event, date: match.playedAt)
                 }
+            }
+            if let personalEventRepository {
+                let events = try await personalEventRepository.events()
+                candidates += events
+                    .filter { $0.startsAt > now }
+                    .map { WidgetLeagueCandidate(name: $0.title, date: $0.startsAt) }
             }
             let snapshot = WidgetSnapshotBuilder.build(
                 WidgetSnapshotBuilder.Input(

@@ -24,6 +24,7 @@ struct DeckCompetitionView: View {
     @State private var variantPendingRename: DeckVariant?
     @State private var renameText = ""
     @State private var renameNotes = ""
+    @State private var exportOutput: StatisticsFileExporter.Output?
 
     private let deck: Deck
     private let format: DeckFormat
@@ -60,6 +61,8 @@ struct DeckCompetitionView: View {
                     renameNotes: $renameNotes
                 )
                 statistics
+                VariantComparisonSectionView(model: model)
+                statisticsExport
                 consistency
                 matchHistory
                 matchupMatrix
@@ -122,6 +125,7 @@ struct DeckCompetitionView: View {
         }
         .disabled(model.isWorking && editor == nil)
         .task { await model.load() }
+        .task(id: exportKey) { prepareExport() }
         .sheet(item: $editor) { edit in
             switch edit {
             case .match(let record):
@@ -295,6 +299,52 @@ struct DeckCompetitionView: View {
                 .monospacedDigit()
             }
         }
+    }
+
+    /// CSV/PDF export of the same aggregates shown above, via ShareLink.
+    /// Files are regenerated whenever the recorded data changes.
+    @ViewBuilder
+    private var statisticsExport: some View {
+        if !model.matches.isEmpty {
+            Section {
+                if let exportOutput {
+                    ShareLink(item: exportOutput.csvURL) {
+                        Label(L10n.Decks.Competition.exportCSV, systemImage: "tablecells")
+                    }
+                    .accessibilityIdentifier("competition.exportCSV")
+                    ShareLink(item: exportOutput.pdfURL) {
+                        Label(L10n.Decks.Competition.exportPDF, systemImage: "doc.richtext")
+                    }
+                    .accessibilityIdentifier("competition.exportPDF")
+                } else {
+                    ProgressView()
+                }
+            } header: {
+                Text(L10n.Decks.Competition.exportTitle)
+            } footer: {
+                Text(L10n.Decks.Competition.exportFooter)
+            }
+        }
+    }
+
+    private var exportKey: String {
+        let matchKey = model.matches
+            .map { "\($0.id.uuidString):\($0.outcome.rawValue):\($0.deckVariantID?.uuidString ?? "-")" }
+            .joined(separator: ",")
+        return "\(matchKey)|\(model.selectedVariant?.id.uuidString ?? "-")"
+    }
+
+    private func prepareExport() {
+        let rows = ExportMatchStatisticsUseCase().rows(
+            .init(slices: model.statisticsExportSlices())
+        )
+        let subtitle = Date().formatted(date: .abbreviated, time: .omitted)
+        exportOutput = try? StatisticsFileExporter().export(.init(
+            title: "\(L10n.Decks.Competition.statistics) · \(deck.name)",
+            subtitle: subtitle,
+            rows: rows,
+            generatedAt: Date()
+        ))
     }
 
     private var matchHistory: some View {

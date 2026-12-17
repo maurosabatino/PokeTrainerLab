@@ -64,6 +64,12 @@ struct RootView: View {
         .environment(\.banListRepository, dependencyContainer.banListRepository)
         .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
+        .environment(\.personalCalendarWorkspace, PersonalCalendarWorkspace(
+            repository: dependencyContainer.personalEventRepository,
+            reminderScheduler: dependencyContainer.personalEventReminderScheduler,
+            deckRepository: dependencyContainer.deckRepository,
+            logger: dependencyContainer.logger
+        ))
         .environment(\.aiCoachingWorkspace, AICoachingWorkspace(
             preferencesRepository: dependencyContainer.aiCoachingPreferencesRepository,
             keyStore: dependencyContainer.aiCoachingKeyStore,
@@ -94,6 +100,7 @@ struct RootView: View {
             await WidgetSnapshotPublisher(
                 deckRepository: dependencyContainer.deckRepository,
                 matchRepository: dependencyContainer.competitionRepository,
+                personalEventRepository: dependencyContainer.personalEventRepository,
                 logger: dependencyContainer.logger
             ).refresh()
         }

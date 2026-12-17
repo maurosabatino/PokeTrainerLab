@@ -40,6 +40,36 @@ final class ShoppingListViewModelTests: XCTestCase {
         XCTAssertFalse(model.isLoading)
     }
 
+    func test_purchasePlanUsesCachedPricingAndPersistedBudget() async throws {
+        let card = Self.makeCard()
+        let suiteName = "ShoppingListViewModelTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let model = ShoppingListViewModel(
+            cardRepository: ShoppingStubCardRepository(cards: [card]),
+            deckRepository: ShoppingStubDeckRepository(decks: [
+                Self.makeDeck(name: "A", card: card, quantity: 2)
+            ]),
+            pricingProvider: ShoppingStubPricingProvider(),
+            userDefaults: defaults
+        )
+
+        await model.load()
+        model.setBudgetEUR(5)
+
+        XCTAssertEqual(model.purchasePlan.lines.first?.unitPriceEUR, 2)
+        XCTAssertEqual(model.purchasePlan.estimatedTotalEUR, 4)
+        XCTAssertEqual(model.purchasePlan.lines.first?.fitsBudget, true)
+        XCTAssertEqual(model.purchasePlan.remainingBudgetEUR, 1)
+
+        let reloaded = ShoppingListViewModel(
+            cardRepository: ShoppingStubCardRepository(cards: [card]),
+            deckRepository: ShoppingStubDeckRepository(decks: []),
+            userDefaults: defaults
+        )
+        XCTAssertEqual(reloaded.budgetEUR, 5)
+    }
+
     private static func makeCard() -> PokemonCard {
         PokemonCard(
             id: "me3-1",
@@ -125,4 +155,19 @@ private struct ShoppingFailingDeckRepository: DeckRepository {
     func deck(id _: Deck.ID) async throws -> Deck? { nil }
     func save(_: Deck) async throws {}
     func delete(id _: Deck.ID) async throws {}
+}
+
+private struct ShoppingStubPricingProvider: CardPricingProvider {
+    func cachedPricing(cardID: String, language: CardLanguage) async throws -> CardPricing? {
+        CardPricing(
+            variantID: cardID,
+            language: language,
+            sourceProvider: .tcgDex,
+            entries: [CardPriceEntry(market: .cardmarket, currencyCode: "EUR", trend: 2)]
+        )
+    }
+
+    func refreshPricing(cardID: String, language: CardLanguage) async throws -> CardPricing? {
+        nil
+    }
 }

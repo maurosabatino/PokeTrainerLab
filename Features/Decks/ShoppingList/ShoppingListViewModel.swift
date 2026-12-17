@@ -10,13 +10,21 @@ final class ShoppingListViewModel {
     private(set) var deckCount = 0
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    /// Stored pricing snapshots by `deckLimitID`, read from the local
+    /// cache only: opening this screen never triggers a price refresh.
+    private(set) var pricingByDeckLimitID: [String: CardPricing] = [:]
+    private(set) var budgetEUR: Double?
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository
     private let buildShoppingListUseCase: BuildShoppingListUseCase
     private let exportShoppingListUseCase: ExportShoppingListUseCase
+    private let pricingProvider: (any CardPricingProvider)?
+    private let userDefaults: UserDefaults
     private let logger: AppLogger?
+
+    private static let budgetDefaultsKey = "decks.shopping.budgetEUR.v1"
 
     init(
         cardRepository: CardRepository,
@@ -24,6 +32,8 @@ final class ShoppingListViewModel {
         deckRepository: DeckRepository,
         buildShoppingListUseCase: BuildShoppingListUseCase = BuildShoppingListUseCase(),
         exportShoppingListUseCase: ExportShoppingListUseCase = ExportShoppingListUseCase(),
+        pricingProvider: (any CardPricingProvider)? = nil,
+        userDefaults: UserDefaults = .standard,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
@@ -31,7 +41,29 @@ final class ShoppingListViewModel {
         self.deckRepository = deckRepository
         self.buildShoppingListUseCase = buildShoppingListUseCase
         self.exportShoppingListUseCase = exportShoppingListUseCase
+        self.pricingProvider = pricingProvider
+        self.userDefaults = userDefaults
         self.logger = logger
+        let storedBudget = userDefaults.object(forKey: Self.budgetDefaultsKey) as? Double
+        budgetEUR = storedBudget.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+    }
+
+    /// Missing cards priced from stored snapshots against the budget.
+    var purchasePlan: PurchasePlan {
+        BuildPurchasePlanUseCase().execute(.init(
+            shoppingList: shoppingList,
+            pricingByDeckLimitID: pricingByDeckLimitID,
+            budgetEUR: budgetEUR
+        ))
+    }
+
+    func setBudgetEUR(_ budget: Double?) {
+        budgetEUR = budget.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        if let budgetEUR {
+            userDefaults.set(budgetEUR, forKey: Self.budgetDefaultsKey)
+        } else {
+            userDefaults.removeObject(forKey: Self.budgetDefaultsKey)
+        }
     }
 
     func load() async {
@@ -58,6 +90,7 @@ final class ShoppingListViewModel {
                 decks: decks,
                 cardsByVariantID: cardsByVariantID
             )
+            pricingByDeckLimitID = await loadCachedPricing()
         } catch {
             logger?.error("Failed loading shopping list: \(error)")
             errorMessage = L10n.Decks.Shopping.loadError
@@ -75,6 +108,29 @@ final class ShoppingListViewModel {
 
     func representativeCard(for item: ShoppingListItem) -> PokemonCard? {
         representativeCardsByDeckLimitID[item.deckLimitID]
+    }
+
+    /// Cached pricing for each missing card's representative printing.
+    /// Failures leave the card unpriced instead of failing the screen.
+    private func loadCachedPricing() async -> [String: CardPricing] {
+        guard let pricingProvider else { return [:] }
+        var result: [String: CardPricing] = [:]
+        for item in shoppingList.items {
+            guard let card = representativeCardsByDeckLimitID[item.deckLimitID],
+                  card.sourceMetadata.provider == .tcgDex else { continue }
+            let remoteID = "\(card.setCode)-\(card.collectorNumber.numerator)"
+            do {
+                if let pricing = try await pricingProvider.cachedPricing(
+                    cardID: remoteID,
+                    language: card.language
+                ) {
+                    result[item.deckLimitID] = pricing
+                }
+            } catch {
+                logger?.warning("Cached pricing unavailable for \(item.deckLimitID): \(error)")
+            }
+        }
+        return result
     }
 
     /// Picks, per `deckLimitID`, a printing actually referenced by a deck so

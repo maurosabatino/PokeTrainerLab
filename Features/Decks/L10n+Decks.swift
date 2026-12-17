@@ -211,6 +211,41 @@ extension L10n {
             static let shareList = String(localized: "decks.shopping.share_list")
             static let retry = String(localized: "decks.shopping.retry")
 
+            static let planTitle = String(localized: "decks.shopping.plan_title")
+            static let budgetLabel = String(localized: "decks.shopping.budget_label")
+            static let budgetPlaceholder = String(localized: "decks.shopping.budget_placeholder")
+            static let fitsBudget = String(localized: "decks.shopping.fits_budget")
+            static let overBudget = String(localized: "decks.shopping.over_budget")
+            static let noPrice = String(localized: "decks.shopping.no_price")
+            static let priceDisclaimer = String(localized: "decks.shopping.price_disclaimer")
+
+            static func planTotal(_ total: String) -> String {
+                String(format: String(localized: "decks.shopping.plan_total"), total)
+            }
+
+            static func planRemaining(_ remaining: String) -> String {
+                String(format: String(localized: "decks.shopping.plan_remaining"), remaining)
+            }
+
+            static func planOver(_ over: String) -> String {
+                String(format: String(localized: "decks.shopping.plan_over"), over)
+            }
+
+            static func planUnpriced(_ count: Int) -> String {
+                String(format: String(localized: "decks.shopping.plan_unpriced"), Int64(count))
+            }
+
+            static func lineEstimate(_ unitPrice: String, _ estimate: String) -> String {
+                String(
+                    format: String(localized: "decks.shopping.line_estimate"),
+                    unitPrice, estimate
+                )
+            }
+
+            static func searchOn(_ marketplace: String) -> String {
+                String(format: String(localized: "decks.shopping.search_on"), marketplace)
+            }
+
             static func summary(copies: Int, distinct: Int) -> String {
                 String(
                     format: String(localized: "decks.shopping.summary_format"),

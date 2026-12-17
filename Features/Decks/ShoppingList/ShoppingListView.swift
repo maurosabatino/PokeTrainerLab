@@ -7,11 +7,13 @@ struct ShoppingListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel: ShoppingListViewModel
     @State private var showCopiedFeedback = false
+    @State private var budgetText = ""
 
     init(
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository,
+        pricingProvider: (any CardPricingProvider)? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -19,6 +21,7 @@ struct ShoppingListView: View {
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
                 deckRepository: deckRepository,
+                pricingProvider: pricingProvider,
                 logger: logger
             )
         )
@@ -65,8 +68,9 @@ struct ShoppingListView: View {
             .padding(.top, PTLSpacing.xxl)
         } else {
             summaryHeader
-            ForEach(viewModel.shoppingList.items) { item in
-                itemRow(item)
+            purchasePlanHeader
+            ForEach(viewModel.purchasePlan.lines) { line in
+                itemRow(line)
             }
         }
     }
@@ -83,7 +87,8 @@ struct ShoppingListView: View {
         .padding(.top, PTLSpacing.xs)
     }
 
-    private func itemRow(_ item: ShoppingListItem) -> some View {
+    private func itemRow(_ line: PurchasePlanLine) -> some View {
+        let item = line.item
         HStack(spacing: PTLSpacing.md) {
             cardArtwork(for: item)
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
@@ -101,6 +106,8 @@ struct ShoppingListView: View {
                 Text(L10n.Decks.Shopping.neededBy(deckNames: item.deckNames.joined(separator: ", ")))
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
+                priceLine(line)
+                marketplaceLinks(for: item)
             }
             Spacer(minLength: 0)
             PTLBadge(
@@ -111,6 +118,113 @@ struct ShoppingListView: View {
         }
         .padding(PTLSpacing.md)
         .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+    }
+
+    private var purchasePlanHeader: some View {
+        let plan = viewModel.purchasePlan
+        return VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            Text(L10n.Decks.Shopping.planTitle)
+                .font(.headline)
+                .foregroundStyle(PTLColors.primaryText)
+            HStack(spacing: PTLSpacing.sm) {
+                Text(L10n.Decks.Shopping.budgetLabel)
+                    .font(.subheadline)
+                    .foregroundStyle(PTLColors.secondaryText)
+                TextField(L10n.Decks.Shopping.budgetPlaceholder, text: $budgetText)
+                    .keyboardType(.decimalPad)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 140)
+                    .accessibilityIdentifier("shopping.budget")
+                    .onChange(of: budgetText) { _, newValue in
+                        applyBudgetText(newValue)
+                    }
+                Text(verbatim: "EUR")
+                    .font(.subheadline)
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+            Text(L10n.Decks.Shopping.planTotal(euroText(plan.estimatedTotalEUR)))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(PTLColors.primaryText)
+            if let remaining = plan.remainingBudgetEUR {
+                Text(
+                    remaining >= 0
+                        ? L10n.Decks.Shopping.planRemaining(euroText(remaining))
+                        : L10n.Decks.Shopping.planOver(euroText(-remaining))
+                )
+                .font(.caption)
+                .foregroundStyle(remaining >= 0 ? PTLColors.secondaryText : PTLColors.warning)
+            }
+            if plan.unpricedLineCount > 0 {
+                Text(L10n.Decks.Shopping.planUnpriced(plan.unpricedLineCount))
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+            Text(L10n.Decks.Shopping.priceDisclaimer)
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+        }
+        .padding(PTLSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+        .onAppear {
+            if budgetText.isEmpty, let budget = viewModel.budgetEUR {
+                budgetText = String(budget)
+            }
+        }
+    }
+
+    private func applyBudgetText(_ text: String) {
+        let normalized = text
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: ",", with: ".")
+        if normalized.isEmpty {
+            viewModel.setBudgetEUR(nil)
+        } else if let value = Double(normalized) {
+            viewModel.setBudgetEUR(value)
+        }
+    }
+
+    @ViewBuilder
+    private func priceLine(_ line: PurchasePlanLine) -> some View {
+        if let unitPrice = line.unitPriceEUR, let estimate = line.estimatedCostEUR {
+            Text(L10n.Decks.Shopping.lineEstimate(euroText(unitPrice), euroText(estimate)))
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+            if let fitsBudget = line.fitsBudget {
+                Text(
+                    fitsBudget
+                        ? L10n.Decks.Shopping.fitsBudget
+                        : L10n.Decks.Shopping.overBudget
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(fitsBudget ? PTLColors.accentText : PTLColors.warning)
+            }
+        } else {
+            Text(L10n.Decks.Shopping.noPrice)
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+        }
+    }
+
+    private func marketplaceLinks(for item: ShoppingListItem) -> some View {
+        HStack(spacing: PTLSpacing.md) {
+            ForEach(MarketplaceSearch.allCases, id: \.self) { marketplace in
+                if let url = marketplace.searchURL(cardName: item.name) {
+                    Link(destination: url) {
+                        Label(
+                            L10n.Decks.Shopping.searchOn(marketplace.displayName),
+                            systemImage: "arrow.up.right.square"
+                        )
+                        .font(.caption.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("shopping.marketplaceLink")
+                }
+            }
+        }
+    }
+
+    private func euroText(_ value: Double) -> String {
+        value.formatted(.currency(code: "EUR"))
     }
 
     @ViewBuilder

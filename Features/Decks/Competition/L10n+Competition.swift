@@ -106,6 +106,23 @@ extension L10n.Decks {
             String(format: String(localized: "decks.competition.wilson_interval"), count, lower, upper)
         }
 
+        static let compareTitle = String(localized: "decks.competition.compare_title")
+        static let compareA = String(localized: "decks.competition.compare_a")
+        static let compareB = String(localized: "decks.competition.compare_b")
+        static let compareDiffTitle = String(localized: "decks.competition.compare_diff_title")
+        static let compareNoDiff = String(localized: "decks.competition.compare_no_diff")
+        static let compareDisclaimer = String(localized: "decks.competition.compare_disclaimer")
+        static let compareOverlap = String(localized: "decks.competition.compare_overlap")
+        static let compareNoOverlap = String(localized: "decks.competition.compare_no_overlap")
+        static let exportTitle = String(localized: "decks.competition.export_title")
+        static let exportCSV = String(localized: "decks.competition.export_csv")
+        static let exportPDF = String(localized: "decks.competition.export_pdf")
+        static let exportFooter = String(localized: "decks.competition.export_footer")
+
+        static func compareDelta(_ delta: String) -> String {
+            String(format: String(localized: "decks.competition.compare_delta"), delta)
+        }
+
         static let consistencyTitle = String(localized: "decks.competition.consistency_title")
         static let consistencyExplanation = String(localized: "decks.competition.consistency_explanation")
         static let mulliganRate = String(localized: "decks.competition.mulligan_rate")

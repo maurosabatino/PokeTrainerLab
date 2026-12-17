@@ -128,6 +128,68 @@ final class DeckCompetitionViewModel {
             .map { ($0.key, $0.value) }.sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }
     }
 
+    /// Descriptive A/B comparison of two variants, or `nil` when either
+    /// side is missing or both pickers point at the same variant.
+    func comparison(
+        variantAID: DeckVariant.ID?,
+        variantBID: DeckVariant.ID?
+    ) -> VariantComparison? {
+        guard let variantAID, let variantBID, variantAID != variantBID,
+              let variantA = variants.first(where: { $0.id == variantAID }),
+              let variantB = variants.first(where: { $0.id == variantBID }) else {
+            return nil
+        }
+        return CompareDeckVariantsUseCase().execute(.init(
+            variantA: variantA,
+            matchesA: matches.filter { $0.deckVariantID == variantA.id },
+            variantB: variantB,
+            matchesB: matches.filter { $0.deckVariantID == variantB.id }
+        ))
+    }
+
+    /// Slices for the CSV/PDF statistics export: every variant, the deck
+    /// total, the selected variant split by opponent and first/second, and
+    /// per-event totals. Labels are display-ready; scopes stay stable.
+    func statisticsExportSlices() -> [ExportMatchStatisticsUseCase.Slice] {
+        var slices: [ExportMatchStatisticsUseCase.Slice] = selectableVariants.map { variant in
+            ExportMatchStatisticsUseCase.Slice(
+                scope: .variant,
+                label: variant.name,
+                matches: matches.filter { $0.deckVariantID == variant.id }
+            )
+        }
+        slices.append(.init(scope: .deck, label: deck.name, matches: matches))
+        for group in byArchetype {
+            slices.append(.init(
+                scope: .opponentArchetype,
+                label: group.name,
+                matches: selectedVariantMatches.filter {
+                    $0.opponentArchetype.normalized == DeckArchetype(name: group.name).normalized
+                }
+            ))
+        }
+        for group in byEvent {
+            slices.append(.init(
+                scope: .event,
+                label: group.name,
+                matches: matches.filter {
+                    $0.event?.trimmingCharacters(in: .whitespacesAndNewlines) == group.name
+                }
+            ))
+        }
+        slices.append(.init(
+            scope: .goingFirst,
+            label: L10n.Decks.Competition.goingFirst,
+            matches: selectedVariantMatches.filter { $0.wentFirst == true }
+        ))
+        slices.append(.init(
+            scope: .goingSecond,
+            label: L10n.Decks.Competition.goingSecond,
+            matches: selectedVariantMatches.filter { $0.wentFirst == false }
+        ))
+        return slices
+    }
+
     func selectVariant(_ variant: DeckVariant) {
         selectedVariantID = variant.id
     }

@@ -12,8 +12,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     let wins: Int?
     let losses: Int?
     let ties: Int?
-    /// Next league/event, only when a future-dated recorded event exists.
-    /// The app has no league calendar, so this stays `nil` otherwise.
+    /// Next league/event, only when the player recorded a future personal
+    /// event (or a future-dated match with an event name); `nil` otherwise.
     let nextLeagueName: String?
     let nextLeagueDate: Date?
     let generatedAt: Date

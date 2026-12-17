@@ -5,6 +5,7 @@ struct DecksView: View {
     @Environment(\.tournamentWorkspace) private var tournaments
     @Environment(\.decklistURLFetcher) private var decklistURLFetcher
     @Environment(\.banListRepository) private var banListRepository
+    @Environment(\.cardPricingProvider) private var cardPricingProvider
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
@@ -132,6 +133,7 @@ struct DecksView: View {
             cardRepository: cardRepository,
             cardOwnershipRepository: cardOwnershipRepository,
             deckRepository: deckRepository,
+            pricingProvider: cardPricingProvider,
             logger: logger
         )
     }

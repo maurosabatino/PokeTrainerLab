@@ -41,6 +41,11 @@ struct AppDependencyContainer {
         UserDefaultsAICoachingPreferencesRepository()
     let aiCoachingKeyStore: any APIKeyStoring = KeychainAPIKeyStore()
     let aiCoachingProvider: any AICoachingProvider = GeminiCoachingProvider()
+    /// Personal league/tournament calendar: local store + opt-in local
+    /// reminders. Constructing the service asks for no permission.
+    let personalEventRepository: PersonalEventRepository = UserDefaultsPersonalEventRepository()
+    let personalEventReminderScheduler: any EventReminderScheduler =
+        PersonalEventNotificationService()
     let logger: AppLogger
     let imageDiskCache: ImageDiskCache?
 

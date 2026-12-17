@@ -3,6 +3,8 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(\.appTheme) private var theme
+    @Environment(\.personalCalendarWorkspace) private var calendarWorkspace
+    @State private var nextPersonalEvent: PersonalEvent?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: HomeViewModel
     @State private var isDiagnosticsPresented = false
@@ -51,6 +53,7 @@ struct HomeView: View {
                     activeDeck
                     missingCards
                     competitiveOverview
+                    personalCalendar
                     quickActions
                 }
                 .padding(.horizontal, PTLSpacing.md)
@@ -218,6 +221,67 @@ struct HomeView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Personal league/tournament calendar entry with the next recorded
+    /// event, when one exists. Nothing is shown as scheduled unless the
+    /// player created it.
+    @ViewBuilder
+    private var personalCalendar: some View {
+        if let calendarWorkspace {
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                Text(L10n.Calendar.title).font(PTLTypography.headline)
+                NavigationLink {
+                    PersonalCalendarView(
+                        repository: calendarWorkspace.repository,
+                        reminderScheduler: calendarWorkspace.reminderScheduler,
+                        deckRepository: calendarWorkspace.deckRepository,
+                        logger: calendarWorkspace.logger
+                    )
+                } label: {
+                    PTLCardContainer {
+                        HStack(spacing: PTLSpacing.md) {
+                            Image(systemName: "calendar")
+                                .font(.title2).foregroundStyle(theme.palette.accentText)
+                                .frame(width: 48, height: 56)
+                                .background(
+                                    theme.palette.accentSoft,
+                                    in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile)
+                                )
+                            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                                if let nextPersonalEvent {
+                                    Text(L10n.Calendar.nextEvent)
+                                        .font(.caption)
+                                        .foregroundStyle(PTLColors.secondaryText)
+                                    Text(nextPersonalEvent.title).font(PTLTypography.headline)
+                                    Text(
+                                        nextPersonalEvent.startsAt,
+                                        format: .dateTime.day().month().year().hour().minute()
+                                    )
+                                    .font(.subheadline)
+                                    .foregroundStyle(PTLColors.secondaryText)
+                                } else {
+                                    Text(L10n.Calendar.title).font(PTLTypography.headline)
+                                    Text(L10n.Calendar.entrySubtitle)
+                                        .font(.subheadline)
+                                        .foregroundStyle(PTLColors.secondaryText)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.caption).foregroundStyle(PTLColors.secondaryText)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.calendar")
+            }
+            .task {
+                let events = (try? await calendarWorkspace.repository.events()) ?? []
+                nextPersonalEvent = PlanEventRemindersUseCase()
+                    .nextEvent(events: events, now: Date())
             }
         }
     }
