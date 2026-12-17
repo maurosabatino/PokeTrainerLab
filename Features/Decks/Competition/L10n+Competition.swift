@@ -164,5 +164,25 @@ extension L10n.Decks {
                 stats.wins, stats.losses, stats.ties
             )
         }
+        enum Coaching {
+            static let sectionTitle = String(localized: "decks.competition.coaching.section_title")
+            static let open = String(localized: "decks.competition.coaching.open")
+            static let hintDisabled = String(localized: "decks.competition.coaching.hint_disabled")
+            static let title = String(localized: "decks.competition.coaching.title")
+            static let intro = String(localized: "decks.competition.coaching.intro")
+            static let includeMeta = String(localized: "decks.competition.coaching.include_meta")
+            static let prepare = String(localized: "decks.competition.coaching.prepare")
+            static let preparing = String(localized: "decks.competition.coaching.preparing")
+            static let previewTitle = String(localized: "decks.competition.coaching.preview_title")
+            static let previewMessage = String(localized: "decks.competition.coaching.preview_message")
+            static let send = String(localized: "decks.competition.coaching.send")
+            static let sending = String(localized: "decks.competition.coaching.sending")
+            static let resultTitle = String(localized: "decks.competition.coaching.result_title")
+            static let disclaimer = String(localized: "decks.competition.coaching.disclaimer")
+            static let noData = String(localized: "decks.competition.coaching.no_data")
+            static let metaFailed = String(localized: "decks.competition.coaching.meta_failed")
+            static let cancel = String(localized: "decks.competition.coaching.cancel")
+        }
+
     }
 }

@@ -1,3 +1,5 @@
+import PokeTrainerLabDomain
+
 extension L10n {
     enum Settings {
         static let title = String(localized: "settings.title")
@@ -225,6 +227,71 @@ extension L10n {
                     Int64(count)
                 )
             }
+        }
+
+
+        enum AICoaching {
+            static let sectionTitle = String(localized: "settings.ai.section_title")
+            static let toggle = String(localized: "settings.ai.toggle")
+            static let footer = String(localized: "settings.ai.footer")
+            static let statusOff = String(localized: "settings.ai.status.off")
+            static let statusNoKey = String(localized: "settings.ai.status.no_key")
+            static let statusReady = String(localized: "settings.ai.status.ready")
+            static let keyLabel = String(localized: "settings.ai.key_label")
+            static let keyPlaceholder = String(localized: "settings.ai.key_placeholder")
+            static let saveKey = String(localized: "settings.ai.save_key")
+            static let removeKey = String(localized: "settings.ai.remove_key")
+            static let removeConfirmTitle = String(localized: "settings.ai.remove_confirm.title")
+            static let removeConfirmMessage = String(localized: "settings.ai.remove_confirm.message")
+            static let keySaved = String(localized: "settings.ai.key_saved")
+            static let keyRemoved = String(localized: "settings.ai.key_removed")
+            static let getKeyLink = String(localized: "settings.ai.get_key_link")
+            static let getKeyInstructions = String(localized: "settings.ai.get_key_instructions")
+            static let modelLabel = String(localized: "settings.ai.model_label")
+            static let modelHint = String(localized: "settings.ai.model_hint")
+            static let testButton = String(localized: "settings.ai.test_button")
+            static let testing = String(localized: "settings.ai.testing")
+            static let testOK = String(localized: "settings.ai.test_ok")
+            static let privacyNote = String(localized: "settings.ai.privacy_note")
+
+            static func errorText(_ error: AICoachingError) -> String {
+                switch error {
+                case .notConfigured:
+                    return String(localized: "settings.ai.error.not_configured")
+                case .invalidAPIKey:
+                    return String(localized: "settings.ai.error.invalid_key")
+                case .quotaExceeded(let retryAfterSeconds):
+                    if let retryAfterSeconds {
+                        return String(
+                            format: String(localized: "settings.ai.error.quota_retry"),
+                            Int64(retryAfterSeconds)
+                        )
+                    }
+                    return String(localized: "settings.ai.error.quota")
+                case .modelUnavailable(let modelID):
+                    return String(
+                        format: String(localized: "settings.ai.error.model_unavailable"),
+                        modelID
+                    )
+                case .blocked:
+                    return String(localized: "settings.ai.error.blocked")
+                case .emptyResponse:
+                    return String(localized: "settings.ai.error.empty")
+                case .invalidResponse:
+                    return String(localized: "settings.ai.error.invalid_response")
+                case .network:
+                    return String(localized: "settings.ai.error.network")
+                case .server(let statusCode):
+                    return String(
+                        format: String(localized: "settings.ai.error.server"),
+                        Int64(statusCode)
+                    )
+                case .cancelled:
+                    return String(localized: "settings.ai.error.cancelled")
+                }
+            }
+
+            static let errorKeychain = String(localized: "settings.ai.error.keychain")
         }
 
         enum Database {

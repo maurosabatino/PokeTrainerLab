@@ -33,6 +33,14 @@ struct AppDependencyContainer {
     let userProfileRepository: any UserProfileRepository
     /// User-imported ban list (Settings); empty until the user imports one.
     let banListRepository: any BanListRepository = UserDefaultsBanListRepository()
+    /// AI coaching (v0.6) bring-your-own-key: preferences in UserDefaults,
+    /// the user's key only in the Keychain, Gemini provider over HTTPS.
+    /// Building this touches neither Keychain nor network; both wait for
+    /// the user's opt-in in Settings and per-request payload consent.
+    let aiCoachingPreferencesRepository: any AICoachingPreferencesRepository =
+        UserDefaultsAICoachingPreferencesRepository()
+    let aiCoachingKeyStore: any APIKeyStoring = KeychainAPIKeyStore()
+    let aiCoachingProvider: any AICoachingProvider = GeminiCoachingProvider()
     let logger: AppLogger
     let imageDiskCache: ImageDiskCache?
 

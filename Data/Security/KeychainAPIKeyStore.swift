@@ -1,0 +1,69 @@
+import Foundation
+import PokeTrainerLabDomain
+import Security
+
+/// Keychain storage for the user's AI provider key.
+///
+/// - Generic-password item, service = bundle-scoped, account = provider.
+/// - `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`: usable after the
+///   first unlock, never leaves this device (no iCloud Keychain sync, no
+///   backup migration), matching "the key is the user's, on this phone".
+/// - The key is never written to UserDefaults, files, logs, backups, or
+///   the iCloud sync payload; removing it here removes the only copy.
+final class KeychainAPIKeyStore: APIKeyStoring, @unchecked Sendable {
+    private let service: String
+
+    init(service: String = "com.maurosabatino.poketrainerlab.ai-coaching") {
+        self.service = service
+    }
+
+    func loadAPIKey(for kind: AICoachingProviderKind) throws -> String? {
+        var query = baseQuery(for: kind)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = item as? Data,
+              let key = String(data: data, encoding: .utf8), !key.isEmpty
+        else {
+            throw KeychainAPIKeyStoreError(status: status)
+        }
+        return key
+    }
+
+    func saveAPIKey(_ apiKey: String, for kind: AICoachingProviderKind) throws {
+        let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw AICoachingError.notConfigured }
+        // Replace any existing item so re-pasting a key never duplicates.
+        try removeAPIKey(for: kind)
+        var attributes = baseQuery(for: kind)
+        attributes[kSecValueData as String] = Data(trimmed.utf8)
+        attributes[kSecAttrAccessible as String] =
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(attributes as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw KeychainAPIKeyStoreError(status: status)
+        }
+    }
+
+    func removeAPIKey(for kind: AICoachingProviderKind) throws {
+        let status = SecItemDelete(baseQuery(for: kind) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeychainAPIKeyStoreError(status: status)
+        }
+    }
+
+    private func baseQuery(for kind: AICoachingProviderKind) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: kind.rawValue
+        ]
+    }
+}
+
+/// Keychain failure carrying only the OSStatus: never the key material.
+struct KeychainAPIKeyStoreError: Error, Equatable {
+    let status: OSStatus
+}

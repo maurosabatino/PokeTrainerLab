@@ -14,6 +14,7 @@ struct SettingsView: View {
     private let onCollectionImported: () -> Void
     private let userDataSyncEngine: any UserDataSyncEngine
     private let banListRepository: any BanListRepository
+    private let aiCoachingWorkspace: AICoachingWorkspace
     let syncStateRepository: SyncStateRepository
     let imageCache: ImageDiskCache?
     let onDatabaseReset: () -> Void
@@ -50,6 +51,12 @@ struct SettingsView: View {
         self.onCollectionImported = onCollectionImported
         userDataSyncEngine = container.userDataSyncEngine
         banListRepository = container.banListRepository
+        aiCoachingWorkspace = AICoachingWorkspace(
+            preferencesRepository: container.aiCoachingPreferencesRepository,
+            keyStore: container.aiCoachingKeyStore,
+            provider: container.aiCoachingProvider,
+            logger: container.logger
+        )
         syncStateRepository = container.syncStateRepository
         imageCache = container.imageDiskCache
         self.onLanguageChanged = onLanguageChanged
@@ -106,6 +113,8 @@ struct SettingsView: View {
                 CloudSyncSection(engine: userDataSyncEngine)
 
                 BanListSection(repository: banListRepository, logger: logger)
+
+                AICoachingSection(workspace: aiCoachingWorkspace)
 
                 RotationNotificationsSection(
                     deckRepository: deckRepository,

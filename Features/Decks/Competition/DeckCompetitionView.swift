@@ -5,6 +5,7 @@ struct DeckCompetitionView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.tournamentWorkspace) private var tournaments
     @Environment(\.competitionRepository) private var competitionRepository
+    @Environment(\.aiCoachingWorkspace) private var aiCoachingWorkspace
     private enum Editor: Identifiable {
         case match(MatchRecord)
         case matchup(MatchupEntry)
@@ -62,6 +63,27 @@ struct DeckCompetitionView: View {
                 consistency
                 matchHistory
                 matchupMatrix
+                if let aiCoachingWorkspace {
+                    Section {
+                        NavigationLink {
+                            AICoachingView(
+                                format: format, matches: model.matches,
+                                variants: model.variants,
+                                assessments: model.assessments,
+                                workspace: aiCoachingWorkspace,
+                                tournamentRepository: tournaments?.repository
+                            )
+                        } label: {
+                            Label(
+                                L10n.Decks.Competition.Coaching.open,
+                                systemImage: "sparkles"
+                            )
+                        }
+                        .accessibilityIdentifier("coaching.open")
+                    } header: {
+                        Text(L10n.Decks.Competition.Coaching.sectionTitle)
+                    }
+                }
                 if let tournaments, let competitionRepository {
                     Section {
                         NavigationLink {

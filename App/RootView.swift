@@ -61,6 +61,12 @@ struct RootView: View {
         .environment(\.banListRepository, dependencyContainer.banListRepository)
         .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
+        .environment(\.aiCoachingWorkspace, AICoachingWorkspace(
+            preferencesRepository: dependencyContainer.aiCoachingPreferencesRepository,
+            keyStore: dependencyContainer.aiCoachingKeyStore,
+            provider: dependencyContainer.aiCoachingProvider,
+            logger: dependencyContainer.logger
+        ))
         .environment(\.tournamentWorkspace, TournamentWorkspace(
             repository: dependencyContainer.tournamentRepository,
             cardRepository: dependencyContainer.cardRepository,
