@@ -25,9 +25,11 @@ struct DeckCompetitionView: View {
     @State private var renameText = ""
     @State private var renameNotes = ""
     @State private var exportOutput: StatisticsFileExporter.Output?
+    @State private var exportFailed = false
 
     private let deck: Deck
     private let format: DeckFormat
+    private let logger: AppLogger?
 
     init(
         deck: Deck, format: DeckFormat,
@@ -36,6 +38,7 @@ struct DeckCompetitionView: View {
     ) {
         self.deck = deck
         self.format = format
+        self.logger = logger
         _model = State(initialValue: DeckCompetitionViewModel(
             deck: deck, matchRepository: matchRepository, matchupRepository: matchupRepository,
             variantRepository: variantRepository, logger: logger
@@ -316,6 +319,9 @@ struct DeckCompetitionView: View {
                         Label(L10n.Decks.Competition.exportPDF, systemImage: "doc.richtext")
                     }
                     .accessibilityIdentifier("competition.exportPDF")
+                } else if exportFailed {
+                    Label(L10n.Common.errorTitle, systemImage: "exclamationmark.triangle")
+                    Button(L10n.Common.retry) { prepareExport() }
                 } else {
                     ProgressView()
                 }
@@ -339,12 +345,19 @@ struct DeckCompetitionView: View {
             .init(slices: model.statisticsExportSlices())
         )
         let subtitle = Date().formatted(date: .abbreviated, time: .omitted)
-        exportOutput = try? StatisticsFileExporter().export(.init(
-            title: "\(L10n.Decks.Competition.statistics) · \(deck.name)",
-            subtitle: subtitle,
-            rows: rows,
-            generatedAt: Date()
-        ))
+        do {
+            exportOutput = try StatisticsFileExporter().export(.init(
+                title: "\(L10n.Decks.Competition.statistics) · \(deck.name)",
+                subtitle: subtitle,
+                rows: rows,
+                generatedAt: Date()
+            ))
+            exportFailed = false
+        } catch {
+            logger?.error("Statistics export failed: \(error)")
+            exportOutput = nil
+            exportFailed = true
+        }
     }
 
     private var matchHistory: some View {

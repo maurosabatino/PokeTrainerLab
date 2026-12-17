@@ -127,16 +127,18 @@ enum MalieMapper {
         setAbbreviation: String
     ) -> [PokemonCard] {
         let englishByKey = Dictionary(
-            uniqueKeysWithValues: englishCards.compactMap { dto -> (String, MalieCardDTO)? in
+            englishCards.compactMap { dto -> (String, MalieCardDTO)? in
                 guard let key = canonicalKey(for: dto, setCode: setCode) else { return nil }
                 return (key, dto)
-            }
+            },
+            uniquingKeysWith: { first, _ in first }
         )
         let localizedByKey = Dictionary(
-            uniqueKeysWithValues: localizedCards.compactMap { dto -> (String, MalieCardDTO)? in
+            localizedCards.compactMap { dto -> (String, MalieCardDTO)? in
                 guard let key = canonicalKey(for: dto, setCode: setCode) else { return nil }
                 return (key, dto)
-            }
+            },
+            uniquingKeysWith: { first, _ in first }
         )
         return englishByKey.compactMap { key, english -> PokemonCard? in
             let localized = localizedByKey[key] ?? english

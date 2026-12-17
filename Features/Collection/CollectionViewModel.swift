@@ -85,10 +85,13 @@ final class CollectionViewModel {
         do {
             let loaded = try await cardSetRepository.setsBySeries(language: language)
             seriesWithSets = loaded
-            searchTextBySetID = Dictionary(uniqueKeysWithValues: loaded.flatMap(\.1).map { cardSet in
-                (cardSet.id, [cardSet.name, cardSet.abbreviation, cardSet.code]
-                    .map(\.normalizedForSearch).joined(separator: " "))
-            })
+            searchTextBySetID = Dictionary(
+                loaded.flatMap(\.1).map { cardSet in
+                    (cardSet.id, [cardSet.name, cardSet.abbreviation, cardSet.code]
+                        .map(\.normalizedForSearch).joined(separator: " "))
+                },
+                uniquingKeysWith: { first, _ in first }
+            )
             let allSets = loaded.flatMap(\.1)
             groupedSummaries = makeGroupedSummaries(from: loaded)
             applyFilters()
@@ -150,6 +153,7 @@ final class CollectionViewModel {
                 let ownerships = try await cardOwnershipRepository.ownerships()
                 let localMeta = metadataBySetID
                 let localRepo = cardRepository
+                let localLogger = logger
 
                 // Bounded concurrency: one task per set meant hundreds of
                 // simultaneous GRDB reads competing for the pool. A sliding
@@ -174,6 +178,9 @@ final class CollectionViewModel {
                                     ownerships: ownerships
                                 ))
                             } catch {
+                                localLogger?.warning(
+                                    "Ownership summary failed for set \(set.code): \(error)"
+                                )
                                 return (set.id, nil)
                             }
                         }

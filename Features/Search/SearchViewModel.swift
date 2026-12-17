@@ -63,7 +63,9 @@ final class SearchViewModel {
     }
 
     func load() async {
-        guard allCards.isEmpty else {
+        // Concurrent .task invocations must not double-fetch or race the
+        // index assignment; a failed load stays retryable (isLoading reset).
+        guard allCards.isEmpty, !isLoading else {
             return
         }
 

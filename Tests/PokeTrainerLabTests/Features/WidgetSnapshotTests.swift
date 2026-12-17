@@ -64,4 +64,33 @@ final class WidgetSnapshotTests: XCTestCase {
     func testStoreWithoutDefaultsIsEmptyNotCrashing() {
         XCTAssertNil(WidgetSnapshotStore(defaults: nil).load())
     }
+
+    func testTimelinePlannerClearsLeagueAtStartAndDropsStaleLeague() {
+        let leagueDate = now.addingTimeInterval(7_200)
+        let snapshot = WidgetSnapshot(
+            deckName: nil, wins: nil, losses: nil, ties: nil,
+            nextLeagueName: "League Cup", nextLeagueDate: leagueDate, generatedAt: now
+        )
+        XCTAssertTrue(snapshot.hasLeague)
+        let plan = WidgetTimelinePlanner.plan(snapshot: snapshot, now: now)
+        XCTAssertEqual(plan.entries.count, 2)
+        XCTAssertEqual(plan.entries.last?.date, leagueDate)
+        XCTAssertNil(plan.entries.last?.snapshot?.nextLeagueName)
+        XCTAssertEqual(plan.refreshAfter, now.addingTimeInterval(3_600))
+
+        let stale = WidgetTimelinePlanner.plan(
+            snapshot: snapshot, now: leagueDate.addingTimeInterval(60)
+        )
+        XCTAssertEqual(stale.entries.count, 1)
+        XCTAssertNil(stale.entries.first?.snapshot?.nextLeagueName)
+    }
+
+    func testBuilderClampsNegativeRecord() {
+        let snapshot = WidgetSnapshotBuilder.build(.init(
+            deckName: "Deck", wins: -1, losses: 0, ties: 0,
+            leagueCandidates: [], now: now
+        ))
+        XCTAssertEqual(snapshot.wins, 0)
+        XCTAssertFalse(snapshot.hasRecord)
+    }
 }

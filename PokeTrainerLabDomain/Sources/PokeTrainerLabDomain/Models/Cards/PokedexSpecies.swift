@@ -46,7 +46,7 @@ public struct PokedexSpecies: Sendable, Hashable, Identifiable {
 
     public var id: Int { dexID }
     public var cardCount: Int { printings.reduce(0) { $0 + $1.variants.count } }
-    public var ownedCopies: Int { printings.reduce(0) { $0 + $1.ownedCopies } }
+    public var ownedCopies: Int { Int.saturatedSum(printings.map(\.ownedCopies)) }
     public var ownedPrintingsCount: Int { printings.filter(\.isOwned).count }
     /// Representative card image for the species row (a real TCGDex card
     /// image from the catalog; no official species artwork is bundled).

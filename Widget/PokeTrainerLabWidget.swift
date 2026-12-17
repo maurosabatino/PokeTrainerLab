@@ -18,12 +18,11 @@ struct WidgetTimelineProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<WidgetEntry>) -> Void) {
-        let now = Date()
-        let entry = WidgetEntry(date: now, snapshot: store.load())
-        // The app reloads timelines when it publishes a new snapshot; the
-        // hourly refresh only keeps the league date from going stale.
-        let nextRefresh = Calendar.current.date(byAdding: .hour, value: 1, to: now) ?? now
-        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+        // Planner adds an entry at league start with the league cleared,
+        // so the widget never shows a past event between app launches.
+        let plan = WidgetTimelinePlanner.plan(snapshot: store.load(), now: Date())
+        let entries = plan.entries.map { WidgetEntry(date: $0.date, snapshot: $0.snapshot) }
+        completion(Timeline(entries: entries, policy: .after(plan.refreshAfter)))
     }
 }
 
@@ -36,7 +35,7 @@ struct PokeTrainerLabWidgetView: View {
             Label(String(localized: "widget.title"), systemImage: "square.stack.3d.up")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            if let snapshot = entry.snapshot, snapshot.deckName != nil || snapshot.hasRecord {
+            if let snapshot = entry.snapshot, snapshot.deckName != nil || snapshot.hasRecord || snapshot.hasLeague {
                 deckContent(snapshot)
             } else {
                 Text(String(localized: "widget.empty"))
@@ -66,7 +65,7 @@ struct PokeTrainerLabWidgetView: View {
             }
             .font(.subheadline)
         }
-        if family != .systemSmall,
+        if family != .systemSmall || (snapshot.deckName == nil && !snapshot.hasRecord),
            let leagueName = snapshot.nextLeagueName,
            let leagueDate = snapshot.nextLeagueDate {
             VStack(alignment: .leading, spacing: 2) {

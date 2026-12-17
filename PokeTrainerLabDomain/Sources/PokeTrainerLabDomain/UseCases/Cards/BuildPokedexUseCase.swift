@@ -75,7 +75,7 @@ public struct BuildPokedexUseCase: Sendable {
                     id: key,
                     representative: sorted[0],
                     variants: sorted,
-                    ownedCopies: sorted.reduce(0) { $0 + (input.ownedCopiesByVariantID[$1.id] ?? 0) }
+                    ownedCopies: Int.saturatedSum(sorted.map { max(0, input.ownedCopiesByVariantID[$0.id] ?? 0) })
                 )
             }
             .sorted(by: printingOrder)

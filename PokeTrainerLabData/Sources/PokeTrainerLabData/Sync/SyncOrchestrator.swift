@@ -98,7 +98,7 @@ public actor SyncOrchestrator {
             record(outcome.coverage, into: &state.coverage, failures: &state.failures)
             let seriesRepo = seriesRepository
             let existingSeries = await existingOrEmpty(label: "series") { try await seriesRepo.all() }
-            let existingByID = Dictionary(uniqueKeysWithValues: existingSeries.map { ($0.id, $0) })
+            let existingByID = Dictionary(existingSeries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             var toWrite: [Series] = []
             for candidate in outcome.value {
                 if deltaStrategy.shouldUpsertSeries(candidate, existing: existingByID[candidate.id]) {
@@ -141,7 +141,7 @@ public actor SyncOrchestrator {
         let existingSets = await existingOrEmpty(label: "sets") {
             try await setRepo.sets(language: language)
         }
-        let existingSetsByCode = Dictionary(uniqueKeysWithValues: existingSets.map { ($0.code, $0) })
+        let existingSetsByCode = Dictionary(existingSets.map { ($0.code, $0) }, uniquingKeysWith: { first, _ in first })
         var setsToWrite: [CardSet] = []
         for candidate in remoteSets {
             if deltaStrategy.shouldUpsertSet(candidate, existing: existingSetsByCode[candidate.code]) {
@@ -195,7 +195,7 @@ public actor SyncOrchestrator {
             let existing = await existingOrEmpty(label: "cards") {
                 try await cardRepo.cards(setCode: setCode, language: language)
             }
-            let existingByID = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
+            let existingByID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             var toWrite: [PokemonCard] = []
             for candidate in cards {
                 if deltaStrategy.shouldUpsertCard(candidate, existing: existingByID[candidate.id]) {
@@ -239,8 +239,14 @@ public actor SyncOrchestrator {
                 // Incremental write: pricing snapshots for a set mostly
                 // repeat between syncs; rewriting every row each time was
                 // the one non-delta write left in the pipeline.
-                let existing = (try? await cardPricingRepository.pricing(variantIDs: pricing.map(\.variantID))) ?? []
-                let existingByVariant = Dictionary(uniqueKeysWithValues: existing.map { ($0.variantID, $0) })
+                let existing: [CardPricing]
+                do {
+                    existing = try await cardPricingRepository.pricing(variantIDs: pricing.map(\.variantID))
+                } catch {
+                    logger?.warning("Pricing delta lookup failed, rewriting set pricing: \(error)")
+                    existing = []
+                }
+                let existingByVariant = Dictionary(existing.map { ($0.variantID, $0) }, uniquingKeysWith: { first, _ in first })
                 let changed = pricing.filter { existingByVariant[$0.variantID] != $0 }
                 if !changed.isEmpty {
                     try await cardPricingRepository.save(changed)

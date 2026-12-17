@@ -45,6 +45,14 @@ public struct CardOwnership: Sendable, Hashable, Identifiable, Codable {
 
 public extension Array where Element == CardOwnership {
     func dictionaryByVariantID() -> [String: CardOwnership] {
-        Dictionary(uniqueKeysWithValues: map { ($0.variantID, $0) })
+        // Duplicated ownership rows (restore/sync merge) must not trap:
+        // keep the row with more copies, newest timestamp as tie-break.
+        Dictionary(map { ($0.variantID, $0) }, uniquingKeysWith: { current, candidate in
+            if candidate.copiesCount != current.copiesCount {
+                return candidate.copiesCount > current.copiesCount ? candidate : current
+            }
+            return (candidate.updatedAt ?? .distantPast) > (current.updatedAt ?? .distantPast)
+                ? candidate : current
+        })
     }
 }

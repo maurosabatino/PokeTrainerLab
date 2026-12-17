@@ -31,7 +31,7 @@ public struct BuildCoachingSnapshotUseCase: Sendable {
             if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
             return $0.id.uuidString < $1.id.uuidString
         }
-        let byID = Dictionary(uniqueKeysWithValues: ordered.map { ($0.id, $0) })
+        let byID = Dictionary(ordered.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let records = statistics.byVariant(matches: input.matches).entries
         return ordered.enumerated().map { index, variant in
             let changes = variant.parentVariantID

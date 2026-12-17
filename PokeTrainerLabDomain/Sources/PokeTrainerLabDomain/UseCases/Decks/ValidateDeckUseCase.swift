@@ -26,7 +26,7 @@ public struct ValidateDeckUseCase: Sendable {
         catalog: [PokemonCard],
         format: DeckFormat = .standard
     ) -> [DeckValidationIssue] {
-        let cardsByVariantID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
+        let cardsByVariantID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var issues: [DeckValidationIssue] = []
         validateTotalCards(deck: deck, issues: &issues)

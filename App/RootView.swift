@@ -223,12 +223,21 @@ struct RootView: View {
     private func evaluateOnboarding() async {
         let store = OnboardingCompletionStore()
         guard !store.hasCompleted else { return }
-        let decks = (try? await dependencyContainer.deckRepository.decks()) ?? []
-        let ownerships = (try? await dependencyContainer.cardOwnershipRepository.ownerships()) ?? []
+        let decks: [Deck]
+        let ownerships: [CardOwnership]
+        do {
+            decks = try await dependencyContainer.deckRepository.decks()
+            ownerships = try await dependencyContainer.cardOwnershipRepository.ownerships()
+        } catch {
+            // A load failure is not an empty library: neither present
+            // onboarding nor mark it completed; retry on next launch.
+            dependencyContainer.logger.warning("Onboarding gate load failed: \(error)")
+            return
+        }
         let input = OnboardingGate.Input(
             hasCompletedOnboarding: store.hasCompleted,
             deckCount: decks.count,
-            ownedCopiesCount: ownerships.reduce(0) { $0 + $1.copiesCount }
+            ownedCopiesCount: Int.saturatedSum(ownerships.map { max(0, $0.copiesCount) })
         )
         if OnboardingGate.shouldPresent(input) {
             isOnboardingPresented = true
@@ -310,7 +319,11 @@ struct RootView: View {
             onDatabaseReset: {
                 offlineDownloads.reset()
                 Task {
-                    try? await dependencyContainer.eraseDatabase()
+                    do {
+                        try await dependencyContainer.eraseDatabase()
+                    } catch {
+                        dependencyContainer.logger.error("Database reset failed: \(error)")
+                    }
                     dependencyContainer.syncStateRepository.resetSync()
                     onResyncRequested()
                 }

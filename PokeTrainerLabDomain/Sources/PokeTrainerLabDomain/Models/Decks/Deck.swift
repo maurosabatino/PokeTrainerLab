@@ -97,7 +97,7 @@ public struct Deck: Sendable, Hashable, Identifiable, Codable {
     }
 
     public var totalCardsCount: Int {
-        cards.reduce(0) { $0 + $1.quantity }
+        Int.saturatedSum(cards.map(\.quantity))
     }
 
     public var pokemonCount: Int { countCards(in: .pokemon) }
@@ -105,7 +105,7 @@ public struct Deck: Sendable, Hashable, Identifiable, Codable {
     public var energyCount: Int { countCards(in: .energy) }
 
     private func countCards(in section: DeckSection) -> Int {
-        cards.filter { $0.section == section }.reduce(0) { $0 + $1.quantity }
+        Int.saturatedSum(cards.filter { $0.section == section }.map(\.quantity))
     }
 }
 

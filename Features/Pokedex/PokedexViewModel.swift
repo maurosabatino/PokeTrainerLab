@@ -105,7 +105,10 @@ final class PokedexViewModel {
         guard let cardOwnershipRepository else { return [:] }
         do {
             let ownerships = try await cardOwnershipRepository.ownerships()
-            return Dictionary(uniqueKeysWithValues: ownerships.map { ($0.variantID, $0.copiesCount) })
+            return Dictionary(
+                ownerships.map { ($0.variantID, max(0, $0.copiesCount)) },
+                uniquingKeysWith: { $0.saturatedAdding($1) }
+            )
         } catch {
             // Ownership is decoration here; species still load, logged.
             logger?.warning("Failed loading ownership for Pokédex: \(error)")

@@ -119,7 +119,7 @@ final class DeckDetailViewModel {
 
             catalog = loadedCatalog
             ownerships = loadedOwnerships
-            cardsByVariantID = Dictionary(uniqueKeysWithValues: loadedCatalog.map { ($0.id, $0) })
+            cardsByVariantID = Dictionary(loadedCatalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let indexUseCase = buildCardSearchIndexUseCase
             // Same pattern as SearchViewModel: index building escapes the
             // main actor so a large catalog does not block the UI.
