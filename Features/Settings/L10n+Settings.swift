@@ -314,6 +314,14 @@ extension L10n {
 
         enum Debug {
             static let sectionTitle = String(localized: "settings.debug.section.title")
+            static let catalogHealth = String(localized: "settings.debug.catalog_health")
+            static let duplicateCards = String(localized: "settings.debug.duplicate_cards")
+            static let withoutDex = String(localized: "settings.debug.without_dex")
+            static let orphanOwnership = String(localized: "settings.debug.orphan_ownership")
+            static let duplicateOwnership = String(localized: "settings.debug.duplicate_ownership")
+            static let repairOwnership = String(localized: "settings.debug.repair_ownership")
+            static let repairDone = String(localized: "settings.debug.repair_done")
+            static let catalogHealthy = String(localized: "settings.debug.catalog_healthy")
             static let imageCacheLabel = String(localized: "settings.debug.image_cache.label")
             static let imageCacheSizeLabel = String(localized: "settings.debug.image_cache_size.label")
             static let clearImageCacheButton = String(localized: "settings.debug.clear_image_cache.button")
