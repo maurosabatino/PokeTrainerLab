@@ -452,6 +452,7 @@ Features (completion):
   Docs/release/app-store-metadata.md: App Store metadata draft IT/EN, privacy labels, export compliance, review notes
   Docs/release/screenshot-plan.md: screenshot set plan and capture checklist (Mac/simulator)
   Docs/architecture/accessibility.md: static accessibility audit (VoiceOver, Dynamic Type, contrast ratios, reduce motion, haptics) + device checklist
+  Docs/architecture/localization-glossary.md: 6-language TCG glossary, register rules, tools/verify-l10n.sh QA
   Docs/release/testflight-checklist.md: archive/TestFlight/release checklist for Mac, device and Apple portal
 
 DesignSystem (completion):

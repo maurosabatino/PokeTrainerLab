@@ -1308,7 +1308,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum deck usa esta carta."
+            "value" : "Nenhum baralho usa esta carta."
           }
         }
       }
@@ -2415,7 +2415,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decks"
+            "value" : "Baralhos"
           }
         }
       }
@@ -6433,7 +6433,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prepara um resumo agregado e anonimizado de variantes, consistência, matchups e, opcionalmente, do meta. Você vê o texto exato antes de enviá-lo ao Google Gemini com sua chave: sem nomes de decks ou variantes, notas, oponentes, datas ou logs brutos."
+            "value" : "Prepara um resumo agregado e anonimizado de variantes, consistência, matchups e, opcionalmente, do meta. Você vê o texto exato antes de enviá-lo ao Google Gemini com sua chave: sem nomes de baralhos ou variantes, notas, oponentes, datas ou logs brutos."
           }
         }
       }
@@ -6515,7 +6515,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhuma partida registrada para este deck: registre algumas antes do coaching."
+            "value" : "Nenhuma partida registrada para este baralho: regista algumas antes do coaching."
           }
         }
       }
@@ -6556,7 +6556,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pedir coaching sobre este deck"
+            "value" : "Pedir coaching sobre este baralho"
           }
         }
       }
@@ -10585,37 +10585,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@ · ×%d"
+            "value" : "%@ %@ · ×%lld"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@ · ×%d"
+            "value" : "%@ %@ · ×%lld"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@ · ×%d"
+            "value" : "%@ %@ · ×%lld"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@ · ×%d"
+            "value" : "%@ %@ · ×%lld"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@ · ×%d"
+            "value" : "%@ %@ · ×%lld"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@ · ×%d"
+            "value" : "%@ %@ · ×%lld"
           }
         }
       }
@@ -11271,7 +11271,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importe um deck no formato PTCGL para começar."
+            "value" : "Importa um baralho no formato PTCGL para começar."
           }
         }
       }
@@ -11394,7 +11394,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mão inicial de 7 cartas respeitando as quantidades do deck; cartas de Prêmio não são modeladas. O mulligan só é indicado quando nenhuma carta pode ser um Básico segundo seu estágio no catálogo."
+            "value" : "Mão inicial de 7 cartas respeitando as quantidades do baralho; cartas de Prêmio não são modeladas. O mulligan só é indicado quando nenhuma carta pode ser um Básico segundo seu estágio no catálogo."
           }
         }
       }
@@ -11517,7 +11517,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cartas restantes no deck"
+            "value" : "Cartas restantes no baralho"
           }
         }
       }
@@ -11640,7 +11640,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deck vazio: nenhuma carta para comprar."
+            "value" : "Baralho vazio: nenhuma carta para comprar."
           }
         }
       }
@@ -11774,37 +11774,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Italienische Liste  (z. B. „Pokémon: 23 / Trainer: 29\")"
+            "value" : "• Italienische Liste (z. B. „Pokémon: 23 / Trainer: 29\")"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Italian list  (e.g. \"Pokémon: 23 / Trainer: 29\")"
+            "value" : "• Italian list (e.g. \"Pokémon: 23 / Trainer: 29\")"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Lista italiana  (p. ej. «Pokémon: 23 / Entrenador: 29»)"
+            "value" : "• Lista italiana (p. ej. «Pokémon: 23 / Entrenador: 29»)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Liste italienne  (ex. « Pokémon : 23 / Dresseur : 29 »)"
+            "value" : "• Liste italienne (ex. « Pokémon : 23 / Dresseur : 29 »)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Lista italiana  (es. \"Pokémon: 23 / Allenatore: 29\")"
+            "value" : "• Lista italiana (es. \"Pokémon: 23 / Allenatore: 29\")"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• Lista italiana  (ex. \"Pokémon: 23 / Treinador: 29\")"
+            "value" : "• Lista italiana (ex. \"Pokémon: 23 / Treinador: 29\")"
           }
         }
       }
@@ -11815,37 +11815,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• PTCGL / Limitless  (z. B. „4 Dreepy TWM 128\")"
+            "value" : "• PTCGL / Limitless (z. B. „4 Dreepy TWM 128\")"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• PTCGL / Limitless  (e.g. \"4 Dreepy TWM 128\")"
+            "value" : "• PTCGL / Limitless (e.g. \"4 Dreepy TWM 128\")"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• PTCGL / Limitless  (p. ej. «4 Dreepy TWM 128»)"
+            "value" : "• PTCGL / Limitless (p. ej. «4 Dreepy TWM 128»)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• PTCGL / Limitless  (ex. « 4 Dreepy TWM 128 »)"
+            "value" : "• PTCGL / Limitless (ex. « 4 Dreepy TWM 128 »)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• PTCGL / Limitless  (es. \"4 Dreepy TWM 128\")"
+            "value" : "• PTCGL / Limitless (es. \"4 Dreepy TWM 128\")"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• PTCGL / Limitless  (ex. \"4 Dreepy TWM 128\")"
+            "value" : "• PTCGL / Limitless (ex. \"4 Dreepy TWM 128\")"
           }
         }
       }
@@ -13895,7 +13895,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tens todas as cópias de que os teus decks precisam."
+            "value" : "Tens todas as cópias de que os teus baralhos precisam."
           }
         }
       }
@@ -13977,7 +13977,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cartas em falta de todos os decks"
+            "value" : "Cartas em falta de todos os baralhos"
           }
         }
       }
@@ -14100,7 +14100,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importa um deck para veres as cartas que te faltam."
+            "value" : "Importa um baralho para veres as cartas que te faltam."
           }
         }
       }
@@ -14141,7 +14141,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sem decks"
+            "value" : "Sem baralhos"
           }
         }
       }
@@ -19922,7 +19922,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privacidade: a chave fica apenas no Chaveiro deste dispositivo (nunca em backups, sincronização ou logs) e viaja apenas no cabeçalho da solicitação ao Google. O coaching envia apenas dados agregados e anonimizados que você visualiza e confirma a cada vez: sem nomes de decks ou variantes, notas, oponentes, datas ou logs brutos. No nível gratuito, o Google pode usar o conteúdo enviado e as respostas para melhorar seus produtos, segundo seus termos."
+            "value" : "Privacidade: a chave fica apenas no Chaveiro deste dispositivo (nunca em backups, sincronização ou logs) e viaja apenas no cabeçalho da solicitação ao Google. O coaching envia apenas dados agregados e anonimizados que você visualiza e confirma a cada vez: sem nomes de baralhos ou variantes, notas, oponentes, datas ou logs brutos. No nível gratuito, o Google pode usar o conteúdo enviado e as respostas para melhorar seus produtos, segundo seus termos."
           }
         }
       }
@@ -21808,7 +21808,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não existe uma fonte oficial legível automaticamente para cartas banidas, por isso o app não inclui nenhuma. Importe um arquivo JSON validado (esquema na documentação do projeto): as cartas listadas contam como ilegais na validação de decks e no filtro de formato. Confira sempre a lista oficial antes de um torneio."
+            "value" : "Não existe uma fonte oficial legível automaticamente para cartas banidas, por isso o app não inclui nenhuma. Importe um arquivo JSON validado (esquema na documentação do projeto): as cartas listadas contam como ilegais na validação de baralhos e no filtro de formato. Confira sempre a lista oficial antes de um torneio."
           }
         }
       }
@@ -23858,7 +23858,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Poké TrainerLab funciona no teu dispositivo: sem conta, sem publicidade, sem rastreamento, e o programador não recolhe dados pessoais.\n\nA tua coleção, decks, notas, partidas e preferências ficam numa base de dados local até os eliminares ou exportares tu mesmo com cópia de segurança e partilha.\n\nO catálogo de cartas e imagens vem do TCGDex e os dados de meta/torneios do Limitless: pedidos públicos sem identificadores pessoais e sem dados da tua coleção.\n\nO iCloud é opcional e está desligado por predefinição: se o ativares, os teus dados de jogo vão para a tua base de dados privada do iCloud (CloudKit), à qual o programador não tem acesso. Com o interruptor desligado, a app não faz pedidos ao CloudKit.\n\nO coaching com IA é opcional e está desligado por predefinição, com a tua própria chave gratuita do Google AI Studio guardada apenas no Porta-chaves do teu dispositivo. Antes de cada pedido vês uma pré-visualização exata dos dados: apenas agregados anonimizados, enviados ao Google Gemini após a tua confirmação. No nível gratuito, a Google pode usar conteúdos e respostas para melhorar os seus produtos.\n\nO scanner usa a câmara apenas para ler o código e o número impressos nas cartas: nenhuma foto é guardada ou enviada. As notificações de rotação são locais e ativadas apenas por ti."
+            "value" : "O Poké TrainerLab funciona no teu dispositivo: sem conta, sem publicidade, sem rastreamento, e o programador não recolhe dados pessoais.\n\nA tua coleção, baralhos, notas, partidas e preferências ficam numa base de dados local até os eliminares ou exportares tu mesmo com cópia de segurança e partilha.\n\nO catálogo de cartas e imagens vem do TCGDex e os dados de meta/torneios do Limitless: pedidos públicos sem identificadores pessoais e sem dados da tua coleção.\n\nO iCloud é opcional e está desligado por predefinição: se o ativares, os teus dados de jogo vão para a tua base de dados privada do iCloud (CloudKit), à qual o programador não tem acesso. Com o interruptor desligado, a app não faz pedidos ao CloudKit.\n\nO coaching com IA é opcional e está desligado por predefinição, com a tua própria chave gratuita do Google AI Studio guardada apenas no Porta-chaves do teu dispositivo. Antes de cada pedido vês uma pré-visualização exata dos dados: apenas agregados anonimizados, enviados ao Google Gemini após a tua confirmação. No nível gratuito, a Google pode usar conteúdos e respostas para melhorar os seus produtos.\n\nO scanner usa a câmara apenas para ler o código e o número impressos nas cartas: nenhuma foto é guardada ou enviada. As notificações de rotação são locais e ativadas apenas por ti."
           }
         }
       }
@@ -24730,37 +24730,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d/%d"
+            "value" : "%lld/%lld"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d/%d"
+            "value" : "%lld/%lld"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d/%d"
+            "value" : "%lld/%lld"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d/%d"
+            "value" : "%lld/%lld"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d/%d"
+            "value" : "%lld/%lld"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d/%d"
+            "value" : "%lld/%lld"
           }
         }
       }
@@ -24924,7 +24924,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Decks"
+            "value" : "Baralhos"
           }
         }
       }

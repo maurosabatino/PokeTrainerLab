@@ -38,6 +38,12 @@ those checks pass.
   at large Dynamic Type with the three value rows and 44 pt actions;
   residual hardcoded Italian in Search/Decks (and Collection states) is
   localized in 6 languages.
+- Localization QA (PR #14): `tools/verify-l10n.sh` now fails on missing
+  keys (multiline and widget included), incomplete languages, placeholder
+  drift and bare `%d`, and advises on length-risk labels and orphans;
+  TCG glossary and register rules in
+  `Docs/architecture/localization-glossary.md` (Portuguese normalized to
+  `baralho`; fr `vous` / pt `você` residue declared for a native pass).
 
 ## 4. Home Dashboard
 

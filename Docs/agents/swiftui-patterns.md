@@ -79,6 +79,9 @@ Text("\(count) carte")
 **Adding a new L10n key:**
 1. Add a `static let` to the appropriate `L10n+Feature.swift` in the feature folder.
 2. Add the key to `Resources/Localizable.xcstrings` with translations for all 6 languages.
+3. Run `tools/verify-l10n.sh` and follow the TCG glossary/register in
+   `Docs/architecture/localization-glossary.md` (`%lld` for integers,
+   never bare `%d`).
 
 ```swift
 // Features/Foo/L10n+Foo.swift
