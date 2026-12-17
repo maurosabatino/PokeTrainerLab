@@ -4,7 +4,9 @@ The [product roadmap](../01%20Product/Product%20Operating%20Model.md#roadmap) tr
 
 Status note (2026-12-17, PR #14 `feature/deck-variants`, not merged): the
 Studio pulito design system (section 3), the VisionKit card scanner
-(section 12) and opt-in iCloud sync (section 13) are implemented on that
+(section 12), opt-in iCloud sync, release readiness, accessibility,
+performance signposts/indexes, data robustness, UX polish, localization QA
+and the newest features (section 13) are implemented on that
 branch but **not compiled** — no Swift toolchain in the development
 environment. Read them as available pending verification on a Mac
 (build, `make lint`, tests) and, for scanner/iCloud/widget, on a real
@@ -112,3 +114,32 @@ those checks pass.
   before calling it available. See `Docs/03 Architecture/iCloud Sync.md`.
 - Keep local-first behavior.
 - Cardmarket and TCGplayer prices are available in Card Detail via TCGdex for purchase and trade decisions.
+
+- Release readiness (PR #14, verify on Mac/portal): privacy policy and IP
+  disclaimer in repo and Settings (Legal, 6 languages), App Store metadata
+  draft with privacy labels and export compliance, screenshot plan,
+  TestFlight checklist, version 1.0.0 build 1. Still Mauro's: public
+  privacy-policy URL, support email, archive/validation, real screenshots.
+- Accessibility (PR #14, verify on device): localized VoiceOver labels and
+  combined rows, accessibility Dynamic Type layouts, AA contrast recomputed
+  on real token pairs (three light tokens darkened, tests extended),
+  Reduce Motion on fullscreen card and copied toast, coherent haptics.
+  Real VoiceOver/XXL pass and Accessibility Inspector still open.
+- Performance (PR #14, measure on Mac/device): `PerformanceSignpost`
+  intervals for search/Pokedex/sync/images, additive GRDB indexes (schema
+  v3); nothing was profiled in the development environment, so no win is
+  claimed as measured. See `Docs/architecture/performance.md`.
+- Data robustness (PR #14, verify on Mac): resilient user-data JSON
+  archives (`.bak` on every save, quarantined `.corrupt-*` bytes never
+  deleted, explicit error when primary and backup are unreadable, future
+  schema versions untouched), pre-migration DB backup, import fuzz tests.
+  See `Docs/architecture/data-robustness.md`.
+- Newest features (PR #14, verify on Mac/device): descriptive variant A/B
+  comparison (side-by-side records, n, Wilson 95%, list diff, no forced
+  verdict); purchase plan on the missing-cards list (persisted EUR budget,
+  estimates only from Cardmarket prices already stored in the app,
+  CardTrader/Cardmarket search links per card, no scraping); personal
+  league/tournament calendar (local CRUD, opt-in local reminders, Home
+  entry with next event, widget fed by future events; local only, outside
+  backup/iCloud); statistics export CSV/PDF via ShareLink with n and
+  Wilson interval on every row.

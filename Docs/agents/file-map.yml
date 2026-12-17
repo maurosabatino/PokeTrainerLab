@@ -55,6 +55,14 @@ concepts:
   design tokens Studio pulito: DesignSystem/Tokens/PTLColors.swift + AppTheme.swift + PTLTypography.swift
   GRDB schema: Persistence/AppDatabase+Migrations.swift (v1 + v2 ownership updated_at + v3 performance indexes)
   performance signposts: PokeTrainerLabDomain Support/PerformanceSignpost.swift; doc Docs/architecture/performance.md
+  variant A/B comparison: Domain CompareDeckVariantsUseCase + Features/Decks/Competition/VariantComparisonView.swift
+  purchase plan + budget: Domain BuildPurchasePlanUseCase/PurchasePlan + Features/Decks/ShoppingList/
+  marketplace search links (URL only, no scraping): Domain MarketplaceSearch in Models/Decks/PurchasePlan.swift
+  personal calendar + reminders: Features/Calendar/ + Domain PersonalEvent/PlanEventRemindersUseCase
+  statistics export CSV/PDF: Domain ExportMatchStatisticsUseCase + Features/Decks/Competition/StatisticsFileExporter.swift
+  release docs: Docs/release/ (privacy, App Store metadata, screenshot plan, TestFlight checklist)
+  accessibility audit: Docs/architecture/accessibility.md
+  localization QA: tools/verify-l10n.sh + Docs/architecture/localization-glossary.md
 
 # --------------------------------------------------------------------------
 # Domain package (PokeTrainerLabDomain)
@@ -99,6 +107,7 @@ PokeTrainerLabDomain:
     RotationAlert.swift: warning when format rotation removes a card
     FormatLegality.swift: tri-state legality + injectable ban list
     SimulatedHand.swift: hand simulation result + mulligan status
+    PurchasePlan.swift: priced missing-card lines vs EUR budget + marketplace search URL builder
   Models/Matches:
     MatchRecord.swift: single recorded play (opponent deck + W/L)
     MatchupMatrix.swift: aggregated win-rate per opponent archetype
@@ -110,6 +119,9 @@ PokeTrainerLabDomain:
     Series.swift: series id + sort order
   Models/Stats:
     MatchStatistics.swift: aggregated win rate, deck performance
+    VariantComparison.swift: descriptive A/B stats, Wilson overlap, list diff lines (no verdict)
+  Models/Calendar:
+    PersonalEvent.swift: personal league/tournament event, kind, opt-in reminder lead time
   Models/Sync:
     UserDataSync.swift: sync envelope, provider/engine boundary, status, deterministic conflict resolver
   Repositories:
@@ -120,6 +132,7 @@ PokeTrainerLabDomain:
     ExpansionMetadataCacheStore.swift: file-backed metadata cache (app-defined protocol mirrored here)
     MatchRepository.swift: matches + matchup matrix CRUD
     DeckVariantRepository.swift: variant snapshot persistence protocol
+    PersonalEventRepository.swift: personal calendar persistence + EventReminderScheduler protocol
     SyncStateRepository.swift: sync completion flag + last-run timestamps
     UserProfileRepository.swift: load/save UserProfile (sync API)
   Services:
@@ -160,6 +173,7 @@ PokeTrainerLabDomain:
     ValidateDeckUseCase.swift: 60-card / copy-limit / format validation
     ExtractDecklistTextUseCase.swift: decklist text from fetched plain text/HTML, nil when unreadable
     RotationNotificationPlanner.swift: pure opt-in local rotation reminder planning
+    BuildPurchasePlanUseCase.swift: cheapest-first EUR plan from stored Cardmarket prices, budget prefix
   UseCases/Matches:
     ParseMatchLogUseCase.swift: English battle-log grouping, log hash for dedupe
     BattleLogAnalyzer.swift: setup/result extraction, variant proposal from cards played
@@ -170,6 +184,10 @@ PokeTrainerLabDomain:
   UseCases/Stats:
     ComputeMatchStatisticsUseCase.swift: derive MatchStatistics from records
     ComputeConsistencyAnalyticsUseCase.swift: battle-log consistency aggregates with denominators
+    CompareDeckVariantsUseCase.swift: descriptive A/B comparison of two variants
+    ExportMatchStatisticsUseCase.swift: export rows + machine-readable CSV with n and Wilson
+  UseCases/Calendar:
+    PlanEventRemindersUseCase.swift: pure opt-in reminder planning + next event
   Tests:
     TestCardFactory.swift: card builder with defaults for every field
     InMemoryRepositories.swift: domain-only test doubles (no GRDB)
@@ -196,6 +214,11 @@ PokeTrainerLabDomain:
     Stats/ComputeMatchStatisticsUseCaseTests.swift: tests for ComputeMatchStatisticsUseCase
     Matches/ParseMatchLogUseCaseTests.swift: parser/setup/dedupe tests (synthetic fixtures)
     Stats/ComputeConsistencyAnalyticsUseCaseTests.swift: consistency aggregates (synthetic fixtures)
+    Stats/VariantComparisonAndExportTests.swift: A/B diff/Wilson overlap, CSV escaping and bounds
+    Decks/PurchasePlanTests.swift: budget ordering/prefix, USD unpriced, marketplace URLs
+    Calendar/PlanEventRemindersUseCaseTests.swift: future opt-in reminders only, next event
+    Cards/DomainPerformanceTests.swift: domain hot-path performance guards
+    ImportFuzzTests.swift: fuzzed import inputs never crash parsers
 
 # --------------------------------------------------------------------------
 # Data package (PokeTrainerLabData)
@@ -219,7 +242,7 @@ PokeTrainerLabData:
     TCGDexPricingMapper.swift: Cardmarket and TCGplayer prices including rolling averages
   Persistence:
     AppDatabase.swift: GRDB handle factory (inMemory / onDisk(at:) / eraseAllRows)
-    AppDatabase+Migrations.swift: v1 schema + v2 card_ownership.updated_at — schema source of truth
+    AppDatabase+Migrations.swift: v1 + v2 ownership updated_at + v3 performance indexes — schema source of truth
     Records.swift: GRDB-Codable record types (SeriesRecord, CardSetRecord, …)
     RecordMappers.swift: Record ↔ Domain bidirectional mappers
     Repositories.swift: GRDBSeriesRepository, GRDBCardSetRepository, GRDBCardRepository, GRDBCardOwnershipRepository
@@ -260,6 +283,7 @@ PokeTrainerLabData:
     Mappers/TCGDexMapperTests.swift: TCGDex DTOs → Domain mapping
     Persistence/RepositoryTests.swift: GRDB integration with in-memory DB
     Persistence/FileMatchRepositoryVariantTests.swift: variant archive, legacy decode, backup merge
+    Persistence/JSONArchiveRecoveryTests.swift: .bak recovery, quarantine, future-version safety
     Sync/SyncOrchestratorTests.swift: orchestrator behaviour + delta strategy
     Sync/CloudSyncTests.swift: CloudSyncProvider
 
@@ -277,6 +301,7 @@ App:
   RootView.swift: floating tab bar (Home/Collection/Decks/Pokédex/Search/Settings) + navigation root
   WidgetSnapshotPublisher.swift: publishes active deck/record/next league to the widget App Group
   CardPricingEnvironment.swift: injected pricing provider propagated to card detail
+  CalendarEnvironment.swift: injected personal calendar workspace (repository, scheduler, decks)
   L10n.swift: empty enum namespace; all keys live in L10n+*.swift files
   L10n+Appearance.swift: theme descriptions, dashboard copy and actions in six languages
   L10n+Common.swift: tab labels + shared error/ok strings
@@ -288,6 +313,8 @@ Data (app-only — NOT in the SPM package):
   ImageCache/ImagePrefetchCoordinator.swift: '@Observable bridge for prefetch progress'
   Preferences/UserDefaultsExpansionViewPreferencesStore.swift: per-expansion view prefs
   Notifications/RotationNotificationService.swift: opt-in local rotation reminders (UserNotifications)
+  Notifications/PersonalEventNotificationService.swift: opt-in local event reminders (UserNotifications)
+  Preferences/UserDefaultsPersonalEventRepository.swift: local-only personal calendar JSON store
 
 Domain (app-only leftover):
   Repositories/ExpansionViewPreferencesStore.swift: protocol for the UI-only prefs store
@@ -367,6 +394,12 @@ Features:
     Competition/MatchEditorView.swift: editors for match records and matchup assessments
     Competition/DeckCompetitionLink.swift: navigation from deck detail
     Competition/L10n+Competition.swift: competition and rotation localization
+    Competition/VariantComparisonView.swift: descriptive A/B variant comparison section
+    Competition/StatisticsFileExporter.swift: CSV/PDF statistics files for ShareLink
+  Calendar:
+    PersonalCalendarView.swift: personal league/tournament CRUD + event editor
+    PersonalCalendarViewModel.swift: calendar state, reminder opt-in handling
+    L10n+Calendar.swift: calendar localization
     DeckDetail/DeckExportMenu.swift: PTCGL clipboard export and competitive report sharing
     DeckDetail/DeckCardLegalityBadge.swift: format legality and rotation forecast badges
     DeckDetail/DeckNoteView.swift: local deck playbook editor
@@ -436,8 +469,8 @@ App (environments + adapters):
 
 Features (completion):
   Decks/Competition/AICoachingView.swift: per-deck AI coaching, payload preview + per-request consent
-  Decks/ShoppingList/ShoppingListView.swift: aggregated missing-cards list UI
-  Decks/ShoppingList/ShoppingListViewModel.swift: shopping list state
+  Decks/ShoppingList/ShoppingListView.swift: missing-cards list + purchase plan/budget/marketplace links
+  Decks/ShoppingList/ShoppingListViewModel.swift: shopping list, cached pricing, persisted budget
   InitialSync/L10n+InitialSync.swift: initial sync localization
   Onboarding/OnboardingView.swift: first-value onboarding gate + screen (new users only)
   Onboarding/L10n+Onboarding.swift: onboarding localization
@@ -457,6 +490,7 @@ Features (completion):
 
 DesignSystem (completion):
   Components/Core/PTLProgressRing.swift: progress ring component
+  Components/Feedback/PTLStateView.swift: shared typed empty/error/loading/no-results state surface
 
 Data app-only (completion):
   Preferences/UserDefaultsAICoachingPreferencesRepository.swift: opt-in + model ID only (never the key)
@@ -529,6 +563,9 @@ Tests (completion):
   Tests/PokeTrainerLabTests/Features/OfflineDownloadTests.swift: offline download state tests
   Tests/PokeTrainerLabTests/Features/OnboardingGateTests.swift: onboarding gate tests
   Tests/PokeTrainerLabTests/Features/ShoppingListViewModelTests.swift: shopping list ViewModel tests
+  Tests/PokeTrainerLabTests/Features/PersonalCalendarViewModelTests.swift: calendar CRUD + reminder denial tests
+  Tests/PokeTrainerLabTests/Features/LegalSectionTests.swift: legal section content tests
+  Tests/PokeTrainerLabTests/DesignSystem/PTLStateViewTests.swift: shared state surface tests
   Tests/PokeTrainerLabTests/Features/TournamentDeckImportTests.swift: tournament decklist import tests
   Tests/PokeTrainerLabTests/Features/WidgetSnapshotTests.swift: widget snapshot builder tests
   PokeTrainerLabDomain/Tests/.../AI/CoachingPromptTests.swift: prompt builder + anti-leak tests
