@@ -21198,6 +21198,334 @@
         }
       }
     },
+    "settings.legal.credits_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartendaten und Bilder: TCGDex (api.tcgdex.net), ein öffentlicher mehrsprachiger Katalog.\n\nMeta- und Turnierdaten: Limitless (play.limitlesstcg.com).\n\nOptionales KI-Coaching: Google Gemini über deinen eigenen Google-AI-Studio-Schlüssel.\n\nPoké TrainerLab ist mit SwiftUI und einer lokalen GRDB-Datenbank gebaut. Danke an die Competitive-Community für Decklists, Ergebnisse und Feedback."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card data and images: TCGDex (api.tcgdex.net), a public multilingual catalog.\n\nMeta and tournament data: Limitless (play.limitlesstcg.com).\n\nOptional AI coaching: Google Gemini through your own Google AI Studio key.\n\nPoké TrainerLab is built with SwiftUI and a local GRDB database. Thanks to the competitive community for decklists, results and feedback."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos e imágenes de cartas: TCGDex (api.tcgdex.net), un catálogo público multilingüe.\n\nDatos de meta y torneos: Limitless (play.limitlesstcg.com).\n\nCoaching con IA opcional: Google Gemini mediante tu propia clave de Google AI Studio.\n\nPoké TrainerLab está desarrollada con SwiftUI y una base de datos local GRDB. Gracias a la comunidad competitiva por las listas, los resultados y los comentarios."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données et images des cartes : TCGDex (api.tcgdex.net), un catalogue public multilingue.\n\nDonnées de méta et de tournois : Limitless (play.limitlesstcg.com).\n\nCoaching IA optionnel : Google Gemini via ta propre clé Google AI Studio.\n\nPoké TrainerLab est développée avec SwiftUI et une base de données locale GRDB. Merci à la communauté compétitive pour les decklists, les résultats et les retours."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati e immagini delle carte: TCGDex (api.tcgdex.net), catalogo pubblico multilingue.\n\nDati di meta e tornei: Limitless (play.limitlesstcg.com).\n\nCoaching AI opzionale: Google Gemini tramite la tua chiave Google AI Studio.\n\nPoké TrainerLab è sviluppata in SwiftUI con database locale GRDB. Grazie alla community competitiva per decklist, risultati e feedback."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados e imagens das cartas: TCGDex (api.tcgdex.net), um catálogo público multilingue.\n\nDados de meta e torneios: Limitless (play.limitlesstcg.com).\n\nCoaching com IA opcional: Google Gemini através da tua própria chave do Google AI Studio.\n\nO Poké TrainerLab é desenvolvido com SwiftUI e uma base de dados local GRDB. Obrigado à comunidade competitiva pelas decklists, resultados e feedback."
+          }
+        }
+      }
+    },
+    "settings.legal.credits_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits & Datenquellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits & Data Sources"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créditos y fuentes de datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crédits et sources de données"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crediti e fonti dati"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créditos e fontes de dados"
+          }
+        }
+      }
+    },
+    "settings.legal.disclaimer_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab ist ein unabhängiges Projekt und ist nicht mit Nintendo, Creatures Inc., GAME FREAK inc. oder The Pokémon Company verbunden, von ihnen genehmigt oder gesponsert.\n\nPokémon, Karten- und Setnamen sowie Kartenbilder sind Marken und Werke ihrer jeweiligen Eigentümer und werden nur zur Information und zur Verwaltung deiner Sammlung gezeigt.\n\nFormatlegalität, importierte Bannlisten und Vorschläge des KI-Coachings sind Hilfsmittel: Prüfe vor dem Spielen immer die offiziellen Regeln deiner Veranstaltung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab is an independent project and is not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK inc. or The Pokémon Company.\n\nPokémon, card and set names and card images are trademarks and works of their respective owners, shown only for information and to manage your own collection.\n\nFormat legality, imported ban lists and AI coaching suggestions are support tools: always check your event's official rules before playing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab es un proyecto independiente y no está afiliado, aprobado ni patrocinado por Nintendo, Creatures Inc., GAME FREAK inc. ni The Pokémon Company.\n\nPokémon, los nombres de cartas y expansiones y las imágenes de las cartas son marcas y obras de sus respectivos propietarios, mostrados solo con fines informativos y para gestionar tu colección.\n\nLa legalidad de formatos, las listas de prohibidas importadas y las sugerencias del coaching con IA son herramientas de apoyo: comprueba siempre las reglas oficiales de tu evento antes de jugar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab est un projet indépendant et n'est ni affilié, ni approuvé, ni sponsorisé par Nintendo, Creatures Inc., GAME FREAK inc. ou The Pokémon Company.\n\nPokémon, les noms des cartes et des extensions et les images des cartes sont des marques et des œuvres de leurs propriétaires respectifs, montrés uniquement à titre informatif et pour gérer ta collection.\n\nLa légalité des formats, les listes de cartes interdites importées et les suggestions du coaching IA sont des outils d'aide : vérifie toujours les règles officielles de ton événement avant de jouer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab è un progetto indipendente e non è affiliato, approvato o sponsorizzato da Nintendo, Creatures Inc., GAME FREAK inc. o The Pokémon Company.\n\nPokémon, i nomi delle carte e delle espansioni e le immagini delle carte sono marchi e opere dei rispettivi proprietari, mostrati solo a scopo informativo e per gestire la tua collezione.\n\nLegalità dei formati, ban list importate e suggerimenti del coaching AI sono strumenti di supporto: verifica sempre le regole ufficiali del tuo evento prima di giocare."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Poké TrainerLab é um projeto independente e não é afiliado, aprovado nem patrocinado pela Nintendo, Creatures Inc., GAME FREAK inc. ou The Pokémon Company.\n\nPokémon, os nomes das cartas e expansões e as imagens das cartas são marcas e obras dos respetivos proprietários, mostrados apenas para informação e para gerires a tua coleção.\n\nA legalidade dos formatos, as listas de cartas proibidas importadas e as sugestões do coaching com IA são ferramentas de apoio: verifica sempre as regras oficiais do teu evento antes de jogar."
+          }
+        }
+      }
+    },
+    "settings.legal.disclaimer_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haftungsausschluss"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disclaimer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aviso legal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avertissement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disclaimer"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aviso legal"
+          }
+        }
+      }
+    },
+    "settings.legal.privacy_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab läuft auf deinem Gerät: kein Konto, keine Werbung, kein Tracking, und der Entwickler sammelt keine personenbezogenen Daten.\n\nSammlung, Decks, Notizen, Matches und Einstellungen bleiben in einer lokalen Datenbank, bis du sie löschst oder selbst per Backup und Teilen exportierst.\n\nKartenkatalog und Bilder kommen von TCGDex, Meta- und Turnierdaten von Limitless: öffentliche Anfragen ohne persönliche Kennungen und ohne Daten deiner Sammlung.\n\niCloud ist optional und standardmäßig aus: Wenn du es aktivierst, gehen deine Spieldaten in deine private iCloud-Datenbank (CloudKit), auf die der Entwickler keinen Zugriff hat. Bei ausgeschaltetem Schalter stellt die App keine CloudKit-Anfragen.\n\nDas KI-Coaching ist optional und standardmäßig aus, mit deinem eigenen kostenlosen Google-AI-Studio-Schlüssel, der nur im Schlüsselbund deines Geräts gespeichert wird. Vor jeder Anfrage siehst du eine genaue Vorschau der Daten: nur anonymisierte Aggregate, die nach deiner Bestätigung an Google Gemini gesendet werden. In der kostenlosen Stufe kann Google Inhalte und Antworten zur Verbesserung seiner Produkte verwenden.\n\nDer Scanner nutzt die Kamera nur, um Code und Nummer auf den Karten zu lesen: Kein Foto wird gespeichert oder gesendet. Rotationsbenachrichtigungen sind lokal und nur von dir aktiviert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab works on your device: no account, no ads, no tracking, and the developer collects no personal data.\n\nYour collection, decks, notes, matches and preferences stay in a local database until you delete them or export them yourself with backup and sharing.\n\nThe card catalog and images come from TCGDex and meta/tournament data from Limitless: public requests with no personal identifiers and none of your collection data.\n\niCloud is optional and off by default: if you enable it, your game data goes to your own private iCloud database (CloudKit), which the developer cannot access. While the toggle is off the app makes no CloudKit requests.\n\nAI coaching is optional and off by default, using your own free Google AI Studio key stored only in your device Keychain. Before every request you see an exact preview of the data: anonymized aggregates only, sent to Google Gemini after your confirmation. On the free tier Google may use content and responses to improve its products.\n\nThe scanner uses the camera only to read the code and number printed on cards: no photo is saved or sent. Rotation notifications are local and enabled only by you."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab funciona en tu dispositivo: sin cuenta, sin publicidad, sin rastreo, y el desarrollador no recoge datos personales.\n\nTu colección, mazos, notas, partidas y preferencias permanecen en una base de datos local hasta que los elimines o los exportes tú con copia de seguridad y compartir.\n\nEl catálogo de cartas e imágenes procede de TCGDex y los datos de meta/torneos de Limitless: solicitudes públicas sin identificadores personales y sin datos de tu colección.\n\niCloud es opcional y está desactivado por defecto: si lo activas, tus datos de juego van a tu base de datos privada de iCloud (CloudKit), a la que el desarrollador no tiene acceso. Con el interruptor apagado, la app no hace ninguna solicitud a CloudKit.\n\nEl coaching con IA es opcional y está desactivado por defecto, con tu propia clave gratuita de Google AI Studio guardada solo en el llavero de tu dispositivo. Antes de cada solicitud ves una vista previa exacta de los datos: solo agregados anonimizados, enviados a Google Gemini tras tu confirmación. En el nivel gratuito, Google puede usar contenidos y respuestas para mejorar sus productos.\n\nEl escáner usa la cámara solo para leer el código y el número impresos en las cartas: no se guarda ni se envía ninguna foto. Las notificaciones de rotación son locales y las activas solo tú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab fonctionne sur ton appareil : aucun compte, aucune publicité, aucun suivi, et le développeur ne collecte aucune donnée personnelle.\n\nTa collection, tes decks, tes notes, tes matchs et tes préférences restent dans une base de données locale jusqu'à ce que tu les supprimes ou les exportes toi-même via la sauvegarde et le partage.\n\nLe catalogue de cartes et les images viennent de TCGDex, les données de méta et de tournois de Limitless : des requêtes publiques sans identifiants personnels et sans données de ta collection.\n\niCloud est optionnel et désactivé par défaut : si tu l'actives, tes données de jeu vont dans ta base de données iCloud privée (CloudKit), à laquelle le développeur n'a pas accès. Interrupteur éteint, l'app ne fait aucune requête CloudKit.\n\nLe coaching IA est optionnel et désactivé par défaut, avec ta propre clé gratuite Google AI Studio stockée uniquement dans le trousseau de ton appareil. Avant chaque requête, tu vois un aperçu exact des données : uniquement des agrégats anonymisés, envoyés à Google Gemini après ta confirmation. Sur l'offre gratuite, Google peut utiliser les contenus et les réponses pour améliorer ses produits.\n\nLe scanner n'utilise l'appareil photo que pour lire le code et le numéro imprimés sur les cartes : aucune photo n'est enregistrée ni envoyée. Les notifications de rotation sont locales et activées uniquement par toi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab funziona sul tuo dispositivo: nessun account, nessuna pubblicità, nessun tracciamento e lo sviluppatore non raccoglie dati personali.\n\nCollezione, mazzi, note, partite e preferenze restano in un database locale, finché non li elimini o li esporti tu con backup e condivisione.\n\nIl catalogo carte e immagini arriva da TCGDex e i dati di meta/tornei da Limitless: richieste pubbliche senza identificatori personali e senza dati della tua collezione.\n\niCloud è opzionale e spento di default: se lo attivi, i dati di gioco vanno nel tuo database privato iCloud (CloudKit), a cui lo sviluppatore non ha accesso. Con il toggle spento l'app non fa nessuna richiesta CloudKit.\n\nIl coaching AI è opzionale e spento di default, con una tua chiave gratuita Google AI Studio salvata solo nel Portachiavi del dispositivo. Prima di ogni richiesta vedi l'anteprima esatta dei dati: solo aggregati anonimizzati, inviati a Google Gemini dopo la tua conferma. Sul livello gratuito Google può usare contenuti e risposte per migliorare i propri prodotti.\n\nLo scanner usa la fotocamera solo per leggere codice e numero stampati sulle carte: nessuna foto viene salvata o inviata. Le notifiche di rotazione sono locali e attivate solo da te."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Poké TrainerLab funciona no teu dispositivo: sem conta, sem publicidade, sem rastreamento, e o programador não recolhe dados pessoais.\n\nA tua coleção, decks, notas, partidas e preferências ficam numa base de dados local até os eliminares ou exportares tu mesmo com cópia de segurança e partilha.\n\nO catálogo de cartas e imagens vem do TCGDex e os dados de meta/torneios do Limitless: pedidos públicos sem identificadores pessoais e sem dados da tua coleção.\n\nO iCloud é opcional e está desligado por predefinição: se o ativares, os teus dados de jogo vão para a tua base de dados privada do iCloud (CloudKit), à qual o programador não tem acesso. Com o interruptor desligado, a app não faz pedidos ao CloudKit.\n\nO coaching com IA é opcional e está desligado por predefinição, com a tua própria chave gratuita do Google AI Studio guardada apenas no Porta-chaves do teu dispositivo. Antes de cada pedido vês uma pré-visualização exata dos dados: apenas agregados anonimizados, enviados ao Google Gemini após a tua confirmação. No nível gratuito, a Google pode usar conteúdos e respostas para melhorar os seus produtos.\n\nO scanner usa a câmara apenas para ler o código e o número impressos nas cartas: nenhuma foto é guardada ou enviada. As notificações de rotação são locais e ativadas apenas por ti."
+          }
+        }
+      }
+    },
+    "settings.legal.privacy_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confidentialité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidade"
+          }
+        }
+      }
+    },
+    "settings.legal.section_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtliches & Info"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legal & About"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legal e información"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mentions légales et infos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legale e informazioni"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legal e informações"
+          }
+        }
+      }
+    },
+    "settings.legal.version_label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão"
+          }
+        }
+      }
+    },
     "settings.notifications.evaluation_error" : {
       "extractionState" : "manual",
       "localizations" : {

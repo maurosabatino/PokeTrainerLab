@@ -444,6 +444,11 @@ Features (completion):
   Settings/BanListSection.swift: ban list import/replace/remove with declared source/date
   Settings/CloudSyncSection.swift: iCloud opt-in toggle + honest sync status
   Settings/OfflineDownloadSection.swift: offline download settings UI
+  Settings/LegalSection.swift: legal documents in Settings (privacy summary, IP disclaimer, credits, version) + LegalDocument typed data
+  Docs/release/privacy-policy.md: full IT/EN privacy policy + IP disclaimer (needs public hosting URL before App Store submission)
+  Docs/release/app-store-metadata.md: App Store metadata draft IT/EN, privacy labels, export compliance, review notes
+  Docs/release/screenshot-plan.md: screenshot set plan and capture checklist (Mac/simulator)
+  Docs/release/testflight-checklist.md: archive/TestFlight/release checklist for Mac, device and Apple portal
 
 DesignSystem (completion):
   Components/Core/PTLProgressRing.swift: progress ring component

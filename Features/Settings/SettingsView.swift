@@ -136,6 +136,8 @@ struct SettingsView: View {
                     }
                 }
 
+                LegalSection()
+
                 Section(L10n.Settings.Debug.sectionTitle) {
                     LabeledContent(L10n.Settings.Debug.imageCacheLabel, value: "\(cachedImageCount)")
                         .foregroundStyle(PTLColors.secondaryText)

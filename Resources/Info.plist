@@ -31,6 +31,12 @@
     </array>
     <key>NSCameraUsageDescription</key>
     <string>Poké TrainerLab usa la fotocamera per riconoscere il nome e il codice stampati sulle tue carte e proporti la carta corrispondente nel catalogo. Nessuna foto viene salvata o inviata.</string>
+    <!-- Export compliance: only exempt standard encryption is used
+         (HTTPS/TLS, iOS Keychain for the user's AI key, CloudKit).
+         No proprietary or non-exempt cryptography. See
+         Docs/release/app-store-metadata.md. -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UIApplicationSceneManifest</key>

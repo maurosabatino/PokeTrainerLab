@@ -10,6 +10,7 @@
 - [Headroom Spike](architecture/headroom-spike.md) - optional evaluation of context compression for long agent tool output.
 - [Frontend Roadmap](tasks/frontend-roadmap.md) - milestone-level roadmap for the app UI and local data path.
 - [ADR-0001: Agent-Ready Repository](decisions/ADR-0001-agent-ready-repository.md) - why this repository is structured for AI-assisted work.
+- [Release Readiness](release/testflight-checklist.md) - TestFlight/App Store checklist; alongside it the [privacy policy](release/privacy-policy.md), [App Store metadata draft](release/app-store-metadata.md) and [screenshot plan](release/screenshot-plan.md) (all pending Mac/device verification and a public privacy URL).
 - [Assessment Checklist](assessment-checklist.md) - living status of the 2026-12-15 technical/UX assessment fixes (P0/P1/P2 gates).
 - [AI Engineering Lab](../AIEngineering/README.md) - token-efficiency experiments, maturity model, and agent workflow playbooks.
 - [Agent Repo Map](agents/repo-map.md) - minimal token-efficient map for locating code.

@@ -293,6 +293,17 @@ extension L10n {
             static let errorKeychain = String(localized: "settings.ai.error.keychain")
         }
 
+        enum Legal {
+            static let sectionTitle = String(localized: "settings.legal.section_title")
+            static let privacyTitle = String(localized: "settings.legal.privacy_title")
+            static let privacyBody = String(localized: "settings.legal.privacy_body")
+            static let disclaimerTitle = String(localized: "settings.legal.disclaimer_title")
+            static let disclaimerBody = String(localized: "settings.legal.disclaimer_body")
+            static let creditsTitle = String(localized: "settings.legal.credits_title")
+            static let creditsBody = String(localized: "settings.legal.credits_body")
+            static let versionLabel = String(localized: "settings.legal.version_label")
+        }
+
         enum Database {
             static let sectionTitle = String(localized: "settings.database.section.title")
             static let updateButton = String(localized: "settings.database.update.button")
