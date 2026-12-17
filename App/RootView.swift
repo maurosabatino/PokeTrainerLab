@@ -12,13 +12,14 @@ struct RootView: View {
     @Environment(\.appTheme) private var appTheme
 
     private enum AppTab: Hashable, CaseIterable {
-        case home, collection, decks, search, settings
+        case home, collection, decks, pokedex, search, settings
 
         var title: String {
             switch self {
             case .home: L10n.Common.Tab.home
             case .collection: L10n.Common.Tab.collection
             case .decks: L10n.Common.Tab.decks
+            case .pokedex: L10n.Common.Tab.pokedex
             case .search: L10n.Common.Tab.search
             case .settings: L10n.Common.Tab.settings
             }
@@ -29,6 +30,7 @@ struct RootView: View {
             case .home: "house"
             case .collection: "rectangle.stack"
             case .decks: "square.stack.3d.up"
+            case .pokedex: "book.closed"
             case .search: "magnifyingglass"
             case .settings: "gearshape"
             }
@@ -124,6 +126,9 @@ struct RootView: View {
             Tab(L10n.Common.Tab.decks, systemImage: "square.stack.3d.up", value: AppTab.decks) {
                 decksScreen.id(collectionRevision)
             }
+            Tab(L10n.Common.Tab.pokedex, systemImage: "book.closed", value: AppTab.pokedex) {
+                pokedexScreen.id(collectionRevision)
+            }
             Tab(L10n.Common.Tab.search, systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 searchScreen.id(collectionRevision)
             }
@@ -145,6 +150,9 @@ struct RootView: View {
             decksScreen.id(collectionRevision)
                 .tabItem { Label(L10n.Common.Tab.decks, systemImage: "square.stack.3d.up") }
                 .tag(AppTab.decks)
+            pokedexScreen.id(collectionRevision)
+                .tabItem { Label(L10n.Common.Tab.pokedex, systemImage: "book.closed") }
+                .tag(AppTab.pokedex)
             searchScreen.id(collectionRevision)
                 .tabItem { Label(L10n.Common.Tab.search, systemImage: "magnifyingglass") }
                 .tag(AppTab.search)
@@ -267,6 +275,16 @@ struct RootView: View {
             deckRepository: dependencyContainer.deckRepository,
             userProfileRepository: dependencyContainer.userProfileRepository,
             banListRepository: dependencyContainer.banListRepository,
+            logger: dependencyContainer.logger
+        )
+    }
+
+    private var pokedexScreen: some View {
+        PokedexView(
+            cardRepository: dependencyContainer.cardRepository,
+            cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
+            deckRepository: dependencyContainer.deckRepository,
+            userProfileRepository: dependencyContainer.userProfileRepository,
             logger: dependencyContainer.logger
         )
     }

@@ -29,6 +29,7 @@ struct CardDetailView: View {
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
     private let logger: AppLogger?
 
     init(
@@ -42,6 +43,7 @@ struct CardDetailView: View {
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.logger = logger
         _viewModel = State(
             initialValue: CardDetailViewModel(
@@ -98,6 +100,8 @@ struct CardDetailView: View {
                     variantTitle: viewModel.variantTitle(for:),
                     onThumbnailTapped: { isFullscreenPresented = true }
                 )
+
+                pokedexSection(card: card)
 
                 if let error = viewModel.errorMessage {
                     Label(error, systemImage: "exclamationmark.triangle")
@@ -218,6 +222,57 @@ struct CardDetailView: View {
         }
         if !card.rules.isEmpty {
             movesCard(card: card)
+        }
+    }
+
+    /// Bidirectional Pokédex entry: from this card to its species and all
+    /// its printings. Cards whose source declares no dex number say so
+    /// honestly instead of guessing the species from the name.
+    @ViewBuilder
+    private func pokedexSection(card: PokemonCard) -> some View {
+        let dexIDs = card.pokemonDetails?.dexIDs ?? []
+        if !dexIDs.isEmpty {
+            PTLCardContainer {
+                VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                    ForEach(dexIDs, id: \.self) { dexID in
+                        NavigationLink {
+                            PokedexSpeciesLoaderView(
+                                dexID: dexID,
+                                cardRepository: cardRepository,
+                                cardOwnershipRepository: cardOwnershipRepository,
+                                deckRepository: deckRepository,
+                                preferredLanguage: card.language,
+                                logger: logger
+                            )
+                        } label: {
+                            HStack(spacing: PTLSpacing.sm) {
+                                Image(systemName: "book.closed")
+                                    .foregroundStyle(appTheme.palette.accent)
+                                Text(L10n.Pokedex.viewInPokedex)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(appTheme.palette.textPrimary)
+                                Text(verbatim: L10n.Pokedex.dexNumberLabel(dexID))
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(appTheme.palette.accentText)
+                                    .padding(.horizontal, PTLSpacing.xs)
+                                    .padding(.vertical, PTLSpacing.xxs)
+                                    .background(appTheme.palette.accentSoft, in: Capsule())
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(appTheme.palette.textSecondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        } else if card.cardType == .pokemon {
+            Label(L10n.Pokedex.dexNumberUnknown, systemImage: "book.closed")
+                .font(.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

@@ -23,6 +23,7 @@ enum TestCardFactory {
         var pokemonStage: String? = "Basic"
         var retreatCost: Int? = 1
         var hp: Int? = 60
+        var dexIDs: [Int] = []
         var trainerSubtype: TrainerSubtype?
         var attacks: [CardAttack] = []
         var abilities: [CardAbility] = []
@@ -59,7 +60,7 @@ enum TestCardFactory {
             sourceMetadata: CardSourceMetadata(provider: .tcgDex),
             images: CardImages(front: nil),
             pokemonDetails: config.cardType == .pokemon
-                ? PokemonDetails(stage: config.pokemonStage, hp: config.hp, retreatCost: config.retreatCost)
+                ? PokemonDetails(stage: config.pokemonStage, hp: config.hp, retreatCost: config.retreatCost, dexIDs: config.dexIDs)
                 : nil,
             trainerDetails: config.cardType == .trainer
                 ? TrainerDetails(subtype: config.trainerSubtype ?? .unknown, rawSubtype: nil)

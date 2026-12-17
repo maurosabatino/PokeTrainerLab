@@ -46,6 +46,7 @@ concepts:
   data fixture loader: PokeTrainerLabData/Tests/PokeTrainerLabDataTests/FixtureLoader.swift
   preview factory: DesignSystem/PreviewSupport/TestPreviewFactory.swift
   card scanner (VisionKit, device-only): Features/CardScanner/ + Domain Parse/MatchScannedCardUseCase
+  pokédex (species from dexId): Features/Pokedex/ + Domain BuildPokedexUseCase/FilterPokedexSpeciesUseCase
 
 # --------------------------------------------------------------------------
 # Domain package (PokeTrainerLabDomain)
@@ -331,6 +332,11 @@ Features:
     CardScannerAvailability.swift: VisionKit support + camera permission seam
     DataScannerRepresentable.swift: isolated DataScannerViewController bridge
     L10n+CardScanner.swift: localized strings for the scanner
+  Pokedex:
+    PokedexView.swift: species list, search by name/dex number, missing-dex note
+    PokedexSpeciesDetailView.swift: printings grouped with variants/ownership + loader from card detail
+    PokedexViewModel.swift: catalog load, preferred language, ownership
+    L10n+Pokedex.swift: localized strings for the Pokédex
   Search:
     SearchView.swift: search root
     SearchViewModel.swift: query + filter state

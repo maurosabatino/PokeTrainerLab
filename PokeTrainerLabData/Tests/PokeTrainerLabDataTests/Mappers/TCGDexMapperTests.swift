@@ -126,6 +126,7 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(details.weakness?.operatorSymbol, "×")
         XCTAssertEqual(details.weakness?.amount, 2)
         XCTAssertEqual(details.retreatCost, 3)
+        XCTAssertEqual(details.dexIDs, [6])
         XCTAssertNil(card.trainerDetails)
         XCTAssertNil(card.energyDetails)
 

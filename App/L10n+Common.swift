@@ -28,6 +28,7 @@ extension L10n {
             static let collection = String(localized: "tab.collection")
             static let decks = String(localized: "tab.decks")
             static let search = String(localized: "tab.search")
+            static let pokedex = String(localized: "tab.pokedex")
             static let settings = String(localized: "tab.settings")
         }
     }

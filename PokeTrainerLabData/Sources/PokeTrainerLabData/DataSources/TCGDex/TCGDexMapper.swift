@@ -245,7 +245,8 @@ enum TCGDexMapper {
             hp: dto.hp,
             types: (dto.types ?? []).map { EnergyType(rawValue: $0.uppercased()) },
             weakness: mapWeakness(dto.weaknesses?.first),
-            retreatCost: dto.retreat
+            retreatCost: dto.retreat,
+            dexIDs: dto.dexId ?? []
         )
     }
 

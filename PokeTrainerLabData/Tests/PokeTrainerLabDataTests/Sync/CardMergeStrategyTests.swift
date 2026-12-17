@@ -94,6 +94,22 @@ final class CardMergeStrategyTests: XCTestCase {
         XCTAssertEqual(merged.images, primary.images)
     }
 
+    func test_merge_fillsDexIDsFromFallbackWhenPrimaryLacksThem() {
+        let primary = makeCard(CardFixture(
+            language: .init(identifier: "it-IT"),
+            pokemonDetails: PokemonDetails(stage: "Basic", hp: 60, types: [.lightning])
+        ))
+        let fallback = makeCard(CardFixture(
+            language: .english,
+            pokemonDetails: PokemonDetails(stage: "Basic", hp: 60, types: [.lightning], dexIDs: [25])
+        ))
+
+        let merged = strategy.merge(primary: primary, fallback: fallback)
+
+        XCTAssertEqual(merged.pokemonDetails?.dexIDs, [25])
+        XCTAssertEqual(merged.pokemonDetails?.hp, 60)
+    }
+
     func test_noMergeStrategyReturnsPrimary() {
         let primary = makeCard(CardFixture(language: .init(identifier: "it-IT"), rules: []))
         let fallback = makeCard(CardFixture(
