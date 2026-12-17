@@ -38,6 +38,8 @@ targets:
       - sdk: BackgroundTasks.framework
       - sdk: CoreMotion.framework
       - sdk: VisionKit.framework
+      - sdk: AppIntents.framework
+      - sdk: ActivityKit.framework
       - sdk: AVFoundation.framework
       - package: PokeTrainerLabDomain
         product: PokeTrainerLabDomain
@@ -96,6 +98,7 @@ targets:
     deploymentTarget: "17.0"
     dependencies:
       - sdk: WidgetKit.framework
+      - sdk: ActivityKit.framework
       - sdk: SwiftUI.framework
     sources:
       - path: Widget
