@@ -229,7 +229,6 @@ extension L10n {
             }
         }
 
-
         enum AICoaching {
             static let sectionTitle = String(localized: "settings.ai.section_title")
             static let toggle = String(localized: "settings.ai.toggle")

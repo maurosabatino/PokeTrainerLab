@@ -210,7 +210,7 @@ public struct ParseBanListDocumentUseCase: Sendable {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-"))
         guard (1...10).contains(trimmed.count),
-              trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) })
+              trimmed.unicodeScalars.allSatisfy { allowed.contains($0) }
         else {
             throw location.error(.invalidSetAbbreviation)
         }

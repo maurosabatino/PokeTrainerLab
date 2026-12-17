@@ -47,6 +47,11 @@ concepts:
   preview factory: DesignSystem/PreviewSupport/TestPreviewFactory.swift
   card scanner (VisionKit, device-only): Features/CardScanner/ + Domain Parse/MatchScannedCardUseCase
   pokédex (species from dexId): Features/Pokedex/ + Domain BuildPokedexUseCase/FilterPokedexSpeciesUseCase
+  AI coaching BYOK (Gemini free, key in Keychain): Features/Settings/AICoachingSection.swift + Features/Decks/Competition/AICoachingView.swift + Domain Models/AI + Data Infrastructure/AI/GeminiCoachingProvider.swift; doc Docs/architecture/ai-coaching.md
+  ban list (validated manual import, no auto source): Features/Settings/BanListSection.swift + Domain ParseBanListDocumentUseCase/BanListDocument; doc Docs/architecture/ban-list.md
+  onboarding (first value, new users only): Features/Onboarding/OnboardingView.swift
+  design tokens Studio pulito: DesignSystem/Tokens/PTLColors.swift + AppTheme.swift + PTLTypography.swift
+  GRDB schema v2 updated_at: Persistence/AppDatabase+Migrations.swift (v1 + v2 ownership updated_at)
 
 # --------------------------------------------------------------------------
 # Domain package (PokeTrainerLabDomain)
@@ -72,7 +77,7 @@ PokeTrainerLabDomain:
     EnergyDetails.swift: basic vs special vs unknown energy kind
     EnergyType.swift: grass/fire/water/...
     PokemonCard.swift: the core aggregate — identity + set + details
-    PokemonDetails.swift: HP, abilities, attacks, weaknesses, retreat
+    PokemonDetails.swift: HP, abilities, attacks, weaknesses, retreat, dexIDs (TCGDex dex numbers)
     TrainerDetails.swift: trainer subtype + rules
   Models/Collection:
     CardOwnership.swift: counter per variantID
@@ -193,7 +198,7 @@ PokeTrainerLabDomain:
 # Data package (PokeTrainerLabData)
 # --------------------------------------------------------------------------
 PokeTrainerLabData:
-  Package.swift: SPM manifest — depends on GRDB 6+ and PokeTrainerLabDomain
+  Package.swift: SPM manifest — depends on GRDB 7+ and PokeTrainerLabDomain
   DataSources/Protocols:
     CardDataSource.swift: fetchSeries/fetchSets/fetchCards + providerID
     HTTPDataClient.swift: minimal HTTP wrapper used by data sources
@@ -211,7 +216,7 @@ PokeTrainerLabData:
     TCGDexPricingMapper.swift: Cardmarket and TCGplayer prices including rolling averages
   Persistence:
     AppDatabase.swift: GRDB handle factory (inMemory / onDisk(at:) / eraseAllRows)
-    AppDatabase+Migrations.swift: single v1 migration block — schema source of truth
+    AppDatabase+Migrations.swift: v1 schema + v2 card_ownership.updated_at — schema source of truth
     Records.swift: GRDB-Codable record types (SeriesRecord, CardSetRecord, …)
     RecordMappers.swift: Record ↔ Domain bidirectional mappers
     Repositories.swift: GRDBSeriesRepository, GRDBCardSetRepository, GRDBCardRepository, GRDBCardOwnershipRepository
@@ -266,7 +271,7 @@ App:
   OfflineDownloadManager.swift: continued processing on iOS 26+, scheduled resume and scene lifecycle
   L10n+Offline.swift: offline download controls and system scheduling messages
   CardLanguage+DisplayName.swift: localised display name for CardLanguage
-  RootView.swift: adaptive native tabs + navigation root
+  RootView.swift: floating tab bar (Home/Collection/Decks/Pokédex/Search/Settings) + navigation root
   WidgetSnapshotPublisher.swift: publishes active deck/record/next league to the widget App Group
   CardPricingEnvironment.swift: injected pricing provider propagated to card detail
   L10n.swift: empty enum namespace; all keys live in L10n+*.swift files
@@ -411,4 +416,136 @@ Shared + Widget (8.4):
   Widget/PokeTrainerLabWidget.swift: WidgetKit timeline provider, small/medium views, preview
   Widget/Info.plist: widget extension declaration
   Widget/PokeTrainerLabWidget.entitlements: App Group (verify in Apple portal + signing on Mac)
-  Resources/PokeTrainerLab.entitlements: same App Group for the app target
+  Resources/PokeTrainerLab.entitlements: App Group + CloudKit container for the app target (portal verification pending)
+
+# --------------------------------------------------------------------------
+# Completion pass (2026-12-17): every Swift file not listed above
+# --------------------------------------------------------------------------
+App (environments + adapters):
+  AICoachingEnvironment.swift: injected AI coaching workspace (preferences, key store, provider, logger)
+  BanListEnvironment.swift: injected ban list repository
+  CardSyncServiceAdapter.swift: SyncOrchestrator adapted to the Features-facing CardSyncService
+  CompetitionEnvironment.swift: injected competition repositories
+  DeckNoteEnvironment.swift: injected deck note repository
+  DecklistFetcherEnvironment.swift: injected HTTPS decklist fetcher
+  HomeDashboardDataAdapter.swift: SQL-backed Home dashboard aggregates
+  TournamentEnvironment.swift: injected tournament workspace
+
+Features (completion):
+  Decks/Competition/AICoachingView.swift: per-deck AI coaching, payload preview + per-request consent
+  Decks/ShoppingList/ShoppingListView.swift: aggregated missing-cards list UI
+  Decks/ShoppingList/ShoppingListViewModel.swift: shopping list state
+  InitialSync/L10n+InitialSync.swift: initial sync localization
+  Onboarding/OnboardingView.swift: first-value onboarding gate + screen (new users only)
+  Onboarding/L10n+Onboarding.swift: onboarding localization
+  Settings/AICoachingSection.swift: BYOK toggle, key entry/removal, connection test, privacy copy
+  Settings/BackupExportViewModel.swift: versioned JSON backup export/restore + collection CSV
+  Settings/BackupSection.swift: backup/export/restore settings UI
+  Settings/BanListSection.swift: ban list import/replace/remove with declared source/date
+  Settings/CloudSyncSection.swift: iCloud opt-in toggle + honest sync status
+  Settings/OfflineDownloadSection.swift: offline download settings UI
+
+DesignSystem (completion):
+  Components/Core/PTLProgressRing.swift: progress ring component
+
+Data app-only (completion):
+  Preferences/UserDefaultsAICoachingPreferencesRepository.swift: opt-in + model ID only (never the key)
+  Preferences/UserDefaultsBanListRepository.swift: persisted validated ban list document
+  Security/KeychainAPIKeyStore.swift: Keychain storage for the user's AI provider key
+
+Domain app-only (completion):
+  Repositories/CardSyncService.swift: Features-facing sync boundary protocol
+  Repositories/HomeDashboardDataProviding.swift: Home aggregates boundary protocol
+
+PokeTrainerLabDomain (completion):
+  Models/AI/AICoaching.swift: provider kind, request/response, typed errors, key-store boundary
+  Models/AI/CoachingSnapshot.swift: anonymized aggregate input that may leave the device
+  Models/Cards/PokedexSpecies.swift: species grouping + printings + ownership summary
+  Models/Cards/ScannedCardReference.swift: scanned/manual card reference + match proposals
+  Models/Decks/BanListDocument.swift: per-format ban lists as imported by the user
+  Models/Decks/ShoppingList.swift: deduplicated cards-to-buy rows by deckLimitID
+  Models/Sync/SyncCoverage.swift: catalog sync coverage scopes and failures
+  Models/Tournaments/Tournament.swift: tournament, standings, archetype and format models
+  Repositories/BanListRepository.swift: ban list persistence protocol
+  UseCases/AI/BuildCoachingPromptUseCase.swift: exact provider texts built before consent
+  UseCases/AI/BuildCoachingSnapshotUseCase.swift: local competition data -> anonymized snapshot
+  UseCases/Cards/BuildPokedexUseCase.swift: species catalog + search filter from dexIDs
+  UseCases/Cards/ParseBanListDocumentUseCase.swift: strict ban list JSON validation, typed errors
+  UseCases/Decks/BuildShoppingListUseCase.swift: missing cards aggregated across decks
+  UseCases/Decks/ExportShoppingListUseCase.swift: shopping list as plain text
+  UseCases/Tournaments/BuildMetagameUseCase.swift: sampled archetype shares + matchup weighting
+
+PokeTrainerLabData (completion):
+  Infrastructure/AI/GeminiCoachingProvider.swift: Gemini HTTPS provider, key in header only
+  Persistence/LocalizedCardResolver.swift: localized card resolution over GRDB records
+  Sync/CardMergeStrategy.swift: localized fallback merge (fills dexIDs and other gaps)
+
+PokeTrainerDataCLI (data-quality command line tool):
+  Sources/PokeTrainerDataCLI/main.swift: CLI entry point
+  Sources/PokeTrainerDataCLI/CLIArguments.swift: command + argument parsing
+  Sources/PokeTrainerDataCLI/CLIExitCode.swift: exit code mapping
+  Sources/PokeTrainerDataCLI/Commands/CommandSupport.swift: shared command helpers + snapshot loading
+  Sources/PokeTrainerDataCLI/Commands/CompareLanguageCommand.swift: cross-language catalog comparison
+  Sources/PokeTrainerDataCLI/Commands/InspectSetCommand.swift: single-set inspection
+  Sources/PokeTrainerDataCLI/Commands/ReportCommand.swift: data-quality report command
+  Sources/PokeTrainerDataCLI/Commands/ReportResolvedCommand.swift: resolved-catalog report command
+  Sources/PokeTrainerDataCLI/Commands/ResetCommand.swift: database reset command
+  Sources/PokeTrainerDataCLI/Commands/SyncCardsCommand.swift: sync cards command
+  Sources/PokeTrainerDataCLI/Commands/SyncCatalogCommand.swift: full catalog sync command
+  Sources/PokeTrainerDataCLI/Commands/SyncMetadataCommand.swift: sync metadata command
+  Sources/PokeTrainerDataCLI/Commands/ValidateCommand.swift: validation command
+  Sources/PokeTrainerDataCLI/Reporting/MarkdownDataQualityReportRenderer.swift: Markdown quality report
+  Sources/PokeTrainerDataCLI/Reporting/MarkdownResolvedDataQualityReportRenderer.swift: Markdown resolved report
+  Sources/PokeTrainerDataCLI/Reporting/SQLDebugQueryCatalog.swift: debug SQL queries
+  Sources/PokeTrainerDataCLI/Validation/DataQualityIssue.swift: issue + severity types
+  Sources/PokeTrainerDataCLI/Validation/DataQualityReport.swift: report/summary/snapshot types
+  Sources/PokeTrainerDataCLI/Validation/DataQualityValidator.swift: catalog data-quality checks
+
+Tests (completion):
+  Tests/PokeTrainerLabTests/Data/ExpansionMetadata/FileExpansionMetadataCacheStoreTests.swift: metadata cache store tests
+  Tests/PokeTrainerLabTests/Data/Preferences/UserDefaultsExpansionViewPreferencesStoreTests.swift: expansion prefs store tests
+  Tests/PokeTrainerLabTests/DesignSystem/PTLDesignTokenTests.swift: Studio pulito tokens + WCAG AA contrast
+  Tests/PokeTrainerLabTests/Features/AICoachingSettingsTests.swift: fake Keychain, settings ViewModel tests
+  Tests/PokeTrainerLabTests/Features/AppAppearanceTests.swift: theme mode persistence tests
+  Tests/PokeTrainerLabTests/Features/BackupExportTests.swift: backup serializer/restore tests
+  Tests/PokeTrainerLabTests/Features/CardBrowsingViewModelTests.swift: card browsing ViewModel tests
+  Tests/PokeTrainerLabTests/Features/CardScannerViewModelTests.swift: scanner availability/confirmation tests
+  Tests/PokeTrainerLabTests/Features/CollectionImportViewModelTests.swift: CSV import ViewModel tests
+  Tests/PokeTrainerLabTests/Features/DeckCompetitionViewModelTests.swift: competition/variant ViewModel tests
+  Tests/PokeTrainerLabTests/Features/DeckImportURLTests.swift: decklist URL import tests
+  Tests/PokeTrainerLabTests/Features/DeckNoteViewModelTests.swift: deck note ViewModel tests
+  Tests/PokeTrainerLabTests/Features/HomeCompetitionOverviewViewModelTests.swift: Home record/meta tests
+  Tests/PokeTrainerLabTests/Features/HomeViewModelTests.swift: Home aggregates tests
+  Tests/PokeTrainerLabTests/Features/OfflineDownloadTests.swift: offline download state tests
+  Tests/PokeTrainerLabTests/Features/OnboardingGateTests.swift: onboarding gate tests
+  Tests/PokeTrainerLabTests/Features/ShoppingListViewModelTests.swift: shopping list ViewModel tests
+  Tests/PokeTrainerLabTests/Features/TournamentDeckImportTests.swift: tournament decklist import tests
+  Tests/PokeTrainerLabTests/Features/WidgetSnapshotTests.swift: widget snapshot builder tests
+  PokeTrainerLabDomain/Tests/.../AI/CoachingPromptTests.swift: prompt builder + anti-leak tests
+  PokeTrainerLabDomain/Tests/.../Cards/BuildPokedexUseCaseTests.swift: species grouping/search tests
+  PokeTrainerLabDomain/Tests/.../Cards/ParseBanListDocumentUseCaseTests.swift: strict parser tests
+  PokeTrainerLabDomain/Tests/.../Cards/ScannedCardTests.swift: scanned parser/matcher tests
+  PokeTrainerLabDomain/Tests/.../Collection/CollectionImportTests.swift: CSV import use case tests
+  PokeTrainerLabDomain/Tests/.../Decks/BacklogUseCasesTests.swift: URL extraction, relevance, rotation planner tests
+  PokeTrainerLabDomain/Tests/.../Decks/BuildShoppingListUseCaseTests.swift: shopping list aggregation tests
+  PokeTrainerLabDomain/Tests/.../Decks/ExportShoppingListUseCaseTests.swift: shopping list export tests
+  PokeTrainerLabDomain/Tests/.../Sync/SyncConflictResolverTests.swift: deterministic merge tests
+  PokeTrainerLabDomain/Tests/.../Sync/SyncCoverageTests.swift: sync coverage tests
+  PokeTrainerLabDomain/Tests/.../Tournaments/BuildMetagameUseCaseTests.swift: metagame aggregation tests
+  PokeTrainerLabData/Tests/PokeTrainerDataCLITests/CLIArgumentsTests.swift: CLI parsing tests
+  PokeTrainerLabData/Tests/PokeTrainerDataCLITests/DataQualityValidatorTests.swift: validator tests
+  PokeTrainerLabData/Tests/PokeTrainerDataCLITests/LanguageComparisonAnalyzerTests.swift: language comparison tests
+  PokeTrainerLabData/Tests/PokeTrainerDataCLITests/MarkdownDataQualityReportRendererTests.swift: report renderer tests
+  PokeTrainerLabData/Tests/PokeTrainerDataCLITests/ResolvedDataQualityAnalyzerTests.swift: resolved analyzer tests
+  PokeTrainerLabData/Tests/PokeTrainerDataCLITests/SyncCatalogSummaryTests.swift: sync summary tests
+  PokeTrainerLabData/Tests/.../AI/GeminiCoachingProviderTests.swift: mock transport, 429/key/model errors
+  PokeTrainerLabData/Tests/.../Collection/CollectionImportRepositoryTests.swift: GRDB CSV import tests
+  PokeTrainerLabData/Tests/.../DataSources/LimitlessTournamentRepositoryTests.swift: Limitless paging/format tests
+  PokeTrainerLabData/Tests/.../DataSources/TCGDexCardPricingProviderTests.swift: pricing provider tests
+  PokeTrainerLabData/Tests/.../DataSources/TCGDexEndpointBuilderTests.swift: endpoint builder tests
+  PokeTrainerLabData/Tests/.../DataSources/TCGDexOfflineDownloadTests.swift: offline download data tests
+  PokeTrainerLabData/Tests/.../Persistence/AppDatabaseMigrationTests.swift: v1 populated -> v2 upgrade tests
+  PokeTrainerLabData/Tests/.../Persistence/FileDeckNotesTests.swift: deck notes archive tests
+  PokeTrainerLabData/Tests/.../Persistence/FileMatchRepositoryTests.swift: match archive tests
+  PokeTrainerLabData/Tests/.../Sync/CardMergeStrategyTests.swift: localized merge + dexIDs tests
+  PokeTrainerLabData/Tests/.../Sync/UserDataSyncEngineTests.swift: collect/merge/apply/push + tombstone tests

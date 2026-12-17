@@ -202,7 +202,13 @@ public struct ParseMatchLogUseCase: Sendable {
         return ParsedMatchLog(setup: setup, turns: turns, analysis: analysis)
     }
 
-    private func turnHeader(_ line: String) -> (number: Int, player: String, explicit: Bool)? {
+    private struct TurnHeader {
+        let number: Int
+        let player: String
+        let explicit: Bool
+    }
+
+    private func turnHeader(_ line: String) -> TurnHeader? {
         let classicPrefix = "Turn #"
         if line.hasPrefix(classicPrefix), let separator = line.range(of: " - ") {
             let owner = line[separator.upperBound...]
@@ -210,17 +216,17 @@ public struct ParseMatchLogUseCase: Sendable {
             let numberText = line[..<separator.lowerBound].dropFirst(classicPrefix.count)
                 .trimmingCharacters(in: .whitespaces)
             guard let number = Int(numberText), number > 0 else { return nil }
-            return (number, player, true)
+            return TurnHeader(number: number, player: player, explicit: true)
         }
         if line.hasSuffix(")"), let separator = line.range(of: " (Turn ", options: .backwards) {
             guard let player = Self.turnOwner(line[..<separator.lowerBound]) else { return nil }
             let numberText = line[separator.upperBound...].dropLast().trimmingCharacters(in: .whitespaces)
             guard let number = Int(numberText), number > 0 else { return nil }
-            return (number, player, true)
+            return TurnHeader(number: number, player: player, explicit: true)
         }
         // Newer exports use a bare "Name's Turn" header without a number.
         if let player = Self.turnOwner(Substring(line)) {
-            return (0, player, false)
+            return TurnHeader(number: 0, player: player, explicit: false)
         }
         return nil
     }

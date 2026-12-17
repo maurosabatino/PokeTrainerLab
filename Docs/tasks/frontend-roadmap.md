@@ -2,6 +2,15 @@
 
 The [product roadmap](../01%20Product/Product%20Operating%20Model.md#roadmap) tracks feature scope, delivery status, and open items. This document describes the foundation and UI milestones. Each milestone should ship in small feature slices: Domain -> Repository -> Mock -> ViewModel -> View -> Preview -> Test.
 
+Status note (2026-12-17, PR #14 `feature/deck-variants`, not merged): the
+Studio pulito design system (section 3), the VisionKit card scanner
+(section 12) and opt-in iCloud sync (section 13) are implemented on that
+branch but **not compiled** — no Swift toolchain in the development
+environment. Read them as available pending verification on a Mac
+(build, `make lint`, tests) and, for scanner/iCloud/widget, on a real
+device and in the Apple Developer portal. Nothing below is "done" until
+those checks pass.
+
 ## 1. Foundation
 
 - Confirm project generation, lint, format, and test workflows.
@@ -19,6 +28,10 @@ The [product roadmap](../01%20Product/Product%20Operating%20Model.md#roadmap) tr
 - Establish reusable tokens, badges, cards, empty states, loading states, and error states.
 - Use `CachedAsyncImage` everywhere card art appears.
 - Keep components compact and reusable across competitive workflows.
+- Studio pulito (PR #14, verify on Mac): semantic `PTLColors` palettes for
+  the Studio (default), Album and Arena theme modes, `PTLTypography`,
+  floating tab bar, AA contrast token tests. Real rendering, Dynamic Type
+  and VoiceOver still need a Mac/device pass.
 
 ## 4. Home Dashboard
 
@@ -69,9 +82,18 @@ The [product roadmap](../01%20Product/Product%20Operating%20Model.md#roadmap) tr
 
 - Prototype card recognition or assisted lookup.
 - Treat scanning as an input method, not a replacement for search and manual correction.
+- Implemented in PR #14, verify on a real device: VisionKit text
+  recognition of the printed set abbreviation + collector number, pure
+  Domain parser/matcher, explicit confirmation before adding to the
+  collection or a deck, manual name/code fallback on unsupported devices,
+  the simulator and denied camera permission. OCR tuning on real cards is
+  still open.
 
 ## 13. Backend / Sync / Prices
 
-- Add optional sync for ownership and deck data.
+- Optional sync for ownership and deck data: implemented opt-in in PR #14
+  (CloudKit, off by default, nothing uploaded until enabled); verify
+  portal registration, Production schema deploy and two-device behaviour
+  before calling it available. See `Docs/03 Architecture/iCloud Sync.md`.
 - Keep local-first behavior.
 - Cardmarket and TCGplayer prices are available in Card Detail via TCGdex for purchase and trade decisions.

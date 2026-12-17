@@ -92,7 +92,7 @@ public struct MatchScannedCardUseCase: Sendable {
         let upper = raw.uppercased()
         let letters = upper.prefix { $0.isLetter }
         let digits = upper.dropFirst(letters.count)
-        guard !digits.isEmpty, digits.allSatisfy({ $0.isNumber }) else { return upper }
+        guard !digits.isEmpty, digits.allSatisfy { $0.isNumber } else { return upper }
         let trimmed = digits.drop { $0 == "0" }
         return String(letters) + (trimmed.isEmpty ? "0" : String(trimmed))
     }

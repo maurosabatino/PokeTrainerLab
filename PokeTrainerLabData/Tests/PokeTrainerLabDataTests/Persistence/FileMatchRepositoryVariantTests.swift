@@ -3,17 +3,17 @@ import PokeTrainerLabDomain
 @testable import PokeTrainerLabData
 
 final class FileMatchRepositoryVariantTests: XCTestCase {
-    private var directory: URL!
-    private var fileURL: URL!
+    private let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString)
     private let deckID = UUID()
 
-    override func setUpWithError() throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        fileURL = directory.appendingPathComponent("competition.json")
+    private var fileURL: URL {
+        directory.appendingPathComponent("competition.json")
     }
 
     override func tearDownWithError() throws {
         try? FileManager.default.removeItem(at: directory)
+        try super.tearDownWithError()
     }
 
     private func variant(name: String, bossCopies: Int, isCurrent: Bool = true) -> DeckVariant {

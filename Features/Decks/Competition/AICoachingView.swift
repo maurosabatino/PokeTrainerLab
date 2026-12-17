@@ -44,10 +44,14 @@ final class AICoachingViewModel {
 
     func refresh() {
         let preferences = workspace.preferencesRepository.load()
-        let storedKey = try? workspace.keyStore.loadAPIKey(
-            for: preferences.providerKind
-        )
-        let hasKey = (storedKey ?? nil) != nil
+        let storedKey: String?
+        do {
+            storedKey = try workspace.keyStore.loadAPIKey(for: preferences.providerKind)
+        } catch {
+            workspace.logger.warning("AICoachingViewModel could not read the stored key")
+            storedKey = nil
+        }
+        let hasKey = storedKey != nil
         isConfigured = preferences.isEnabled && hasKey
     }
 

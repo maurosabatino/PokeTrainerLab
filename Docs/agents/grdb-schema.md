@@ -4,7 +4,7 @@ Read this when working on: database schema, records, GRDB queries, migrations.
 
 Schema and migrations live in `PokeTrainerLabData/Sources/PokeTrainerLabData/Persistence/`:
 - `AppDatabase.swift` — handle factory (`inMemory()`, `onDisk(at:)`, `eraseAllRows()`)
-- `AppDatabase+Migrations.swift` — single `v1` migration block
+- `AppDatabase+Migrations.swift` — `v1` schema block + additive `v2` block (`card_ownership.updated_at`)
 - `Records.swift` — `Codable` record types
 - `RecordMappers.swift` — Record ↔ Domain mappers
 - `Repositories.swift` — `GRDBSeriesRepository`, `GRDBCardSetRepository`, `GRDBCardRepository`, `GRDBCardOwnershipRepository`, `GRDBCardPricingRepository`
@@ -100,6 +100,6 @@ Index: `card_pricing_language` on `(language)`.
 
 ## Migration rule
 
-**Do not add a new `registerMigration` block without explicit user request.** During active development the schema evolves by editing the single `v1` block (DEBUG erases the DB on schema change). Shipped migrations would have to be additive and tested against upgrade paths from prior versions.
+**Do not add a new `registerMigration` block without explicit user request.** Never edit the shipped `v1`/`v2` blocks: schema changes are new additive `registerMigration` blocks with an upgrade test from a populated prior version (DEBUG erases the DB on schema change, which can mask a broken upgrade locally).
 
 `AppDatabaseMigrationTests` seeds a populated v1 database and reopens it through `AppDatabase`, exercising the real v1 -> v2 upgrade (ownership preserved, `updated_at` backfilled to epoch); keep seeding at v1. `card_ownership.updated_at` landed as schema v2 (assessment P1.8) for iCloud sync conflict resolution: every ownership write stamps it (repository save, CSV import on real change), sync applies preserve the remote timestamp.
