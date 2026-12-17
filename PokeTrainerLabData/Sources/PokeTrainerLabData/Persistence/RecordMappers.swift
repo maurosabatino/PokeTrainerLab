@@ -149,12 +149,23 @@ enum RecordMappers {
 
     // MARK: - Ownership
 
-    static func record(from ownership: CardOwnership) -> CardOwnershipRecord {
-        CardOwnershipRecord(variantID: ownership.variantID, copiesCount: ownership.copiesCount)
+    /// `updatedAt` falls back to `now` for values that carry no timestamp
+    /// (fresh user edits); sync applies pass the remote timestamp through so
+    /// an applied record never looks newer than it is.
+    static func record(from ownership: CardOwnership, now: Date = Date()) -> CardOwnershipRecord {
+        CardOwnershipRecord(
+            variantID: ownership.variantID,
+            copiesCount: ownership.copiesCount,
+            updatedAt: ownership.updatedAt ?? now
+        )
     }
 
     static func domain(from record: CardOwnershipRecord) -> CardOwnership {
-        CardOwnership(variantID: record.variantID, copiesCount: record.copiesCount)
+        CardOwnership(
+            variantID: record.variantID,
+            copiesCount: record.copiesCount,
+            updatedAt: record.updatedAt
+        )
     }
 
     // MARK: - Pricing

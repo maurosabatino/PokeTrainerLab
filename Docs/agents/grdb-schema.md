@@ -10,7 +10,8 @@ Schema and migrations live in `PokeTrainerLabData/Sources/PokeTrainerLabData/Per
 - `Repositories.swift` — `GRDBSeriesRepository`, `GRDBCardSetRepository`, `GRDBCardRepository`, `GRDBCardOwnershipRepository`, `GRDBCardPricingRepository`
 
 Database file (production): `~/Library/Application Support/PokeTrainerLab/poketrainerlab.sqlite`
-Current migration: **v1**. In DEBUG, `eraseDatabaseOnSchemaChange = true`.
+Current migration: **v2** (`v1` catalog/ownership/pricing, `v2` adds
+`card_ownership.updated_at`). In DEBUG, `eraseDatabaseOnSchemaChange = true`.
 
 ## Tables (snake_case, exactly as in `v1`)
 
@@ -82,6 +83,9 @@ Indexes: `pokemon_card_set_lang (set_code, language)`, `pokemon_card_deck_limit 
 |---|---|---|
 | `variant_id` | TEXT PK | (`variantID` already encodes language) |
 | `copies_count` | INTEGER NOT NULL DEFAULT 0 | single counter — no foil/etched split |
+| `updated_at` | DATETIME NOT NULL DEFAULT epoch | schema v2; last-write stamp for iCloud sync, epoch = migrated/unknown age |
+
+Index: `card_ownership_updated_at` on `(updated_at)`.
 
 ### `card_pricing`
 | Column | Type | Notes |
@@ -98,4 +102,4 @@ Index: `card_pricing_language` on `(language)`.
 
 **Do not add a new `registerMigration` block without explicit user request.** During active development the schema evolves by editing the single `v1` block (DEBUG erases the DB on schema change). Shipped migrations would have to be additive and tested against upgrade paths from prior versions.
 
-`AppDatabaseMigrationTests` seeds a populated v1 database and reopens it through `AppDatabase`; when a v2 migration is approved, keep seeding at v1 so the test exercises the real upgrade. `card_ownership.updated_at` is intentionally **not** in v1: adding it is a schema-v2 decision (assessment P1.8), not a drive-by column.
+`AppDatabaseMigrationTests` seeds a populated v1 database and reopens it through `AppDatabase`, exercising the real v1 -> v2 upgrade (ownership preserved, `updated_at` backfilled to epoch); keep seeding at v1. `card_ownership.updated_at` landed as schema v2 (assessment P1.8) for iCloud sync conflict resolution: every ownership write stamps it (repository save, CSV import on real change), sync applies preserve the remote timestamp.

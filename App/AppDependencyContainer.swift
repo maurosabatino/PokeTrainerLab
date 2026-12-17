@@ -22,6 +22,11 @@ struct AppDependencyContainer {
     var competitionBackupRepository: CompetitionBackupRepository? { competitionRepository as? CompetitionBackupRepository }
     let competitionRepository: (any MatchRecordRepository & MatchupMatrixRepository)?
     var deckNoteRepository: DeckNoteRepository? { deckRepository as? any DeckNoteRepository }
+    var deckVariantRepository: DeckVariantRepository? { competitionRepository as? DeckVariantRepository }
+    /// Opt-in iCloud sync. Constructing the engine touches nothing: the
+    /// CloudKit provider is only queried after the user enables the toggle
+    /// in Settings, so builds without the entitlement/account run normally.
+    let userDataSyncEngine: any UserDataSyncEngine
     let expansionMetadataCacheStore: ExpansionMetadataCacheStore?
     let expansionViewPreferencesStore: ExpansionViewPreferencesStore
     let syncStateRepository: SyncStateRepository
@@ -99,6 +104,20 @@ struct AppDependencyContainer {
         cardRepository = database.cardRepository
         cardSetRepository = database.cardSetRepository
         cardOwnershipRepository = database.cardOwnershipRepository
+        userDataSyncEngine = UserDataSyncEngineImpl(
+            provider: CloudKitUserDataSyncProvider(),
+            repositories: UserDataSyncRepositories(
+                deck: deckRepository,
+                deckNote: deckRepository as? any DeckNoteRepository,
+                ownership: database.cardOwnershipRepository,
+                match: competitionRepository,
+                matchup: competitionRepository,
+                variant: competitionRepository as? DeckVariantRepository,
+                profile: userProfileRepository
+            ),
+            stateStore: UserDefaultsUserDataSyncStateStore(),
+            logger: logger
+        )
     }
 
     private static func makeFallbackDeckRepository(logger: AppLogger) -> DeckRepository {

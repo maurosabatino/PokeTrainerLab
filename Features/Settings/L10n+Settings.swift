@@ -58,6 +58,28 @@ extension L10n {
             }
         }
 
+        enum CloudSync {
+            static let sectionTitle = String(localized: "settings.icloud.section_title")
+            static let toggle = String(localized: "settings.icloud.toggle")
+            static let footer = String(localized: "settings.icloud.footer")
+            static let syncNow = String(localized: "settings.icloud.sync_now")
+            static let statusOff = String(localized: "settings.icloud.status.off")
+            static let statusNeverSynced = String(localized: "settings.icloud.status.never_synced")
+            static let statusSyncing = String(localized: "settings.icloud.status.syncing")
+            static let unavailableNoAccount = String(localized: "settings.icloud.unavailable.no_account")
+            static let unavailableRestricted = String(localized: "settings.icloud.unavailable.restricted")
+            static let unavailableContainer = String(localized: "settings.icloud.unavailable.container")
+            static let unavailableUnknown = String(localized: "settings.icloud.unavailable.unknown")
+
+            static func statusLastSync(_ date: String) -> String {
+                String(format: String(localized: "settings.icloud.status.last_sync"), date)
+            }
+
+            static func statusFailed(_ message: String) -> String {
+                String(format: String(localized: "settings.icloud.status.failed"), message)
+            }
+        }
+
         enum Notifications {
             static let sectionTitle = String(localized: "settings.notifications.section_title")
             static let rotationToggle = String(localized: "settings.notifications.rotation_toggle")

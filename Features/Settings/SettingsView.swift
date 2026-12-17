@@ -12,6 +12,7 @@ struct SettingsView: View {
     private let fileLoader: any CollectionImportFileLoading
     private let logger: AppLogger
     private let onCollectionImported: () -> Void
+    private let userDataSyncEngine: any UserDataSyncEngine
     let syncStateRepository: SyncStateRepository
     let imageCache: ImageDiskCache?
     let onDatabaseReset: () -> Void
@@ -46,6 +47,7 @@ struct SettingsView: View {
         fileLoader = container.makeCollectionImportFileLoader()
         logger = container.logger
         self.onCollectionImported = onCollectionImported
+        userDataSyncEngine = container.userDataSyncEngine
         syncStateRepository = container.syncStateRepository
         imageCache = container.imageDiskCache
         self.onLanguageChanged = onLanguageChanged
@@ -98,6 +100,8 @@ struct SettingsView: View {
                 }
 
                 BackupSection(viewModel: backupViewModel)
+
+                CloudSyncSection(engine: userDataSyncEngine)
 
                 RotationNotificationsSection(
                     deckRepository: deckRepository,

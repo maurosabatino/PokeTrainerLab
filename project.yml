@@ -65,9 +65,11 @@ targets:
         DEVELOPMENT_TEAM: 8CA7MUH5E9
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Development
-        # App Group shared with the widget. The group must also be
-        # registered for both App IDs in the Apple Developer portal and
-        # verified with real signing on a Mac/device (see 8.4 notes).
+        # App Group shared with the widget + CloudKit container for opt-in
+        # iCloud sync (8.1). Both must also be registered for the App IDs in
+        # the Apple Developer portal and verified with real signing on a
+        # Mac/device; see Docs/03 Architecture/iCloud Sync.md. The widget
+        # target deliberately has no CloudKit entitlement.
         CODE_SIGN_ENTITLEMENTS: Resources/PokeTrainerLab.entitlements
     preBuildScripts:
       - name: SwiftLint

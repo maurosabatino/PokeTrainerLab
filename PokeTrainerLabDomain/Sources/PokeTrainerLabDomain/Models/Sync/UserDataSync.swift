@@ -1,7 +1,9 @@
 import Foundation
 
-/// Kinds of user-private records a future iCloud sync would move.
+/// Kinds of user-private records iCloud sync moves.
 /// Catalog data is deliberately absent: it is public and re-fetchable.
+/// The competition backup is not a kind of its own: its contents sync as
+/// `match`, `matchupAssessment` and `deckVariant` records.
 public enum SyncRecordKind: String, Sendable, Hashable, Codable, CaseIterable {
     case deck
     case deckVariant
@@ -14,10 +16,10 @@ public enum SyncRecordKind: String, Sendable, Hashable, Codable, CaseIterable {
 
 /// One syncable record with the metadata conflict resolution needs.
 ///
-/// `updatedAt` is the ownership timestamp sync requires: today
-/// `card_ownership` has no `updated_at` column (schema v1), so a real
-/// provider cannot be wired until the schema-v2 migration adds it and
-/// every write path stamps it. See `Docs/03 Architecture/iCloud Sync.md`.
+/// `updatedAt` is the record's last-write timestamp. Ownership carries a real
+/// per-row timestamp since GRDB schema v2 (`card_ownership.updated_at`);
+/// entities without one (deck, profile) get an effective timestamp from the
+/// sync engine's last-synced state, never an invented entity field.
 public struct SyncRecordEnvelope: Sendable, Hashable, Codable, Identifiable {
     public let kind: SyncRecordKind
     public let recordID: String
@@ -45,20 +47,51 @@ public struct SyncRecordEnvelope: Sendable, Hashable, Codable, Identifiable {
     }
 }
 
-public enum UserDataSyncAvailability: Sendable, Hashable {
-    case available
-    /// No entitlements / no account / provider not wired. The app must say
-    /// sync is off instead of pretending data is backed up.
-    case unavailable(reason: String)
+/// Why sync cannot run right now. Typed so the UI localizes the reason
+/// instead of showing a raw provider error string.
+public enum UserDataSyncUnavailableReason: String, Sendable, Hashable, Codable {
+    /// No iCloud account is signed in on this device.
+    case noAccount
+    /// iCloud is restricted (parental controls / MDM).
+    case restricted
+    /// The CloudKit container or entitlement is not usable from this build.
+    case containerUnavailable
+    /// The account state could not be determined (offline, transient).
+    case accountUnknown
 }
 
-/// Boundary a CloudKit (or other) provider would implement. Nothing in the
-/// app conforms yet beyond the no-op in the Data package, and nothing is
-/// uploaded anywhere until entitlements are verified on a Mac.
+public enum UserDataSyncAvailability: Sendable, Hashable {
+    case available
+    /// No entitlements / no account. The app must say sync is off instead
+    /// of pretending data is backed up.
+    case unavailable(reason: UserDataSyncUnavailableReason)
+}
+
+/// Boundary the CloudKit provider implements. The engine only touches the
+/// provider after the user opted in; nothing is uploaded before that.
 public protocol UserDataSyncProvider: Sendable {
     func availability() async -> UserDataSyncAvailability
     func push(_ records: [SyncRecordEnvelope]) async throws
     func pull(since: Date?) async throws -> [SyncRecordEnvelope]
+}
+
+/// Honest sync state for Settings: off, unavailable with a reason, idle with
+/// the last successful sync, running, or failed with a message.
+public enum UserDataSyncStatus: Sendable, Hashable {
+    case off
+    case unavailable(reason: UserDataSyncUnavailableReason)
+    case idle(lastSyncAt: Date?)
+    case syncing
+    case failed(message: String)
+}
+
+/// Opt-in user-data sync engine. `setEnabled(true)` is the only path that
+/// starts uploading; disabling stops future syncs and deletes nothing,
+/// locally or in iCloud.
+public protocol UserDataSyncEngine: Sendable {
+    func status() async -> UserDataSyncStatus
+    func setEnabled(_ enabled: Bool) async -> UserDataSyncStatus
+    func syncNow() async -> UserDataSyncStatus
 }
 
 /// Deterministic last-writer-wins merge for sync envelopes.
@@ -66,8 +99,7 @@ public protocol UserDataSyncProvider: Sendable {
 /// Rules, in order: newer `updatedAt` wins; on a tie a tombstone beats a
 /// live record (a deletion must not resurrect); on a full tie the payload
 /// bytes decide lexicographically so every device converges to the same
-/// winner without coordination. This is a merge rule for a future
-/// provider, not a claim that sync exists today.
+/// winner without coordination.
 public struct SyncConflictResolver: Sendable {
     public init() {}
 

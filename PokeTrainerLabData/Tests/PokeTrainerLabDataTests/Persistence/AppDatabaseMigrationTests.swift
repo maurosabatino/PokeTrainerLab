@@ -91,5 +91,39 @@ final class AppDatabaseMigrationTests: XCTestCase {
             try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier")
         }
         XCTAssertTrue(applied.contains("v1"), "v1 must remain recorded as applied, got \(applied)")
+        XCTAssertTrue(applied.contains("v2"), "v2 must run on a v1 database, got \(applied)")
+
+        // Schema v2 backfill: migrated rows have unknown age (epoch), so
+        // they lose sync conflicts against any real edit.
+        XCTAssertEqual(ownership?.updatedAt, Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(italianOwnership?.updatedAt, Date(timeIntervalSince1970: 0))
+        let indexes = try await database.dbWriter.read { db in
+            try String.fetchAll(
+                db,
+                sql: "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'card_ownership'"
+            )
+        }
+        XCTAssertTrue(indexes.contains("card_ownership_updated_at"), "got \(indexes)")
+    }
+
+    func test_ownershipSave_stampsUpdatedAt_andPreservesExplicitTimestamp() async throws {
+        let database = try AppDatabase.inMemory()
+        let before = Date()
+        try await database.cardOwnershipRepository.save(
+            CardOwnership(variantID: "sv10-001_en-US", copiesCount: 2)
+        )
+        let stamped = try await database.cardOwnershipRepository.ownership(for: "sv10-001_en-US")
+        XCTAssertNotNil(stamped?.updatedAt)
+        XCTAssertGreaterThanOrEqual(stamped?.updatedAt ?? .distantPast, before)
+
+        // Sync applies pass the remote timestamp through: it must not be
+        // restamped to now, or applied records would look freshly edited.
+        let remoteStamp = Date(timeIntervalSince1970: 1_700_000_000)
+        try await database.cardOwnershipRepository.save(
+            CardOwnership(variantID: "sv10-001_en-US", copiesCount: 5, updatedAt: remoteStamp)
+        )
+        let applied = try await database.cardOwnershipRepository.ownership(for: "sv10-001_en-US")
+        XCTAssertEqual(applied?.copiesCount, 5)
+        XCTAssertEqual(applied?.updatedAt?.timeIntervalSince1970 ?? 0, remoteStamp.timeIntervalSince1970, accuracy: 1)
     }
 }

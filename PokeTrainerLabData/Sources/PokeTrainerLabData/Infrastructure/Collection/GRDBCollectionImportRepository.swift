@@ -59,10 +59,18 @@ public actor GRDBCollectionImportRepository: CollectionImportRepository {
             for card in plan.cards {
                 try RecordMappers.record(from: card).upsert(db)
             }
+            let now = Date()
             for imported in plan.ownerships {
                 let current = try CardOwnershipRecord.fetchOne(db, key: imported.variantID)
+                let copiesCount = max(current?.copiesCount ?? 0, imported.copiesCount)
+                // Stamp `updated_at` only on a real change, so re-importing
+                // the same CSV does not make every row look freshly edited
+                // to iCloud sync conflict resolution.
+                let updatedAt = copiesCount == current?.copiesCount
+                    ? (current?.updatedAt ?? now)
+                    : now
                 try CardOwnershipRecord(
-                    variantID: imported.variantID, copiesCount: max(current?.copiesCount ?? 0, imported.copiesCount)
+                    variantID: imported.variantID, copiesCount: copiesCount, updatedAt: updatedAt
                 ).upsert(db)
             }
         }

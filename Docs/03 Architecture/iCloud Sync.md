@@ -1,50 +1,113 @@
-# iCloud sync (8.1) — stato: bloccato, non attivo
+# iCloud sync (8.1) — opt-in, da verificare su Mac/dispositivo
 
-**Nessun dato viene sincronizzato o caricato su iCloud oggi.** Questo
-documento dichiara il blocco e cosa serve per sbloccarlo, invece di
-spedire codice CloudKit non verificabile in questo ambiente.
+**Nessun dato viene caricato finché l'utente non attiva il toggle
+"Sincronizza con iCloud" in Impostazioni.** A toggle spento il provider
+CloudKit non viene mai interrogato: l'app funziona identica senza
+entitlement, senza account iCloud e offline. A toggle acceso senza account
+o con container non utilizzabile, la sincronizzazione resta spenta e
+Impostazioni mostra il motivo (account assente / limitato / container non
+disponibile / stato non determinabile), mai un falso "sincronizzato".
 
-## Cosa esiste
+Stato di verifica: **codice scritto e testato staticamente, mai compilato
+né provato con firma reale** (nessuna toolchain Swift in questo ambiente).
+Prima di dichiarare 8.1 disponibile servono i passi portale + prova su due
+dispositivi qui sotto.
 
-- Astrazione di dominio `UserDataSyncProvider` + `SyncRecordEnvelope`
-  (kind, recordID, `updatedAt`, tombstone `deletedAt`, payload) in
-  `PokeTrainerLabDomain/Models/Sync/UserDataSync.swift`.
-- `SyncConflictResolver`: merge last-writer-wins deterministico
-  (timestamp → tombstone → payload), con test di dominio.
-- `NoOpCloudSyncProvider` nel package Data (preesistente): disponibilità
-  sempre falsa, nessuna scrittura. Non è collegato all'app.
-- Backup/restore manuale JSON in Impostazioni (8.2): è l'unica protezione
-  dei dati utente finché sync non esiste.
+## Cosa sincronizza
 
-## Perché non è attivo
+Record per entità nel database privato CloudKit dell'utente, zona custom
+`PTLUserData`, tipo record `PTLSyncRecord` (campi `kind`, `recordID`,
+`updatedAt`, `deletedAt`, `payload` JSON deterministico):
 
-1. **Entitlements CloudKit non verificati.** Servono capability iCloud +
-   container `iCloud.com.maurosabatino.poketrainerlab` su entrambi gli
-   App ID, registrati nel portale Apple Developer e provati con firma
-   reale su Mac/dispositivo. Dichiararli alla cieca rischia di rompere
-   la firma dell'app (lo stesso vale per l'App Group del widget, 8.4:
-   dichiarato in `project.yml`/entitlements, da verificare su Mac).
-2. **`card_ownership.updated_at` manca.** Lo schema GRDB v1 non ha la
-   colonna: senza timestamp per riga il merge ownership non è possibile.
-   Aggiungerla è la migrazione schema v2 già dichiarata in assessment
-   P1.8 (`Docs/agents/grdb-schema.md`): va fatta come migrazione vera,
-   con test di upgrade da v1 popolata, non come colonna drive-by.
-   Mazzi/partite/note vivono in archivi JSON file-backed e hanno già
-   timestamp propri o di envelope, ma vanno comunque allineati al
-   formato `SyncRecordEnvelope`.
-3. **Semantica da decidere prima del codice**: account assente/cambiato,
-   primo sync con dati su due dispositivi, quota, conflitti su liste
-   mazzo (varianti immutabili aiutano), cancellazioni (tombstone già
-   modellate), migrazione dal backup JSON.
+- mazzi (`deck`), varianti (`deckVariant`), note mazzo (`deckNote`, una per
+  mazzo), partite (`match`), valutazioni matchup (`matchupAssessment`),
+  collezione (`ownership`), profilo (`profile`).
+- Il backup competizione non è un record a sé: il suo contenuto sincronizza
+  come partite/varianti/valutazioni. Il backup manuale JSON (8.2) resta
+  disponibile e indipendente.
+- Il catalogo carte non sincronizza: è pubblico e riscaricabile.
 
-## Sequenza per sbloccarlo (su Mac)
+Architettura: `UserDataSyncProvider`/`SyncRecordEnvelope`/
+`SyncConflictResolver` nel Domain; `CloudKitUserDataSyncProvider` (CKContainer
+privato `iCloud.com.maurosabatino.poketrainerlab`) e
+`UserDataSyncEngineImpl` nel package Data; toggle/stato in
+`Features/Settings/CloudSyncSection.swift`. Nessuna closure per
+parametrizzare logica: dipendenze e clock sono tipi (`UserDataSyncRepositories`,
+`UserDataSyncClock`).
 
-1. Registrare App Group + container iCloud nel portale; verificare firma
-   di app e widget su dispositivo.
-2. Migrazione GRDB v2: `card_ownership.updated_at` + stamp su ogni
-   scrittura ownership (incluso import CSV), test upgrade v1→v2.
-3. Provider CloudKit dietro `UserDataSyncProvider`, con
-   `SyncConflictResolver` come unica regola di merge e UI di stato
-   onesta (disponibile / non disponibile + motivo).
-4. Prova su due dispositivi con account reale prima di dichiarare 8.1
-   disponibile in roadmap.
+## Regole di merge e timestamp
+
+- Unica regola: `SyncConflictResolver`, last-writer-wins deterministico
+  (timestamp → tombstone → payload). Le cancellazioni sono tombstone
+  (record con `deletedAt`), mai delete CloudKit.
+- `card_ownership.updated_at` esiste da schema GRDB **v2**: migrazione vera
+  da v1, backfill a epoch (età sconosciuta = perde contro qualsiasi modifica
+  reale, invece di sembrare appena modificata sul dispositivo che migra per
+  ultimo), indice `card_ownership_updated_at`. Ogni scrittura ownership
+  stampa `updated_at` (save repository; import CSV solo se il conteggio
+  cambia; apply da sync conserva il timestamp remoto).
+- Entità senza timestamp proprio (mazzo, profilo) e ownership migrata da v1:
+  età sconosciuta. Contro un record cloud perdono; se il cloud non ha il
+  record vengono caricati con timestamp di prima sincronizzazione.
+  **Consiglio operativo: attivare prima sul dispositivo principale**, poi
+  sugli altri: i record solo locali degli altri dispositivi si uniscono
+  (union), i conflitti sullo stesso id risolvono last-writer-wins.
+- Modifiche e cancellazioni locali si rilevano dallo stato last-synced
+  (hash payload + id presenti, in UserDefaults sul dispositivo): un record
+  sincronizzato e poi cancellato qui diventa tombstone alla sync successiva.
+  Una cancellazione fatta prima della prima sync non è conoscibile: il
+  record cloud ricompare (semantica last-writer-wins dichiarata).
+- Pull completo della zona a ogni sync (dataset personale, piccolo);
+  push solo dei record che differiscono dal cloud, a blocchi da 400.
+- Quando sincronizza: all'attivazione del toggle, con "Sincronizza ora" e
+  aprendo Impostazioni a toggle acceso. **Niente sync in background/push**
+  (nessuna subscription CloudKit né background mode): modifiche su un altro
+  dispositivo arrivano alla prossima sync esplicita.
+- Disattivare il toggle ferma le sync future e non cancella nulla, né locale
+  né in iCloud. Cambiare account iCloud: i dati del nuovo account si uniscono
+  con quelli locali secondo le stesse regole; nessuna schermata di scelta.
+
+## Passi portale Apple (da fare su Mac, una volta)
+
+1. Developer portal → Certificates, Identifiers & Profiles → Identifiers →
+   App ID `com.maurosabatino.poketrainerlab`: abilitare **iCloud** con
+   CloudKit e **App Groups** (già dichiarato per il widget).
+2. iCloud Containers: creare/associare `iCloud.com.maurosabatino.poketrainerlab`
+   all'App ID. App Group `group.com.maurosabatino.poketrainerlab` associato
+   a entrambi gli App ID (app + widget). Il widget **non** ha entitlement
+   CloudKit, di proposito.
+3. `make generate`, build su dispositivo reale con firma automatica:
+   verificare che Xcode registri capability e provisioning senza errori.
+   Se la firma fallisce sugli entitlement, il problema è al passo 1–2, non
+   nel codice: non rimuovere gli entitlement per "farlo partire".
+4. CloudKit Dashboard → container → schema: dopo la prima sync da una build
+   Development, il tipo `PTLSyncRecord` viene creato in ambiente
+   Development. **Prima di una build TestFlight/App Store, deployare lo
+   schema in Production** dalla Dashboard, altrimenti la sync in produzione
+   fallisce (errore mostrato in Impostazioni, dati locali intatti).
+5. Prova su due dispositivi con lo stesso account: attiva sul principale,
+   verifica "Ultima sincronizzazione", attiva sul secondo, modifica una
+   copia in collezione e un mazzo su entrambi, cancella una partita su uno,
+   sincronizza entrambi e verifica convergenza e tombstone.
+6. Prova negativa: dispositivo senza account iCloud (o account uscito):
+   toggle → messaggio "nessun account", app funzionante, nessun crash.
+
+## Rischi dichiarati
+
+- **Firma/entitlement non verificati**: è il rischio principale. Gli
+  entitlement sono dichiarati in `Resources/PokeTrainerLab.entitlements` e
+  commentati in `project.yml`, ma registrazione portale e firma reale
+  possono fallire finché i passi sopra non sono fatti.
+- API CloudKit operation-based (`CKFetchRecordZoneChangesOperation` ecc.)
+  scritte senza compilatore: possibili aggiustamenti di firma API al primo
+  build su Mac.
+- Payload in campo `Data` CloudKit: limite 1 MB per record. Una partita con
+  battle log molto lungo o un mazzo enorme potrebbero superarlo; in quel
+  caso la sync fallisce con errore visibile e i dati locali restano. Asset
+  CloudKit è l'evoluzione se mai servisse.
+- Clock skew tra dispositivi: last-writer-wins usa gli orologi locali.
+- Build DEBUG: `eraseDatabaseOnSchemaChange` (preesistente) può azzerare il
+  DB locale al primo avvio con schema v2 in DEBUG. In release la migrazione
+  v1→v2 conserva i dati (test di upgrade con DB v1 popolata).
+- Quota iCloud piena / rete assente: sync fallita con messaggio, retry
+  manuale; nessun dato locale perso.

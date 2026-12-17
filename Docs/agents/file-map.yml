@@ -40,7 +40,7 @@ concepts:
   L10n strings catalog: Resources/Localizable.xcstrings
   widget snapshot: Shared/WidgetSnapshot.swift + Shared/WidgetSnapshotStore.swift (App Group)
   widget extension: Widget/PokeTrainerLabWidget.swift
-  iCloud sync status/blocker: Docs/03 Architecture/iCloud Sync.md
+  iCloud sync (opt-in CloudKit, portal steps): Docs/03 Architecture/iCloud Sync.md
   test card factory: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/TestCardFactory.swift
   in-memory domain repos: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/InMemoryRepositories.swift
   data fixture loader: PokeTrainerLabData/Tests/PokeTrainerLabDataTests/FixtureLoader.swift
@@ -102,7 +102,7 @@ PokeTrainerLabDomain:
   Models/Stats:
     MatchStatistics.swift: aggregated win rate, deck performance
   Models/Sync:
-    UserDataSync.swift: sync envelope, provider boundary, deterministic conflict resolver (iCloud not active)
+    UserDataSync.swift: sync envelope, provider/engine boundary, status, deterministic conflict resolver
   Repositories:
     CardRepository.swift: cards by set/language, upsert
     CardPricingProvider.swift: cached and refreshed single-card marketplace snapshots
@@ -219,7 +219,11 @@ PokeTrainerLabData:
     SyncDeltaStrategy.swift: HashEqualityDeltaStrategy (default) — skip upserts when hashes match
     SyncResult.swift: counters + failures aggregator
   CloudSync:
-    CloudSyncProvider.swift: no-op provider only; iCloud blocked, see Docs/03 Architecture/iCloud Sync.md
+    CloudSyncProvider.swift: legacy ownership boundary + no-op provider
+    CloudKitUserDataSyncProvider.swift: CKContainer private DB, PTLUserData zone, tombstone records
+    UserDataSyncEngine.swift: opt-in engine, collect/merge/apply/push, last-synced state
+    SyncEnvelopeMapper.swift: entity <-> envelope payload mapping
+    UserDataSyncStateStore.swift: opt-in flag, last sync, per-record state (UserDefaults)
   Infrastructure/Collection:
     GRDBCollectionImportRepository.swift: CSV file decoding, missing-set sync and transactional idempotent ownership merge
   Infrastructure/Decks:

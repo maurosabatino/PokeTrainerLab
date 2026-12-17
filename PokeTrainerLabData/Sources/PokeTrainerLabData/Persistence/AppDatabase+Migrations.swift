@@ -126,6 +126,25 @@ extension AppDatabase {
             )
         }
 
+        migrator.registerMigration("v2") { db in
+            // `card_ownership.updated_at`: per-row last-write timestamp for
+            // iCloud sync conflict resolution (assessment P1.8).
+            // Existing rows backfill to the epoch, not to migration time:
+            // their real age is unknown, and unknown must lose against any
+            // real edit on another device instead of looking freshly edited
+            // on whichever device happens to migrate last.
+            try db.alter(table: "card_ownership") { table in
+                table.add(column: "updated_at", .datetime)
+                    .notNull()
+                    .defaults(to: Date(timeIntervalSince1970: 0))
+            }
+            try db.create(
+                index: "card_ownership_updated_at",
+                on: "card_ownership",
+                columns: ["updated_at"]
+            )
+        }
+
         return migrator
     }
 }
