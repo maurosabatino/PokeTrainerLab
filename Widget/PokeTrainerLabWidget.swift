@@ -1,3 +1,4 @@
+import ActivityKit
 import SwiftUI
 import WidgetKit
 
@@ -91,10 +92,59 @@ struct PokeTrainerLabWidget: Widget {
     }
 }
 
+struct TournamentLiveActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: TournamentLiveActivityAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(context.attributes.eventTitle)
+                    .font(.headline)
+                    .lineLimit(1)
+                HStack(spacing: 8) {
+                    if let deckName = context.state.deckName {
+                        Text(deckName).lineLimit(1)
+                    }
+                    Text(verbatim: context.state.recordText)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                    Text(context.state.phase)
+                        .foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .activityBackgroundTint(.clear)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text(context.attributes.eventTitle).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(verbatim: context.state.recordText)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text(context.state.phase)
+                        .foregroundStyle(.secondary)
+                }
+            } compactLeading: {
+                Image(systemName: "trophy")
+            } compactTrailing: {
+                Text(verbatim: context.state.recordText)
+                    .monospacedDigit()
+            } minimal: {
+                Image(systemName: "trophy")
+            }
+        }
+    }
+}
+
 @main
 struct PokeTrainerLabWidgetBundle: WidgetBundle {
     var body: some Widget {
         PokeTrainerLabWidget()
+        TournamentLiveActivityWidget()
     }
 }
 

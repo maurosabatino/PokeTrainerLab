@@ -10,6 +10,8 @@ struct SearchView: View {
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
+    private let personalEventRepository: PersonalEventRepository?
+    private let personalEventReminderScheduler: (any EventReminderScheduler)?
     private let userProfileRepository: (any UserProfileRepository)?
     private let logger: AppLogger?
 
@@ -20,6 +22,8 @@ struct SearchView: View {
         deckRepository: DeckRepository? = nil,
         userProfileRepository: (any UserProfileRepository)? = nil,
         banListRepository: (any BanListRepository)? = nil,
+        personalEventRepository: PersonalEventRepository? = nil,
+        personalEventReminderScheduler: (any EventReminderScheduler)? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -28,12 +32,16 @@ struct SearchView: View {
                 cardSetRepository: cardSetRepository,
                 userProfileRepository: userProfileRepository,
                 banListRepository: banListRepository,
+                deckRepository: deckRepository,
+                personalEventRepository: personalEventRepository,
                 logger: logger
             )
         )
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
+        self.personalEventRepository = personalEventRepository
+        self.personalEventReminderScheduler = personalEventReminderScheduler
         self.userProfileRepository = userProfileRepository
         self.logger = logger
     }
@@ -100,7 +108,8 @@ struct SearchView: View {
             .background(appTheme.palette.background)
         } else if !viewModel.isSearchActive {
             idleState
-        } else if viewModel.results.isEmpty, viewModel.expansionResults.isEmpty {
+        } else if viewModel.results.isEmpty, viewModel.expansionResults.isEmpty,
+                  viewModel.globalResults.isEmpty {
             PTLStateView(
                 PTLStateContent(
                     kind: .noResults,
@@ -130,11 +139,75 @@ struct SearchView: View {
 
     private var resultsList: some View {
         VStack(spacing: 0) {
+            if !viewModel.globalResults.isEmpty {
+                globalResultsList
+            }
             if !viewModel.expansionResults.isEmpty {
                 expansionResultsList
             }
             cardResults
         }
+    }
+
+    /// Decks / Pokédex / personal tournaments matching the same query.
+    private var globalResultsList: some View {
+        List {
+            if !viewModel.globalResults.decks.isEmpty {
+                Section(L10n.Search.decksTitle) {
+                    ForEach(viewModel.globalResults.decks) { deck in
+                        NavigationLink {
+                            DeckDetailView(
+                                deck: deck, cardRepository: cardRepository,
+                                cardOwnershipRepository: cardOwnershipRepository,
+                                deckRepository: deckRepository, logger: logger
+                            )
+                        } label: {
+                            Label(deck.name, systemImage: "square.stack.3d.up")
+                        }
+                    }
+                }
+            }
+            if !viewModel.globalResults.species.isEmpty {
+                Section(L10n.Search.pokedexTitle) {
+                    ForEach(viewModel.globalResults.species) { species in
+                        NavigationLink {
+                            PokedexSpeciesDetailView(
+                                species: species, cardRepository: cardRepository,
+                                cardOwnershipRepository: cardOwnershipRepository,
+                                deckRepository: deckRepository, logger: logger
+                            )
+                        } label: {
+                            Label(
+                                species.displayName, systemImage: "book.closed"
+                            )
+                        }
+                    }
+                }
+            }
+            if !viewModel.globalResults.events.isEmpty, let personalEventRepository {
+                Section(L10n.Search.eventsTitle) {
+                    ForEach(viewModel.globalResults.events) { event in
+                        NavigationLink {
+                            PersonalCalendarView(
+                                repository: personalEventRepository,
+                                reminderScheduler: personalEventReminderScheduler,
+                                deckRepository: deckRepository, logger: logger
+                            )
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(event.title)
+                                Text(event.startsAt, format: .dateTime.day().month().year())
+                                    .font(.caption)
+                                    .foregroundStyle(PTLColors.secondaryText)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .frame(maxHeight: 320)
     }
 
     private var expansionResultsList: some View {
@@ -186,6 +259,7 @@ struct SearchView: View {
                                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                                     CardThumbnailImageView(card: card)
                                         .aspectRatio(0.716, contentMode: .fit)
+                                        .ptlHoloShine()
                                     Text(card.name).font(.subheadline.weight(.semibold)).foregroundStyle(PTLColors.primaryText)
                                     Text(verbatim: "\(card.setCode) · \(card.collectorNumber.full)")
                                         .font(.caption).foregroundStyle(PTLColors.secondaryText)

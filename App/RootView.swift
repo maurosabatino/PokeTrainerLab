@@ -8,6 +8,14 @@ struct RootView: View {
     @State private var selectedTab: AppTab = .home
     @State private var isCollectionImportPresented = false
     @State private var isOnboardingPresented = false
+    @State private var pendingDeckPresentation: PendingDeckPresentation?
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct PendingDeckPresentation: Identifiable {
+        let deck: Deck
+        let draft: MatchRecord?
+        var id: UUID { deck.id }
+    }
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.appTheme) private var appTheme
@@ -85,6 +93,24 @@ struct RootView: View {
             onDeckImported: { _ in tournamentImportRevision += 1 }
         ))
         .task { await evaluateOnboarding() }
+        .task(id: scenePhase) {
+            if scenePhase == .active { await consumePendingAppAction() }
+        }
+        .sheet(item: $pendingDeckPresentation) { presentation in
+            if let competition = dependencyContainer.competitionRepository {
+                NavigationStack {
+                    DeckCompetitionView(
+                        deck: presentation.deck,
+                        format: dependencyContainer.userProfileRepository.load().competitiveFormat,
+                        matchRepository: competition,
+                        matchupRepository: competition,
+                        variantRepository: dependencyContainer.deckVariantRepository,
+                        logger: dependencyContainer.logger,
+                        initialMatchDraft: presentation.draft
+                    )
+                }
+            }
+        }
         .sheet(isPresented: $isOnboardingPresented) {
             OnboardingView { action in
                 OnboardingCompletionStore().markCompleted()
@@ -220,6 +246,33 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 
+    /// Siri/Shortcuts hand-off: open the named deck (or first deck) and,
+    /// for record-match, present the editor prefilled for confirmation.
+    private func consumePendingAppAction() async {
+        guard let action = PendingAppActionStore().consume() else { return }
+        selectedTab = .decks
+        do {
+            let decks = try await dependencyContainer.deckRepository.decks()
+            let wanted = action.deckName?.normalizedForSearch
+            let deck = decks.first { $0.name.normalizedForSearch == wanted }
+                ?? decks.sorted { $0.name < $1.name }.first
+            guard let deck else { return }
+            switch action.kind {
+            case .openDeck:
+                pendingDeckPresentation = PendingDeckPresentation(deck: deck, draft: nil)
+            case .recordMatch:
+                let draft = MatchRecord(
+                    deckID: deck.id,
+                    opponentArchetype: DeckArchetype(name: action.opponentArchetype ?? ""),
+                    outcome: MatchOutcome(rawValue: action.outcome ?? "") ?? .win
+                )
+                pendingDeckPresentation = PendingDeckPresentation(deck: deck, draft: draft)
+            }
+        } catch {
+            dependencyContainer.logger.warning("Pending app action failed: \(error)")
+        }
+    }
+
     private func evaluateOnboarding() async {
         let store = OnboardingCompletionStore()
         guard !store.hasCompleted else { return }
@@ -298,6 +351,8 @@ struct RootView: View {
             deckRepository: dependencyContainer.deckRepository,
             userProfileRepository: dependencyContainer.userProfileRepository,
             banListRepository: dependencyContainer.banListRepository,
+            personalEventRepository: dependencyContainer.personalEventRepository,
+            personalEventReminderScheduler: dependencyContainer.personalEventReminderScheduler,
             logger: dependencyContainer.logger
         )
     }
@@ -314,7 +369,29 @@ struct RootView: View {
 
     private var settingsScreen: some View {
         SettingsView(
-            container: dependencyContainer,
+            dependencies: SettingsDependencies(
+                deckRepository: dependencyContainer.deckRepository,
+                cardRepository: dependencyContainer.cardRepository,
+                cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
+                userProfileRepository: dependencyContainer.userProfileRepository,
+                appearance: dependencyContainer.appearance,
+                collectionImportRepository: dependencyContainer.makeCollectionImportRepository(),
+                fileLoader: dependencyContainer.makeCollectionImportFileLoader(),
+                cardSyncService: dependencyContainer.makeCardSyncService(),
+                logger: dependencyContainer.logger,
+                userDataSyncEngine: dependencyContainer.userDataSyncEngine,
+                banListRepository: dependencyContainer.banListRepository,
+                aiCoachingWorkspace: AICoachingWorkspace(
+                    preferencesRepository: dependencyContainer.aiCoachingPreferencesRepository,
+                    keyStore: dependencyContainer.aiCoachingKeyStore,
+                    provider: dependencyContainer.aiCoachingProvider,
+                    logger: dependencyContainer.logger
+                ),
+                syncStateRepository: dependencyContainer.syncStateRepository,
+                imageCache: dependencyContainer.imageDiskCache,
+                deckNoteRepository: dependencyContainer.deckNoteRepository,
+                competitionBackupRepository: dependencyContainer.competitionBackupRepository
+            ),
             onLanguageChanged: onLanguageChanged,
             onDatabaseReset: {
                 offlineDownloads.reset()

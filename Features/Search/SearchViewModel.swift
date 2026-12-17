@@ -19,6 +19,9 @@ final class SearchViewModel {
 
     private(set) var results: [PokemonCard] = []
     private(set) var expansionResults: [CardSet] = []
+    /// Unified sections (decks / Pokédex / personal tournaments) beside
+    /// the card and expansion results.
+    private(set) var globalResults = GlobalSearchUseCase.Results.empty
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
@@ -36,6 +39,9 @@ final class SearchViewModel {
 
     private var allCards: [PokemonCard] = []
     private var allSets: [CardSet] = []
+    private var allDecks: [Deck] = []
+    private var allSpecies: [PokedexSpecies] = []
+    private var allEvents: [PersonalEvent] = []
     private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
 
     private let cardRepository: CardRepository
@@ -44,6 +50,9 @@ final class SearchViewModel {
     private let filterCardSetsUseCase = FilterCardSetsUseCase()
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let banListRepository: (any BanListRepository)?
+    private let deckRepository: DeckRepository?
+    private let personalEventRepository: PersonalEventRepository?
+    private let globalSearchUseCase = GlobalSearchUseCase()
     private let logger: AppLogger?
 
     init(
@@ -52,6 +61,8 @@ final class SearchViewModel {
         userProfileRepository: (any UserProfileRepository)? = nil,
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         banListRepository: (any BanListRepository)? = nil,
+        deckRepository: DeckRepository? = nil,
+        personalEventRepository: PersonalEventRepository? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
@@ -59,6 +70,8 @@ final class SearchViewModel {
         self.userProfileRepository = userProfileRepository
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.banListRepository = banListRepository
+        self.deckRepository = deckRepository
+        self.personalEventRepository = personalEventRepository
         self.logger = logger
     }
 
@@ -78,13 +91,20 @@ final class SearchViewModel {
             // Must escape @MainActor to build the index on a background thread.
             // A plain Task {} would inherit MainActor isolation and block the UI.
             let indexState = PerformanceSignpost.begin("SearchIndexBuild")
-            let index = await Task.detached(priority: .utility) {
-                useCase.execute(cards: cards)
+            let built = await Task.detached(priority: .utility) {
+                (
+                    index: useCase.execute(cards: cards),
+                    species: BuildPokedexUseCase().execute(
+                        BuildPokedexUseCase.Input(cards: cards)
+                    ).species
+                )
             }.value
             PerformanceSignpost.end("SearchIndexBuild", indexState)
             allCards = cards
-            searchIndex = index
+            searchIndex = built.index
+            allSpecies = built.species
             await loadSets()
+            await loadGlobalSections()
             await updateResults(debounce: false)
         } catch {
             logger?.error("Failed loading search catalog: \(error)")
@@ -103,6 +123,27 @@ final class SearchViewModel {
             // Cards still work; expansions just stay absent, logged honestly.
             logger?.warning("Failed loading expansions for search: \(error)")
             allSets = []
+        }
+    }
+
+    /// Decks/events are decoration for global search: failures are logged
+    /// and the card search keeps working, never blocked by them.
+    private func loadGlobalSections() async {
+        if let deckRepository {
+            do {
+                allDecks = try await deckRepository.decks()
+            } catch {
+                logger?.warning("Failed loading decks for global search: \(error)")
+                allDecks = []
+            }
+        }
+        if let personalEventRepository {
+            do {
+                allEvents = try await personalEventRepository.events()
+            } catch {
+                logger?.warning("Failed loading events for global search: \(error)")
+                allEvents = []
+            }
         }
     }
 
@@ -148,9 +189,13 @@ final class SearchViewModel {
         guard isSearchActive else {
             results = []
             expansionResults = []
+            globalResults = .empty
             return
         }
         expansionResults = filterCardSetsUseCase.execute(sets: allSets, query: searchText)
+        globalResults = globalSearchUseCase.execute(GlobalSearchUseCase.Input(
+            query: searchText, decks: allDecks, species: allSpecies, events: allEvents
+        ))
 
         let request = criteria
         if debounce {

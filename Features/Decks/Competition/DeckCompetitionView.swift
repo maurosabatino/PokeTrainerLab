@@ -34,11 +34,14 @@ struct DeckCompetitionView: View {
     init(
         deck: Deck, format: DeckFormat,
         matchRepository: MatchRecordRepository, matchupRepository: MatchupMatrixRepository,
-        variantRepository: DeckVariantRepository? = nil, logger: AppLogger? = nil
+        variantRepository: DeckVariantRepository? = nil, logger: AppLogger? = nil,
+        initialMatchDraft: MatchRecord? = nil
     ) {
         self.deck = deck
         self.format = format
         self.logger = logger
+        // Siri/Shortcuts draft: editor opens prefilled, user confirms save.
+        _editor = State(initialValue: initialMatchDraft.map(Editor.match))
         _model = State(initialValue: DeckCompetitionViewModel(
             deck: deck, matchRepository: matchRepository, matchupRepository: matchupRepository,
             variantRepository: variantRepository, logger: logger

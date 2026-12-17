@@ -9,6 +9,7 @@ struct PersonalCalendarView: View {
     @State private var viewModel: PersonalCalendarViewModel
     @State private var editorEvent: PersonalEvent?
     @State private var isCreatingEvent = false
+    private let logger: AppLogger?
 
     init(
         repository: PersonalEventRepository,
@@ -16,6 +17,7 @@ struct PersonalCalendarView: View {
         deckRepository: DeckRepository? = nil,
         logger: AppLogger? = nil
     ) {
+        self.logger = logger
         _viewModel = State(initialValue: PersonalCalendarViewModel(
             repository: repository,
             reminderScheduler: reminderScheduler,
@@ -145,6 +147,19 @@ struct PersonalCalendarView: View {
             } label: {
                 Label(L10n.Calendar.delete, systemImage: "trash")
             }
+            Button {
+                Task {
+                    await TournamentLiveActivityManager(logger: logger).start(
+                        eventTitle: event.title,
+                        deckName: viewModel.deckName(for: event),
+                        startsAt: event.startsAt,
+                        phase: L10n.Calendar.liveActivityInProgress
+                    )
+                }
+            } label: {
+                Label(L10n.Calendar.liveActivityStart, systemImage: "trophy")
+            }
+            .tint(PTLColors.accent)
         }
     }
 }

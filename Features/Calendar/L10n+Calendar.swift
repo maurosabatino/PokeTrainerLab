@@ -4,6 +4,8 @@ import PokeTrainerLabDomain
 extension L10n {
     enum Calendar {
         static let title = String(localized: "calendar.title")
+        static let liveActivityStart = String(localized: "calendar.live_activity.start")
+        static let liveActivityInProgress = String(localized: "calendar.live_activity.in_progress")
         static let entrySubtitle = String(localized: "calendar.entry_subtitle")
         static let upcoming = String(localized: "calendar.upcoming")
         static let past = String(localized: "calendar.past")
