@@ -44,14 +44,17 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
         language _: CardLanguage,
         onProgress: (@Sendable (ImagePrefetchProgress) -> Void)? = nil
     ) async -> ImagePrefetchResult {
+        let state = PerformanceSignpost.begin("ImagePrefetch")
+        defer { PerformanceSignpost.end("ImagePrefetch", state) }
         guard let collected = await collectURLs(sets: sets) else {
             return .init(total: 0, completed: 0, failed: 1)
         }
         let allURLs = collected.urls
         let readFailures = collected.readFailures
-        guard let pending = await pendingURLs(from: allURLs) else {
+        guard !Task.isCancelled else {
             return .init(total: 0, completed: 0, failed: 1)
         }
+        let pending = await pendingURLs(from: allURLs)
         let total = pending.count
         guard total > 0 else {
             logger?.info("Image prefetch: all \(allURLs.count) images already cached")
@@ -122,15 +125,13 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
         return CollectedURLs(urls: allURLs, readFailures: readFailures)
     }
 
-    /// `nil` when cancelled while probing the cache.
-    private func pendingURLs(from allURLs: [URL]) async -> [URL]? {
-        var pending: [URL] = []
-        for url in Set(allURLs) {
-            guard !Task.isCancelled else { return nil }
-            if await !imageCache.isCached(url: url) {
-                pending.append(url)
-            }
-        }
-        return pending
+    /// Deduplicated in first-seen order (set order is nondeterministic, so
+    /// a resumed prefetch used to restart from a random point in the
+    /// catalog), probed against the cache in one batch actor hop.
+    private func pendingURLs(from allURLs: [URL]) async -> [URL] {
+        var seen: Set<URL> = []
+        let unique = allURLs.filter { seen.insert($0).inserted }
+        let cached = await imageCache.cachedURLs(among: unique)
+        return unique.filter { !cached.contains($0) }
     }
 }

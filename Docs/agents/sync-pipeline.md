@@ -33,7 +33,7 @@ Metadata + every card in every set, across every requested language. Tens of tho
 
 ## SyncDeltaStrategy
 
-Default: `HashEqualityDeltaStrategy`. Skips upserts when the remote row's hash matches the persisted row. Per-record decision means partial deltas write only what changed.
+Default: `HashEqualityDeltaStrategy`. Skips upserts when the remote row's hash matches the persisted row. Per-record decision means partial deltas write only what changed. Pricing rows follow the same rule (compared by variantID, only changed rows written). Fetching is not incremental: the data source exposes no per-card hash/ETag, so a set sync downloads the set and skips unchanged writes.
 
 ## SyncResult
 

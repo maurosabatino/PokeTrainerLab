@@ -5,9 +5,14 @@ import PokeTrainerLabDomain
 @Observable
 @MainActor
 final class PokedexViewModel {
-    var searchText = ""
+    var searchText = "" {
+        didSet { scheduleFilter() }
+    }
 
     private(set) var catalog: PokedexCatalog?
+    /// Filtered species, computed once per debounced query instead of on
+    /// every view render (the view reads this several times per pass).
+    private(set) var visibleSpecies: [PokedexSpecies] = []
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
@@ -18,6 +23,7 @@ final class PokedexViewModel {
     private let buildUseCase = BuildPokedexUseCase()
     private let filterUseCase = FilterPokedexSpeciesUseCase()
     private let logger: AppLogger?
+    @ObservationIgnored private var filterTask: Task<Void, Never>?
 
     init(
         cardRepository: CardRepository,
@@ -33,11 +39,29 @@ final class PokedexViewModel {
         self.logger = logger
     }
 
-    var visibleSpecies: [PokedexSpecies] {
-        guard let catalog else { return [] }
-        return filterUseCase.execute(
-            FilterPokedexSpeciesUseCase.Input(species: catalog.species, query: searchText)
+    /// Debounced like Search (180 ms there, 120 ms here: the species list
+    /// is ~1k rows, not the full catalog). Cancelling the previous task is
+    /// what makes fast typing collapse into one filter pass.
+    private func scheduleFilter() {
+        filterTask?.cancel()
+        let query = searchText
+        filterTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+            guard let self, !Task.isCancelled, searchText == query else { return }
+            applyFilter(query: query)
+        }
+    }
+
+    private func applyFilter(query: String) {
+        guard let catalog else {
+            visibleSpecies = []
+            return
+        }
+        let state = PerformanceSignpost.begin("PokedexFilter")
+        visibleSpecies = filterUseCase.execute(
+            FilterPokedexSpeciesUseCase.Input(species: catalog.species, query: query)
         )
+        PerformanceSignpost.end("PokedexFilter", state)
     }
 
     func species(dexID: Int) -> PokedexSpecies? {
@@ -56,9 +80,12 @@ final class PokedexViewModel {
                 ownedCopiesByVariantID: ownedCopies
             )
             let useCase = buildUseCase
+            let state = PerformanceSignpost.begin("PokedexBuild")
             catalog = await Task.detached(priority: .utility) {
                 useCase.execute(input)
             }.value
+            PerformanceSignpost.end("PokedexBuild", state)
+            applyFilter(query: searchText)
         } catch {
             logger?.error("Failed loading Pokédex catalog: \(error)")
             errorMessage = L10n.Pokedex.loadError

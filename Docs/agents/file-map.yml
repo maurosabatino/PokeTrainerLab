@@ -51,7 +51,8 @@ concepts:
   ban list (validated manual import, no auto source): Features/Settings/BanListSection.swift + Domain ParseBanListDocumentUseCase/BanListDocument; doc Docs/architecture/ban-list.md
   onboarding (first value, new users only): Features/Onboarding/OnboardingView.swift
   design tokens Studio pulito: DesignSystem/Tokens/PTLColors.swift + AppTheme.swift + PTLTypography.swift
-  GRDB schema v2 updated_at: Persistence/AppDatabase+Migrations.swift (v1 + v2 ownership updated_at)
+  GRDB schema: Persistence/AppDatabase+Migrations.swift (v1 + v2 ownership updated_at + v3 performance indexes)
+  performance signposts: PokeTrainerLabDomain Support/PerformanceSignpost.swift; doc Docs/architecture/performance.md
 
 # --------------------------------------------------------------------------
 # Domain package (PokeTrainerLabDomain)

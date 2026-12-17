@@ -83,9 +83,16 @@ struct GRDBCardRepository: CardRepository {
     }
 
     func cards(set: CardSet) async throws -> [PokemonCard] {
+        try await cards(setCode: set.code, language: set.language)
+    }
+
+    /// Set-code variant for callers that never loaded the `CardSet` row
+    /// (SyncOrchestrator used to fetch every set of the language just to
+    /// find one, then load its cards).
+    func cards(setCode: String, language: CardLanguage) async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
             let records = try PokemonCardRecord
-                .filter(Column("set_code") == set.code && Column("language") == set.language.identifier)
+                .filter(Column("set_code") == setCode && Column("language") == language.identifier)
                 .fetchAll(db)
             return try cardResolver.resolve(records, in: db)
         }
@@ -219,6 +226,17 @@ struct GRDBCardPricingRepository: CardPricingRepository {
             for entry in pricing {
                 try RecordMappers.record(from: entry).upsert(db)
             }
+        }
+    }
+
+    /// Rows for exactly these variants (sync delta check): loading the
+    /// whole language to compare one set would cost more than the writes
+    /// it saves. Callers pass one set's variants, well under SQLite's
+    /// bound-parameter limit.
+    func pricing(variantIDs: [String]) async throws -> [CardPricing] {
+        guard !variantIDs.isEmpty else { return [] }
+        return try await database.dbWriter.read { db in
+            try CardPricingRecord.fetchAll(db, keys: variantIDs).map(RecordMappers.domain(from:))
         }
     }
 }

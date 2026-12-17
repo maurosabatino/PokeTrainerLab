@@ -75,9 +75,11 @@ final class SearchViewModel {
             let useCase = buildCardSearchIndexUseCase
             // Must escape @MainActor to build the index on a background thread.
             // A plain Task {} would inherit MainActor isolation and block the UI.
+            let indexState = PerformanceSignpost.begin("SearchIndexBuild")
             let index = await Task.detached(priority: .utility) {
                 useCase.execute(cards: cards)
             }.value
+            PerformanceSignpost.end("SearchIndexBuild", indexState)
             allCards = cards
             searchIndex = index
             await loadSets()
@@ -162,9 +164,11 @@ final class SearchViewModel {
             tags: request.tags,
             formatFilter: request.formatFilter
         )
+        let filterState = PerformanceSignpost.begin("SearchFilter")
         let filtered = await Task.detached(priority: .userInitiated) {
             filterUseCase.execute(cards: cards, index: indexByID, filter: filter)
         }.value
+        PerformanceSignpost.end("SearchFilter", filterState)
         guard !Task.isCancelled, criteria == request else { return }
         results = filtered
     }

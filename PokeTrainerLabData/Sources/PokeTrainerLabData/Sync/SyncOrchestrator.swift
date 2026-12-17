@@ -54,6 +54,8 @@ public actor SyncOrchestrator {
 
     /// Series + sets, no cards. Cheap — completes in seconds.
     public func syncMetadata(languages: [CardLanguage]) async -> SyncResult {
+        let signpostState = PerformanceSignpost.begin("SyncMetadata")
+        defer { PerformanceSignpost.end("SyncMetadata", signpostState) }
         var state = MetadataSyncState()
         for language in languages {
             let seriesResult = await syncSeries(language: language, state: state)
@@ -172,6 +174,8 @@ public actor SyncOrchestrator {
         setCode: String, language: CardLanguage,
         onProgress: (@Sendable (Int, Int) -> Void)? = nil
     ) async -> SyncResult {
+        let signpostState = PerformanceSignpost.begin("SyncCards")
+        defer { PerformanceSignpost.end("SyncCards", signpostState) }
         var failures: [SyncFailure] = []
         var coverage: [SyncCoverage] = []
         var upserted = 0
@@ -187,13 +191,9 @@ public actor SyncOrchestrator {
             record(outcome.coverage, into: &coverage, failures: &failures)
             let cards = outcome.value
             try Task.checkCancellation()
-            let setRepo = cardSetRepository
-            let catalog = await existingOrEmpty(label: "sets") { try await setRepo.sets(language: language) }
             let cardRepo = cardRepository
-            let existing: [PokemonCard] = if let set = catalog.first(where: { $0.code == setCode }) {
-                await existingOrEmpty(label: "cards") { try await cardRepo.cards(set: set) }
-            } else {
-                []
+            let existing = await existingOrEmpty(label: "cards") {
+                try await cardRepo.cards(setCode: setCode, language: language)
             }
             let existingByID = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
             var toWrite: [PokemonCard] = []
@@ -236,7 +236,15 @@ public actor SyncOrchestrator {
         do {
             let pricing = try await pricingDataSource.fetchPricing(setCode: setCode, language: language)
             if !pricing.isEmpty {
-                try await cardPricingRepository.save(pricing)
+                // Incremental write: pricing snapshots for a set mostly
+                // repeat between syncs; rewriting every row each time was
+                // the one non-delta write left in the pipeline.
+                let existing = (try? await cardPricingRepository.pricing(variantIDs: pricing.map(\.variantID))) ?? []
+                let existingByVariant = Dictionary(uniqueKeysWithValues: existing.map { ($0.variantID, $0) })
+                let changed = pricing.filter { existingByVariant[$0.variantID] != $0 }
+                if !changed.isEmpty {
+                    try await cardPricingRepository.save(changed)
+                }
             }
             return .complete(scope: .pricing, language: language, setCode: setCode, count: 1, requirement: .bestEffort)
         } catch {

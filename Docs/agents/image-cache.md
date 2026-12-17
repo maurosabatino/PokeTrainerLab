@@ -12,6 +12,7 @@ actor ImageDiskCache {
     func image(for url: URL) async throws -> UIImage  // fetch or download
     func prefetch(url: URL) async -> Bool              // download-only, returns success
     func isCached(url: URL) -> Bool                   // sync, safe to call from any actor
+    func cachedURLs(among urls: [URL]) -> Set<URL>    // batch probe, one actor hop
     var cachedCount: Int { get }                       // number of cached files
     var diskUsageBytes: Int64 { get }                  // bytes on disk (directory scan)
     func enforceDiskCap()                              // evict LRU until within cap
@@ -34,6 +35,12 @@ first write, or immediately via `enforceDiskCap()`. Reading file size /
 timestamps inside the app container is declared in
 `Resources/PrivacyInfo.xcprivacy` (reason `C617.1`). `diskUsageBytes`
 scans the directory: call it when displaying the value, not per image.
+
+**In-flight coalescing:** concurrent `image(for:)` calls for the same URL
+share one download. The shared task is unstructured, so one caller
+cancelling (cell scrolled away, prefetch Stop) does not cancel it for the
+others; a stopped prefetch therefore finishes its current window (max 6)
+and warms the cache instead of aborting mid-download.
 
 **Rules:**
 - Always access via `@Environment(\.imageDiskCache)` — it is injected into the SwiftUI environment in `PokeTrainerLabApp`.
@@ -59,7 +66,7 @@ Reads `@Environment(\.imageDiskCache)`. If the cache exists and the image is on 
 
 ## ImagePrefetchUseCase / ImagePrefetchCoordinator
 
-`ImagePrefetchUseCase` is created via `AppDependencyContainer.makeImagePrefetchUseCase()` (returns `nil` when no cache). It loads all cards from each set, collects front-image URLs, skips already-cached ones, then downloads in parallel (max 6 concurrent tasks, `.background` priority).
+`ImagePrefetchUseCase` is created via `AppDependencyContainer.makeImagePrefetchUseCase()` (returns `nil` when no cache). It loads all cards from each set, collects front-image URLs, deduplicates in first-seen order (deterministic resume), skips already-cached ones via one batch `cachedURLs(among:)` probe, then downloads in parallel (max 6 concurrent tasks, `.background` priority).
 
 `ImagePrefetchCoordinator` is `@Observable` and bridges progress updates from the use case to the UI. It is passed by reference to `CollectionView` and exposed via `imagePrefetchCoordinator.progress: ImagePrefetchProgress?`.
 

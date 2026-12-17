@@ -88,10 +88,14 @@ final class AppDatabaseMigrationTests: XCTestCase {
         XCTAssertNotNil(pricing)
 
         let applied = try await database.dbWriter.read { db in
-            try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier")
+            try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY rowid")
         }
         XCTAssertTrue(applied.contains("v1"), "v1 must remain recorded as applied, got \(applied)")
         XCTAssertTrue(applied.contains("v2"), "v2 must run on a v1 database, got \(applied)")
+        XCTAssertTrue(applied.contains("v3"), "v3 must run on a v1 database, got \(applied)")
+        // The pre-migration backup decides from this list; it must match
+        // what the migrator actually applies, in order.
+        XCTAssertEqual(applied, AppDatabase.migrationIdentifiers)
 
         // Schema v2 backfill: migrated rows have unknown age (epoch), so
         // they lose sync conflicts against any real edit.
@@ -104,6 +108,18 @@ final class AppDatabaseMigrationTests: XCTestCase {
             )
         }
         XCTAssertTrue(indexes.contains("card_ownership_updated_at"), "got \(indexes)")
+
+        // Schema v3: performance indexes only, data untouched (asserted
+        // above). Every index the repositories rely on must exist.
+        let allIndexes = try await database.dbWriter.read { db in
+            try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'index'")
+        }
+        for expected in [
+            "card_set_abbreviation_language", "card_set_language_sort",
+            "pokemon_card_deck_limit_language", "pokemon_card_set_lang_number"
+        ] {
+            XCTAssertTrue(allIndexes.contains(expected), "missing \(expected) in \(allIndexes)")
+        }
     }
 
     func test_ownershipSave_stampsUpdatedAt_andPreservesExplicitTimestamp() async throws {

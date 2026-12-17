@@ -1,5 +1,6 @@
 import CryptoKit
 import ImageIO
+import PokeTrainerLabDomain
 import UIKit
 
 actor ImageDiskCache {
@@ -26,6 +27,13 @@ actor ImageDiskCache {
     /// which only makes pruning happen slightly early, never late
     /// beyond one write.
     private var knownDiskBytes: Int64?
+
+    /// Downloads already running, by URL. Grid cells and the prefetcher
+    /// routinely ask for the same artwork at the same time; without
+    /// coalescing each caller started its own download of the same bytes.
+    /// The shared task is unstructured, so one caller cancelling (a cell
+    /// scrolling away) does not cancel the download for the others.
+    private var inFlight: [URL: Task<UIImage, Error>] = [:]
 
     init(
         directory: URL,
@@ -56,8 +64,25 @@ actor ImageDiskCache {
             remember(image, for: url)
             return image
         }
+        if let running = inFlight[url] {
+            return try await running.value
+        }
+        let download = Task { try await downloadAndStore(url: url, file: file) }
+        inFlight[url] = download
+        do {
+            let image = try await download.value
+            inFlight[url] = nil
+            return image
+        } catch {
+            inFlight[url] = nil
+            throw error
+        }
+    }
+
+    private func downloadAndStore(url: URL, file: URL) async throws -> UIImage {
+        let state = PerformanceSignpost.begin("ImageDownload")
+        defer { PerformanceSignpost.end("ImageDownload", state) }
         let (data, response) = try await session.data(from: url)
-        try Task.checkCancellation()
         if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
             throw ImageCacheError.invalidResponse
         }
@@ -81,6 +106,13 @@ actor ImageDiskCache {
 
     func isCached(url: URL) -> Bool {
         FileManager.default.fileExists(atPath: cacheFile(for: url).path)
+    }
+
+    /// Batch probe in one actor hop. The prefetcher checks thousands of
+    /// URLs before a bulk download; one `isCached` await per URL serialised
+    /// that check behind every other cache operation.
+    func cachedURLs(among urls: [URL]) -> Set<URL> {
+        Set(urls.filter { isCached(url: $0) })
     }
 
     var cachedCount: Int {

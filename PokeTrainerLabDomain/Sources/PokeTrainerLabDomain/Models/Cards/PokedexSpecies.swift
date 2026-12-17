@@ -29,12 +29,18 @@ public struct PokedexSpecies: Sendable, Hashable, Identifiable {
     /// Every distinct card name declaring this dex number; search matches
     /// against these too, so "charizard ex" still finds the species.
     public let searchableNames: [String]
+    /// `searchableNames` folded once at build time. Folding is the
+    /// expensive part of species search; doing it per keystroke over every
+    /// name of every species (the previous behaviour) made typing cost
+    /// O(species x names) string folds on the main actor.
+    public let foldedSearchableNames: [String]
     public let printings: [PokedexPrinting]
 
     public init(dexID: Int, displayName: String, searchableNames: [String], printings: [PokedexPrinting]) {
         self.dexID = dexID
         self.displayName = displayName
         self.searchableNames = searchableNames
+        foldedSearchableNames = searchableNames.map(\.normalizedForSearch)
         self.printings = printings
     }
 

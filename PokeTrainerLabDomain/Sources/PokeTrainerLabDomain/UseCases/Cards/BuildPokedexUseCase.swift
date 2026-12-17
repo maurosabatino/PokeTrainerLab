@@ -120,13 +120,11 @@ public struct FilterPokedexSpeciesUseCase: Sendable {
                 species.dexID == number || String(species.dexID).hasPrefix(digits)
             }
         }
-        let foldedQuery = Self.fold(query)
+        // Only the query is folded here; species names were folded once
+        // when the catalog was built (PokedexSpecies.foldedSearchableNames).
+        let foldedQuery = query.normalizedForSearch
         return input.species.filter { species in
-            species.searchableNames.contains { Self.fold($0).contains(foldedQuery) }
+            species.foldedSearchableNames.contains { $0.contains(foldedQuery) }
         }
-    }
-
-    private static func fold(_ value: String) -> String {
-        value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
     }
 }
