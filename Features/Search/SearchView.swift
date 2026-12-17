@@ -5,10 +5,12 @@ struct SearchView: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: SearchViewModel
     @State private var isFiltersPresented = false
+    @State private var isScannerPresented = false
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
+    private let userProfileRepository: (any UserProfileRepository)?
     private let logger: AppLogger?
 
     init(
@@ -30,6 +32,7 @@ struct SearchView: View {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
+        self.userProfileRepository = userProfileRepository
         self.logger = logger
     }
 
@@ -44,8 +47,25 @@ struct SearchView: View {
                 )
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            isScannerPresented = true
+                        } label: {
+                            Image(systemName: "camera.viewfinder")
+                        }
+                        .accessibilityLabel(L10n.CardScanner.entry)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
                         filterButton
                     }
+                }
+                .sheet(isPresented: $isScannerPresented) {
+                    CardScannerView(
+                        cardRepository: cardRepository,
+                        cardOwnershipRepository: cardOwnershipRepository,
+                        deckRepository: deckRepository,
+                        preferredLanguage: userProfileRepository?.load().cardLanguage,
+                        logger: logger
+                    )
                 }
                 .sheet(isPresented: $isFiltersPresented) {
                     SearchFilterSheet(

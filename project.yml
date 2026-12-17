@@ -33,6 +33,8 @@ targets:
         embed: true
       - sdk: BackgroundTasks.framework
       - sdk: CoreMotion.framework
+      - sdk: VisionKit.framework
+      - sdk: AVFoundation.framework
       - package: PokeTrainerLabDomain
         product: PokeTrainerLabDomain
       - package: PokeTrainerLabData

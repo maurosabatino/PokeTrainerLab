@@ -53,6 +53,47 @@
           }
         }
       }
+    },
+    "NSCameraUsageDescription" : {
+      "comment" : "Camera usage for the card scanner",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab nutzt die Kamera, um den auf deinen Karten aufgedruckten Namen und Code zu erkennen und die passende Karte im Katalog vorzuschlagen. Es wird kein Foto gespeichert oder gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab uses the camera to recognize the name and code printed on your cards and suggest the matching card in the catalog. No photo is saved or sent."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab usa la cámara para reconocer el nombre y el código impresos en tus cartas y sugerirte la carta correspondiente del catálogo. No se guarda ni se envía ninguna foto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab utilise l'appareil photo pour reconnaître le nom et le code imprimés sur vos cartes et vous proposer la carte correspondante du catalogue. Aucune photo n'est enregistrée ni envoyée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poké TrainerLab usa la fotocamera per riconoscere il nome e il codice stampati sulle tue carte e proporti la carta corrispondente nel catalogo. Nessuna foto viene salvata o inviata."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Poké TrainerLab usa a câmera para reconhecer o nome e o código impressos nas suas cartas e sugerir a carta correspondente no catálogo. Nenhuma foto é guardada ou enviada."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

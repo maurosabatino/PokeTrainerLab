@@ -4,6 +4,7 @@ import SwiftUI
 struct CollectionView: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: CollectionViewModel
+    @State private var isScannerPresented = false
     private let imagePrefetchCoordinator: ImagePrefetchCoordinator
 
     private let cardRepository: CardRepository
@@ -13,6 +14,7 @@ struct CollectionView: View {
     private let deckRepository: DeckRepository?
     private let syncOrchestrator: (any CardSyncService)?
     private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator?
+    private let language: CardLanguage
 
     init(
         cardRepository: CardRepository,
@@ -34,6 +36,7 @@ struct CollectionView: View {
         self.imagePrefetchCoordinator = imagePrefetchCoordinator
         self.syncOrchestrator = syncOrchestrator
         self.backgroundCardSyncCoordinator = backgroundCardSyncCoordinator
+        self.language = language
         self.logger = logger
 
         _viewModel = State(
@@ -61,6 +64,14 @@ struct CollectionView: View {
             )
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        isScannerPresented = true
+                    } label: {
+                        Image(systemName: "camera.viewfinder")
+                    }
+                    .accessibilityLabel(L10n.CardScanner.entry)
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         ForEach(CollectionSortMode.allCases, id: \.self) { mode in
                             Button {
@@ -77,6 +88,15 @@ struct CollectionView: View {
                         Image(systemName: "arrow.up.arrow.down")
                     }
                 }
+            }
+            .sheet(isPresented: $isScannerPresented) {
+                CardScannerView(
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    preferredLanguage: language,
+                    logger: logger
+                )
             }
             .task {
                 await viewModel.load()

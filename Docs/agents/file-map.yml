@@ -45,6 +45,7 @@ concepts:
   in-memory domain repos: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/InMemoryRepositories.swift
   data fixture loader: PokeTrainerLabData/Tests/PokeTrainerLabDataTests/FixtureLoader.swift
   preview factory: DesignSystem/PreviewSupport/TestPreviewFactory.swift
+  card scanner (VisionKit, device-only): Features/CardScanner/ + Domain Parse/MatchScannedCardUseCase
 
 # --------------------------------------------------------------------------
 # Domain package (PokeTrainerLabDomain)
@@ -125,6 +126,8 @@ PokeTrainerLabDomain:
     FilterCardsUseCase.swift: apply CardFilter to a card list
     ResolveCardFormatLegalityUseCase.swift: tri-state Standard/Expanded legality (mark, set era, ban list)
     FilterCardSetsUseCase.swift: expansion search by name/abbreviation/code
+    ParseScannedCardTextUseCase.swift: pure OCR/manual code parser (set + collector number + name)
+    MatchScannedCardUseCase.swift: resolve scanned reference against local catalog, proposals only
   UseCases/Collection:
     BuildCollectionOwnershipSummaryUseCase.swift: aggregate ownership across sets
     BuildCollectionSlotsUseCase.swift: build master-set slot grid
@@ -318,6 +321,12 @@ Features:
     Expansion/ResolveExpansionMetadataUseCase.swift: read-through metadata cache lookup
   Settings:
     RotationNotificationsSection.swift: opt-in rotation notification toggle + evaluation
+  CardScanner:
+    CardScannerView.swift: scanner sheet, confirmation, manual fallback (device-only camera)
+    CardScannerViewModel.swift: availability, stable recognition, explicit add actions
+    CardScannerAvailability.swift: VisionKit support + camera permission seam
+    DataScannerRepresentable.swift: isolated DataScannerViewController bridge
+    L10n+CardScanner.swift: localized strings for the scanner
   Search:
     SearchView.swift: search root
     SearchViewModel.swift: query + filter state

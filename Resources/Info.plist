@@ -29,6 +29,8 @@
         <string>com.maurosabatino.poketrainerlab.offline.resume</string>
         <string>com.maurosabatino.poketrainerlab.offline.continued</string>
     </array>
+    <key>NSCameraUsageDescription</key>
+    <string>Poké TrainerLab usa la fotocamera per riconoscere il nome e il codice stampati sulle tue carte e proporti la carta corrispondente nel catalogo. Nessuna foto viene salvata o inviata.</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UIApplicationSceneManifest</key>
