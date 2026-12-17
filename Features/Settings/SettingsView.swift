@@ -7,6 +7,7 @@ struct SettingsView: View {
     private let offlineDownloads: OfflineDownloadManager?
     private let deckRepository: DeckRepository
     private let cardRepository: CardRepository
+    private let cardOwnershipRepository: CardOwnershipRepository
     private let userProfileRepository: any UserProfileRepository
     private let appearance: AppAppearance
     private let collectionImportRepository: any CollectionImportRepository
@@ -34,7 +35,7 @@ struct SettingsView: View {
     @State private var errorMessage: String?
 
     init(
-        container: AppDependencyContainer,
+        dependencies: SettingsDependencies,
         onLanguageChanged: @escaping () -> Void,
         onDatabaseReset: @escaping () -> Void,
         onResyncRequested: @escaping () -> Void,
@@ -42,43 +43,39 @@ struct SettingsView: View {
         offlineDownloads: OfflineDownloadManager? = nil
     ) {
         self.offlineDownloads = offlineDownloads
-        deckRepository = container.deckRepository
-        cardRepository = container.cardRepository
-        userProfileRepository = container.userProfileRepository
-        appearance = container.appearance
-        collectionImportRepository = container.makeCollectionImportRepository()
-        fileLoader = container.makeCollectionImportFileLoader()
-        logger = container.logger
+        deckRepository = dependencies.deckRepository
+        cardRepository = dependencies.cardRepository
+        cardOwnershipRepository = dependencies.cardOwnershipRepository
+        userProfileRepository = dependencies.userProfileRepository
+        appearance = dependencies.appearance
+        collectionImportRepository = dependencies.collectionImportRepository
+        fileLoader = dependencies.fileLoader
+        logger = dependencies.logger
         self.onCollectionImported = onCollectionImported
-        userDataSyncEngine = container.userDataSyncEngine
-        banListRepository = container.banListRepository
-        aiCoachingWorkspace = AICoachingWorkspace(
-            preferencesRepository: container.aiCoachingPreferencesRepository,
-            keyStore: container.aiCoachingKeyStore,
-            provider: container.aiCoachingProvider,
-            logger: container.logger
-        )
-        syncStateRepository = container.syncStateRepository
-        imageCache = container.imageDiskCache
+        userDataSyncEngine = dependencies.userDataSyncEngine
+        banListRepository = dependencies.banListRepository
+        aiCoachingWorkspace = dependencies.aiCoachingWorkspace
+        syncStateRepository = dependencies.syncStateRepository
+        imageCache = dependencies.imageCache
         self.onLanguageChanged = onLanguageChanged
         self.onDatabaseReset = onDatabaseReset
         self.onResyncRequested = onResyncRequested
         _userProfileViewModel = State(
             initialValue: UserProfileViewModel(
-                userProfileRepository: container.userProfileRepository,
-                syncOrchestrator: container.makeCardSyncService(),
-                cardRepository: container.cardRepository
+                userProfileRepository: dependencies.userProfileRepository,
+                syncOrchestrator: dependencies.cardSyncService,
+                cardRepository: dependencies.cardRepository
             )
         )
         _backupViewModel = State(
             initialValue: BackupExportViewModel(
-                cardRepository: container.cardRepository,
-                cardOwnershipRepository: container.cardOwnershipRepository,
-                deckRepository: container.deckRepository,
-                userProfileRepository: container.userProfileRepository,
-                deckNoteRepository: container.deckNoteRepository,
-                competitionRepository: container.competitionBackupRepository,
-                logger: container.logger
+                cardRepository: dependencies.cardRepository,
+                cardOwnershipRepository: dependencies.cardOwnershipRepository,
+                deckRepository: dependencies.deckRepository,
+                userProfileRepository: dependencies.userProfileRepository,
+                deckNoteRepository: dependencies.deckNoteRepository,
+                competitionRepository: dependencies.competitionBackupRepository,
+                logger: dependencies.logger
             )
         )
     }
@@ -137,7 +134,15 @@ struct SettingsView: View {
                     }
                 }
 
+                HelpSection()
+
                 LegalSection()
+
+                CatalogHealthSection(
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    logger: logger
+                )
 
                 Section(L10n.Settings.Debug.sectionTitle) {
                     LabeledContent(L10n.Settings.Debug.imageCacheLabel, value: "\(cachedImageCount)")
