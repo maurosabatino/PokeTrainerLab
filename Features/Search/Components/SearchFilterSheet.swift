@@ -19,7 +19,7 @@ struct SearchFilterSheet: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                     PTLSettingsSectionCard(
                         systemImage: "line.3.horizontal.decrease",
-                        title: "Filtri",
+                        title: L10n.Search.Filters.title,
                         subtitle: filtersSubtitle
                     ) {
                         VStack(alignment: .leading, spacing: PTLSpacing.md) {
@@ -40,17 +40,17 @@ struct SearchFilterSheet: View {
                 .padding(.bottom, PTLSpacing.xl)
             }
             .background(PTLColors.appBackground)
-            .navigationTitle("Filtri")
+            .navigationTitle(L10n.Search.Filters.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if activeFiltersCount > 0 {
-                        Button("Reset") { onResetFilters() }
+                        Button(L10n.Common.reset) { onResetFilters() }
                     }
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fine") { dismiss() }
+                    Button(L10n.Common.done) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }
@@ -85,12 +85,10 @@ struct SearchFilterSheet: View {
 
     private var filtersSubtitle: String {
         guard activeFiltersCount > 0 else {
-            return "Raffina per tipo carta, trainer e caratteristiche di gioco."
+            return L10n.Search.Filters.subtitle
         }
 
-        return activeFiltersCount == 1
-            ? "1 filtro attivo"
-            : "\(activeFiltersCount) filtri attivi"
+        return L10n.Search.Filters.active(activeFiltersCount)
     }
 }
 

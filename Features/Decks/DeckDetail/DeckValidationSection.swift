@@ -26,35 +26,35 @@ struct DeckValidationSection: View {
         switch issue {
         case let .invalidTotalCards(current, expected):
             Label(
-                "\(current) carte invece di \(expected)",
+                L10n.Decks.Validation.invalidTotal(current: current, expected: expected),
                 systemImage: "exclamationmark.triangle.fill"
             )
             .foregroundStyle(PTLColors.validationError)
 
         case let .tooManyCopies(deckLimitID, quantity, maximum):
             Label(
-                "\(deckLimitID): \(quantity) copie (max \(maximum))",
+                L10n.Decks.Validation.tooManyCopies(name: deckLimitID, quantity: quantity, maximum: maximum),
                 systemImage: "exclamationmark.triangle.fill"
             )
             .foregroundStyle(PTLColors.validationError)
 
         case let .tooManyAceSpec(quantity, maximum):
             Label(
-                "ACE SPEC: \(quantity) copie (max \(maximum))",
+                L10n.Decks.Validation.tooManyAceSpec(quantity: quantity, maximum: maximum),
                 systemImage: "exclamationmark.triangle.fill"
             )
             .foregroundStyle(PTLColors.validationError)
 
         case let .tooManyRadiant(quantity, maximum):
             Label(
-                "Radiant: \(quantity) copie (max \(maximum))",
+                L10n.Decks.Validation.tooManyRadiant(quantity: quantity, maximum: maximum),
                 systemImage: "exclamationmark.triangle.fill"
             )
             .foregroundStyle(PTLColors.validationError)
 
         case let .unresolvedVariant(variantID):
             Label(
-                "Variante non trovata: \(variantID)",
+                L10n.Decks.Validation.unresolvedVariant(variantID),
                 systemImage: "questionmark.circle.fill"
             )
             .foregroundStyle(PTLColors.warning)
@@ -62,7 +62,7 @@ struct DeckValidationSection: View {
         case let .illegalInFormat(cardName, regulationMark):
             let markText = regulationMark.map { " (\($0))" } ?? ""
             Label(
-                "\(cardName): illegale in \(format.displayName)\(markText)",
+                L10n.Decks.Validation.illegalInFormat(cardName: cardName, formatName: format.displayName, markText: markText),
                 systemImage: "exclamationmark.triangle.fill"
             )
             .foregroundStyle(PTLColors.validationError)

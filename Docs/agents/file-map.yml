@@ -409,7 +409,7 @@ DesignSystem:
   Components/Core: CachedAsyncImage, PTLBadge, PTLCardContainer, PTLOwnershipBadge, PTLSelectionCheckmark, PTLVariantBadge
   Components/Cards: PTLExpansionHeaderCard, PTLSettingsSectionCard
   Components/Chips: PTLChip, PTLResetButton
-  Components/Feedback: PTLCardSkeletonGrid, PTLInlineLoadingText, PTLSkeletonCard
+  Components/Feedback: PTLCardSkeletonGrid, PTLInlineLoadingText, PTLSkeletonCard, PTLStateView
   Components/Headers: PTLSectionHeader
   PreviewSupport: TestPreviewFactory — for SwiftUI previews only
 

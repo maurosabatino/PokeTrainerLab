@@ -34,16 +34,27 @@ struct DeckCardSearchSheet: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            ProgressView()
+            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !viewModel.isSearchActive {
-            ContentUnavailableView(
-                L10n.Decks.Builder.addCard,
-                systemImage: "magnifyingglass",
-                description: Text(L10n.Decks.Builder.searchIdle)
+            PTLStateView(
+                PTLStateContent(
+                    kind: .empty,
+                    title: L10n.Decks.Builder.addCard,
+                    message: L10n.Decks.Builder.searchIdle,
+                    systemImage: "magnifyingglass"
+                )
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if viewModel.searchResults.isEmpty {
-            ContentUnavailableView.search(text: viewModel.searchText)
+            PTLStateView(
+                PTLStateContent(
+                    kind: .noResults,
+                    title: L10n.Common.noResultsTitle,
+                    message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+                )
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List(viewModel.searchResults) { card in
                 resultRow(card)

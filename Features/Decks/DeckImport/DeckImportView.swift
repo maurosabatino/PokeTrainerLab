@@ -37,8 +37,8 @@ struct DeckImportView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Nome mazzo") {
-                    TextField("es. Dragapult ex", text: Bindable(viewModel).deckName)
+                Section(L10n.Decks.Import.nameSection) {
+                    TextField(L10n.Decks.Import.namePlaceholder, text: Bindable(viewModel).deckName)
                 }
 
                 if previewsTournamentDeck, case let .resolved(deck, _, _) = viewModel.state {
@@ -67,11 +67,11 @@ struct DeckImportView: View {
                 }
             }
             .disabled(viewModel.isSaving)
-            .navigationTitle("Importa mazzo")
+            .navigationTitle(L10n.Decks.Import.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annulla") { dismiss() }
+                    Button(L10n.Common.cancel) { dismiss() }
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
@@ -151,7 +151,7 @@ struct DeckImportView: View {
         if case .loading = viewModel.state {
             ProgressView()
         } else if case .resolved = viewModel.state {
-            Button("Salva") {
+            Button(L10n.Decks.Import.save) {
                 Task { [weak viewModel = viewModel] in
                     guard let viewModel else { return }
                     if let deck = await viewModel.saveDeck() {
@@ -163,7 +163,7 @@ struct DeckImportView: View {
             .disabled(viewModel.isSaving)
             .accessibilityIdentifier("tournament.saveDeck")
         } else {
-            Button("Importa") {
+            Button(L10n.Decks.importAction) {
                 Task { [weak viewModel = viewModel] in await viewModel?.importDeck() }
             }
             .disabled(!viewModel.canImport)
@@ -179,7 +179,7 @@ struct DeckImportView: View {
         cardsBySection(resolvedLines: resolvedLines, unresolvedLines: deck.unresolvedImportLines)
 
         if !issues.isEmpty {
-            Section("Avvisi (\(issues.count))") {
+            Section(L10n.Decks.Import.warnings(issues.count)) {
                 ForEach(issues, id: \.self) { issue in
                     nameMismatchRow(issue)
                 }
@@ -188,21 +188,21 @@ struct DeckImportView: View {
     }
 
     private func summarySection(deck: Deck) -> some View {
-        Section("Riepilogo") {
-            LabeledContent("Carte risolte") {
+        Section(L10n.Decks.Import.summary) {
+            LabeledContent(L10n.Decks.Import.resolvedCards) {
                 Text(verbatim: "\(deck.totalCardsCount)/60")
                     .foregroundStyle(
                         deck.totalCardsCount == 60 && deck.unresolvedImportLines.isEmpty
                             ? PTLColors.primaryText : PTLColors.warning
                     )
             }
-            LabeledContent("Pokémon", value: "\(deck.pokemonCount)")
-            LabeledContent("Trainer", value: "\(deck.trainerCount)")
-            LabeledContent("Energia", value: "\(deck.energyCount)")
+            LabeledContent(L10n.Decks.Detail.pokemon, value: "\(deck.pokemonCount)")
+            LabeledContent(L10n.Decks.Detail.trainer, value: "\(deck.trainerCount)")
+            LabeledContent(L10n.Decks.Detail.energy, value: "\(deck.energyCount)")
 
             if !deck.unresolvedImportLines.isEmpty {
                 Label(
-                    "\(deck.unresolvedImportLines.count) carte non trovate nel catalogo",
+                    L10n.Decks.Import.unresolvedCount(deck.unresolvedImportLines.count),
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .foregroundStyle(PTLColors.warning)
@@ -259,7 +259,7 @@ struct DeckImportView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.name)
                     .font(.subheadline)
-                Text(verbatim: "\(line.setCode) \(line.collectorNumber) — non trovata")
+                Text(L10n.Decks.Import.notFoundRow(setCode: line.setCode, collectorNumber: line.collectorNumber))
                     .font(.caption)
                     .foregroundStyle(PTLColors.warning)
             }
@@ -274,7 +274,7 @@ struct DeckImportView: View {
     private func nameMismatchRow(_ issue: DeckImportResolutionIssue) -> some View {
         if case let .nameMismatch(line, resolvedCardName) = issue {
             Label(
-                "\"\(line.name)\" importato come \"\(resolvedCardName)\"",
+                L10n.Decks.Import.nameMismatch(imported: line.name, resolved: resolvedCardName),
                 systemImage: "info.circle"
             )
             .foregroundStyle(.secondary)

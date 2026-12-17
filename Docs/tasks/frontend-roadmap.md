@@ -32,6 +32,12 @@ those checks pass.
   the Studio (default), Album and Arena theme modes, `PTLTypography`,
   floating tab bar, AA contrast token tests. Real rendering, Dynamic Type
   and VoiceOver still need a Mac/device pass.
+- UX polish (PR #14, verify on Mac): one shared `PTLStateView` typed state
+  surface (empty/error/loading/no-results) on every screen instead of
+  ad-hoc `ContentUnavailableView`/bare spinners; onboarding is scrollable
+  at large Dynamic Type with the three value rows and 44 pt actions;
+  residual hardcoded Italian in Search/Decks (and Collection states) is
+  localized in 6 languages.
 
 ## 4. Home Dashboard
 
@@ -49,6 +55,9 @@ those checks pass.
 
 - Show print details, gameplay-relevant text, ownership, set, images, and deck usage.
 - Distinguish print-specific and functional-card information.
+- One unified Studio pulito layout for all themes (printings, rules and
+  prices disclosures, deck usage): Album/Arena no longer switch structure
+  (segmented tabs / arena sections removed), only palette and radius.
 
 ## 7. Sets
 

@@ -60,7 +60,7 @@ struct CollectionView: View {
             .searchable(
                 text: Bindable(viewModel).searchText,
                 placement: .navigationBarDrawer(displayMode: .automatic),
-                prompt: "Cerca espansione..."
+                prompt: L10n.Collection.searchPrompt
             )
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -110,19 +110,23 @@ struct CollectionView: View {
                 header
 
                 if let errorMessage = viewModel.errorMessage, viewModel.groupedSummaries.isEmpty {
-                    ContentUnavailableView(
-                        "Non riesco a caricare le espansioni",
-                        systemImage: "wifi.exclamationmark",
-                        description: Text(errorMessage)
+                    PTLStateView(
+                        PTLStateContent(
+                            kind: .error,
+                            title: L10n.Collection.State.loadExpansionsError,
+                            message: errorMessage
+                        )
                     )
                     .padding(.top, PTLSpacing.lg)
                 } else if viewModel.groupedSummaries.isEmpty, viewModel.isLoading {
                     skeletonList
                 } else if viewModel.filteredGroupedSummaries.isEmpty {
-                    ContentUnavailableView(
-                        "Nessuna espansione trovata",
-                        systemImage: "magnifyingglass",
-                        description: Text(verbatim: "Prova a modificare la ricerca.")
+                    PTLStateView(
+                        PTLStateContent(
+                            kind: .noResults,
+                            title: L10n.Collection.State.noExpansionsTitle,
+                            message: L10n.Collection.State.noExpansionsMessage
+                        )
                     )
                     .padding(.top, PTLSpacing.lg)
                 } else {
@@ -150,7 +154,10 @@ struct CollectionView: View {
 
             if viewModel.isPreloadingMetadata {
                 PTLInlineLoadingText(
-                    text: "Aggiornamento dettagli \(viewModel.metadataLoadedCount)/\(viewModel.totalSetsCount)"
+                    text: L10n.Collection.State.metadataProgress(
+                        loaded: viewModel.metadataLoadedCount,
+                        total: viewModel.totalSetsCount
+                    )
                 )
                 .padding(.top, PTLSpacing.xxs)
             }
@@ -160,7 +167,7 @@ struct CollectionView: View {
                     HStack {
                         PTLInlineLoadingText(text: progress.isDownloadingImages ? L10n.Offline.images : L10n.Offline.information)
                         Spacer()
-                        Text(verbatim: "\(progress.completed)/\(progress.total) set")
+                        Text(L10n.Collection.State.setsProgress(completed: progress.completed, total: progress.total))
                             .font(.caption)
                             .foregroundStyle(PTLColors.secondaryText)
                     }
@@ -178,7 +185,7 @@ struct CollectionView: View {
             if let progress = imagePrefetchCoordinator.progress {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     HStack {
-                        PTLInlineLoadingText(text: "Download immagini")
+                        PTLInlineLoadingText(text: L10n.Collection.State.downloadingImages)
                         Spacer()
                         Text(verbatim: "\(progress.completed)/\(progress.total)")
                             .font(.caption)
@@ -194,14 +201,17 @@ struct CollectionView: View {
 
     private var summaryText: String {
         if !viewModel.searchText.isEmpty {
-            return "\(viewModel.filteredSetsCount) risultati su \(viewModel.totalSetsCount) espansioni"
+            return L10n.Collection.State.searchResultsSummary(
+                results: viewModel.filteredSetsCount,
+                expansions: viewModel.totalSetsCount
+            )
         }
 
         if viewModel.metadataFailuresCount > 0 {
-            return "\(viewModel.totalSetsCount) espansioni · alcuni dettagli non aggiornati"
+            return L10n.Collection.State.partialDetailsSummary(expansions: viewModel.totalSetsCount)
         }
 
-        return "\(viewModel.totalSetsCount) espansioni disponibili"
+        return L10n.Collection.State.expansionsAvailable(viewModel.totalSetsCount)
     }
 
     private var setsList: some View {

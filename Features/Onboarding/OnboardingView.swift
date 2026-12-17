@@ -46,45 +46,82 @@ struct OnboardingView: View {
     let onAction: (OnboardingAction) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.lg) {
-            Spacer()
-            Image(systemName: "square.stack.3d.up")
-                .font(.system(size: 44))
-                .foregroundStyle(theme.palette.accent)
-            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                Text(L10n.Onboarding.title)
-                    .font(.largeTitle.weight(.bold))
-                Text(L10n.Onboarding.subtitle)
-                    .font(.body)
-                    .foregroundStyle(PTLColors.secondaryText)
+        ScrollView {
+            VStack(alignment: .leading, spacing: PTLSpacing.lg) {
+                Image(systemName: "square.stack.3d.up")
+                    .font(.title.weight(.semibold))
+                    .foregroundStyle(theme.palette.accentText)
+                    .frame(width: 64, height: 64)
+                    .background(
+                        theme.palette.accentSoft,
+                        in: RoundedRectangle(cornerRadius: theme.cornerRadius)
+                    )
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                    Text(L10n.Onboarding.title)
+                        .font(PTLTypography.largeTitle)
+                        .foregroundStyle(theme.palette.textPrimary)
+                    Text(L10n.Onboarding.subtitle)
+                        .font(PTLTypography.body)
+                        .foregroundStyle(theme.palette.textSecondary)
+                }
+                VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                    featureRow(systemImage: "square.stack.3d.up", title: L10n.Onboarding.featureDecks)
+                    featureRow(systemImage: "rectangle.stack", title: L10n.Onboarding.featureCollection)
+                    featureRow(systemImage: "chart.bar", title: L10n.Onboarding.featureCompetition)
+                }
+                .padding(PTLSpacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    theme.palette.surface,
+                    in: RoundedRectangle(cornerRadius: theme.cornerRadius)
+                )
+                VStack(spacing: PTLSpacing.sm) {
+                    Button {
+                        onAction(.importDeck)
+                    } label: {
+                        Label(L10n.Onboarding.importDeck, systemImage: "square.and.arrow.down")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(theme.palette.accent)
+                    .accessibilityIdentifier("onboarding.importDeck")
+                    Button {
+                        onAction(.openCollection)
+                    } label: {
+                        Label(L10n.Onboarding.openCollection, systemImage: "rectangle.stack")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(theme.palette.accent)
+                    Button(L10n.Onboarding.explore) {
+                        onAction(.explore)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .frame(minHeight: 44)
+                }
             }
-            VStack(spacing: PTLSpacing.sm) {
-                Button {
-                    onAction(.importDeck)
-                } label: {
-                    Label(L10n.Onboarding.importDeck, systemImage: "square.and.arrow.down")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("onboarding.importDeck")
-                Button {
-                    onAction(.openCollection)
-                } label: {
-                    Label(L10n.Onboarding.openCollection, systemImage: "rectangle.stack")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                Button(L10n.Onboarding.explore) {
-                    onAction(.explore)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(PTLColors.secondaryText)
-            }
-            Spacer()
+            .padding(PTLSpacing.lg)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
         }
-        .padding(PTLSpacing.lg)
         .background(theme.palette.background)
         .interactiveDismissDisabled()
+    }
+
+    private func featureRow(systemImage: String, title: String) -> some View {
+        HStack(spacing: PTLSpacing.sm) {
+            Image(systemName: systemImage)
+                .foregroundStyle(theme.palette.accentText)
+                .frame(width: 32, height: 32)
+                .background(theme.palette.accentSoft, in: Circle())
+                .accessibilityHidden(true)
+            Text(title)
+                .font(PTLTypography.subheadlineSemibold)
+                .foregroundStyle(theme.palette.textPrimary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

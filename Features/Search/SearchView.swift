@@ -41,11 +41,11 @@ struct SearchView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Cerca")
+                .navigationTitle(L10n.Common.Tab.search)
                 .searchable(
                     text: Bindable(viewModel).searchText,
                     placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: "Nome carta, mossa, abilità, set..."
+                    prompt: L10n.Search.prompt
                 )
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -89,28 +89,43 @@ struct SearchView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            ProgressView("Caricamento carte...")
+            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Search.loadingCards))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(appTheme.palette.background)
         } else if let errorMessage = viewModel.errorMessage {
-            ContentUnavailableView(
-                "Errore di caricamento",
-                systemImage: "wifi.exclamationmark",
-                description: Text(errorMessage)
+            PTLStateView(
+                PTLStateContent(kind: .error, title: L10n.Search.loadErrorTitle, message: errorMessage)
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(appTheme.palette.background)
         } else if !viewModel.isSearchActive {
             idleState
         } else if viewModel.results.isEmpty, viewModel.expansionResults.isEmpty {
-            ContentUnavailableView.search(text: viewModel.searchText)
+            PTLStateView(
+                PTLStateContent(
+                    kind: .noResults,
+                    title: L10n.Common.noResultsTitle,
+                    message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+                )
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(appTheme.palette.background)
         } else {
             resultsList
         }
     }
 
     private var idleState: some View {
-        ContentUnavailableView(
-            "Cerca una carta",
-            systemImage: "magnifyingglass",
-            description: Text(L10n.Search.idleDescription)
+        PTLStateView(
+            PTLStateContent(
+                kind: .empty,
+                title: L10n.Search.idleTitle,
+                message: L10n.Search.idleDescription,
+                systemImage: "magnifyingglass"
+            )
         )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(appTheme.palette.background)
     }
 
     private var resultsList: some View {
@@ -205,7 +220,7 @@ struct SearchView: View {
     }
 
     private var resultsCountBanner: some View {
-        Text(verbatim: "\(viewModel.results.count) risultati")
+        Text(L10n.Search.resultsCount(viewModel.results.count))
             .font(.caption.weight(.medium))
             .foregroundStyle(PTLColors.secondaryText)
             .frame(maxWidth: .infinity)

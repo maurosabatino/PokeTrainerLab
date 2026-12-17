@@ -50,7 +50,7 @@ struct CardScannerView: View {
     private var content: some View {
         switch viewModel.phase {
         case .checking:
-            ProgressView()
+            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .scanning:
             scanningContent
@@ -241,10 +241,13 @@ struct CardScannerView: View {
     ) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.md) {
-                ContentUnavailableView(
-                    title,
-                    systemImage: "camera.metering.unknown",
-                    description: Text(description)
+                PTLStateView(
+                    PTLStateContent(
+                        kind: .empty,
+                        title: title,
+                        message: description,
+                        systemImage: "camera.metering.unknown"
+                    )
                 )
                 if showsSettingsButton {
                     Button(L10n.CardScanner.openSettings) {

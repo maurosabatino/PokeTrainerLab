@@ -197,15 +197,19 @@ struct PokedexSpeciesLoaderView: View {
                     logger: logger
                 )
             } else if viewModel.isLoading || viewModel.catalog == nil, viewModel.errorMessage == nil {
-                ProgressView(L10n.Pokedex.loading)
+                PTLStateView(PTLStateContent(kind: .loading, title: L10n.Pokedex.loading))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(appTheme.palette.background)
             } else {
-                ContentUnavailableView(
-                    L10n.Pokedex.speciesUnavailableTitle,
-                    systemImage: "book.closed",
-                    description: Text(L10n.Pokedex.speciesUnavailableDescription)
+                PTLStateView(
+                    PTLStateContent(
+                        kind: .empty,
+                        title: L10n.Pokedex.speciesUnavailableTitle,
+                        message: L10n.Pokedex.speciesUnavailableDescription,
+                        systemImage: "book.closed"
+                    )
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(appTheme.palette.background)
             }
         }

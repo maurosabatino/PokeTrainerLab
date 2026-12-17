@@ -6,26 +6,9 @@ struct CardDetailView: View {
     @Environment(\.cardPricingProvider) private var pricingProvider
     @Environment(\.banListRepository) private var banListRepository
     @State private var viewModel: CardDetailViewModel
-    @State private var selectedTab: DetailTab = .info
     @State private var isFullscreenPresented = false
     @State private var rulesExpanded = false
     @State private var pricesExpanded = false
-
-    enum DetailTab: String, CaseIterable {
-        case info = "Info"
-        case variants = "Varianti"
-        case decks = "Mazzi"
-        case prices = "Prices"
-
-        var displayName: String {
-            switch self {
-            case .info: L10n.CardDetail.Tab.info
-            case .variants: L10n.CardDetail.Tab.variants
-            case .decks: L10n.CardDetail.Tab.decks
-            case .prices: L10n.CardDetail.pricesTitle
-            }
-        }
-    }
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -63,14 +46,12 @@ struct CardDetailView: View {
             if let card = viewModel.card {
                 mainLayout(card: card)
             } else if let errorMessage = viewModel.errorMessage {
-                ContentUnavailableView(
-                    L10n.CardDetail.loadError,
-                    systemImage: "wifi.exclamationmark",
-                    description: Text(errorMessage)
+                PTLStateView(
+                    PTLStateContent(kind: .error, title: L10n.CardDetail.loadError, message: errorMessage)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ProgressView(L10n.CardDetail.loading)
+                PTLStateView(PTLStateContent(kind: .loading, title: L10n.CardDetail.loading))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -106,17 +87,12 @@ struct CardDetailView: View {
                 if let error = viewModel.errorMessage {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .font(.callout)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
 
-                switch appTheme {
-                case .studio:
-                    studioContent(card: card)
-                case .album:
-                    albumContent(card: card)
-                case .arena:
-                    arenaContent(card: card)
-                }
+                // One Studio pulito structure for every theme: Album and
+                // Arena differ only in palette and corner radius.
+                unifiedContent(card: card)
             }
             .padding(PTLSpacing.md)
             .padding(.bottom, PTLSpacing.lg)
@@ -127,7 +103,7 @@ struct CardDetailView: View {
         .refreshable { await viewModel.loadPricing(using: pricingProvider) }
     }
 
-    private func studioContent(card: PokemonCard) -> some View {
+    private func unifiedContent(card: PokemonCard) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.lg) {
             sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
             variantsContent
@@ -148,39 +124,7 @@ struct CardDetailView: View {
                 }
             }
             if viewModel.showsDeckUsage {
-                sectionHeading(L10n.CardDetail.Tab.decks, icon: "square.stack.3d.up")
-                decksContent
-            }
-        }
-    }
-
-    private func albumContent(card: PokemonCard) -> some View {
-        VStack(spacing: PTLSpacing.md) {
-            Picker(L10n.CardDetail.sectionPickerLabel, selection: $selectedTab) {
-                ForEach(DetailTab.allCases, id: \.self) { tab in
-                    Text(tab.displayName).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            switch selectedTab {
-            case .info: infoTabContent(card: card)
-            case .variants: variantsContent
-            case .decks: decksContent
-            case .prices: pricingContent
-            }
-        }
-    }
-
-    private func arenaContent(card: PokemonCard) -> some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.lg) {
-            sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
-            variantsContent
-            if !card.rules.isEmpty { movesCard(card: card) }
-            if let details = card.pokemonDetails { statsCard(details: details) }
-            sectionHeading(L10n.CardDetail.pricesTitle, icon: "chart.line.uptrend.xyaxis")
-            pricingContent
-            if viewModel.showsDeckUsage {
-                sectionHeading(L10n.CardDetail.Tab.decks, icon: "square.stack.3d.up")
+                sectionHeading(L10n.CardDetail.Section.decks, icon: "square.stack.3d.up")
                 decksContent
             }
         }
@@ -213,7 +157,7 @@ struct CardDetailView: View {
             .foregroundStyle(appTheme.palette.accent)
     }
 
-    // MARK: - Info tab
+    // MARK: - Rules and statistics
 
     @ViewBuilder
     private func infoTabContent(card: PokemonCard) -> some View {
@@ -285,7 +229,7 @@ private extension CardDetailView {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                 Label(L10n.CardDetail.statistics, systemImage: "chart.bar.fill")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
 
                 LazyVGrid(
                     columns: [GridItem(.flexible()), GridItem(.flexible())],
@@ -294,7 +238,7 @@ private extension CardDetailView {
                     statCell(label: L10n.CardDetail.hp) {
                         Text(details.hp.map(String.init) ?? "—")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(PTLColors.primaryText)
+                            .foregroundStyle(appTheme.palette.textPrimary)
                     }
                     statCell(label: L10n.CardDetail.type) { energyRow(types: details.types) }
                     statCell(label: L10n.CardDetail.weakness) { weaknessContent(details.weakness) }
@@ -308,7 +252,7 @@ private extension CardDetailView {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -322,7 +266,7 @@ private extension CardDetailView {
         if types.isEmpty {
             Text("—")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
         } else {
             HStack(spacing: 4) {
                 ForEach(types, id: \.self) { EnergyCircle(type: $0, size: 20) }
@@ -338,13 +282,13 @@ private extension CardDetailView {
                 if let op = weakness.operatorSymbol, let amount = weakness.amount {
                     Text(verbatim: "\(op)\(amount)")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PTLColors.primaryText)
+                        .foregroundStyle(appTheme.palette.textPrimary)
                 }
             }
         } else {
             Text("—")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
         }
     }
 
@@ -357,7 +301,7 @@ private extension CardDetailView {
         } else {
             Text("—")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
         }
     }
 
@@ -366,7 +310,7 @@ private extension CardDetailView {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                 Label(L10n.CardDetail.rules, systemImage: "doc.text.fill")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
 
                 VStack(spacing: 0) {
                     ForEach(Array(card.rules.enumerated()), id: \.offset) { index, rule in
@@ -380,7 +324,7 @@ private extension CardDetailView {
         }
     }
 
-    // MARK: - Variants tab
+    // MARK: - Printings
 
     private var variantsContent: some View {
         PTLCardContainer {

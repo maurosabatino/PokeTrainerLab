@@ -102,7 +102,7 @@ final class DeckImportViewModel {
             )
 
             guard !deck.cards.isEmpty || (isOriginalTournamentList && !unresolvedLines.isEmpty) else {
-                state = .error("Nessuna carta riconosciuta. Controlla il formato del testo e riprova.")
+                state = .error(L10n.Decks.Import.noCardsRecognized)
                 return
             }
 
@@ -112,7 +112,7 @@ final class DeckImportViewModel {
         } catch {
             guard previewRevision == revision else { return }
             logger?.error("Failed importing deck: \(error)")
-            state = .error("Errore durante la ricerca delle carte, riprova.")
+            state = .error(L10n.Decks.Import.searchError)
         }
     }
 

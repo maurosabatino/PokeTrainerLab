@@ -36,9 +36,8 @@ struct CardPricingSection: View {
                     }
                 }
             } else if !isLoading, errorMessage == nil {
-                ContentUnavailableView(
-                    L10n.CardDetail.noPrices,
-                    systemImage: "tag.slash"
+                PTLStateView(
+                    PTLStateContent(kind: .empty, title: L10n.CardDetail.noPrices, systemImage: "tag.slash")
                 )
             }
             if let errorMessage {

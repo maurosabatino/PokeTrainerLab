@@ -64,12 +64,16 @@ struct TournamentBrowserView: View {
                     .accessibilityIdentifier("tournament.event.\(event.id)")
                 }
                 if let error = model.errorMessage {
-                    Text(error).foregroundStyle(PTLColors.secondaryText)
+                    PTLStateView(
+                        PTLStateContent(kind: .error, title: L10n.Common.errorTitle, message: error)
+                    )
                 } else if visibleEvents.isEmpty && !model.isLoading {
-                    Text(L10n.Tournaments.noEvents).foregroundStyle(PTLColors.secondaryText)
+                    PTLStateView(
+                        PTLStateContent(kind: .empty, title: L10n.Tournaments.noEvents, systemImage: "trophy")
+                    )
                 }
                 if model.isLoading {
-                    ProgressView()
+                    PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
                 } else if model.hasMore {
                     Button(model.errorMessage == nil ? L10n.Tournaments.loadMore : L10n.Decks.Notes.retry) {
                         Task { await model.loadNextPage() }

@@ -23,7 +23,7 @@ struct ExpansionSelectionActionBar: View {
                 if isApplying {
                     ProgressView()
                 } else {
-                    Label("Aggiungi", systemImage: "plus.circle.fill")
+                    Label(L10n.Collection.Expansion.add, systemImage: "plus.circle.fill")
                         .font(.subheadline.weight(.semibold))
                 }
             }

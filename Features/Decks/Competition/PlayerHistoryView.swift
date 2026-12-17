@@ -12,12 +12,22 @@ struct PlayerHistoryView: View {
     var body: some View {
         List {
             if model.isLoading {
-                ProgressView()
+                PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
             } else if let error = model.errorMessage {
-                Text(error)
-                Button(L10n.Decks.Notes.retry) { Task { await model.load() } }
+                PTLStateView(
+                    PTLStateContent(
+                        kind: .error,
+                        title: L10n.Common.errorTitle,
+                        message: error,
+                        actionTitle: L10n.Common.retry
+                    )
+                ) {
+                    Task { await model.load() }
+                }
             } else if model.overall.totalMatches == 0 {
-                Text(L10n.Decks.Competition.emptyMatches)
+                PTLStateView(
+                    PTLStateContent(kind: .empty, title: L10n.Decks.Competition.emptyMatches, systemImage: "chart.bar")
+                )
             } else {
                 Section {
                     DeckMatchStatisticsRow(name: L10n.Decks.Competition.playerHistory, statistics: model.overall)

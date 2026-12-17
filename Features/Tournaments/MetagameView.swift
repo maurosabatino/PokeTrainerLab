@@ -26,8 +26,16 @@ struct MetagameView: View {
             }
             if let error = model.errorMessage {
                 Section {
-                    Text(error)
-                    Button(L10n.Decks.Notes.retry) { Task { await model.load(deckID: deck?.id) } }
+                    PTLStateView(
+                        PTLStateContent(
+                            kind: .error,
+                            title: L10n.Common.errorTitle,
+                            message: error,
+                            actionTitle: L10n.Common.retry
+                        )
+                    ) {
+                        Task { await model.load(deckID: deck?.id) }
+                    }
                 }
             }
             if let snapshot = model.snapshot {
@@ -37,7 +45,7 @@ struct MetagameView: View {
                     archetypeSection(snapshot)
                 }
             } else if model.isLoading {
-                ProgressView()
+                PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
             }
         }
         .scrollContentBackground(.hidden)

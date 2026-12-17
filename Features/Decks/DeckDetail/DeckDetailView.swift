@@ -137,7 +137,7 @@ struct DeckDetailView: View {
             LabeledContent(L10n.Decks.Detail.trainer, value: "\(viewModel.deck.trainerCount)")
             LabeledContent(L10n.Decks.Detail.energy, value: "\(viewModel.deck.energyCount)")
 
-            Picker("Formato", selection: Bindable(viewModel).format) {
+            Picker(L10n.Decks.Detail.format, selection: Bindable(viewModel).format) {
                 ForEach(DeckFormat.allCases, id: \.self) { format in
                     Text(format.displayName).tag(format)
                 }
@@ -173,7 +173,7 @@ struct DeckDetailView: View {
     private var gapSection: some View {
         if let analysis = viewModel.gapAnalysis, analysis.missingCount > 0, !viewModel.isLoading {
             Section {
-                LabeledContent("Carte possedute") {
+                LabeledContent(L10n.Decks.Detail.ownedCards) {
                     Text(verbatim: "\(analysis.totalOwned)/\(analysis.totalRequired)")
                         .foregroundStyle(PTLColors.warning)
                 }
@@ -191,7 +191,7 @@ struct DeckDetailView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(gap.name)
-                Text(verbatim: "Hai \(gap.owned), ne servono \(gap.required)")
+                Text(L10n.Decks.Detail.ownedRequired(owned: gap.owned, required: gap.required))
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
             }
@@ -208,7 +208,7 @@ struct DeckDetailView: View {
     private var unresolvedSection: some View {
         let unresolved = viewModel.deck.unresolvedImportLines
         if !unresolved.isEmpty {
-            Section("Non risolte (\(unresolved.count))") {
+            Section(L10n.Decks.Detail.unresolved(unresolved.count)) {
                 ForEach(unresolved, id: \.self) { line in
                     HStack {
                         Text(verbatim: "\(line.quantity)x")

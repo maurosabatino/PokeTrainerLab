@@ -44,7 +44,7 @@ struct ShoppingListView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            ProgressView()
+            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
                 .frame(maxWidth: .infinity, minHeight: 200)
         } else if let errorMessage = viewModel.errorMessage {
             errorState(message: errorMessage)
@@ -135,24 +135,22 @@ struct ShoppingListView: View {
     }
 
     private func emptyState(title: String, description: String, systemImage: String) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            Text(description)
-        }
+        PTLStateView(
+            PTLStateContent(kind: .empty, title: title, message: description, systemImage: systemImage)
+        )
     }
 
     private func errorState(message: String) -> some View {
-        ContentUnavailableView {
-            Label(L10n.Common.errorTitle, systemImage: "exclamationmark.triangle.fill")
-        } description: {
-            Text(message)
-        } actions: {
-            Button(L10n.Decks.Shopping.retry) {
-                Task { await viewModel.load() }
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(PTLColors.accent(for: appTheme))
+        PTLStateView(
+            PTLStateContent(
+                kind: .error,
+                title: L10n.Common.errorTitle,
+                message: message,
+                systemImage: "exclamationmark.triangle.fill",
+                actionTitle: L10n.Decks.Shopping.retry
+            )
+        ) {
+            Task { await viewModel.load() }
         }
     }
 

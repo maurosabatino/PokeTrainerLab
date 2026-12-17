@@ -1,6 +1,23 @@
 extension L10n {
     enum Search {
+        static let prompt = String(localized: "search.prompt")
+        static let loadingCards = String(localized: "search.loading_cards")
+        static let loadErrorTitle = String(localized: "search.load_error_title")
+        static let idleTitle = String(localized: "search.idle_title")
         static let idleDescription = String(localized: "search.idle_description")
+
+        static func resultsCount(_ count: Int) -> String {
+            String(format: String(localized: "search.results_count"), Int64(count))
+        }
+
+        enum Filters {
+            static let title = String(localized: "search.filters.title")
+            static let subtitle = String(localized: "search.filters.subtitle")
+
+            static func active(_ count: Int) -> String {
+                String(format: String(localized: "search.filters.active_format"), Int64(count))
+            }
+        }
         static let loadError = String(localized: "search.load_error")
         static let formatTitle = String(localized: "search.format.title")
         static let formatAll = String(localized: "search.format.all")

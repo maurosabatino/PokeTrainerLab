@@ -2,6 +2,16 @@ extension L10n {
     enum Common {
         static let errorTitle = String(localized: "common.error.title")
         static let ok = String(localized: "common.ok")
+        static let loading = String(localized: "common.loading")
+        static let retry = String(localized: "common.retry")
+        static let cancel = String(localized: "common.cancel")
+        static let done = String(localized: "common.done")
+        static let reset = String(localized: "common.reset")
+        static let noResultsTitle = String(localized: "common.no_results.title")
+
+        static func noResultsMessage(query: String) -> String {
+            String(format: String(localized: "common.no_results.message"), query)
+        }
 
         enum Accessibility {
             static func ownedCopies(name: String, count: Int) -> String {

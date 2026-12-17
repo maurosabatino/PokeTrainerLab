@@ -157,7 +157,7 @@ struct ExpansionView: View {
     private var bodyContent: some View {
         if viewModel.isDownloadingCards {
             VStack(spacing: PTLSpacing.md) {
-                PTLInlineLoadingText(text: "Scarico carte di questa espansione...")
+                PTLInlineLoadingText(text: L10n.Collection.Expansion.downloadingCards)
                 ProgressView()
                     .progressViewStyle(.linear)
                     .frame(maxWidth: 280)
@@ -169,25 +169,24 @@ struct ExpansionView: View {
             PTLCardSkeletonGrid()
                 .padding(.top, PTLSpacing.xs)
         } else if let errorMessage = viewModel.errorMessage, viewModel.filteredSlots.isEmpty {
-            VStack(spacing: PTLSpacing.md) {
-                ContentUnavailableView(
-                    "Non riesco a caricare l'espansione",
-                    systemImage: "wifi.exclamationmark",
-                    description: Text(errorMessage)
+            PTLStateView(
+                PTLStateContent(
+                    kind: .error,
+                    title: L10n.Collection.Expansion.loadErrorTitle,
+                    message: errorMessage,
+                    actionTitle: viewModel.canRetrySync ? L10n.Collection.Expansion.retrySync : nil
                 )
-                if viewModel.canRetrySync {
-                    Button(L10n.Collection.Expansion.retrySync) {
-                        Task { await viewModel.retrySync() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
+            ) {
+                Task { await viewModel.retrySync() }
             }
             .padding(.top, PTLSpacing.lg)
         } else if viewModel.filteredSlots.isEmpty {
-            ContentUnavailableView(
-                "Nessuna carta trovata",
-                systemImage: "magnifyingglass",
-                description: Text(verbatim: "Prova a modificare ricerca o filtri.")
+            PTLStateView(
+                PTLStateContent(
+                    kind: .noResults,
+                    title: L10n.Collection.Expansion.noCardsTitle,
+                    message: L10n.Collection.Expansion.noCardsMessage
+                )
             )
             .padding(.top, PTLSpacing.lg)
         } else {

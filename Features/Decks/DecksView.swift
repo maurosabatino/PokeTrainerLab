@@ -62,7 +62,7 @@ struct DecksView: View {
                         .accessibilityIdentifier("tournaments.open")
                     }
                     if viewModel.isLoading {
-                        ProgressView()
+                        PTLStateView(PTLStateContent(kind: .loading, title: L10n.Decks.loading))
                             .frame(maxWidth: .infinity, minHeight: 200)
                     } else if viewModel.decks.isEmpty {
                         emptyState
@@ -76,7 +76,7 @@ struct DecksView: View {
                 .padding(.bottom, PTLSpacing.xl)
             }
             .background(appTheme.palette.background)
-            .navigationTitle("I Miei Mazzi")
+            .navigationTitle(L10n.Decks.title)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     NavigationLink {
@@ -96,7 +96,7 @@ struct DecksView: View {
                     Button {
                         isImportPresented = true
                     } label: {
-                        Label("Importa", systemImage: "square.and.arrow.down")
+                        Label(L10n.Decks.importAction, systemImage: "square.and.arrow.down")
                             .foregroundStyle(PTLColors.accent(for: appTheme))
                     }
                 }
@@ -167,22 +167,24 @@ struct DecksView: View {
     }
 
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("Nessun mazzo", systemImage: "rectangle.stack.badge.plus")
-        } description: {
-            Text(L10n.Decks.emptyDescription)
-        } actions: {
-            Button(L10n.Decks.Create.newDeck) {
+        VStack(spacing: PTLSpacing.sm) {
+            PTLStateView(
+                PTLStateContent(
+                    kind: .empty,
+                    title: L10n.Decks.emptyTitle,
+                    message: L10n.Decks.emptyDescription,
+                    systemImage: "rectangle.stack.badge.plus",
+                    actionTitle: L10n.Decks.Create.newDeck
+                )
+            ) {
                 isNewDeckPresented = true
             }
-            .buttonStyle(.borderedProminent)
-            .tint(PTLColors.accent(for: appTheme))
-
-            Button("Importa mazzo") {
+            Button(L10n.Decks.importDeck) {
                 isImportPresented = true
             }
             .buttonStyle(.bordered)
             .tint(PTLColors.accent(for: appTheme))
+            .frame(minHeight: 44)
         }
     }
 
@@ -213,7 +215,7 @@ struct DecksView: View {
                             await viewModel.delete(deck: deck)
                         }
                     } label: {
-                        Label("Elimina Mazzo", systemImage: "trash")
+                        Label(L10n.Decks.deleteDeck, systemImage: "trash")
                     }
                 }
             }

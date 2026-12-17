@@ -50,26 +50,36 @@ struct PokedexView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            ProgressView(L10n.Pokedex.loading)
+            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Pokedex.loading))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(appTheme.palette.background)
         } else if let errorMessage = viewModel.errorMessage {
-            ContentUnavailableView(
-                L10n.Pokedex.loadError,
-                systemImage: "wifi.exclamationmark",
-                description: Text(errorMessage)
+            PTLStateView(
+                PTLStateContent(kind: .error, title: L10n.Pokedex.loadError, message: errorMessage)
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(appTheme.palette.background)
         } else if let catalog = viewModel.catalog, catalog.species.isEmpty {
-            ContentUnavailableView(
-                L10n.Pokedex.emptyTitle,
-                systemImage: "book.closed",
-                description: Text(L10n.Pokedex.emptyDescription)
+            PTLStateView(
+                PTLStateContent(
+                    kind: .empty,
+                    title: L10n.Pokedex.emptyTitle,
+                    message: L10n.Pokedex.emptyDescription,
+                    systemImage: "book.closed"
+                )
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(appTheme.palette.background)
         } else if viewModel.visibleSpecies.isEmpty {
-            ContentUnavailableView.search(text: viewModel.searchText)
-                .background(appTheme.palette.background)
+            PTLStateView(
+                PTLStateContent(
+                    kind: .noResults,
+                    title: L10n.Common.noResultsTitle,
+                    message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+                )
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(appTheme.palette.background)
         } else {
             speciesList
         }
