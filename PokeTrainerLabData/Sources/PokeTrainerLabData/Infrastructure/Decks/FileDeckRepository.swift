@@ -2,8 +2,7 @@ import Foundation
 import PokeTrainerLabDomain
 
 public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
-    private let fileURL: URL
-    private let fileManager: FileManager
+    private let archive: ResilientJSONArchive
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
@@ -11,8 +10,7 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
         fileURL: URL,
         fileManager: FileManager = .default
     ) {
-        self.fileURL = fileURL
-        self.fileManager = fileManager
+        archive = ResilientJSONArchive(fileURL: fileURL, fileManager: fileManager)
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -87,28 +85,18 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
         ))
     }
 
+    /// Corruption recovery (backup `.bak`, quarantine, never a silent
+    /// empty archive) lives in `ResilientJSONArchive`; this repository
+    /// only maps the version error onto its public error type.
     private func loadEnvelope() throws -> DeckStorageEnvelope {
-        guard fileManager.fileExists(atPath: fileURL.path) else {
-            return DeckStorageEnvelope(decks: [])
+        do {
+            return try archive.load(DeckStorageEnvelope.self, decoder: decoder)
+        } catch JSONArchiveError.unsupportedVersion(let version) {
+            throw FileDeckRepositoryError.unsupportedVersion(version)
         }
-
-        let data = try Data(contentsOf: fileURL)
-        let envelope = try decoder.decode(DeckStorageEnvelope.self, from: data)
-
-        guard envelope.version == 1 else {
-            throw FileDeckRepositoryError.unsupportedVersion(envelope.version)
-        }
-
-        return envelope
     }
 
     private func saveEnvelope(_ envelope: DeckStorageEnvelope) throws {
-        try fileManager.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-
-        let data = try encoder.encode(envelope)
-        try data.write(to: fileURL, options: .atomic)
+        try archive.save(envelope, encoder: encoder)
     }
 }

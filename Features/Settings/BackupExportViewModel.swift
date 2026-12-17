@@ -56,7 +56,11 @@ enum BackupSerializer {
     }
 
     static func escapeCSVField(_ field: String) -> String {
-        guard field.contains(",") || field.contains("\"") || field.contains("\n") else { return field }
+        // \r matters too: the importer normalises it to a newline, so an
+        // unquoted carriage return would split the record on re-import.
+        guard field.contains(",") || field.contains("\"") || field.contains("\n") || field.contains("\r") else {
+            return field
+        }
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
@@ -67,7 +71,15 @@ enum BackupSerializer {
         return try encoder.encode(backup)
     }
 
+    /// Generous for decks/notes/matches/ownership JSON, small enough that
+    /// a wrong file picked in the restore picker cannot exhaust memory
+    /// during decode.
+    static let maxBackupBytes = 32 * 1024 * 1024
+
     static func decodeBackup(_ data: Data) throws -> UserDataBackup {
+        guard data.count <= maxBackupBytes else {
+            throw BackupError.fileTooLarge(limitBytes: maxBackupBytes)
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let backup = try decoder.decode(UserDataBackup.self, from: data)
@@ -87,7 +99,12 @@ enum BackupSerializer {
         let matchVariantsAreValid = matches.allSatisfy { match in
             match.deckVariantID.map { variantIDs.contains($0) } ?? true
         }
-        guard Set(ownership.map(\.variantID)).count == ownership.count,
+        let notes = backup.deckNotes ?? []
+        let assessments = backup.competition?.assessments ?? []
+        guard deckIDs.count == backup.decks.count,
+              Set(notes.map(\.deckID)).count == notes.count,
+              Set(assessments.map(\.id)).count == assessments.count,
+              Set(ownership.map(\.variantID)).count == ownership.count,
               ownershipIsValid,
               Set(matches.map(\.id)).count == matches.count,
               variantIDs.count == variants.count,
@@ -98,6 +115,7 @@ enum BackupSerializer {
     }
 
     enum BackupError: Error {
+        case fileTooLarge(limitBytes: Int)
         case unsupportedVersion(Int)
         case orphanedDeckNote
         case deckNotesUnavailable

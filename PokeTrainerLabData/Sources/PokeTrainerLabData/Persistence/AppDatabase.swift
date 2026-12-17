@@ -19,7 +19,12 @@ public final class AppDatabase: @unchecked Sendable {
     }
 
     /// Disk-backed store at the given file URL. Parent directory must exist.
+    /// When the file predates the current schema, a consistent copy is
+    /// written to `Backups/` beside it before the migrator runs; if that
+    /// copy cannot be written this throws instead of migrating
+    /// unprotected (see `DatabasePreMigrationBackup`).
     public static func onDisk(at url: URL) throws -> AppDatabase {
+        try DatabasePreMigrationBackup.backUpIfMigrationPending(databaseURL: url)
         let pool = try DatabasePool(path: url.path)
         return try AppDatabase(dbWriter: pool)
     }

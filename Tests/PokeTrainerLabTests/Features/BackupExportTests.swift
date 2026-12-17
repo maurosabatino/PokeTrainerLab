@@ -111,6 +111,62 @@ final class BackupExportTests: XCTestCase {
         XCTAssertEqual(BackupSerializer.escapeCSVField("Pikachu"), "Pikachu")
         XCTAssertEqual(BackupSerializer.escapeCSVField("a,b"), "\"a,b\"")
         XCTAssertEqual(BackupSerializer.escapeCSVField("say \"hi\""), "\"say \"\"hi\"\"\"")
+        // A carriage return must be quoted too, or the importer reads it
+        // as a record break on re-import.
+        XCTAssertEqual(BackupSerializer.escapeCSVField("a\rb"), "\"a\rb\"")
+        XCTAssertEqual(BackupSerializer.escapeCSVField("a\nb"), "\"a\nb\"")
+    }
+
+    /// Deterministic mutations of a valid backup: decode either throws
+    /// or returns a backup satisfying the same invariants restore
+    /// relies on (unique IDs, non-negative ownership). Fixed seed, so
+    /// a failure reproduces exactly.
+    func test_fuzz_decodeBackup_neverCrashesAndAcceptedBackupsStayValid() throws {
+        let deck = Deck(name: "Charizard ex")
+        let backup = UserDataBackup(
+            exportedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            decks: [deck],
+            profile: .default,
+            ownership: [CardOwnership(variantID: "sv10-001_en-US", copiesCount: 2)]
+        )
+        let original = [UInt8](try BackupSerializer.backupJSON(backup))
+        let alphabet: [UInt8] = [UInt8]("\"{}[]:,.0123456789-truefalsn".utf8)
+        for index in 0 ..< 300 {
+            var rng = SeededRandomNumberGenerator(seed: 0xBACC &+ UInt64(index))
+            var bytes = original
+            for _ in 0 ..< (1 + Int(rng.next() % 6)) where !bytes.isEmpty {
+                let position = Int(rng.next() % UInt64(bytes.count))
+                switch rng.next() % 4 {
+                case 0: bytes[position] = alphabet[Int(rng.next() % UInt64(alphabet.count))]
+                case 1: bytes.remove(at: position)
+                case 2: bytes.insert(alphabet[Int(rng.next() % UInt64(alphabet.count))], at: position)
+                default: bytes = Array(bytes.prefix(position))
+                }
+            }
+            guard let decoded = try? BackupSerializer.decodeBackup(Data(bytes)) else { continue }
+            XCTAssertEqual(
+                Set(decoded.decks.map(\.id)).count, decoded.decks.count, "seed \(index)"
+            )
+            for ownership in decoded.ownership ?? [] {
+                XCTAssertGreaterThanOrEqual(ownership.copiesCount, 0, "seed \(index)")
+                XCTAssertFalse(ownership.variantID.isEmpty, "seed \(index)")
+            }
+        }
+    }
+
+    func test_decodeBackupRejectsOversizedAndDuplicateDeckIDs() throws {
+        let oversized = Data(count: BackupSerializer.maxBackupBytes + 1)
+        XCTAssertThrowsError(try BackupSerializer.decodeBackup(oversized))
+
+        let deck = Deck(name: "Duplicated")
+        let backup = UserDataBackup(
+            exportedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            decks: [deck, deck],
+            profile: .default
+        )
+        XCTAssertThrowsError(
+            try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup))
+        )
     }
 
     func test_collectionCSVSkipsOwnershipsMissingFromCatalog() {

@@ -5,23 +5,24 @@ import PokeTrainerLabDomain
 /// completes its read, update and atomic write without an actor suspension.
 public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository, CompetitionBackupRepository,
     DeckVariantRepository {
-    private struct Archive: Codable {
+    private struct Archive: Codable, VersionedJSONEnvelope {
         var version = 1
         var matches: [MatchRecord] = []
         var assessments: [MatchupEntry] = []
         /// Optional so archives written before variant tracking decode as-is;
         /// no schema migration is needed for this JSON store.
         var variants: [DeckVariant]?
+
+        static var supportedVersion: Int { 1 }
+        static var empty: Archive { Archive() }
     }
 
-    private enum ArchiveError: Error {
-        case unsupportedVersion(Int)
-    }
-
-    private let fileURL: URL
+    private let archive: ResilientJSONArchive
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
 
     public init(fileURL: URL) {
-        self.fileURL = fileURL
+        archive = ResilientJSONArchive(fileURL: fileURL)
     }
 
     public init(fileManager: FileManager = .default) throws {
@@ -162,18 +163,13 @@ public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository
         try write(archive)
     }
 
+    /// Corruption recovery (backup `.bak`, quarantine, never a silent
+    /// empty archive) lives in `ResilientJSONArchive`.
     private func load() throws -> Archive {
-        do {
-            let archive = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: fileURL))
-            guard archive.version == 1 else { throw ArchiveError.unsupportedVersion(archive.version) }
-            return archive
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return Archive()
-        }
+        try archive.load(Archive.self, decoder: decoder)
     }
 
-    private func write(_ archive: Archive) throws {
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(archive).write(to: fileURL, options: .atomic)
+    private func write(_ envelope: Archive) throws {
+        try archive.save(envelope, encoder: encoder)
     }
 }

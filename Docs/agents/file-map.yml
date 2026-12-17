@@ -33,6 +33,8 @@ concepts:
   cached AsyncImage wrapper: DesignSystem/Components/Core/CachedAsyncImage.swift
   expansion metadata cache: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/ExpansionMetadata/FileExpansionMetadataCacheStore.swift
   file deck repository: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/Decks/FileDeckRepository.swift
+  JSON archive recovery (.bak/quarantine): PokeTrainerLabData Infrastructure/ResilientJSONArchive.swift; doc Docs/architecture/data-robustness.md
+  pre-migration DB backup: PokeTrainerLabData Persistence/DatabasePreMigrationBackup.swift
   console logger: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/Logging/ConsoleAppLogger.swift
   user profile storage: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/UserDefaults/UserDefaultsUserProfileRepository.swift
   sync state storage: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/UserDefaults/UserDefaultsSyncStateRepository.swift

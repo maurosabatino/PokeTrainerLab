@@ -19,3 +19,8 @@ struct DeckStorageEnvelope: Codable, Equatable {
         self.notes = notes
     }
 }
+
+extension DeckStorageEnvelope: VersionedJSONEnvelope {
+    static var supportedVersion: Int { 1 }
+    static var empty: DeckStorageEnvelope { DeckStorageEnvelope(decks: []) }
+}
