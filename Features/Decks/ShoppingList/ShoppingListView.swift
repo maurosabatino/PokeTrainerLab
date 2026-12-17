@@ -4,6 +4,7 @@ import UIKit
 
 struct ShoppingListView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel: ShoppingListViewModel
     @State private var showCopiedFeedback = false
 
@@ -36,7 +37,8 @@ struct ShoppingListView: View {
         .toolbar { toolbarContent }
         .task { await viewModel.load() }
         .overlay(alignment: .bottom) { copiedFeedback }
-        .animation(.easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .sensoryFeedback(.success, trigger: showCopiedFeedback)
     }
 
     @ViewBuilder
@@ -181,7 +183,7 @@ struct ShoppingListView: View {
                 .background(appTheme.palette.hero)
                 .clipShape(Capsule())
                 .padding(.bottom, PTLSpacing.xl)
-                .transition(.opacity.combined(with: .scale))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale))
         }
     }
 

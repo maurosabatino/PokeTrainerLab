@@ -21,6 +21,7 @@ struct CardDetailFullscreenSheet: View {
         manager.deviceMotionUpdateInterval = CardTiltConfiguration.motionUpdateInterval
         return manager
     }()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scale: CGFloat = 1.0
     @GestureState private var pinchScale: CGFloat = 1.0
 
@@ -80,7 +81,7 @@ struct CardDetailFullscreenSheet: View {
                 }
             }
 
-            if hasFoilEffect, isEffectActive {
+            if hasFoilEffect, isEffectActive, !reduceMotion {
                 foilGradientLayer
                 etchLayer
             }
@@ -171,7 +172,7 @@ struct CardDetailFullscreenSheet: View {
     // MARK: - Motion tracking
 
     private func startMotionTracking() {
-        guard hasFoilEffect else { return }
+        guard hasFoilEffect, !reduceMotion else { return }
         #if !targetEnvironment(simulator)
         guard motionManager.isDeviceMotionAvailable else { return }
         // Callback runs on .main OperationQueue; MainActor.assumeIsolated makes the
@@ -216,9 +217,14 @@ struct CardDetailFullscreenSheet: View {
             }
             .onEnded { _ in
                 #if targetEnvironment(simulator)
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                if reduceMotion {
                     tiltX = 0
                     tiltY = 0
+                } else {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                        tiltX = 0
+                        tiltY = 0
+                    }
                 }
                 #endif
                 // On device CoreMotion resumes naturally on the next update

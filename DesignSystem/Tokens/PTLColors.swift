@@ -219,15 +219,18 @@ extension PTLColors {
     }
 
     /// Studio pulito (default): `#F4F6F9` background, white surface,
-    /// `#E9EDF3` muted, `#17233B`/`#5B6B82` text, indigo `#4C6FBF`,
+    /// `#E9EDF3` muted, `#17233B`/`#55657D` text, indigo `#486AB8`
+    /// (darkened from `#4C6FBF`/`#5B6B82` in the 2026-12-17 accessibility
+    /// audit: accent on background was 4.48:1, textSecondary on
+    /// accentSoft 4.32:1, both below WCAG AA 4.5:1 for small text),
     /// accentSoft `#DCE6F7`, success `#1E7A5A` on mint `#C9F0DC`.
     private static let studioSpec = PaletteSpec(
         background: ColorSpec(light: 0xF4F6F9, dark: 0x0E1626),
         surface: ColorSpec(light: 0xFFFFFF, dark: 0x18253D),
         surfaceMuted: ColorSpec(light: 0xE9EDF3, dark: 0x22314F),
         textPrimary: ColorSpec(light: 0x17233B, dark: 0xEEF3FA),
-        textSecondary: ColorSpec(light: 0x5B6B82, dark: 0xAFC0D8),
-        accent: ColorSpec(light: 0x4C6FBF, dark: 0x93B4EE),
+        textSecondary: ColorSpec(light: 0x55657D, dark: 0xAFC0D8),
+        accent: ColorSpec(light: 0x486AB8, dark: 0x93B4EE),
         accentText: ColorSpec(light: 0x3D5FA6, dark: 0xA9C4F5),
         accentSoft: ColorSpec(light: 0xDCE6F7, dark: 0x243A63),
         onAccent: ColorSpec(light: 0xFFFFFF, dark: 0x0E1626),
@@ -251,7 +254,7 @@ extension PTLColors {
         surface: ColorSpec(light: 0xFFFFFF, dark: 0x1A2947),
         surfaceMuted: ColorSpec(light: 0xE3EAF5, dark: 0x27395E),
         textPrimary: ColorSpec(light: 0x1B2A44, dark: 0xEEF3FA),
-        textSecondary: ColorSpec(light: 0x54677F, dark: 0xB4C3DA),
+        textSecondary: ColorSpec(light: 0x4F6179, dark: 0xB4C3DA),
         accent: ColorSpec(light: 0x4668B8, dark: 0x9AB8F2),
         accentText: ColorSpec(light: 0x37599E, dark: 0xB0C8F7),
         accentSoft: ColorSpec(light: 0xD8E3F6, dark: 0x2A4068),

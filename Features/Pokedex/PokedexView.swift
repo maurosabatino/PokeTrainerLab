@@ -131,6 +131,7 @@ struct PokedexView: View {
             }
         }
         .padding(.vertical, PTLSpacing.xxs)
+        .accessibilityElement(children: .combine)
     }
 
     private func ownedText(_ species: PokedexSpecies) -> String {

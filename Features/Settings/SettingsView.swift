@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let offlineDownloads: OfflineDownloadManager?
     private let deckRepository: DeckRepository
     private let cardRepository: CardRepository
@@ -227,14 +228,13 @@ struct SettingsView: View {
             }
 
             LabeledContent(L10n.Settings.Profile.competitiveFormatLabel) {
-                Picker(L10n.Settings.Profile.competitiveFormatLabel, selection: competitiveFormatBinding) {
-                    ForEach(DeckFormat.allCases, id: \.self) { format in
-                        Text(format.rawValue.capitalized).tag(format)
-                    }
+                // Segmented control truncates at accessibility Dynamic Type
+                // sizes; the menu style keeps every format readable there.
+                if dynamicTypeSize.isAccessibilitySize {
+                    competitiveFormatPicker.pickerStyle(.menu)
+                } else {
+                    competitiveFormatPicker.pickerStyle(.segmented)
                 }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
             }
 
             if let syncWarning = userProfileViewModel.syncWarning {
@@ -250,6 +250,15 @@ struct SettingsView: View {
                     .multilineTextAlignment(.trailing)
             }
         }
+    }
+
+    private var competitiveFormatPicker: some View {
+        Picker(L10n.Settings.Profile.competitiveFormatLabel, selection: competitiveFormatBinding) {
+            ForEach(DeckFormat.allCases, id: \.self) { format in
+                Text(format.rawValue.capitalized).tag(format)
+            }
+        }
+        .labelsHidden()
     }
 
     private var errorAlertBinding: Binding<Bool> {

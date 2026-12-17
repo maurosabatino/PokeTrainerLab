@@ -12,8 +12,10 @@ final class PTLDesignTokenTests: XCTestCase {
         XCTAssertEqual(spec.surface.light, 0xFFFFFF)
         XCTAssertEqual(spec.surfaceMuted.light, 0xE9EDF3)
         XCTAssertEqual(spec.textPrimary.light, 0x17233B)
-        XCTAssertEqual(spec.textSecondary.light, 0x5B6B82)
-        XCTAssertEqual(spec.accent.light, 0x4C6FBF)
+        // textSecondary/accent darkened in the 2026-12-17 accessibility
+        // audit so every text pair clears WCAG AA (see PTLColors).
+        XCTAssertEqual(spec.textSecondary.light, 0x55657D)
+        XCTAssertEqual(spec.accent.light, 0x486AB8)
         XCTAssertEqual(spec.accentSoft.light, 0xDCE6F7)
         XCTAssertEqual(spec.success.light, 0x1E7A5A)
         XCTAssertEqual(spec.successSoft.light, 0xC9F0DC)
@@ -36,7 +38,20 @@ final class PTLDesignTokenTests: XCTestCase {
                 (spec.warning, spec.warningSoft),
                 (spec.danger, spec.dangerSoft),
                 (spec.heroText, spec.hero),
-                (spec.heroSecondary, spec.hero)
+                (spec.heroSecondary, spec.hero),
+                // Pairs the accessibility audit found in real call sites:
+                // accent as text/tint on background, secondary text on
+                // accentSoft chips, status text on surface/background.
+                (spec.accent, spec.background),
+                (spec.accent, spec.surface),
+                (spec.textSecondary, spec.accentSoft),
+                (spec.accentText, spec.background),
+                (spec.successText, spec.surface),
+                (spec.successText, spec.background),
+                (spec.warning, spec.surface),
+                (spec.warning, spec.background),
+                (spec.danger, spec.surface),
+                (spec.danger, spec.background)
             ]
             for (foreground, background) in pairs {
                 XCTAssertGreaterThanOrEqual(

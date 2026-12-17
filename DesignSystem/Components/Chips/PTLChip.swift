@@ -22,6 +22,7 @@ struct PTLChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .sensoryFeedback(.selection, trigger: isSelected)
     }
 
     private var foregroundColor: Color {

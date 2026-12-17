@@ -99,7 +99,7 @@ struct CardDetailHeroView: View {
             PTLBadge(foil.italianTypeName)
         }
         if let mark = card.regulationMark {
-            PTLBadge("Reg. \(mark)", foreground: theme.palette.accent, background: theme.palette.accentSoft)
+            PTLBadge("Reg. \(mark)", foreground: theme.palette.accentText, background: theme.palette.accentSoft)
         }
     }
 }

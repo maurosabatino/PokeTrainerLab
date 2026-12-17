@@ -221,8 +221,8 @@ struct SearchView: View {
         }
         .accessibilityLabel(
             viewModel.activeFiltersCount > 0
-                ? "\(viewModel.activeFiltersCount) filtri attivi"
-                : "Filtri"
+                ? L10n.Search.filtersActiveAccessibility(count: viewModel.activeFiltersCount)
+                : L10n.Search.filtersAccessibility
         )
     }
 
@@ -244,7 +244,7 @@ struct SearchView: View {
                 Text(viewModel.activeFiltersCount, format: .number)
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(PTLColors.selectedSegmentText)
-                    .frame(width: 16, height: 16)
+                    .frame(minWidth: 16, minHeight: 16)
                     .background(PTLColors.accent(for: appTheme))
                     .clipShape(Circle())
                     .offset(x: 7, y: -7)

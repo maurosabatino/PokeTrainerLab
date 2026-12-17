@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 
 struct DeckDetailView: View {
     @Environment(\.deckNoteRepository) private var deckNoteRepository
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isNotePresented = false
     @State private var viewModel: DeckDetailViewModel
     @State private var showCopiedFeedback = false
@@ -115,10 +116,11 @@ struct DeckDetailView: View {
                     .background(PTLColors.overlayScrim)
                     .clipShape(Capsule())
                     .padding(.bottom, 32)
-                    .transition(.opacity.combined(with: .scale))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale))
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .sensoryFeedback(.success, trigger: showCopiedFeedback)
     }
 
     // MARK: - Header

@@ -9,6 +9,7 @@ struct RootView: View {
     @State private var isCollectionImportPresented = false
     @State private var isOnboardingPresented = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.appTheme) private var appTheme
 
     private enum AppTab: Hashable, CaseIterable {
@@ -175,14 +176,19 @@ struct RootView: View {
                         Image(systemName: tab.systemImage)
                             .font(PTLTypography.subheadlineSemibold)
                         Text(tab.title)
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
+                            .font(
+                                dynamicTypeSize.isAccessibilitySize
+                                    ? .caption.weight(.semibold)
+                                    : .caption2.weight(.semibold)
+                            )
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                             .minimumScaleFactor(0.8)
+                            .multilineTextAlignment(.center)
                     }
                     .foregroundStyle(
                         selectedTab == tab ? appTheme.palette.accentText : appTheme.palette.textSecondary
                     )
-                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .frame(maxWidth: .infinity, minHeight: dynamicTypeSize.isAccessibilitySize ? 64 : 52)
                     .background(
                         selectedTab == tab ? appTheme.palette.accentSoft : Color.clear,
                         in: Capsule()
@@ -200,6 +206,7 @@ struct RootView: View {
             in: RoundedRectangle(cornerRadius: PTLCornerRadius.tabBar)
         )
         .ptlShadow(.floating)
+        .sensoryFeedback(.selection, trigger: selectedTab)
         .padding(.horizontal, PTLCornerRadius.tabBarMargin)
         .padding(.top, PTLSpacing.xs)
         .padding(.bottom, PTLSpacing.xs)

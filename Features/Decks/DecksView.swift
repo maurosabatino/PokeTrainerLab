@@ -156,9 +156,11 @@ struct DecksView: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    .accessibilityHidden(true)
             }
             .padding(PTLSpacing.md)
             .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+            .accessibilityElement(children: .combine)
         }
         .buttonStyle(.plain)
         .padding(.top, PTLSpacing.xs)
@@ -231,6 +233,7 @@ struct DecksView: View {
             deckInformation(deck)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+                .accessibilityHidden(true)
         }
         .padding(PTLSpacing.md)
         .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
