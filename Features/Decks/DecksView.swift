@@ -48,9 +48,14 @@ struct DecksView: View {
                             TournamentBrowserView(repository: tournaments.repository, logger: tournaments.logger)
                         } label: {
                             Label(L10n.Tournaments.title, systemImage: "trophy")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding()
+                                .font(PTLTypography.headline)
+                                .foregroundStyle(PTLColors.primaryText)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .padding(PTLSpacing.md)
+                                .ptlCardSurface(
+                                    background: appTheme.palette.surface,
+                                    cornerRadius: appTheme.cornerRadius
+                                )
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("tournaments.open")
@@ -139,7 +144,7 @@ struct DecksView: View {
                     .font(.title2)
                     .foregroundStyle(appTheme.palette.accent)
                     .frame(width: 46, height: 56)
-                    .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
+                    .background(appTheme.palette.accentSoft, in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile))
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                     Text(L10n.Decks.Shopping.title)
                         .font(.headline)
@@ -152,7 +157,7 @@ struct DecksView: View {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
             }
             .padding(PTLSpacing.md)
-            .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+            .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
         }
         .buttonStyle(.plain)
         .padding(.top, PTLSpacing.xs)
@@ -180,7 +185,7 @@ struct DecksView: View {
 
     private var deckListGrid: some View {
         LazyVGrid(
-            columns: appTheme == .album ? [GridItem(.adaptive(minimum: 240))] : [GridItem(.flexible())],
+            columns: [GridItem(.flexible())],
             spacing: PTLSpacing.md
         ) {
             ForEach(Array(viewModel.decks.enumerated()), id: \.element.id) { index, deck in
@@ -213,37 +218,28 @@ struct DecksView: View {
     }
 
     private func deckCardRow(deck: Deck, index _: Int) -> some View {
-        ViewThatFits(in: .horizontal) {
-            if appTheme == .album {
-                VStack(alignment: .leading, spacing: PTLSpacing.md) {
-                    Image(systemName: "square.stack.3d.up.fill")
-                        .font(.largeTitle.weight(.light))
-                        .foregroundStyle(appTheme.palette.accent)
-                        .frame(maxWidth: .infinity, minHeight: 90)
-                        .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 18))
-                    deckInformation(deck)
-                }
-            } else {
-                HStack(spacing: PTLSpacing.md) {
-                    Image(systemName: appTheme == .arena ? "bolt.shield" : "square.stack.3d.up")
-                        .font(.title2).foregroundStyle(appTheme.palette.accent)
-                        .frame(width: 46, height: 56)
-                        .background(appTheme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
-                    deckInformation(deck)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
-                }
-            }
+        HStack(spacing: PTLSpacing.md) {
+            Image(systemName: "square.stack.3d.up")
+                .font(.title2).foregroundStyle(appTheme.palette.accentText)
+                .frame(width: 46, height: 56)
+                .background(
+                    appTheme.palette.accentSoft,
+                    in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile)
+                )
+            deckInformation(deck)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
         }
         .padding(PTLSpacing.md)
-        .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+        .accessibilityElement(children: .combine)
     }
 
     private func deckInformation(_ deck: Deck) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            Text(deck.name).font(.headline).foregroundStyle(PTLColors.primaryText)
+            Text(deck.name).font(PTLTypography.headline).foregroundStyle(PTLColors.primaryText)
             Text(deck.totalCardsCount, format: .number)
-                .font(.title2.weight(.semibold)).monospacedDigit().foregroundStyle(appTheme.palette.accent)
+                .font(PTLTypography.metricSmall).monospacedDigit().foregroundStyle(appTheme.palette.accentText)
             Text(verbatim: "P: \(deck.pokemonCount) · T: \(deck.trainerCount) · E: \(deck.energyCount)")
                 .font(.caption).foregroundStyle(PTLColors.secondaryText)
         }

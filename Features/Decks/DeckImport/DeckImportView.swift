@@ -61,7 +61,7 @@ struct DeckImportView: View {
                 if case let .error(message) = viewModel.state {
                     Section {
                         Text(message)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(PTLColors.danger)
                             .font(.footnote)
                     }
                 }
@@ -193,7 +193,7 @@ struct DeckImportView: View {
                 Text(verbatim: "\(deck.totalCardsCount)/60")
                     .foregroundStyle(
                         deck.totalCardsCount == 60 && deck.unresolvedImportLines.isEmpty
-                            ? Color.primary : Color.orange
+                            ? PTLColors.primaryText : PTLColors.warning
                     )
             }
             LabeledContent("Pokémon", value: "\(deck.pokemonCount)")
@@ -205,7 +205,7 @@ struct DeckImportView: View {
                     "\(deck.unresolvedImportLines.count) carte non trovate nel catalogo",
                     systemImage: "exclamationmark.triangle.fill"
                 )
-                .foregroundStyle(.orange)
+                .foregroundStyle(PTLColors.warning)
                 .font(.footnote)
             }
         }
@@ -261,11 +261,11 @@ struct DeckImportView: View {
                     .font(.subheadline)
                 Text(verbatim: "\(line.setCode) \(line.collectorNumber) — non trovata")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(PTLColors.warning)
             }
             Spacer()
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(PTLColors.warning)
                 .font(.caption)
         }
     }

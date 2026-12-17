@@ -2,6 +2,7 @@ import PokeTrainerLabDomain
 import SwiftUI
 
 struct DeckCompetitionView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.tournamentWorkspace) private var tournaments
     @Environment(\.competitionRepository) private var competitionRepository
     private enum Editor: Identifiable {
@@ -78,6 +79,8 @@ struct DeckCompetitionView: View {
                 ProgressView()
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(appTheme.palette.background)
         .navigationTitle(L10n.Decks.Competition.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -126,7 +126,7 @@ struct DeckDetailView: View {
             LabeledContent(L10n.Decks.Detail.totalCards) {
                 Text(verbatim: "\(viewModel.deck.totalCardsCount)/60")
                     .foregroundStyle(
-                        viewModel.deck.totalCardsCount == 60 ? Color.primary : Color.orange
+                        viewModel.deck.totalCardsCount == 60 ? PTLColors.primaryText : PTLColors.warning
                     )
             }
             LabeledContent(L10n.Decks.Detail.pokemon, value: "\(viewModel.deck.pokemonCount)")
@@ -171,7 +171,7 @@ struct DeckDetailView: View {
             Section {
                 LabeledContent("Carte possedute") {
                     Text(verbatim: "\(analysis.totalOwned)/\(analysis.totalRequired)")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(PTLColors.warning)
                 }
 
                 ForEach(viewModel.relevantGaps, id: \.deckLimitID) { gap in
@@ -189,12 +189,12 @@ struct DeckDetailView: View {
                 Text(gap.name)
                 Text(verbatim: "Hai \(gap.owned), ne servono \(gap.required)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PTLColors.secondaryText)
             }
             Spacer()
             Text(verbatim: "−\(gap.missing)")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(PTLColors.warning)
         }
     }
 
@@ -208,17 +208,17 @@ struct DeckDetailView: View {
                 ForEach(unresolved, id: \.self) { line in
                     HStack {
                         Text(verbatim: "\(line.quantity)x")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PTLColors.secondaryText)
                             .frame(width: 28, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.name)
                             Text(verbatim: "\(line.setCode) \(line.collectorNumber)")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(PTLColors.secondaryText)
                         }
                         Spacer()
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(PTLColors.warning)
                     }
                 }
             }
@@ -249,13 +249,13 @@ struct DeckDetailView: View {
     private func cardRow(_ deckCard: DeckCard) -> some View {
         HStack {
             Text(verbatim: "\(deckCard.quantity)x")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PTLColors.secondaryText)
                 .frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.cardName(deckCard))
                 Text(verbatim: "\(viewModel.setCode(deckCard)) \(viewModel.collectorNumber(deckCard))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PTLColors.secondaryText)
                 AlternativePrintingsView(
                     alternatives: viewModel.alternativePrintings(for: deckCard)
                 )

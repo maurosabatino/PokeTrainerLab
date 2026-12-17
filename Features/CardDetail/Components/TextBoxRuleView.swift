@@ -20,7 +20,7 @@ struct TextBoxRuleView: View {
                             .foregroundStyle(PTLColors.secondaryText)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color(.secondarySystemFill))
+                            .background(PTLColors.surfaceMuted)
                             .clipShape(Capsule())
                     }
                 }

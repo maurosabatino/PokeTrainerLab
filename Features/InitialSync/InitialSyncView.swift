@@ -6,7 +6,7 @@ struct InitialSyncView: View {
 
     var body: some View {
         ZStack {
-            Color(.systemBackground)
+            PTLColors.background
                 .ignoresSafeArea()
 
             VStack(spacing: PTLSpacing.xl) {
@@ -76,7 +76,7 @@ struct InitialSyncView: View {
         VStack(spacing: PTLSpacing.sm) {
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(.red)
+                .foregroundStyle(PTLColors.danger)
                 .multilineTextAlignment(.center)
 
             Button(L10n.InitialSync.retry) {

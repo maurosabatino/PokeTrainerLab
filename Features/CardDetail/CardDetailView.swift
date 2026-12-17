@@ -203,7 +203,7 @@ struct CardDetailView: View {
 
     private func sectionHeading(_ title: String, icon: String) -> some View {
         Label(title, systemImage: icon)
-            .font(.system(.headline, design: appTheme == .studio ? .serif : .default))
+            .font(PTLTypography.headline)
             .foregroundStyle(appTheme.palette.accent)
     }
 

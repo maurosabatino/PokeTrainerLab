@@ -378,7 +378,7 @@ Features:
     InitialSyncViewModel.swift: drives SyncOrchestrator.syncMetadata
 
 DesignSystem:
-  Tokens: PTLColors (semantic theme palettes), AppTheme (styles, injected AppAppearance persistence and environment), PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow
+  Tokens: PTLColors (Studio pulito semantic theme palettes, AA-tested hex specs), AppTheme (theme modes, injected AppAppearance persistence and environment), PTLTypography, PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow
   Components/Core: CachedAsyncImage, PTLBadge, PTLCardContainer, PTLOwnershipBadge, PTLSelectionCheckmark, PTLVariantBadge
   Components/Cards: PTLExpansionHeaderCard, PTLSettingsSectionCard
   Components/Chips: PTLChip, PTLResetButton

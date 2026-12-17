@@ -2,6 +2,7 @@ import PokeTrainerLabDomain
 import SwiftUI
 
 struct MetagameView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var model: MetagameViewModel
     private let deck: Deck?
 
@@ -39,6 +40,8 @@ struct MetagameView: View {
                 ProgressView()
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(appTheme.palette.background)
         .navigationTitle(L10n.Tournaments.meta)
         .navigationBarTitleDisplayMode(.inline)
         .task {

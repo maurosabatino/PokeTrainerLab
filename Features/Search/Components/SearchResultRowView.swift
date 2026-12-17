@@ -61,16 +61,16 @@ private extension CardType {
     var indicatorBackground: Color {
         switch self {
         case .pokemon: PTLColors.binderBlue.opacity(0.15)
-        case .trainer: Color.green.opacity(0.15)
+        case .trainer: PTLColors.successSoft
         case .energy: PTLColors.amber.opacity(0.20)
-        case .unknown: Color(.secondarySystemFill)
+        case .unknown: PTLColors.surfaceMuted
         }
     }
 
     var indicatorForeground: Color {
         switch self {
         case .pokemon: PTLColors.binderBlue
-        case .trainer: Color.green
+        case .trainer: PTLColors.successText
         case .energy: PTLColors.amber
         case .unknown: Color.secondary
         }

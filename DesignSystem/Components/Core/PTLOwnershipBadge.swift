@@ -11,10 +11,10 @@ struct PTLOwnershipBadge: View {
             Text(copiesCount, format: .number)
                 .font(.caption.weight(.bold))
         }
-        .foregroundStyle(PTLColors.overlayText)
+        .foregroundStyle(PTLColors.successText)
         .padding(.horizontal, PTLSpacing.xs)
         .padding(.vertical, PTLSpacing.xxs)
-        .background(PTLColors.success)
+        .background(PTLColors.successSoft)
         .clipShape(Capsule())
         .overlay {
             Capsule()

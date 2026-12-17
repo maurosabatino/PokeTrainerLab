@@ -53,7 +53,7 @@ struct CollectionView: View {
             Group {
                 content
             }
-            .navigationTitle(appTheme == .album ? L10n.Appearance.yourAlbums : L10n.Appearance.collection)
+            .navigationTitle(L10n.Appearance.collection)
             .searchable(
                 text: Bindable(viewModel).searchText,
                 placement: .navigationBarDrawer(displayMode: .automatic),
@@ -213,7 +213,7 @@ struct CollectionView: View {
                     }
                 } header: {
                     Text(series.name)
-                        .font(.title3.weight(.bold))
+                        .font(PTLTypography.title3)
                         .foregroundStyle(PTLColors.primaryText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, PTLSpacing.xs)

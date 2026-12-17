@@ -14,22 +14,23 @@ struct AppearancePicker: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                         Text(verbatim: theme.name)
-                            .font(.headline)
+                            .font(PTLTypography.headline)
                             .foregroundStyle(PTLColors.primaryText)
                         Text(theme.description)
-                            .font(.caption)
+                            .font(PTLTypography.caption)
                             .foregroundStyle(PTLColors.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: PTLSpacing.xs)
                     Image(systemName: appearance.theme == theme ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(appearance.theme == theme ? theme.palette.accent : PTLColors.secondaryText)
+                        .foregroundStyle(appearance.theme == theme ? theme.palette.accentText : PTLColors.secondaryText)
                 }
+                .frame(minHeight: 44)
                 .padding(.vertical, PTLSpacing.xs)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(appearance.theme == theme ? [.isSelected] : [])
+            .accessibilityAddTraits(appearance.theme == theme ? [.isSelected, .isButton] : [.isButton])
         }
         .sensoryFeedback(.selection, trigger: appearance.theme)
     }
@@ -42,29 +43,25 @@ private struct ThemePreview: View {
         VStack(alignment: .leading, spacing: 5) {
             Image(systemName: theme.systemImage)
                 .font(.caption2)
-                .foregroundStyle(theme.palette.accent)
-            RoundedRectangle(cornerRadius: 5)
+                .foregroundStyle(theme.palette.accentText)
+            RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
                 .fill(theme.palette.hero)
-                .frame(height: theme == .album ? 28 : 20)
-            if theme == .album {
-                HStack(spacing: 4) {
-                    tile
-                    tile
-                }
-            } else {
-                tile
-                tile
-            }
+                .frame(height: 22)
+            tile
+            tile
         }
         .padding(8)
-        .background(theme.palette.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(PTLColors.cardBorder, lineWidth: 0.5) }
+        .background(theme.palette.background, in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile))
+        .overlay {
+            RoundedRectangle(cornerRadius: PTLCornerRadius.tile)
+                .strokeBorder(theme.palette.border, lineWidth: 0.5)
+        }
     }
 
     private var tile: some View {
-        RoundedRectangle(cornerRadius: 3)
-            .fill(theme.palette.tint)
-            .frame(height: theme == .album ? 18 : 7)
+        RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
+            .fill(theme.palette.accentSoft)
+            .frame(height: 10)
     }
 }
 

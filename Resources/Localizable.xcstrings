@@ -136,37 +136,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Karten im Mittelpunkt. Visuelle Raster und Indigotöne."
+            "value" : "Weichere Variante für die Sammlung. Karten im Mittelpunkt, kühle Töne."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cards take center stage. Visual grids and indigo tones."
+            "value" : "Softer variation for the collection. Cards first, cool tones."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las cartas como protagonistas. Cuadrículas visuales y tonos índigo."
+            "value" : "Variante más suave para la colección. Cartas protagonistas, tonos fríos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les cartes à l’honneur. Grilles visuelles et tons indigo."
+            "value" : "Variante plus douce pour la collection. Cartes à l'honneur, tons froids."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carte protagoniste. Griglie visive e sfumature indaco."
+            "value" : "Variante più morbida per la collezione. Carte protagoniste, toni freddi."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As cartas em destaque. Grades visuais e tons índigo."
+            "value" : "Variante mais suave para a coleção. Cartas em destaque, tons frios."
           }
         }
       }
@@ -259,37 +259,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bereit zum Spielen. Decks und fehlende Karten im Fokus."
+            "value" : "Hoher Kontrast für Turniere. Gleiche Struktur, besser lesbar."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ready to play. Decks and missing cards come first."
+            "value" : "High contrast for tournaments. Same structure, easier to read."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listo para jugar. Mazos y cartas que faltan en primer plano."
+            "value" : "Alto contraste para torneos. Misma estructura, más legible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prêt à jouer. Decks et cartes manquantes au premier plan."
+            "value" : "Contraste élevé pour les tournois. Même structure, plus lisible."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pronto a giocare. Mazzi e carte mancanti in primo piano."
+            "value" : "Alto contrasto da torneo. Stessa struttura, più leggibile."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pronto para jogar. Baralhos e cartas em falta em destaque."
+            "value" : "Alto contraste para torneios. Mesma estrutura, mais legível."
           }
         }
       }
@@ -833,37 +833,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Natürlich und redaktionell. Luftige Listen und Salbeitöne."
+            "value" : "Sauber und hell. Kalte neutrale Töne, Indigo und runde Formen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Editorial and natural. Airy lists and sage colors."
+            "value" : "Clean and bright. Cold neutrals, indigo and soft round shapes."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Editorial y natural. Listas amplias y tonos salvia."
+            "value" : "Limpio y luminoso. Neutros fríos, índigo y formas redondeadas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Éditorial et naturel. Listes aérées et tons sauge."
+            "value" : "Propre et lumineux. Neutres froids, indigo et formes arrondies."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Editoriale e naturale. Liste ariose e colori salvia."
+            "value" : "Pulito e luminoso. Neutri freddi, indaco e forme morbide e rotonde."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Editorial e natural. Listas espaçosas e tons de sálvia."
+            "value" : "Limpo e luminoso. Neutros frios, índigo e formas arredondadas."
           }
         }
       }

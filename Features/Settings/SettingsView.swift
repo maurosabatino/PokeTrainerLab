@@ -110,7 +110,7 @@ struct SettingsView: View {
                     Button(L10n.Settings.Database.updateButton) {
                         handleDatabaseUpdate()
                     }
-                    .foregroundStyle(appTheme.palette.accent)
+                    .foregroundStyle(appTheme.palette.accentText)
 
                     if let version = syncStateRepository.syncedVersion {
                         LabeledContent(L10n.Settings.Database.versionLabel, value: "\(version)")

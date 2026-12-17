@@ -8,7 +8,32 @@ struct RootView: View {
     @State private var selectedTab: AppTab = .home
     @State private var isCollectionImportPresented = false
     @State private var isOnboardingPresented = false
-    private enum AppTab: Hashable { case home, collection, decks, search, settings }
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.appTheme) private var appTheme
+
+    private enum AppTab: Hashable, CaseIterable {
+        case home, collection, decks, search, settings
+
+        var title: String {
+            switch self {
+            case .home: L10n.Common.Tab.home
+            case .collection: L10n.Common.Tab.collection
+            case .decks: L10n.Common.Tab.decks
+            case .search: L10n.Common.Tab.search
+            case .settings: L10n.Common.Tab.settings
+            }
+        }
+
+        var systemImage: String {
+            switch self {
+            case .home: "house"
+            case .collection: "rectangle.stack"
+            case .decks: "square.stack.3d.up"
+            case .search: "magnifyingglass"
+            case .settings: "gearshape"
+            }
+        }
+    }
     let dependencyContainer: AppDependencyContainer
     let imagePrefetchCoordinator: ImagePrefetchCoordinator
     let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator
@@ -22,6 +47,12 @@ struct RootView: View {
                 modernTabs
             } else {
                 legacyTabs
+            }
+        }
+        .toolbar(horizontalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if horizontalSizeClass == .compact {
+                floatingTabBar
             }
         }
         .tint(dependencyContainer.appearance.theme.palette.accent)
@@ -114,6 +145,50 @@ struct RootView: View {
                 .tabItem { Label(L10n.Common.Tab.settings, systemImage: "gearshape") }
                 .tag(AppTab.settings)
         }
+    }
+
+    /// Studio pulito floating tab bar: capsule surface, radius ~32,
+    /// 16 pt margin, soft cold shadow. Native TabView keeps state and
+    /// structure underneath; regular width keeps the native sidebar.
+    private var floatingTabBar: some View {
+        HStack(spacing: PTLSpacing.xxs) {
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                Button {
+                    selectedTab = tab
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: tab.systemImage)
+                            .font(PTLTypography.subheadlineSemibold)
+                        Text(tab.title)
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(
+                        selectedTab == tab ? appTheme.palette.accentText : appTheme.palette.textSecondary
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(
+                        selectedTab == tab ? appTheme.palette.accentSoft : Color.clear,
+                        in: Capsule()
+                    )
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(selectedTab == tab ? [.isSelected] : [])
+            }
+        }
+        .padding(PTLSpacing.xs)
+        .background(
+            appTheme.palette.surface,
+            in: RoundedRectangle(cornerRadius: PTLCornerRadius.tabBar)
+        )
+        .ptlShadow(.floating)
+        .padding(.horizontal, PTLCornerRadius.tabBarMargin)
+        .padding(.top, PTLSpacing.xs)
+        .padding(.bottom, PTLSpacing.xs)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 
     private func evaluateOnboarding() async {

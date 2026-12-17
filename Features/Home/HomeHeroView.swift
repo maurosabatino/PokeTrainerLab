@@ -38,6 +38,7 @@ struct HomeHeroView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: theme.cornerRadius))
             .contentShape(RoundedRectangle(cornerRadius: theme.cornerRadius))
+            .ptlShadow(.subtle)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -50,7 +51,7 @@ struct HomeHeroView: View {
                 .tracking(1.5)
                 .foregroundStyle(theme.palette.heroSecondary)
             Text(title)
-                .font(.system(.title, design: theme == .album ? .rounded : .default).weight(.bold))
+                .font(PTLTypography.title)
                 .foregroundStyle(theme.palette.heroText)
                 .fixedSize(horizontal: false, vertical: true)
             Text(subtitle)
@@ -76,7 +77,7 @@ struct HomeHeroView: View {
                 ForEach(Array(cards.prefix(theme == .arena ? 1 : 3).enumerated()), id: \.element.id) { index, card in
                     CardThumbnailImageView(card: card)
                         .frame(width: theme == .album ? 106 : 90, height: theme == .album ? 148 : 126)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                        .clipShape(RoundedRectangle(cornerRadius: theme.gridCardRadius))
                         .rotationEffect(.degrees(reduceMotion ? 0 : angle(index)))
                         .offset(x: reduceMotion ? 0 : CGFloat(index - 1) * 14, y: CGFloat(index) * 5)
                         .shadow(color: PTLColors.cardThumbnailShadow, radius: 9, y: 8)

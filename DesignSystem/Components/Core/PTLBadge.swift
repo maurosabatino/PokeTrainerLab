@@ -18,14 +18,14 @@ struct PTLBadge: View {
 
     var body: some View {
         Text(title)
-            .font(.caption.weight(.bold))
+            .font(PTLTypography.badge)
             .multilineTextAlignment(.center)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(foreground ?? theme.palette.accent)
+            .foregroundStyle(foreground ?? theme.palette.accentText)
             .padding(.horizontal, PTLSpacing.xs)
             .padding(.vertical, PTLSpacing.xxs)
-            .background(background ?? theme.palette.tint)
+            .background(background ?? theme.palette.accentSoft)
             .clipShape(Capsule())
     }
 }

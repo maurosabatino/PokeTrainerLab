@@ -9,10 +9,10 @@ struct PTLChip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(PTLTypography.chip)
                 .foregroundStyle(foregroundColor)
                 .padding(.horizontal, PTLSpacing.md)
-                .padding(.vertical, PTLSpacing.xs)
+                .frame(minHeight: 44)
                 .background(backgroundColor)
                 .clipShape(Capsule())
                 .overlay {
@@ -21,18 +21,19 @@ struct PTLChip: View {
                 }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     private var foregroundColor: Color {
-        isSelected ? PTLColors.accent(for: appTheme) : PTLColors.primaryText
+        isSelected ? appTheme.palette.accentText : appTheme.palette.textPrimary
     }
 
     private var backgroundColor: Color {
-        isSelected ? appTheme.palette.tint : Color(.secondarySystemFill)
+        isSelected ? appTheme.palette.accentSoft : appTheme.palette.surfaceMuted
     }
 
     private var borderColor: Color {
-        isSelected ? PTLColors.accent(for: appTheme).opacity(0.25) : Color.clear
+        isSelected ? appTheme.palette.accent.opacity(0.35) : Color.clear
     }
 }
 

@@ -76,7 +76,7 @@ struct CardDetailFullscreenSheet: View {
                 case let .success(img):
                     img.resizable().scaledToFit()
                 default:
-                    Color(.secondarySystemFill)
+                    PTLColors.surfaceMuted
                 }
             }
 
@@ -85,7 +85,7 @@ struct CardDetailFullscreenSheet: View {
                 etchLayer
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard))
         .shadow(color: PTLColors.overlayShadow, radius: 24, y: 12)
     }
 
@@ -136,14 +136,7 @@ struct CardDetailFullscreenSheet: View {
             meshGradient(phase: phase)
         } else {
             AngularGradient(
-                colors: [
-                    Color(hue: 0.58, saturation: 0.50, brightness: 0.95),
-                    Color(hue: 0.72, saturation: 0.45, brightness: 0.90),
-                    Color(hue: 0.88, saturation: 0.40, brightness: 0.95),
-                    Color(hue: 0.08, saturation: 0.50, brightness: 0.90),
-                    Color(hue: 0.42, saturation: 0.45, brightness: 0.92),
-                    Color(hue: 0.58, saturation: 0.50, brightness: 0.95)
-                ],
+                colors: PTLColors.holoIridescence,
                 center: .center
             )
             .hueRotation(.degrees(phase))
