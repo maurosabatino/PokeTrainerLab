@@ -169,6 +169,23 @@ final class BackupExportTests: XCTestCase {
         )
     }
 
+    func test_decodeBackupRejectsImplausibleQuantities() throws {
+        let deck = Deck(name: "Hostile", cards: [
+            DeckCard(
+                variantID: "v", functionalCardID: "f", deckLimitID: "d",
+                section: .energy, quantity: Int.max
+            )
+        ])
+        let backup = UserDataBackup(
+            exportedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            decks: [deck], profile: .default,
+            ownership: [CardOwnership(variantID: "v", copiesCount: Int.max)]
+        )
+        XCTAssertThrowsError(
+            try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup))
+        )
+    }
+
     func test_collectionCSVSkipsOwnershipsMissingFromCatalog() {
         let result = BackupSerializer.collectionCSV(
             cards: [],

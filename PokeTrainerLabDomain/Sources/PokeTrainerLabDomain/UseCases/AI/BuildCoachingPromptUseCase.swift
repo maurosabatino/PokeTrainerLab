@@ -29,9 +29,14 @@ public struct BuildCoachingPromptUseCase: Sendable {
     }
 
     private func systemPrompt(languageCode: String) -> String {
-        """
+        // Language code is interpolated into the prompt: accept only a
+        // BCP-47-shaped token, never free text (prompt injection surface).
+        let safeLanguage = languageCode.range(
+            of: "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$", options: .regularExpression
+        ) != nil ? languageCode : "en"
+        return """
         You are a Pokémon TCG competitive coach. Answer in the language \
-        with BCP-47 code "\(languageCode)".
+        with BCP-47 code "\(safeLanguage)".
         Base every claim only on the aggregated data provided: never invent \
         cards, results, or metagame facts, and say when the data is not \
         enough to conclude. Every percentage must cite its sample size (n); \
@@ -66,7 +71,7 @@ public struct BuildCoachingPromptUseCase: Sendable {
             lines.append("- \(variant.label)\(current): \(record(variant.record))")
             if !variant.changesFromParent.isEmpty {
                 let changes = variant.changesFromParent
-                    .map { "\($0.quantityDelta > 0 ? "+" : "")\($0.quantityDelta) \($0.deckLimitID)" }
+                    .map { "\($0.quantityDelta > 0 ? "+" : "")\($0.quantityDelta) \(Self.singleLine($0.deckLimitID))" }
                     .joined(separator: ", ")
                 lines.append("  Changes vs parent variant: \(changes)")
             }
@@ -78,7 +83,7 @@ public struct BuildCoachingPromptUseCase: Sendable {
         lines.append("")
         lines.append("Matchups vs opponent archetypes:")
         for matchup in snapshot.matchups {
-            var line = "- \(matchup.opponentArchetype): \(record(matchup.record))"
+            var line = "- \(Self.singleLine(matchup.opponentArchetype)): \(record(matchup.record))"
             if let assessment = matchup.assessment {
                 line += ", player assessment: \(assessment.rawValue)"
             }
@@ -102,7 +107,7 @@ public struct BuildCoachingPromptUseCase: Sendable {
         lines.append("- Average Prizes taken: \(average(consistency.averagePrizesTaken)), "
             + "conceded: \(average(consistency.averagePrizesConceded))")
         for opening in consistency.openingActive.prefix(5) {
-            lines.append("- Opening Active \(opening.pokemon): \(record(opening.statistics))")
+            lines.append("- Opening Active \(Self.singleLine(opening.pokemon)): \(record(opening.statistics))")
         }
     }
 
@@ -115,10 +120,20 @@ public struct BuildCoachingPromptUseCase: Sendable {
         )
         for entry in snapshot.meta {
             lines.append(
-                "- \(entry.archetype): \(percent(entry.share)) of players "
+                "- \(Self.singleLine(entry.archetype)): \(percent(entry.share)) of players "
                     + "(\(entry.players)), record \(record(entry.record))"
             )
         }
+    }
+
+    /// Archetype/card labels can come from imported data: flatten them to
+    /// one bounded line so they cannot inject extra prompt instructions.
+    static func singleLine(_ value: String) -> String {
+        let flattened = value
+            .components(separatedBy: .newlines)
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+        return String(flattened.prefix(80))
     }
 
     private func record(_ stats: MatchStatistics) -> String {

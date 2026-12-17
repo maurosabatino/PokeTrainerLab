@@ -13,7 +13,7 @@ public struct MatchStatistics: Sendable, Hashable, Codable {
         self.ties = ties
     }
 
-    public var totalMatches: Int { wins + losses + ties }
+    public var totalMatches: Int { Int.saturatedSum([wins, losses, ties]) }
 
     /// Wins + 0.5 × ties, divided by total matches. Standard TCG event scoring.
     public var winRate: Double {

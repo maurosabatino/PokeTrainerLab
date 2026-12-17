@@ -94,13 +94,46 @@ enum BackupSerializer {
         let ownership = backup.ownership ?? []
         let matches = backup.competition?.matches ?? []
         let variants = backup.competition?.variants ?? []
+        let assessments = backup.competition?.assessments ?? []
+        // Bounds for a user-picked file: generous for a real library,
+        // small enough that restore loops and computed counts stay sane.
+        // Orphaned matches/variants/assessments (deck deleted after the
+        // match was recorded) are legitimate history and stay allowed;
+        // only shape and magnitude are validated here.
+        let shapeIsValid = backup.decks.count <= 1_000
+            && backup.decks.allSatisfy { deck in
+                deck.name.count <= 500 && deck.cards.count <= 500
+                    && deck.unresolvedImportLines.count <= 500
+                    && deck.cards.allSatisfy {
+                        (0...100).contains($0.quantity)
+                            && $0.variantID.count <= 200
+                            && $0.deckLimitID.count <= 200
+                    }
+            }
+            && ownership.count <= 100_000
+            && ownership.allSatisfy { $0.copiesCount <= 1_000_000 && $0.variantID.count <= 200 }
+            && matches.count <= 50_000
+            && matches.allSatisfy {
+                $0.opponentArchetype.name.count <= 200
+                    && ($0.notes?.count ?? 0) <= 10_000
+                    && ($0.battleLog?.count ?? 0) <= 500_000
+            }
+            && variants.count <= 10_000
+            && variants.allSatisfy { variant in
+                variant.name.count <= 500 && variant.entries.count <= 500
+                    && variant.entries.allSatisfy {
+                        (0...100).contains($0.quantity) && $0.deckLimitID.count <= 200
+                    }
+            }
+            && assessments.count <= 50_000
+            && assessments.allSatisfy { $0.opponentArchetype.name.count <= 200 }
+        guard shapeIsValid else { throw BackupError.invalidContents }
         let variantIDs = Set(variants.map(\.id))
         let ownershipIsValid = ownership.allSatisfy { !$0.variantID.isEmpty && $0.copiesCount >= 0 }
         let matchVariantsAreValid = matches.allSatisfy { match in
             match.deckVariantID.map { variantIDs.contains($0) } ?? true
         }
         let notes = backup.deckNotes ?? []
-        let assessments = backup.competition?.assessments ?? []
         guard deckIDs.count == backup.decks.count,
               Set(notes.map(\.deckID)).count == notes.count,
               Set(assessments.map(\.id)).count == assessments.count,
@@ -206,6 +239,14 @@ final class BackupExportViewModel {
                 if accessed {
                     url.stopAccessingSecurityScopedResource()
                 }
+            }
+            // Size-check from metadata before loading the file into memory:
+            // decodeBackup's cap alone runs after the whole file is read.
+            if let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+               fileSize > BackupSerializer.maxBackupBytes {
+                throw BackupSerializer.BackupError.fileTooLarge(
+                    limitBytes: BackupSerializer.maxBackupBytes
+                )
             }
             let backup = try BackupSerializer.decodeBackup(Data(contentsOf: url))
             let notes = backup.deckNotes ?? []

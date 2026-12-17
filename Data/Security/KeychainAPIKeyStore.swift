@@ -35,8 +35,20 @@ final class KeychainAPIKeyStore: APIKeyStoring, @unchecked Sendable {
     func saveAPIKey(_ apiKey: String, for kind: AICoachingProviderKind) throws {
         let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw AICoachingError.notConfigured }
-        // Replace any existing item so re-pasting a key never duplicates.
-        try removeAPIKey(for: kind)
+        // Update in place first: delete-then-add would lose the only copy
+        // of the key if the add failed after the delete succeeded.
+        let update: [String: Any] = [
+            kSecValueData as String: Data(trimmed.utf8),
+            kSecAttrAccessible as String:
+                kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        let updateStatus = SecItemUpdate(
+            baseQuery(for: kind) as CFDictionary, update as CFDictionary
+        )
+        if updateStatus == errSecSuccess { return }
+        guard updateStatus == errSecItemNotFound else {
+            throw KeychainAPIKeyStoreError(status: updateStatus)
+        }
         var attributes = baseQuery(for: kind)
         attributes[kSecValueData as String] = Data(trimmed.utf8)
         attributes[kSecAttrAccessible as String] =

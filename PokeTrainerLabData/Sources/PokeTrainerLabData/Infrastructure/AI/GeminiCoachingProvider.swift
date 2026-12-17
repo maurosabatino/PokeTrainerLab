@@ -15,10 +15,22 @@ public struct URLSessionCoachingTransport: CoachingHTTPTransport {
         self.session = session
     }
 
+    /// Coaching answers are a few KB; 2 MB is generous and stops a
+    /// hostile/broken endpoint from exhausting memory. Streamed, so the
+    /// cap aborts the download instead of checking after the fact.
+    public static let maximumResponseBytes = 2 * 1024 * 1024
+
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw AICoachingError.invalidResponse
+        }
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > Self.maximumResponseBytes {
+                throw AICoachingError.invalidResponse
+            }
         }
         return (data, httpResponse)
     }

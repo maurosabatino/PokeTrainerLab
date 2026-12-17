@@ -33,7 +33,10 @@ public struct BuildCoachingSnapshotUseCase: Sendable {
         }
         let byID = Dictionary(ordered.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let records = statistics.byVariant(matches: input.matches).entries
-        return ordered.enumerated().map { index, variant in
+        // Payload minimization: at most the 12 most recent variants leave
+        // the device; labels keep their original position numbers.
+        let visible = Array(ordered.enumerated().suffix(12))
+        return visible.map { index, variant in
             let changes = variant.parentVariantID
                 .flatMap { byID[$0] }
                 .map { variant.diff(from: $0) } ?? []
@@ -67,12 +70,14 @@ public struct BuildCoachingSnapshotUseCase: Sendable {
                 record: records.first { $0.key.normalized == key }?.value ?? .empty
             )
         }
-        return summaries.sorted {
+        // Most-played 20 matchups only: the long tail adds payload and
+        // identification surface without coaching value.
+        return Array(summaries.sorted {
             if $0.record.totalMatches != $1.record.totalMatches {
                 return $0.record.totalMatches > $1.record.totalMatches
             }
             return $0.opponentArchetype < $1.opponentArchetype
-        }
+        }.prefix(20))
     }
 
     /// Top archetypes only: enough for meta context without shipping the

@@ -70,7 +70,7 @@ public struct DeckVariant: Sendable, Hashable, Identifiable, Codable {
     public var isArchived: Bool { archivedAt != nil }
 
     public var totalCardsCount: Int {
-        entries.reduce(0) { $0 + $1.quantity }
+        Int.saturatedSum(entries.map(\.quantity))
     }
 
     /// Snapshot entries for a deck, aggregated by `deckLimitID` so equivalent
@@ -78,7 +78,8 @@ public struct DeckVariant: Sendable, Hashable, Identifiable, Codable {
     public static func entries(for deck: Deck) -> [DeckVariantEntry] {
         var quantities: [String: Int] = [:]
         for card in deck.cards where card.quantity > 0 {
-            quantities[card.deckLimitID, default: 0] += card.quantity
+            quantities[card.deckLimitID, default: 0] =
+                quantities[card.deckLimitID, default: 0].saturatedAdding(card.quantity)
         }
         return normalized(quantities.map { DeckVariantEntry(deckLimitID: $0.key, quantity: $0.value) })
     }
@@ -112,10 +113,12 @@ public struct DeckVariant: Sendable, Hashable, Identifiable, Codable {
     ) -> [DeckVariantDiffEntry] {
         var quantities: [String: Int] = [:]
         for entry in normalized(oldEntries) {
-            quantities[entry.deckLimitID, default: 0] -= entry.quantity
+            quantities[entry.deckLimitID, default: 0] =
+                quantities[entry.deckLimitID, default: 0].saturatedAdding(-entry.quantity)
         }
         for entry in normalized(newEntries) {
-            quantities[entry.deckLimitID, default: 0] += entry.quantity
+            quantities[entry.deckLimitID, default: 0] =
+                quantities[entry.deckLimitID, default: 0].saturatedAdding(entry.quantity)
         }
         return quantities
             .filter { $0.value != 0 }
@@ -126,7 +129,8 @@ public struct DeckVariant: Sendable, Hashable, Identifiable, Codable {
     private static func normalized(_ entries: [DeckVariantEntry]) -> [DeckVariantEntry] {
         var quantities: [String: Int] = [:]
         for entry in entries where entry.quantity > 0 {
-            quantities[entry.deckLimitID, default: 0] += entry.quantity
+            quantities[entry.deckLimitID, default: 0] =
+                quantities[entry.deckLimitID, default: 0].saturatedAdding(entry.quantity)
         }
         return quantities
             .map { DeckVariantEntry(deckLimitID: $0.key, quantity: $0.value) }
