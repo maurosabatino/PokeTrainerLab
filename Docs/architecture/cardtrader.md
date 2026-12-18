@@ -76,25 +76,14 @@ deletes mappings and the quote cache.
   respecting quantities; unpriced, partially covered, ambiguous, and
   failed lines are counted and declared, never estimated.
 
-## Legal note (action before App Store)
+## Legal note (personal use)
 
-Public CardTrader API terms for third-party app use were **not found** in
-public documentation as of 2026-12-18. The BYOK shape (each user, their own
-token, their own account, read-only) is the most defensible reading, but
-before App Store release Mauro should confirm with CardTrader that this
-use is allowed, and keep the feature behind the opt-in toggle until then.
-This note is also in the PR #14 body.
-
-## Architecture
-
-- Domain (`Models/Prices/CardTrader.swift`, `UseCases/Prices/`): typed
-  preferences/offer/quote/error, provider/token/mapping/cache protocols,
-  Zero-minimum + deck-cost + watch evaluation + blueprint matcher use
-  cases. No closure-parameterized logic.
-- Data (`Infrastructure/CardTrader/`): `CardTraderClient` actor with
-  injectable transport/clock/sleeper, tolerant DTOs, UserDefaults mapping
-  and quote-cache stores (public data only).
-- App: `CardTraderWorkspace` environment (nil-safe), Keychain token store
-  in its own service namespace, Settings section, shared
-  `CardTraderQuoteView`/`CardTraderDeckCostView` so honesty copy exists
-  once.
+Poké TrainerLab is Mauro's personal app, for his own use only; it will
+never be published on the App Store (decision 2026-12-18). The CardTrader
+integration is BYOK: Mauro's own JWT, pasted by him in Settings, stored
+only in the device Keychain, sent only as the Bearer header to
+api.cardtrader.com, never in the repository, backups, logs or any shared
+binary. Public API terms for third-party apps were not found; since there
+is no distribution, no pre-release confirmation with CardTrader is
+planned. If distribution were ever reconsidered, confirming the terms
+with CardTrader would become a prerequisite again.

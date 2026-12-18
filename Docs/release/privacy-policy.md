@@ -1,5 +1,8 @@
 # Privacy Policy — Poké TrainerLab
 
+> **Uso personale (decisione Mauro, 2026-12-18):** Poké TrainerLab è un'app personale, per il solo uso di Mauro; **non andrà mai su App Store** e non ci sarà gestione di pubblicazione. Questo materiale resta come riferimento opzionale: URL pubblico privacy, email di supporto e metadati store **non sono necessari né bloccanti**. Distribuzione prevista: build personale sul proprio device (Xcode/TestFlight personale/sideload). Le chiavi BYOK (Gemini, CardTrader) sono personali, in Keychain sul device, mai nel repo o in binari condivisi.
+
+
 > Stato: bozza pronta per la pubblicazione (PR #14, da verificare). App Store
 > Connect richiede un **URL pubblico** per questa pagina: va ospitata (per
 > esempio GitHub Pages o una pagina statica) e l'URL inserito in App Store

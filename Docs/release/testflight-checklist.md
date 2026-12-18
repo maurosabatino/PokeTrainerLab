@@ -1,5 +1,8 @@
 # TestFlight / release checklist
 
+> **Uso personale (decisione Mauro, 2026-12-18):** Poké TrainerLab è un'app personale, per il solo uso di Mauro; **non andrà mai su App Store** e non ci sarà gestione di pubblicazione. Questo materiale resta come riferimento opzionale: URL pubblico privacy, email di supporto e metadati store **non sono necessari né bloccanti**. Distribuzione prevista: build personale sul proprio device (Xcode/TestFlight personale/sideload). Le chiavi BYOK (Gemini, CardTrader) sono personali, in Keychain sul device, mai nel repo o in binari condivisi.
+
+
 > Checklist operativa per Mauro su Mac/device/portale Apple. Niente qui è
 > stato eseguito dall'ambiente di sviluppo (nessuna toolchain Swift, nessuna
 > firma): ogni voce va spuntata sul campo. Nessun costo è imposto da questa

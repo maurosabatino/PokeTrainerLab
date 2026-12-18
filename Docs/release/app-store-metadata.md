@@ -1,5 +1,8 @@
 # App Store metadata — bozza IT/EN
 
+> **Uso personale (decisione Mauro, 2026-12-18):** Poké TrainerLab è un'app personale, per il solo uso di Mauro; **non andrà mai su App Store** e non ci sarà gestione di pubblicazione. Questo materiale resta come riferimento opzionale: URL pubblico privacy, email di supporto e metadati store **non sono necessari né bloccanti**. Distribuzione prevista: build personale sul proprio device (Xcode/TestFlight personale/sideload). Le chiavi BYOK (Gemini, CardTrader) sono personali, in Keychain sul device, mai nel repo o in binari condivisi.
+
+
 > Bozza per App Store Connect (PR #14, da verificare su Mac/device prima
 > dell'invio). Nessun URL è ancora stato scelto: privacy policy, supporto e
 > marketing sono **TODO Mauro** — non inserire URL inventati. Versione di
