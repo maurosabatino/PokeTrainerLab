@@ -12,12 +12,15 @@ check() {
   fi
 }
 check "Features/DesignSystem must not import PokeTrainerLabData" \
-  -E '^import PokeTrainerLabData' Features DesignSystem
+  -E '^import PokeTrainerLabData' Features PokeTrainerLabDesignSystem/Sources
 check "Domain must stay Foundation/os only" \
   -E '^import (SwiftUI|UIKit|GRDB|CloudKit|WidgetKit|AppIntents|ActivityKit)' \
   PokeTrainerLabDomain/Sources
 check "Shared must stay Foundation/ActivityKit only" \
   -E '^import (SwiftUI|UIKit|PokeTrainerLabDomain|PokeTrainerLabData|GRDB)' Shared
+check "DesignSystem must stay dependency-free (SwiftUI/UIKit/Foundation only)" \
+  -E '^import (PokeTrainerLabDomain|PokeTrainerLabData|GRDB|CloudKit)' \
+  PokeTrainerLabDesignSystem/Sources
 check "Features must not reference AppDependencyContainer" \
   'AppDependencyContainer' Features
 if [ "$fail" -eq 0 ]; then echo "Module boundaries OK"; fi

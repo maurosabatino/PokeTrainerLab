@@ -1,6 +1,7 @@
 import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 @main
 struct PokeTrainerLabApp: App {
@@ -54,7 +55,7 @@ struct PokeTrainerLabApp: App {
                     )
                 }
             }
-            .environment(\.imageDiskCache, dependencyContainer.imageDiskCache)
+            .environment(\.ptlImageLoader, dependencyContainer.imageDiskCache)
             .environment(\.appTheme, dependencyContainer.appearance.theme)
             .tint(dependencyContainer.appearance.theme.palette.accent)
             .task(id: "\(isSyncComplete)-\(languageEpoch.uuidString)", priority: .background) {

@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// Add-card sheet for the manual deck builder (slice 3.3): searches the
 /// catalog through `DeckDetailViewModel` (same index/filter pipeline as

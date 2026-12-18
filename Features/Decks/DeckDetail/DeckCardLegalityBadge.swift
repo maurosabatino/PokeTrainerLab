@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct DeckCardLegalityBadge: View {
     let isIllegal: Bool

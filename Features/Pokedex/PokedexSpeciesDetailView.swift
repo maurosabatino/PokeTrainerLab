@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// All printings of one species, grouped by printing (set + collector
 /// number) with their physical variants and ownership. Thumbnails are the

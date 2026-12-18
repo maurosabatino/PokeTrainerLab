@@ -1,6 +1,7 @@
 import PokeTrainerLabDomain
 import SwiftUI
 import UIKit
+import PokeTrainerLabDesignSystem
 
 /// Scanner sheet: camera recognition when VisionKit is available on this
 /// device, manual search otherwise (simulator, unsupported hardware,

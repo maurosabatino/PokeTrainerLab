@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct InitialSyncView: View {
     @State var viewModel: InitialSyncViewModel

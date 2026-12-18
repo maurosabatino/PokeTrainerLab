@@ -1,5 +1,6 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct CardThumbnailView: View {
     let card: PokemonCard

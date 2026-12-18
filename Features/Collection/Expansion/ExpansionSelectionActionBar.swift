@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct ExpansionSelectionActionBar: View {
     let selectedCount: Int

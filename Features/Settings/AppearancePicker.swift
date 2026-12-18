@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct AppearancePicker: View {
     @Bindable var appearance: AppAppearance

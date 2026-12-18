@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct CardDetailView: View {
     @Environment(\.appTheme) private var appTheme
@@ -143,12 +144,17 @@ struct CardDetailView: View {
     }
 
     private var pricingContent: some View {
-        CardPricingSection(
-            pricing: viewModel.pricing,
-            isLoading: viewModel.isLoadingPricing,
-            errorMessage: viewModel.pricingErrorMessage,
-            onRefresh: { await viewModel.loadPricing(using: pricingProvider) }
-        )
+        VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            CardPricingSection(
+                pricing: viewModel.pricing,
+                isLoading: viewModel.isLoadingPricing,
+                errorMessage: viewModel.pricingErrorMessage,
+                onRefresh: { await viewModel.loadPricing(using: pricingProvider) }
+            )
+            if let card = viewModel.card {
+                PriceWatchAddSection(card: card, logger: logger)
+            }
+        }
     }
 
     private func sectionHeading(_ title: String, icon: String) -> some View {

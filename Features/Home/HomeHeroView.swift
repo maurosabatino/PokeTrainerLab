@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct HomeHeroView: View {
     @Environment(\.appTheme) private var theme

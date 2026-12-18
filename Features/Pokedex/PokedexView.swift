@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// Pokédex tab: species present in the local catalog, searchable by name or
 /// dex number. Species come only from cards declaring a dex number; cards

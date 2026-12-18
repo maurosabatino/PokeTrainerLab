@@ -1,5 +1,6 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct ExpansionViewOptionsSheet: View {
     let selectedDisplayMode: CollectionDisplayMode

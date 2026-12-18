@@ -1,5 +1,6 @@
 import CryptoKit
 import ImageIO
+import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import UIKit
 
@@ -243,3 +244,5 @@ enum ImageCacheError: Error {
     case invalidImageData
     case invalidResponse
 }
+
+extension ImageDiskCache: PTLImageLoading {}

@@ -32,7 +32,7 @@ PokeTrainerLabDomain/  SPM package: pure business logic, models, repositories, u
 PokeTrainerLabData/    SPM package: GRDB persistence, Malie and TCGDex data sources, sync, infrastructure
 App/                   @main entry, dependency container, RootView, app-level L10n namespace
 Features/              SwiftUI screens; each feature owns View, ViewModel, and L10n files
-DesignSystem/          Tokens and reusable UI components, including CachedAsyncImage
+PokeTrainerLabDesignSystem/ SPM package: tokens and reusable UI components, including CachedAsyncImage
 Data/                  App-only infrastructure outside packages: image cache, preferences, logging
 Domain/                App-only protocol leftovers and extension points
 Resources/             Assets, Localizable.xcstrings, mock data, preview content
@@ -97,7 +97,7 @@ xcodebuild test -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
 
 ## Swift And SwiftUI Rules
 
-- No `AsyncImage`; use `CachedAsyncImage` from `DesignSystem/`.
+- No `AsyncImage`; use `CachedAsyncImage` from `PokeTrainerLabDesignSystem`.
 - No `ObservableObject` or `@Published`; use `@Observable @MainActor final class` ViewModels.
 - No hardcoded `Text("...")` with 3 or more characters; use `L10n.*`, `Text(verbatim:)`, or formatted values such as `Text(count, format: .number)`.
 - No `print()`; use injected `AppLogger`.

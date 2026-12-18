@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// Decks that play the card shown in Card Detail (exact printing or a playable
 /// equivalent with the same `deckLimitID`). Tapping a row opens the deck.

@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// A/B comparison of two variants: records side by side with sample sizes
 /// and Wilson intervals, plus the list diff. Descriptive only — the copy

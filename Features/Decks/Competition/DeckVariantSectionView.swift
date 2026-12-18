@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// Variant picker, pending-proposal banner and per-variant actions
 /// (rename, archive, delete) for the competition screen.

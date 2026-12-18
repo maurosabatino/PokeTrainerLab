@@ -1,6 +1,7 @@
 import Observation
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 @Observable
 @MainActor

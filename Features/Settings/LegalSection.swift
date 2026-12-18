@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// One legal document shown in Settings (privacy summary, IP disclaimer,
 /// credits). Typed data only: title/body come from L10n, so the view stays a

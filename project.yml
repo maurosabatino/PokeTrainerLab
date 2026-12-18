@@ -5,6 +5,8 @@ packages:
     path: PokeTrainerLabDomain
   PokeTrainerLabData:
     path: PokeTrainerLabData
+  PokeTrainerLabDesignSystem:
+    path: PokeTrainerLabDesignSystem
 
 options:
   bundleIdPrefix: com.maurosabatino
@@ -45,10 +47,11 @@ targets:
         product: PokeTrainerLabDomain
       - package: PokeTrainerLabData
         product: PokeTrainerLabData
+      - package: PokeTrainerLabDesignSystem
+        product: PokeTrainerLabDesignSystem
     sources:
       - path: App
       - path: Shared
-      - path: DesignSystem
       - path: Domain
       - path: Data
       - path: Features
@@ -131,6 +134,8 @@ targets:
         product: PokeTrainerLabDomain
       - package: PokeTrainerLabData
         product: PokeTrainerLabData
+      - package: PokeTrainerLabDesignSystem
+        product: PokeTrainerLabDesignSystem
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.tests

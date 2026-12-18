@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// One in-app guide/FAQ topic. Typed data only; text lives in L10n with
 /// all 6 languages (IT/EN are the authored source, DE/FR/ES/PT translated

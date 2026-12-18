@@ -1,5 +1,6 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct DeckDetailView: View {
     @Environment(\.deckNoteRepository) private var deckNoteRepository
@@ -85,7 +86,8 @@ struct DeckDetailView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 DeckExportMenu(
-                    deck: viewModel.deck, list: viewModel.exportText(),
+                    deck: viewModel.deck, cardsByVariantID: viewModel.cardsByVariantID,
+                    list: viewModel.exportText(),
                     gaps: viewModel.relevantGaps, logger: logger, onCopy: exportDeck
                 )
                 .disabled(viewModel.isLoading)

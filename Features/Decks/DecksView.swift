@@ -1,11 +1,14 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct DecksView: View {
     @Environment(\.tournamentWorkspace) private var tournaments
     @Environment(\.decklistURLFetcher) private var decklistURLFetcher
     @Environment(\.banListRepository) private var banListRepository
     @Environment(\.cardPricingProvider) private var cardPricingProvider
+    @Environment(\.competitionRepository) private var competitionRepository
+    @Environment(\.priceWatchRepository) private var priceWatchRepository
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
@@ -62,6 +65,8 @@ struct DecksView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("tournaments.open")
                     }
+                    personalStandingsEntry
+                    priceWatchEntry
                     if viewModel.isLoading {
                         PTLStateView(PTLStateContent(kind: .loading, title: L10n.Decks.loading))
                             .frame(maxWidth: .infinity, minHeight: 200)
@@ -125,6 +130,46 @@ struct DecksView: View {
                 }
             }
             .task(id: tournamentImportRevision) { await viewModel.load() }
+        }
+    }
+
+    @ViewBuilder
+    private var personalStandingsEntry: some View {
+        if let repository = competitionRepository as? PersonalTournamentRepository {
+            NavigationLink {
+                PersonalTournamentsView(repository: repository, logger: logger)
+            } label: {
+                Label(L10n.PersonalTournaments.title, systemImage: "list.number")
+                    .font(PTLTypography.headline)
+                    .foregroundStyle(PTLColors.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(PTLSpacing.md)
+                    .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("tournaments.personal.open")
+        }
+    }
+
+    @ViewBuilder
+    private var priceWatchEntry: some View {
+        if let priceWatchRepository {
+            NavigationLink {
+                PriceWatchView(
+                    repository: priceWatchRepository,
+                    pricingProvider: cardPricingProvider,
+                    logger: logger
+                )
+            } label: {
+                Label(L10n.PriceWatch.title, systemImage: "tag")
+                    .font(PTLTypography.headline)
+                    .foregroundStyle(PTLColors.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(PTLSpacing.md)
+                    .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("prices.watch.open")
         }
     }
 

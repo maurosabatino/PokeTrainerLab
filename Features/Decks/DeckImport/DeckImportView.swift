@@ -1,9 +1,12 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct DeckImportView: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DeckImportViewModel
+    @State private var isShareImportPresented = false
+    @State private var isPhotoImportPresented = false
     @Environment(\.dismiss) private var dismiss
 
     private let previewsTournamentDeck: Bool
@@ -46,6 +49,7 @@ struct DeckImportView: View {
                 }
 
                 if !previewsTournamentDeck { urlSection }
+                if !previewsTournamentDeck { alternativeImportSection }
 
                 textSection
 
@@ -79,10 +83,31 @@ struct DeckImportView: View {
                 }
             }
         }
+        .sheet(isPresented: $isShareImportPresented) {
+            DeckShareImportView { payload in viewModel.applySharedPayload(payload) }
+        }
+        .sheet(isPresented: $isPhotoImportPresented) {
+            DeckPhotoImportView { text in viewModel.applyPhotoText(text) }
+        }
         .task {
             if previewsTournamentDeck, case .idle = viewModel.state { await viewModel.importDeck() }
         }
         .interactiveDismissDisabled(viewModel.isSaving)
+    }
+
+    private var alternativeImportSection: some View {
+        Section {
+            Button {
+                isShareImportPresented = true
+            } label: {
+                Label(L10n.DeckShare.importTitle, systemImage: "qrcode.viewfinder")
+            }
+            Button {
+                isPhotoImportPresented = true
+            } label: {
+                Label(L10n.DeckPhotoImport.title, systemImage: "text.viewfinder")
+            }
+        }
     }
 
     private var urlSection: some View {

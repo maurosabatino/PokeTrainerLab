@@ -58,11 +58,16 @@ Run it before closing a slice, alongside `make lint` on the Mac.
 
 ## Phased extraction plan (each phase compile-verified on Mac first)
 
-1. **DesignSystem SPM package.** Move `DesignSystem/` (minus
-   PreviewSupport) to a local package depending only on SwiftUI;
-   make tokens/components `public`. Risk: access-control churn in
-   ~25 files; mechanical, compiler-guided. Payoff: preview/build
-   isolation, reusable by widget.
+1. **DesignSystem SPM package — DONE 2026-12-18 (PR #14, to compile-verify).**
+   `PokeTrainerLabDesignSystem/` local package, SwiftUI/UIKit/Foundation
+   only, tokens/components public, token tests moved into the package.
+   Decouplings: `AppTheme.description` (L10n) is now an app extension,
+   `TestPreviewFactory` moved to `App/PreviewSupport/`, and
+   `CachedAsyncImage` depends on the `PTLImageLoading` protocol injected
+   via environment (app `ImageDiskCache` conforms). Old `DesignSystem/`
+   files cannot be deleted through the GitHub connector: they are out of
+   every target/lint path and must be removed with one `git rm -r
+   DesignSystem` on the Mac before merge.
 2. **Shared SPM package.** `Shared/` becomes a package used by app,
    widget and intents; removes source-sharing duplication.
 3. **Feature packages, leaf-first:** Onboarding, Pokedex, Calendar,
@@ -89,7 +94,7 @@ Run it before closing a slice, alongside `make lint` on the Mac.
 
 ## What remains monolith, honestly
 
-Features + DesignSystem + app Data/Domain still compile as one target.
+Features + app Data/Domain still compile as one target; DesignSystem is a package.
 Extracting them without a compiler here would trade a known-working
 structure for hundreds of unverifiable access-control edits; the phases
 above are ordered so each step is small, reversible and verifiable on

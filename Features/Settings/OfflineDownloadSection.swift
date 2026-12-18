@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct OfflineDownloadSection: View {
     @Bindable var manager: OfflineDownloadManager

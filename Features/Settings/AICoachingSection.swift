@@ -1,6 +1,7 @@
 import Observation
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// Settings state for AI coaching (v0.6, bring-your-own-key).
 ///

@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct TournamentResultsView: View {
     @Environment(\.tournamentWorkspace) private var workspace

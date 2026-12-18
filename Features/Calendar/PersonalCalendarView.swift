@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// Personal league/tournament calendar: CRUD on local events with opt-in
 /// local reminders. Entry point is Home; the next event also feeds the

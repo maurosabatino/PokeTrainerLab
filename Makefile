@@ -27,7 +27,7 @@ test:
 
 .PHONY: format
 format:
-	swiftformat App DesignSystem Domain Data Features Tests \
+	swiftformat App PokeTrainerLabDesignSystem Domain Data Features Tests \
 		PokeTrainerLabDomain/Sources PokeTrainerLabDomain/Tests \
 		PokeTrainerLabData/Sources PokeTrainerLabData/Tests
 

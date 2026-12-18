@@ -1,6 +1,7 @@
 import Charts
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct PlayerHistoryView: View {
     @State private var model: PlayerHistoryViewModel

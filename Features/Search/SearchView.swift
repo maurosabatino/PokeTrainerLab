@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct SearchView: View {
     @Environment(\.appTheme) private var appTheme

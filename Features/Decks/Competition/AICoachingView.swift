@@ -1,6 +1,7 @@
 import Observation
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// AI coaching for one deck (v0.6): builds the anonymized aggregate
 /// payload locally, shows it verbatim, and sends it to the user's own

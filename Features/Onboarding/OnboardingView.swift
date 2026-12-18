@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// First-value onboarding gate. Existing users (a deck or owned cards
 /// already present) never see it; completing or skipping persists so it

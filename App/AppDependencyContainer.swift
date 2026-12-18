@@ -1,6 +1,7 @@
 import Foundation
 import PokeTrainerLabData
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 /// Composition root. Builds concrete infrastructure (`PokeTrainerLabData` GRDB
 /// repositories, image cache, user-defaults stores) and exposes Domain-shaped
@@ -33,6 +34,9 @@ struct AppDependencyContainer {
     let userProfileRepository: any UserProfileRepository
     /// User-imported ban list (Settings); empty until the user imports one.
     let banListRepository: any BanListRepository = UserDefaultsBanListRepository()
+    /// Price watchlist thresholds (local store; prices only from the
+    /// existing TCGDex/Cardmarket cache, notifications opt-in).
+    let priceWatchRepository: any PriceWatchRepository = UserDefaultsPriceWatchRepository()
     /// AI coaching (v0.6) bring-your-own-key: preferences in UserDefaults,
     /// the user's key only in the Keychain, Gemini provider over HTTPS.
     /// Building this touches neither Keychain nor network; both wait for

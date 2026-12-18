@@ -1,6 +1,7 @@
 import PokeTrainerLabDomain
 import SwiftUI
 import UIKit
+import PokeTrainerLabDesignSystem
 
 struct ShoppingListView: View {
     @Environment(\.appTheme) private var appTheme

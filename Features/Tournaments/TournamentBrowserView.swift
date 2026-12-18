@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct TournamentBrowserView: View {
     @State private var model: TournamentBrowserViewModel

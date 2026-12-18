@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// Debug report on catalog/ownership health with an explicit,
 /// user-confirmed ownership repair (merge duplicates, delete orphans).

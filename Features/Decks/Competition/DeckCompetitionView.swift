@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct DeckCompetitionView: View {
     @Environment(\.appTheme) private var appTheme
@@ -104,6 +105,16 @@ struct DeckCompetitionView: View {
                             Label(L10n.Tournaments.comparison, systemImage: "chart.bar.xaxis")
                         }
                         .accessibilityIdentifier("metagame.compare")
+                    }
+                }
+                if let repository = competitionRepository as? PersonalTournamentRepository {
+                    Section {
+                        NavigationLink {
+                            PersonalTournamentsView(repository: repository, logger: logger)
+                        } label: {
+                            Label(L10n.PersonalTournaments.title, systemImage: "list.number")
+                        }
+                        .accessibilityIdentifier("tournaments.personal.open")
                     }
                 }
             } else if model.isWorking {

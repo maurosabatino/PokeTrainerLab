@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct ExpansionView: View {
     @Environment(\.appTheme) private var appTheme

@@ -1,6 +1,7 @@
 import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct RootView: View {
     @State private var collectionRevision = 0
@@ -72,6 +73,7 @@ struct RootView: View {
         .environment(\.banListRepository, dependencyContainer.banListRepository)
         .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
+        .environment(\.priceWatchRepository, dependencyContainer.priceWatchRepository)
         .environment(\.personalCalendarWorkspace, PersonalCalendarWorkspace(
             repository: dependencyContainer.personalEventRepository,
             reminderScheduler: dependencyContainer.personalEventReminderScheduler,
