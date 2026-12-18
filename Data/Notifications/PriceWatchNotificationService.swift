@@ -33,6 +33,35 @@ final class PriceWatchNotificationService: @unchecked Sendable {
         return granted
     }
 
+    /// CardTrader Zero variant of `notify(alerts:)`: same opt-in, same
+    /// immediate local delivery, body declares the API cache window.
+    /// Returns the variant ids actually notified.
+    func notify(cardTraderAlerts: [CardTraderWatchAlert]) async -> [String] {
+        guard isOptedIn, !cardTraderAlerts.isEmpty else { return [] }
+        var notified: [String] = []
+        for alert in cardTraderAlerts {
+            let content = UNMutableNotificationContent()
+            content.title = L10n.PriceWatch.notificationTitle
+            let price = alert.priceEUR.formatted(.currency(code: "EUR"))
+            let threshold = alert.item.thresholdEUR.formatted(.currency(code: "EUR"))
+            content.body = L10n.CardTrader.watchNotificationBody(
+                cardName: alert.item.cardName, price: price, threshold: threshold
+            )
+            let request = UNNotificationRequest(
+                identifier: "priceWatch.cardTrader.\(alert.item.variantID)",
+                content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+            )
+            do {
+                try await center.add(request)
+                notified.append(alert.item.variantID)
+            } catch {
+                continue
+            }
+        }
+        return notified
+    }
+
     /// Posts one local notification per alert. Returns the variant ids
     /// actually notified so the caller can persist `lastNotifiedPriceEUR`.
     func notify(alerts: [PriceWatchAlert]) async -> [String] {

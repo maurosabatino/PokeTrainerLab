@@ -8,10 +8,12 @@ struct PriceWatchView: View {
     init(
         repository: PriceWatchRepository,
         pricingProvider: (any CardPricingProvider)? = nil,
+        cardTraderWorkspace: CardTraderWorkspace? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(initialValue: PriceWatchViewModel(
-            repository: repository, pricingProvider: pricingProvider, logger: logger
+            repository: repository, pricingProvider: pricingProvider,
+            cardTraderWorkspace: cardTraderWorkspace, logger: logger
         ))
     }
 
@@ -34,6 +36,12 @@ struct PriceWatchView: View {
                 .disabled(viewModel.isRefreshing || viewModel.items.isEmpty)
             } footer: {
                 Text(L10n.PriceWatch.scope)
+            }
+            if let cardTraderError = viewModel.cardTraderErrorMessage {
+                Section {
+                    Label(cardTraderError, systemImage: "storefront")
+                        .foregroundStyle(PTLColors.warning)
+                }
             }
             if let errorMessage = viewModel.errorMessage {
                 Section {
@@ -105,6 +113,7 @@ private struct PriceWatchRowView: View {
                     .font(.footnote)
                     .foregroundStyle(PTLColors.secondaryText)
             }
+            cardTraderRow
             HStack {
                 TextField(L10n.PriceWatch.threshold, text: $thresholdText)
                     .keyboardType(.decimalPad)
@@ -132,6 +141,48 @@ private struct PriceWatchRowView: View {
         }
         .padding(.vertical, 2)
     }
+    @ViewBuilder
+    private var cardTraderRow: some View {
+        if let quote = viewModel.cardTraderQuote(for: item),
+           let minimum = quote.minimumZeroPriceEUR {
+            HStack(spacing: PTLSpacing.sm) {
+                Text(
+                    L10n.CardTrader.watchPrice(
+                        minimum.formatted(.currency(code: "EUR"))
+                    )
+                )
+                .font(.subheadline)
+                if viewModel.isCardTraderBelowThreshold(item) {
+                    Label(
+                        L10n.CardTrader.watchBelowThreshold,
+                        systemImage: "arrow.down.circle.fill"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PTLColors.success)
+                }
+            }
+            Text(L10n.CardTrader.quoteCacheNote)
+                .font(.caption2)
+                .foregroundStyle(PTLColors.secondaryText)
+        } else if viewModel.cardTraderNeedsConfirmation(item) {
+            CardTraderQuoteView(
+                outcome: viewModel.cardTraderOutcomes[item.variantID],
+                isLoading: false,
+                errorMessage: nil,
+                onRefresh: {},
+                onConfirm: { candidate, reference in
+                    await viewModel.confirmCardTraderMapping(
+                        candidate: candidate, reference: reference
+                    )
+                }
+            )
+        } else if viewModel.cardTraderMappingNotFound(item) {
+            Text(L10n.CardTrader.mappingNotFound)
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+        }
+    }
+
 }
 
 /// Add-to-watchlist control for Card Detail's pricing section.

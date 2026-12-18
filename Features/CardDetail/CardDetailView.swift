@@ -5,6 +5,7 @@ import PokeTrainerLabDesignSystem
 struct CardDetailView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.cardPricingProvider) private var pricingProvider
+    @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.banListRepository) private var banListRepository
     @State private var viewModel: CardDetailViewModel
     @State private var isFullscreenPresented = false
@@ -62,6 +63,7 @@ struct CardDetailView: View {
         .task {
             await viewModel.load()
             await viewModel.loadPricing(using: pricingProvider)
+            await viewModel.loadCardTraderQuote(workspace: cardTraderWorkspace)
         }
         .sheet(isPresented: $isFullscreenPresented) {
             if let card = viewModel.card {
@@ -101,7 +103,12 @@ struct CardDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .tint(appTheme.palette.accent)
-        .refreshable { await viewModel.loadPricing(using: pricingProvider) }
+        .refreshable {
+            await viewModel.loadPricing(using: pricingProvider)
+            await viewModel.loadCardTraderQuote(
+                workspace: cardTraderWorkspace, forceRefresh: true
+            )
+        }
     }
 
     private func unifiedContent(card: PokemonCard) -> some View {
@@ -151,6 +158,25 @@ struct CardDetailView: View {
                 errorMessage: viewModel.pricingErrorMessage,
                 onRefresh: { await viewModel.loadPricing(using: pricingProvider) }
             )
+            if cardTraderWorkspace != nil {
+                Divider()
+                CardTraderQuoteView(
+                    outcome: viewModel.cardTraderOutcome,
+                    isLoading: viewModel.isLoadingCardTrader,
+                    errorMessage: viewModel.cardTraderErrorMessage,
+                    onRefresh: {
+                        await viewModel.loadCardTraderQuote(
+                            workspace: cardTraderWorkspace, forceRefresh: true
+                        )
+                    },
+                    onConfirm: { candidate, reference in
+                        await viewModel.confirmCardTraderMapping(
+                            candidate: candidate, reference: reference,
+                            workspace: cardTraderWorkspace
+                        )
+                    }
+                )
+            }
             if let card = viewModel.card {
                 PriceWatchAddSection(card: card, logger: logger)
             }
