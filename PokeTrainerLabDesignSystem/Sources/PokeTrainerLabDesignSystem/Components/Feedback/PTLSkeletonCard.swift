@@ -4,6 +4,8 @@ public struct PTLSkeletonCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shimmerPhase: CGFloat = -1
 
+    public init() {}
+
     public var body: some View {
         PTLCardContainer(
             padding: PTLSpacing.md,
@@ -57,8 +59,4 @@ public struct PTLSkeletonCard: View {
         PTLSkeletonCard()
     }
     .padding()
-}
-
-public extension PTLSkeletonCard {
-    init() {}
 }

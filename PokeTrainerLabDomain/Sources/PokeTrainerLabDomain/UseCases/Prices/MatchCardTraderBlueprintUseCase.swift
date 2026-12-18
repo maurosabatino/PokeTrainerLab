@@ -151,13 +151,10 @@ public struct MatchCardTraderBlueprintUseCase: Sendable {
     public static func normalizeCollectorNumber(_ value: String) -> String {
         let numerator = value.split(separator: "/").first.map(String.init) ?? value
         let cleaned = numerator.lowercased().filter { $0.isLetter || $0.isNumber }
-        var result = ""
-        var skippingZeros = true
-        for character in cleaned {
-            if skippingZeros, character == "0" { continue }
-            skippingZeros = false
-            result.append(character)
-        }
-        return result.isEmpty && !cleaned.isEmpty ? "0" : result
+        let prefix = cleaned.prefix(while: \.isLetter)
+        let number = cleaned.dropFirst(prefix.count)
+        guard !number.isEmpty else { return cleaned }
+        let significant = number.drop(while: { $0 == "0" })
+        return String(prefix) + (significant.isEmpty ? "0" : String(significant))
     }
 }

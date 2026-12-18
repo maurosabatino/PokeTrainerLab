@@ -94,21 +94,17 @@ struct ResilientJSONArchive {
         guard let backup = try readIfPresent(backupURL) else {
             throw JSONArchiveError.unrecoverableArchive(quarantined: quarantined)
         }
+        let envelope: Envelope
         do {
-            let envelope = try decode(backup, as: type, decoder: decoder)
-            // Restore the backup as the primary so the next load is a
-            // normal one and the recovered state is what later saves
-            // build on.
-            try backup.write(to: fileURL, options: .atomic)
-            return envelope
-        } catch let error as JSONArchiveError {
-            throw error
-        } catch {
+            envelope = try decode(backup, as: type, decoder: decoder)
+        } catch is DecodingError {
             let quarantinedBackup = try quarantine(backupURL)
             throw JSONArchiveError.unrecoverableArchive(
                 quarantined: quarantined + [quarantinedBackup]
             )
         }
+        try backup.write(to: fileURL, options: .atomic)
+        return envelope
     }
 
     private func decode<Envelope: VersionedJSONEnvelope>(

@@ -8,6 +8,13 @@ public struct PTLShadow {
     public let x: CGFloat
     public let y: CGFloat
 
+    public init(color: Color, radius: CGFloat, x: CGFloat, y: CGFloat) {
+        self.color = color
+        self.radius = radius
+        self.x = x
+        self.y = y
+    }
+
     public static let card = PTLShadow(
         color: PTLColors.shadowInk.opacity(0.08),
         radius: 20,
@@ -37,13 +44,4 @@ public struct PTLShadow {
         x: 0,
         y: 10
     )
-}
-
-public extension PTLShadow {
-    init(color: Color, radius: CGFloat, x: CGFloat, y: CGFloat) {
-        self.color = color
-        self.radius = radius
-        self.x = x
-        self.y = y
-    }
 }

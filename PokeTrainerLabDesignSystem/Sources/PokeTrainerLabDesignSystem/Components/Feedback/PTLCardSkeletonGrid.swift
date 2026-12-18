@@ -5,6 +5,8 @@ public struct PTLCardSkeletonGrid: View {
         GridItem(.adaptive(minimum: 108), spacing: PTLSpacing.md)
     ]
 
+    public init() {}
+
     public var body: some View {
         LazyVGrid(columns: columns, spacing: PTLSpacing.lg) {
             ForEach(0 ..< 12, id: \.self) { _ in
@@ -32,8 +34,4 @@ public struct PTLCardSkeletonGrid: View {
         PTLCardSkeletonGrid()
             .padding()
     }
-}
-
-public extension PTLCardSkeletonGrid {
-    init() {}
 }

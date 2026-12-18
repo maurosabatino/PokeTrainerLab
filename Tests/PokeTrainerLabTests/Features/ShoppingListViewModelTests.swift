@@ -1,4 +1,5 @@
 import PokeTrainerLabDomain
+import Security
 import XCTest
 @testable import PokeTrainerLab
 
@@ -68,6 +69,27 @@ final class ShoppingListViewModelTests: XCTestCase {
             userDefaults: defaults
         )
         XCTAssertEqual(reloaded.budgetEUR, 5)
+    }
+
+    func testCardTraderKeychainRoundTrip() throws {
+        let keychain = KeychainAPIKeyStore(service: "com.maurosabatino.poketrainerlab.tests.\(UUID())")
+        let store = KeychainCardTraderTokenStore(store: keychain)
+        defer { try? store.removeToken() }
+        let initialToken: String?
+        do {
+            initialToken = try store.loadToken()
+        } catch let error as KeychainAPIKeyStoreError where error.status == errSecMissingEntitlement {
+            throw XCTSkip("The test host needs code signing to access the Keychain")
+        }
+        XCTAssertNil(initialToken)
+        try keychain.saveSecret("legacy-token", account: "cardtrader")
+        XCTAssertEqual(try store.loadToken(), "legacy-token")
+        try store.saveToken("fake-token")
+        XCTAssertEqual(try store.loadToken(), "fake-token")
+        try store.saveToken("replacement")
+        XCTAssertEqual(try store.loadToken(), "replacement")
+        try store.removeToken()
+        XCTAssertNil(try store.loadToken())
     }
 
     private static func makeCard() -> PokemonCard {

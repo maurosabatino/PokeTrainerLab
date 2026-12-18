@@ -3,6 +3,8 @@ import SwiftUI
 public struct PTLOwnershipBadge: View {
     public let copiesCount: Int
 
+    public init(copiesCount: Int) { self.copiesCount = copiesCount }
+
     public var body: some View {
         HStack(spacing: PTLSpacing.xxs) {
             Image(systemName: "checkmark.circle.fill")
@@ -26,8 +28,4 @@ public struct PTLOwnershipBadge: View {
 #Preview {
     PTLOwnershipBadge(copiesCount: 2)
         .padding()
-}
-
-public extension PTLOwnershipBadge {
-    init(copiesCount: Int) { self.copiesCount = copiesCount }
 }

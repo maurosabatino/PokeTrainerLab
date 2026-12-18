@@ -11,8 +11,17 @@ public protocol CardTraderHTTPTransport: Sendable {
 public struct URLSessionCardTraderTransport: CardTraderHTTPTransport {
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = URLSession(configuration: .ephemeral)) {
         self.session = session
+    }
+
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(
+            _: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
+            newRequest _: URLRequest
+        ) async -> URLRequest? {
+            nil
+        }
     }
 
     /// Blueprint exports for a full expansion are the largest payload;
@@ -21,7 +30,7 @@ public struct URLSessionCardTraderTransport: CardTraderHTTPTransport {
     public static let maximumResponseBytes = 16 * 1024 * 1024
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.data(for: request, delegate: NoRedirects())
         guard let httpResponse = response as? HTTPURLResponse else {
             throw CardTraderError.invalidResponse
         }
@@ -137,6 +146,7 @@ public actor CardTraderClient: CardTraderProvider {
         let quote = buildQuote.execute(
             request: request, offers: offers, fetchedAt: clock.now()
         )
+        guard !Task.isCancelled else { throw CardTraderError.cancelled }
         quoteCache?.save(quote, forKey: request.cacheKey)
         return quote
     }
@@ -146,10 +156,14 @@ public actor CardTraderClient: CardTraderProvider {
            clock.now().timeIntervalSince(cached.fetchedAt) < Self.catalogCacheTTL {
             return cached.expansions
         }
+        let gameData = try await perform(path: "/games", query: [], token: token, marketplace: false)
+        guard let games = try? JSONDecoder().decode([CardTraderGameDTO].self, from: gameData),
+              let pokemon = games.first(where: { MatchCardTraderBlueprintUseCase.normalize($0.name) == "pokemon" })
+        else { throw CardTraderError.invalidResponse }
         let data = try await perform(
             path: "/expansions", query: [], token: token, marketplace: false
         )
-        let expansions = try Self.decodeExpansions(data)
+        let expansions = try Self.decodeExpansions(data, gameID: pokemon.id)
         cachedExpansions = (clock.now(), expansions)
         return expansions
     }
@@ -216,7 +230,7 @@ public actor CardTraderClient: CardTraderProvider {
                     // instead of spinning.
                     throw CardTraderError.rateLimited(retryAfterSeconds: retryAfter)
                 }
-                try await sleeper.sleep(seconds: wait)
+                try await sleep(seconds: wait)
             default:
                 throw CardTraderError.server(statusCode: response.statusCode)
             }
@@ -224,21 +238,30 @@ public actor CardTraderClient: CardTraderProvider {
     }
 
     private func throttle(marketplace: Bool) async throws {
-        let now = clock.now()
-        var wait: TimeInterval = 0
-        if let lastRequestAt {
-            wait = max(wait, Self.minimumInterval - now.timeIntervalSince(lastRequestAt))
+        while true {
+            guard !Task.isCancelled else { throw CardTraderError.cancelled }
+            let now = clock.now()
+            let nextRequest = lastRequestAt?.addingTimeInterval(Self.minimumInterval) ?? now
+            let nextMarketplaceRequest = lastMarketplaceRequestAt?
+                .addingTimeInterval(Self.marketplaceMinimumInterval) ?? now
+            let earliest = marketplace ? max(nextRequest, nextMarketplaceRequest) : nextRequest
+            if earliest <= now {
+                lastRequestAt = now
+                if marketplace { lastMarketplaceRequestAt = now }
+                return
+            }
+            // The actor can admit another request while this one sleeps.
+            // Recheck the deadline before entering the transport.
+            try await sleep(seconds: earliest.timeIntervalSince(now))
         }
-        if marketplace, let lastMarketplaceRequestAt {
-            let spacing = Self.marketplaceMinimumInterval
-            wait = max(wait, spacing - now.timeIntervalSince(lastMarketplaceRequestAt))
+    }
+
+    private func sleep(seconds: TimeInterval) async throws {
+        do {
+            try await sleeper.sleep(seconds: seconds)
+        } catch is CancellationError {
+            throw CardTraderError.cancelled
         }
-        if wait > 0 {
-            try await sleeper.sleep(seconds: wait)
-        }
-        let stamped = clock.now()
-        lastRequestAt = stamped
-        if marketplace { lastMarketplaceRequestAt = stamped }
     }
 
     static func retryAfterSeconds(_ response: HTTPURLResponse) -> Int? {
@@ -259,11 +282,11 @@ public actor CardTraderClient: CardTraderProvider {
         components.path = "/api/v2" + path
         components.queryItems = query.isEmpty ? nil : query
         guard let url = components.url else { throw CardTraderError.invalidResponse }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = "GET"
         request.setValue("Bearer \(trimmed)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.timeoutInterval = 30
+        request.timeoutInterval = 60
         return request
     }
 
@@ -286,13 +309,13 @@ public actor CardTraderClient: CardTraderProvider {
         throw CardTraderError.invalidResponse
     }
 
-    static func decodeExpansions(_ data: Data) throws -> [CardTraderExpansion] {
+    static func decodeExpansions(_ data: Data, gameID: Int) throws -> [CardTraderExpansion] {
         let decoder = JSONDecoder()
         if let flat = try? decoder.decode([CardTraderExpansionDTO].self, from: data) {
-            return flat.map(\.expansion)
+            return flat.filter { $0.gameID == gameID }.map(\.expansion)
         }
         if let wrapped = try? decoder.decode(CardTraderExpansionsDTO.self, from: data) {
-            return wrapped.expansions.map(\.expansion)
+            return wrapped.expansions.filter { $0.gameID == gameID }.map(\.expansion)
         }
         throw CardTraderError.invalidResponse
     }

@@ -21,6 +21,7 @@ struct DecksView: View {
     private let deckRepository: DeckRepository
     private let userProfileRepository: any UserProfileRepository
     private let tournamentImportRevision: Int
+    private let cardSetRepository: (any CardSetRepository)?
     private let logger: AppLogger?
 
     init(
@@ -29,6 +30,7 @@ struct DecksView: View {
         deckRepository: DeckRepository,
         userProfileRepository: any UserProfileRepository,
         tournamentImportRevision: Int = 0,
+        cardSetRepository: (any CardSetRepository)? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -42,6 +44,7 @@ struct DecksView: View {
         self.deckRepository = deckRepository
         self.userProfileRepository = userProfileRepository
         self.tournamentImportRevision = tournamentImportRevision
+        self.cardSetRepository = cardSetRepository
         self.logger = logger
     }
 
@@ -182,6 +185,7 @@ struct DecksView: View {
             deckRepository: deckRepository,
             pricingProvider: cardPricingProvider,
             cardTraderWorkspace: cardTraderWorkspace,
+            cardSetRepository: cardSetRepository,
             logger: logger
         )
     }

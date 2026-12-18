@@ -8,6 +8,7 @@ import PokeTrainerLabDomain
 final class KeychainCardTraderTokenStore: CardTraderTokenStoring, @unchecked Sendable {
     private let store: KeychainAPIKeyStore
     private static let account = "cardtrader-jwt"
+    private static let legacyAccount = "cardtrader"
 
     init(
         store: KeychainAPIKeyStore = KeychainAPIKeyStore(
@@ -18,7 +19,7 @@ final class KeychainCardTraderTokenStore: CardTraderTokenStoring, @unchecked Sen
     }
 
     func loadToken() throws -> String? {
-        try store.loadSecret(account: Self.account)
+        try store.loadSecret(account: Self.account) ?? store.loadSecret(account: Self.legacyAccount)
     }
 
     func saveToken(_ token: String) throws {
@@ -26,6 +27,7 @@ final class KeychainCardTraderTokenStore: CardTraderTokenStoring, @unchecked Sen
     }
 
     func removeToken() throws {
+        try store.removeSecret(account: Self.legacyAccount)
         try store.removeSecret(account: Self.account)
     }
 }

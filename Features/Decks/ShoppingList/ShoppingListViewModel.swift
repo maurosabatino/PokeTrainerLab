@@ -26,6 +26,8 @@ final class ShoppingListViewModel {
     private let buildShoppingListUseCase: BuildShoppingListUseCase
     private let exportShoppingListUseCase: ExportShoppingListUseCase
     private let pricingProvider: (any CardPricingProvider)?
+    private var cardTraderReferences: [String: CardTraderCardReference] = [:]
+    private let cardSetRepository: (any CardSetRepository)?
     private let cardTraderWorkspace: CardTraderWorkspace?
     private let userDefaults: UserDefaults
     private let logger: AppLogger?
@@ -40,6 +42,7 @@ final class ShoppingListViewModel {
         exportShoppingListUseCase: ExportShoppingListUseCase = ExportShoppingListUseCase(),
         pricingProvider: (any CardPricingProvider)? = nil,
         cardTraderWorkspace: CardTraderWorkspace? = nil,
+        cardSetRepository: (any CardSetRepository)? = nil,
         userDefaults: UserDefaults = .standard,
         logger: AppLogger? = nil
     ) {
@@ -49,6 +52,7 @@ final class ShoppingListViewModel {
         self.buildShoppingListUseCase = buildShoppingListUseCase
         self.exportShoppingListUseCase = exportShoppingListUseCase
         self.pricingProvider = pricingProvider
+        self.cardSetRepository = cardSetRepository
         self.cardTraderWorkspace = cardTraderWorkspace
         self.userDefaults = userDefaults
         self.logger = logger
@@ -87,7 +91,7 @@ final class ShoppingListViewModel {
             let catalog = try await catalogTask
             let ownerships = try await ownershipsTask
 
-            let cardsByVariantID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
+            let cardsByVariantID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             deckCount = decks.count
             shoppingList = buildShoppingListUseCase.execute(
                 decks: decks,
@@ -99,6 +103,9 @@ final class ShoppingListViewModel {
                 cardsByVariantID: cardsByVariantID
             )
             pricingByDeckLimitID = await loadCachedPricing()
+            if cardTraderWorkspace != nil {
+                await buildCardTraderReferences(catalog: catalog)
+            }
         } catch {
             logger?.error("Failed loading shopping list: \(error)")
             errorMessage = L10n.Decks.Shopping.loadError
@@ -126,8 +133,7 @@ final class ShoppingListViewModel {
             CardTraderDeckCostRequestLine(
                 deckLimitID: item.deckLimitID, name: item.name,
                 missingCopies: item.missing,
-                reference: representativeCardsByDeckLimitID[item.deckLimitID]
-                    .map { CardTraderCardReference(card: $0) }
+                reference: cardTraderReferences[item.deckLimitID]
             )
         }
         cardTraderCostOutcome = await service.deckCost(lines: lines)
@@ -142,6 +148,28 @@ final class ShoppingListViewModel {
 
     func representativeCard(for item: ShoppingListItem) -> PokemonCard? {
         representativeCardsByDeckLimitID[item.deckLimitID]
+    }
+
+    private func buildCardTraderReferences(catalog: [PokemonCard]) async {
+        let englishBySet = Dictionary(grouping: catalog.filter { $0.language == .english }, by: \.setCode)
+        var englishSets: [String: String] = [:]
+        do {
+            let sets = try await cardSetRepository?.sets(language: .english) ?? []
+            englishSets = Dictionary(sets.map { ($0.code, $0.name) }, uniquingKeysWith: { first, _ in first })
+        } catch {
+            logger?.warning("English set names unavailable for CardTrader matching")
+        }
+
+        cardTraderReferences = representativeCardsByDeckLimitID.mapValues { card in
+            let english = englishBySet[card.setCode]?.first {
+                $0.collectorNumber.numerator == card.collectorNumber.numerator
+            }
+            return CardTraderCardReference(
+                variantID: card.id, name: english?.name ?? card.name, setCode: card.setCode,
+                setAbbreviation: card.setAbbreviation, setName: englishSets[card.setCode],
+                collectorNumber: card.collectorNumber.numerator
+            )
+        }
     }
 
     /// Cached pricing for each missing card's representative printing.

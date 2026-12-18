@@ -129,8 +129,10 @@ final class AppDatabaseMigrationTests: XCTestCase {
             CardOwnership(variantID: "sv10-001_en-US", copiesCount: 2)
         )
         let stamped = try await database.cardOwnershipRepository.ownership(for: "sv10-001_en-US")
-        XCTAssertNotNil(stamped?.updatedAt)
-        XCTAssertGreaterThanOrEqual(stamped?.updatedAt ?? .distantPast, before)
+        let timestamp = try XCTUnwrap(stamped?.updatedAt)
+        // GRDB serializes dates with millisecond precision.
+        XCTAssertGreaterThanOrEqual(timestamp, before.addingTimeInterval(-0.001))
+        XCTAssertLessThanOrEqual(timestamp, Date().addingTimeInterval(0.001))
 
         // Sync applies pass the remote timestamp through: it must not be
         // restamped to now, or applied records would look freshly edited.

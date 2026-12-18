@@ -3,6 +3,8 @@ import SwiftUI
 public struct PTLVariantBadge: View {
     public let count: Int
 
+    public init(count: Int) { self.count = count }
+
     public var body: some View {
         HStack(spacing: PTLSpacing.xxs) {
             Image(systemName: "sparkles")
@@ -26,8 +28,4 @@ public struct PTLVariantBadge: View {
 #Preview {
     PTLVariantBadge(count: 2)
         .padding()
-}
-
-public extension PTLVariantBadge {
-    init(count: Int) { self.count = count }
 }

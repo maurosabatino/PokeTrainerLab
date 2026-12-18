@@ -44,6 +44,7 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
             }
         } else if !isActive, controller.isScanning {
             controller.stopScanning()
+            context.coordinator.recognizedItems = []
         }
     }
 
@@ -56,6 +57,7 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
         weak var viewModel: CardScannerViewModel?
+        var recognizedItems: [RecognizedItem] = []
 
         init(viewModel: CardScannerViewModel) {
             self.viewModel = viewModel
@@ -63,35 +65,38 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
 
         func dataScanner(
             _: DataScannerViewController,
-            didAdd _: [DataScannerViewController.RecognizedItem],
-            allItems: [DataScannerViewController.RecognizedItem]
+            didAdd _: [RecognizedItem],
+            allItems: [RecognizedItem]
         ) {
+            recognizedItems = allItems
             forward(items: allItems, force: false)
         }
 
         func dataScanner(
             _: DataScannerViewController,
-            didUpdate _: [DataScannerViewController.RecognizedItem],
-            allItems: [DataScannerViewController.RecognizedItem]
+            didUpdate _: [RecognizedItem],
+            allItems: [RecognizedItem]
         ) {
+            recognizedItems = allItems
             forward(items: allItems, force: false)
         }
 
         func dataScanner(
             _: DataScannerViewController,
-            didRemove _: [DataScannerViewController.RecognizedItem],
-            allItems: [DataScannerViewController.RecognizedItem]
+            didRemove _: [RecognizedItem],
+            allItems: [RecognizedItem]
         ) {
+            recognizedItems = allItems
             forward(items: allItems, force: false)
         }
 
         /// Tapping highlighted text is an explicit user action: resolve
         /// everything currently recognized right away.
-        func dataScanner(_ dataScanner: DataScannerViewController, didTapOn _: DataScannerViewController.RecognizedItem) {
-            forward(items: dataScanner.recognizedItems, force: true)
+        func dataScanner(_: DataScannerViewController, didTapOn item: RecognizedItem) {
+            forward(items: recognizedItems.isEmpty ? [item] : recognizedItems, force: true)
         }
 
-        private func forward(items: [DataScannerViewController.RecognizedItem], force: Bool) {
+        private func forward(items: [RecognizedItem], force: Bool) {
             let lines = items.compactMap { item -> String? in
                 guard case let .text(text) = item else { return nil }
                 return text.transcript

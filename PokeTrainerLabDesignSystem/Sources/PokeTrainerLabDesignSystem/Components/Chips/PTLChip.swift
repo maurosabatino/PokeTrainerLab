@@ -6,6 +6,12 @@ public struct PTLChip: View {
     public let isSelected: Bool
     public let action: () -> Void
 
+    public init(title: String, isSelected: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.isSelected = isSelected
+        self.action = action
+    }
+
     public var body: some View {
         Button(action: action) {
             Text(title)
@@ -54,12 +60,4 @@ public struct PTLChip: View {
         )
     }
     .padding()
-}
-
-public extension PTLChip {
-    init(title: String, isSelected: Bool, action: @escaping () -> Void) {
-        self.title = title
-        self.isSelected = isSelected
-        self.action = action
-    }
 }

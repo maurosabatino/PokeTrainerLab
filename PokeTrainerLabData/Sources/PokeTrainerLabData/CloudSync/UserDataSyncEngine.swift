@@ -332,6 +332,11 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         let upserts = envelopes.filter { !$0.isTombstone }
         let tombstones = envelopes.filter(\.isTombstone)
 
+        try await applyUpserts(upserts)
+        try await applyTombstones(tombstones)
+    }
+
+    private func applyUpserts(_ upserts: [SyncRecordEnvelope]) async throws {
         // Upserts in dependency order: decks before notes/assessments,
         // non-current variants before the current one (saving a current
         // variant demotes the others for that deck).
@@ -369,7 +374,9 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
                 profile.save(try SyncEnvelopeMapper.profile(from: envelope))
             }
         }
+    }
 
+    private func applyTombstones(_ tombstones: [SyncRecordEnvelope]) async throws {
         // Tombstones last, children before decks. A profile tombstone is
         // ignored: a profile always exists locally and is never deleted.
         if let matchup = repositories.matchup {

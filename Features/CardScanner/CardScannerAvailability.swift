@@ -17,12 +17,12 @@ enum CardScannerAvailability: Equatable, Sendable {
 /// without a camera. The live implementation is the only place that reads
 /// `DataScannerViewController` support and camera authorization.
 protocol CardScannerAvailabilityProviding: Sendable {
-    func availability() -> CardScannerAvailability
+    @MainActor func availability() -> CardScannerAvailability
     func requestPermission() async -> Bool
 }
 
 struct LiveCardScannerAvailabilityProvider: CardScannerAvailabilityProviding {
-    func availability() -> CardScannerAvailability {
+    @MainActor func availability() -> CardScannerAvailability {
         guard DataScannerViewController.isSupported else {
             return .unsupported
         }

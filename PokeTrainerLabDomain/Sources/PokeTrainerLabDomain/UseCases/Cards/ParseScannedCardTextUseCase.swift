@@ -78,7 +78,7 @@ public struct ParseScannedCardTextUseCase: Sendable {
     /// regulation mark or `HP` is not an abbreviation.
     private func setAbbreviation(before range: NSRange, in upperLine: String) -> String? {
         let prefix = (upperLine as NSString).substring(to: range.location)
-        guard let token = prefix.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).last.map { String($0) },
+        guard let token = prefix.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).last.map({ String($0) }),
               isAbbreviationShaped(token)
         else { return nil }
         return token

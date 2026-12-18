@@ -12,7 +12,7 @@ struct BattleLogAnalyzer {
         var cardsPlayed: [String] = []
     }
 
-    func analyze(setup: [String], turns: [MatchLogTurn], logHash: String) -> BattleLogAnalysis {
+    private struct Draft {
         var order: [String] = []
         var drafts: [String: PlayerDraft] = [:]
         var decider: (player: String, wentFirst: Bool)?
@@ -24,97 +24,108 @@ struct BattleLogAnalyzer {
         var expectsHandList = false
         var unrecognized = 0
 
-        func draft(for player: String) -> PlayerDraft {
+        mutating func draft(for player: String) -> PlayerDraft {
             if drafts[player] == nil {
                 drafts[player] = PlayerDraft()
                 order.append(player)
             }
             return drafts[player] ?? PlayerDraft()
         }
-        func update(_ player: String, _ change: (inout PlayerDraft) -> Void) {
+        mutating func update(_ player: String, _ change: (inout PlayerDraft) -> Void) {
             var value = draft(for: player)
             change(&value)
             drafts[player] = value
         }
 
-        for line in setup {
-            let clean = Self.stripDetailPrefix(line)
-            if line.hasPrefix("•") {
-                if expectsHandList, let player = lastOpeningDrawPlayer {
-                    let cards = Self.cardList(line)
-                    update(player) { $0.openingHand = cards }
+        mutating func analyzeSetup(_ setup: [String]) {
+            for line in setup {
+                let clean = BattleLogAnalyzer.stripDetailPrefix(line)
+                if line.hasPrefix("•") {
+                    if expectsHandList, let player = lastOpeningDrawPlayer {
+                        let cards = BattleLogAnalyzer.cardList(line)
+                        update(player) { $0.openingHand = cards }
+                    }
+                    expectsHandList = false
+                    continue
+                }
+                if clean.hasSuffix("drawn cards.") {
+                    expectsHandList = true
+                    continue
                 }
                 expectsHandList = false
-                continue
-            }
-            if clean.hasSuffix("drawn cards.") {
-                expectsHandList = true
-                continue
-            }
-            expectsHandList = false
-            if let player = Self.player(before: " decided to go first.", in: clean) {
-                decider = (player, true)
-                _ = draft(for: player)
-                hasSetup = true
-            } else if let player = Self.player(before: " decided to go second.", in: clean) {
-                decider = (player, false)
-                _ = draft(for: player)
-                hasSetup = true
-            } else if let player = Self.player(before: " drew 7 cards for the opening hand.", in: clean) {
-                _ = draft(for: player)
-                lastOpeningDrawPlayer = player
-                hasSetup = true
-            } else if let player = Self.player(before: " took a mulligan.", in: clean) {
-                update(player) { $0.mulligans += 1 }
-                hasSetup = true
-            } else if let played = Self.playedToBoard(clean) {
-                update(played.player) { value in
-                    if played.isActive {
-                        value.activePokemon = played.card
-                    } else {
-                        value.benchPokemon.append(played.card)
+                if let player = BattleLogAnalyzer.player(before: " decided to go first.", in: clean) {
+                    decider = (player, true)
+                    _ = draft(for: player)
+                    hasSetup = true
+                } else if let player = BattleLogAnalyzer.player(before: " decided to go second.", in: clean) {
+                    decider = (player, false)
+                    _ = draft(for: player)
+                    hasSetup = true
+                } else if let player = BattleLogAnalyzer.player(before: " drew 7 cards for the opening hand.", in: clean) {
+                    _ = draft(for: player)
+                    lastOpeningDrawPlayer = player
+                    hasSetup = true
+                } else if let player = BattleLogAnalyzer.player(before: " took a mulligan.", in: clean) {
+                    update(player) { $0.mulligans += 1 }
+                    hasSetup = true
+                } else if let played = BattleLogAnalyzer.playedToBoard(clean) {
+                    update(played.player) { value in
+                        if played.isActive {
+                            value.activePokemon = played.card
+                        } else {
+                            value.benchPokemon.append(played.card)
+                        }
+                        BattleLogAnalyzer.appendDistinct(played.card, to: &value.cardsPlayed)
                     }
-                    Self.appendDistinct(played.card, to: &value.cardsPlayed)
-                }
-                hasSetup = true
-            } else if Self.isRecognized(clean) {
-                if let player = Self.leadingPlayer(clean) { _ = draft(for: player) }
-            } else {
-                unrecognized += 1
-            }
-        }
-
-        for turn in turns {
-            _ = draft(for: turn.player)
-            for line in turn.actions {
-                let clean = Self.stripDetailPrefix(line)
-                if clean.contains("You conceded.") {
-                    userConceded = true
-                    if let name = Self.player(before: " wins.", in: clean) { winner = name }
-                } else if clean == "You win." {
-                    userWon = true
-                } else if let name = Self.player(before: " wins.", in: clean) {
-                    winner = name
-                } else if let name = Self.player(before: " conceded.", in: clean) {
-                    winner = order.first { $0 != name }
-                } else if let played = Self.playedCard(clean) {
-                    update(played.player) { Self.appendDistinct(played.card, to: &$0.cardsPlayed) }
-                } else if !Self.isRecognized(clean) {
+                    hasSetup = true
+                } else if BattleLogAnalyzer.isRecognized(clean) {
+                    if let player = BattleLogAnalyzer.leadingPlayer(clean) { _ = draft(for: player) }
+                } else {
                     unrecognized += 1
                 }
             }
         }
 
-        let userPlayer = order.first { drafts[$0]?.openingHand != nil }
-        if winner == nil, userConceded, let userPlayer {
-            winner = order.first { $0 != userPlayer }
+        mutating func analyzeTurns(_ turns: [MatchLogTurn]) {
+            for turn in turns {
+                _ = draft(for: turn.player)
+                for line in turn.actions {
+                    let clean = BattleLogAnalyzer.stripDetailPrefix(line)
+                    if clean.contains("You conceded.") {
+                        userConceded = true
+                        if let name = BattleLogAnalyzer.player(before: " wins.", in: clean) { winner = name }
+                    } else if clean == "You win." {
+                        userWon = true
+                    } else if let name = BattleLogAnalyzer.player(before: " wins.", in: clean) {
+                        winner = name
+                    } else if let name = BattleLogAnalyzer.player(before: " conceded.", in: clean) {
+                        winner = order.first { $0 != name }
+                    } else if let played = BattleLogAnalyzer.playedCard(clean) {
+                        update(played.player) { BattleLogAnalyzer.appendDistinct(played.card, to: &$0.cardsPlayed) }
+                    } else if !BattleLogAnalyzer.isRecognized(clean) {
+                        unrecognized += 1
+                    }
+                }
+            }
         }
-        if winner == nil, userWon {
+    }
+
+    func analyze(setup: [String], turns: [MatchLogTurn], logHash: String) -> BattleLogAnalysis {
+        var state = Draft()
+        state.analyzeSetup(setup)
+        state.analyzeTurns(turns)
+
+        var winner = state.winner
+        let userPlayer = state.order.first { state.drafts[$0]?.openingHand != nil }
+        if winner == nil, state.userConceded, let userPlayer {
+            winner = state.order.first { $0 != userPlayer }
+        }
+        if winner == nil, state.userWon {
             winner = userPlayer
         }
-        let outcome: MatchOutcome? = if userConceded {
+        let outcome: MatchOutcome? = if state.userConceded {
             .loss
-        } else if userWon {
+        } else if state.userWon {
             .win
         } else if let winner, let userPlayer {
             winner == userPlayer ? .win : .loss
@@ -123,10 +134,10 @@ struct BattleLogAnalyzer {
         }
 
         let firstExplicitTurnPlayer = turns.first { $0.hasExplicitNumber && $0.number == 1 }?.player
-        let summaries = order.map { player in
-            let value = drafts[player] ?? PlayerDraft()
+        let summaries = state.order.map { player in
+            let value = state.drafts[player] ?? PlayerDraft()
             let playerTurns = turns.filter { $0.player == player }
-            let wentFirst: Bool? = if let decider {
+            let wentFirst: Bool? = if let decider = state.decider {
                 player == decider.player ? decider.wentFirst : !decider.wentFirst
             } else if let firstExplicitTurnPlayer {
                 player == firstExplicitTurnPlayer
@@ -155,9 +166,9 @@ struct BattleLogAnalyzer {
             userPlayer: userPlayer,
             winner: winner,
             outcomeForUser: outcome,
-            hasSetup: hasSetup,
+            hasSetup: state.hasSetup,
             hasResult: winner != nil || outcome != nil,
-            unrecognizedLineCount: unrecognized,
+            unrecognizedLineCount: state.unrecognized,
             logHash: logHash
         )
     }

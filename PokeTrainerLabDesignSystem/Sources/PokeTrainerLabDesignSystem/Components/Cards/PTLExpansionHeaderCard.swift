@@ -7,6 +7,14 @@ public struct PTLExpansionHeaderCard: View {
     public var logoURL: URL?
     public var symbolURL: URL?
 
+    public init(title: String, abbreviation: String, recordsCount: Int, logoURL: URL? = nil, symbolURL: URL? = nil) {
+        self.title = title
+        self.abbreviation = abbreviation
+        self.recordsCount = recordsCount
+        self.logoURL = logoURL
+        self.symbolURL = symbolURL
+    }
+
     public var body: some View {
         HStack(alignment: .center, spacing: PTLSpacing.md) {
             leadingIcon
@@ -96,14 +104,4 @@ public struct PTLExpansionHeaderCard: View {
         recordsCount: 122
     )
     .padding()
-}
-
-public extension PTLExpansionHeaderCard {
-    init(title: String, abbreviation: String, recordsCount: Int, logoURL: URL? = nil, symbolURL: URL? = nil) {
-        self.title = title
-        self.abbreviation = abbreviation
-        self.recordsCount = recordsCount
-        self.logoURL = logoURL
-        self.symbolURL = symbolURL
-    }
 }

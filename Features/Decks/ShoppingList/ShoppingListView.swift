@@ -16,6 +16,7 @@ struct ShoppingListView: View {
         deckRepository: DeckRepository,
         pricingProvider: (any CardPricingProvider)? = nil,
         cardTraderWorkspace: CardTraderWorkspace? = nil,
+        cardSetRepository: (any CardSetRepository)? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -25,6 +26,7 @@ struct ShoppingListView: View {
                 deckRepository: deckRepository,
                 pricingProvider: pricingProvider,
                 cardTraderWorkspace: cardTraderWorkspace,
+                cardSetRepository: cardSetRepository,
                 logger: logger
             )
         )
@@ -106,7 +108,7 @@ struct ShoppingListView: View {
 
     private func itemRow(_ line: PurchasePlanLine) -> some View {
         let item = line.item
-        HStack(spacing: PTLSpacing.md) {
+        return HStack(spacing: PTLSpacing.md) {
             cardArtwork(for: item)
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 Text(item.name)
@@ -223,23 +225,6 @@ struct ShoppingListView: View {
         }
     }
 
-    private func marketplaceLinks(for item: ShoppingListItem) -> some View {
-        HStack(spacing: PTLSpacing.md) {
-            ForEach(MarketplaceSearch.allCases, id: \.self) { marketplace in
-                if let url = marketplace.searchURL(cardName: item.name) {
-                    Link(destination: url) {
-                        Label(
-                            L10n.Decks.Shopping.searchOn(marketplace.displayName),
-                            systemImage: "arrow.up.right.square"
-                        )
-                        .font(.caption.weight(.semibold))
-                    }
-                    .accessibilityIdentifier("shopping.marketplaceLink")
-                }
-            }
-        }
-    }
-
     private func euroText(_ value: Double) -> String {
         value.formatted(.currency(code: "EUR"))
     }
@@ -322,6 +307,25 @@ struct ShoppingListView: View {
         Task {
             try? await Task.sleep(for: .seconds(1.5))
             showCopiedFeedback = false
+        }
+    }
+}
+
+private extension ShoppingListView {
+    func marketplaceLinks(for item: ShoppingListItem) -> some View {
+        HStack(spacing: PTLSpacing.md) {
+            ForEach(MarketplaceSearch.allCases, id: \.self) { marketplace in
+                if let url = marketplace.searchURL(cardName: item.name) {
+                    Link(destination: url) {
+                        Label(
+                            L10n.Decks.Shopping.searchOn(marketplace.displayName),
+                            systemImage: "arrow.up.right.square"
+                        )
+                        .font(.caption.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("shopping.marketplaceLink")
+                }
+            }
         }
     }
 }

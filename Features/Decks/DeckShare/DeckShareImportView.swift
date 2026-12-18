@@ -172,8 +172,8 @@ private struct QRScannerRepresentable: UIViewControllerRepresentable {
 
         func dataScanner(
             _: DataScannerViewController,
-            didAdd addedItems: [DataScannerViewController.RecognizedItem],
-            allItems _: [DataScannerViewController.RecognizedItem]
+            didAdd addedItems: [RecognizedItem],
+            allItems _: [RecognizedItem]
         ) {
             for item in addedItems {
                 guard case let .barcode(barcode) = item,

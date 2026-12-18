@@ -79,7 +79,7 @@ final class BackupExportTests: XCTestCase {
         let when = Date(timeIntervalSince1970: 1_700_000_000)
         let opponent = DeckArchetype(name: "Dragapult")
         let match = MatchRecord(deckID: deck.id, opponentArchetype: opponent, outcome: .tie, playedAt: when, battleLog: "Log")
-        let previous = CardOwnership(variantID: "previous", copiesCount: 1)
+        let previous = CardOwnership(variantID: "previous", copiesCount: 1, updatedAt: when)
         let imported = CardOwnership(variantID: "imported", copiesCount: 2)
         try await database.cardOwnershipRepository.save(previous)
         let backup = UserDataBackup(
@@ -96,7 +96,11 @@ final class BackupExportTests: XCTestCase {
         let restored = try await matches.matches()
         XCTAssertEqual(restored, [match])
         let ownership = try await database.cardOwnershipRepository.ownerships()
-        XCTAssertEqual(Set(ownership), [previous, imported])
+        XCTAssertEqual(ownership.count, 2)
+        XCTAssertEqual(ownership.first { $0.variantID == previous.variantID }, previous)
+        let restoredOwnership = try XCTUnwrap(ownership.first { $0.variantID == imported.variantID })
+        XCTAssertEqual(restoredOwnership.copiesCount, imported.copiesCount)
+        XCTAssertNotNil(restoredOwnership.updatedAt)
     }
 
     func test_decodeBackupRejectsUnsupportedVersion() throws {

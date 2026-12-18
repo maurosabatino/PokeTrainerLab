@@ -41,7 +41,9 @@ struct CardTraderDeckCostOutcome: Hashable {
 @MainActor
 struct CardTraderQuoteService {
     let workspace: CardTraderWorkspace
-    private let matcher = MatchCardTraderBlueprintUseCase()
+    private var resolver: ResolveCardTraderQuoteUseCase {
+        ResolveCardTraderQuoteUseCase(provider: workspace.provider, mappings: workspace.mappingStore)
+    }
 
     var preferences: CardTraderPreferences {
         workspace.preferencesRepository.load()
@@ -57,37 +59,14 @@ struct CardTraderQuoteService {
         guard let token = try workspace.tokenStore.loadToken() else {
             return .noToken
         }
-        let blueprintID: Int
-        if let mapping = workspace.mappingStore.mapping(
-            forVariantID: reference.variantID
+        switch try await resolver.execute(
+            reference: reference, preferences: preferences, token: token, forceRefresh: forceRefresh
         ) {
-            blueprintID = mapping.blueprintID
-        } else {
-            switch try await resolveMapping(reference: reference, token: token) {
-            case .automatic(let resolvedID, _):
-                workspace.mappingStore.save(CardTraderMapping(
-                    variantID: reference.variantID, blueprintID: resolvedID,
-                    source: .automatic, confirmedAt: Date()
-                ))
-                blueprintID = resolvedID
-            case .ambiguous(let candidates):
-                return .needsConfirmation(
-                    reference: reference, candidates: candidates
-                )
-            case .notFound:
-                return .mappingNotFound
-            }
+        case let .quoted(quote): return .quote(quote)
+        case let .needsConfirmation(candidates):
+            return .needsConfirmation(reference: reference, candidates: candidates)
+        case .notFound: return .mappingNotFound
         }
-        let quote = try await workspace.provider.quote(
-            CardTraderQuoteRequest(
-                blueprintID: blueprintID,
-                languageCode: preferences.languageCode,
-                condition: preferences.condition,
-                forceRefresh: forceRefresh
-            ),
-            token: token
-        )
-        return .quote(quote)
     }
 
     /// Persists the user's pick; the next lookup for this card goes
@@ -96,11 +75,7 @@ struct CardTraderQuoteService {
         candidate: CardTraderMappingCandidate,
         reference: CardTraderCardReference
     ) {
-        workspace.mappingStore.save(CardTraderMapping(
-            variantID: reference.variantID,
-            blueprintID: candidate.blueprint.id,
-            source: .userConfirmed, confirmedAt: Date()
-        ))
+        resolver.confirm(candidate, for: reference)
     }
 
     /// Sequential by design: the client throttles marketplace calls,
@@ -143,25 +118,6 @@ struct CardTraderQuoteService {
             ambiguousLineCount: ambiguous,
             mappingNotFoundLineCount: notFound,
             failedLineCount: failed
-        )
-    }
-
-    private func resolveMapping(
-        reference: CardTraderCardReference, token: String
-    ) async throws -> CardTraderMappingResolution {
-        let expansions = try await workspace.provider.expansions(token: token)
-        let shortlist = matcher.candidateExpansions(
-            for: reference, expansions: expansions
-        )
-        guard !shortlist.isEmpty else { return .notFound }
-        var blueprints: [CardTraderBlueprint] = []
-        for expansion in shortlist {
-            blueprints += try await workspace.provider.blueprints(
-                expansionID: expansion.id, token: token
-            )
-        }
-        return matcher.execute(
-            reference: reference, expansions: shortlist, blueprints: blueprints
         )
     }
 }

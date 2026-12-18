@@ -71,12 +71,16 @@ final class CardTraderSettingsViewModel {
         defer { isValidating = false }
         do {
             let info = try await workspace.provider.validateToken(pasted)
+            try Task.checkCancellation()
             try workspace.tokenStore.saveToken(pasted)
+            workspace.quoteCache.removeAllQuotes()
             tokenInput = ""
             hasStoredToken = true
             statusMessage = info.username.map {
                 L10n.CardTrader.statusConnectedAs($0)
             } ?? L10n.CardTrader.tokenSaved
+        } catch is CancellationError {
+            return
         } catch let error as CardTraderError {
             errorMessage = L10n.CardTrader.errorText(error)
         } catch {

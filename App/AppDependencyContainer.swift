@@ -50,7 +50,7 @@ struct AppDependencyContainer {
     /// Building this touches neither Keychain nor network; both wait
     /// for the user's opt-in in Settings.
     let cardTraderPreferencesRepository: any CardTraderPreferencesRepository =
-        UserDefaultsCardTraderPreferencesRepository()
+        UserDefaultsCardTraderPreferences()
     let cardTraderTokenStore: any CardTraderTokenStoring =
         KeychainCardTraderTokenStore()
     let cardTraderMappingStore: any CardTraderMappingStoring =

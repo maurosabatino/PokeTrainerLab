@@ -17,12 +17,14 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
     static let zoneName = "PTLUserData"
     static let recordType = "PTLSyncRecord"
 
-    private let container: CKContainer
+    private let configuredContainerIdentifier: String
 
     public init(containerIdentifier: String = CloudKitUserDataSyncProvider.containerIdentifier) {
-        container = CKContainer(identifier: containerIdentifier)
+        configuredContainerIdentifier = containerIdentifier
     }
 
+    // Creating the container checks entitlements, so defer it until sync is requested.
+    private var container: CKContainer { CKContainer(identifier: configuredContainerIdentifier) }
     private var database: CKDatabase { container.privateCloudDatabase }
     private var zoneID: CKRecordZone.ID { CKRecordZone.ID(zoneName: Self.zoneName) }
 
@@ -71,7 +73,7 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         let recordID = CKRecord.ID(recordName: recordName(for: envelope.id), zoneID: zoneID)
         let record = CKRecord(recordType: recordType, recordID: recordID)
         record["kind"] = envelope.kind.rawValue as CKRecordValue
-        record["recordID"] = envelope.recordID as CKRecordValue
+        record["entityID"] = envelope.recordID as CKRecordValue
         record["updatedAt"] = envelope.updatedAt as CKRecordValue
         if let deletedAt = envelope.deletedAt {
             record["deletedAt"] = deletedAt as CKRecordValue
@@ -84,7 +86,7 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         guard record.recordType == recordType,
               let kindRaw = record["kind"] as? String,
               let kind = SyncRecordKind(rawValue: kindRaw),
-              let recordID = record["recordID"] as? String,
+              let recordID = record["entityID"] as? String,
               let updatedAt = record["updatedAt"] as? Date,
               let payload = record["payload"] as? Data else {
             return nil

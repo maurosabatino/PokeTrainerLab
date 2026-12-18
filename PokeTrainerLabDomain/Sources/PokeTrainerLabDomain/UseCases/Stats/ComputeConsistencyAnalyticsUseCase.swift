@@ -27,7 +27,8 @@ public struct AverageMetric: Sendable, Equatable {
     }
 
     public var value: Double? {
-        count > 0 ? total / Double(count) : nil
+        let sampleCount = count
+        return sampleCount > 0 ? total / Double(sampleCount) : nil
     }
 }
 

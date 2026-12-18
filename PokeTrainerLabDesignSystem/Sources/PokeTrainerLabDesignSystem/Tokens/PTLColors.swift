@@ -177,29 +177,29 @@ public extension PTLColors {
     struct ThemePalette {
         let spec: PaletteSpec
 
-        var background: Color { spec.background.color }
-        var surface: Color { spec.surface.color }
-        var surfaceMuted: Color { spec.surfaceMuted.color }
-        var textPrimary: Color { spec.textPrimary.color }
-        var textSecondary: Color { spec.textSecondary.color }
-        var accent: Color { spec.accent.color }
-        var accentText: Color { spec.accentText.color }
-        var accentSoft: Color { spec.accentSoft.color }
-        var onAccent: Color { spec.onAccent.color }
-        var success: Color { spec.success.color }
-        var successText: Color { spec.successText.color }
-        var successSoft: Color { spec.successSoft.color }
-        var warning: Color { spec.warning.color }
-        var warningSoft: Color { spec.warningSoft.color }
-        var danger: Color { spec.danger.color }
-        var dangerSoft: Color { spec.dangerSoft.color }
-        var border: Color { spec.border.color }
-        var hero: Color { spec.hero.color }
-        var heroText: Color { spec.heroText.color }
-        var heroSecondary: Color { spec.heroSecondary.color }
+        public var background: Color { spec.background.color }
+        public var surface: Color { spec.surface.color }
+        public var surfaceMuted: Color { spec.surfaceMuted.color }
+        public var textPrimary: Color { spec.textPrimary.color }
+        public var textSecondary: Color { spec.textSecondary.color }
+        public var accent: Color { spec.accent.color }
+        public var accentText: Color { spec.accentText.color }
+        public var accentSoft: Color { spec.accentSoft.color }
+        public var onAccent: Color { spec.onAccent.color }
+        public var success: Color { spec.success.color }
+        public var successText: Color { spec.successText.color }
+        public var successSoft: Color { spec.successSoft.color }
+        public var warning: Color { spec.warning.color }
+        public var warningSoft: Color { spec.warningSoft.color }
+        public var danger: Color { spec.danger.color }
+        public var dangerSoft: Color { spec.dangerSoft.color }
+        public var border: Color { spec.border.color }
+        public var hero: Color { spec.hero.color }
+        public var heroText: Color { spec.heroText.color }
+        public var heroSecondary: Color { spec.heroSecondary.color }
 
         /// Legacy alias: soft accent fill for chips, tiles and badges.
-        var tint: Color { accentSoft }
+        public var tint: Color { accentSoft }
     }
 
     static func accent(for theme: AppTheme) -> Color {

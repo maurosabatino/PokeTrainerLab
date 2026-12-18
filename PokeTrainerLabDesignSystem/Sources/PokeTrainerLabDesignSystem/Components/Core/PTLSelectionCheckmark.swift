@@ -4,6 +4,8 @@ public struct PTLSelectionCheckmark: View {
     @Environment(\.appTheme) private var appTheme
     public let isSelected: Bool
 
+    public init(isSelected: Bool) { self.isSelected = isSelected }
+
     public var body: some View {
         ZStack {
             Circle()
@@ -36,8 +38,4 @@ public struct PTLSelectionCheckmark: View {
         PTLSelectionCheckmark(isSelected: true)
     }
     .padding()
-}
-
-public extension PTLSelectionCheckmark {
-    init(isSelected: Bool) { self.isSelected = isSelected }
 }

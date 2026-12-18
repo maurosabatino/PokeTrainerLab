@@ -6,6 +6,13 @@ public struct PTLSettingsSectionCard<Content: View>: View {
     public let subtitle: String
     @ViewBuilder let content: Content
 
+    public init(systemImage: String, title: String, subtitle: String, @ViewBuilder content: () -> Content) {
+        self.systemImage = systemImage
+        self.title = title
+        self.subtitle = subtitle
+        self.content = content()
+    }
+
     public var body: some View {
         HStack(alignment: .top, spacing: PTLSpacing.md) {
             icon
@@ -52,13 +59,4 @@ public struct PTLSettingsSectionCard<Content: View>: View {
         Text(verbatim: "Anteprima")
     }
     .padding()
-}
-
-public extension PTLSettingsSectionCard {
-    init(systemImage: String, title: String, subtitle: String, @ViewBuilder content: () -> Content) {
-        self.systemImage = systemImage
-        self.title = title
-        self.subtitle = subtitle
-        self.content = content()
-    }
 }

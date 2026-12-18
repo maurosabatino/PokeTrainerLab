@@ -33,6 +33,8 @@ struct CardTraderProductDTO: Decodable {
     let blueprintID: Int?
     let price: PriceDTO?
     let quantity: Int?
+    let graded: Bool?
+    let bundleSize: Int?
     let propertiesHash: [String: FlexibleString]?
     let user: UserDTO?
 
@@ -53,7 +55,8 @@ struct CardTraderProductDTO: Decodable {
 
     private enum CodingKeys: String, CodingKey {
         case blueprintID = "blueprint_id"
-        case price, quantity, user
+        case price, quantity, user, graded
+        case bundleSize = "bundle_size"
         case propertiesHash = "properties_hash"
     }
 
@@ -67,7 +70,7 @@ struct CardTraderProductDTO: Decodable {
             rawLanguage: propertiesHash?["pokemon_language"]?.value
                 ?? propertiesHash?["language"]?.value,
             sellerUsername: user?.username,
-            isZeroEligible: user?.canSellViaHub ?? false
+            isZeroEligible: user?.canSellViaHub == true && graded != true && (bundleSize ?? 1) == 1
         )
     }
 }
@@ -91,10 +94,21 @@ struct FlexibleString: Decodable {
     }
 }
 
+struct CardTraderGameDTO: Decodable {
+    let id: Int
+    let name: String
+}
+
 struct CardTraderExpansionDTO: Decodable {
     let id: Int
     let name: String
     let code: String?
+    let gameID: Int?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, code
+        case gameID = "game_id"
+    }
 
     var expansion: CardTraderExpansion {
         CardTraderExpansion(id: id, name: name, code: code)
@@ -154,9 +168,9 @@ struct CardTraderBlueprintDTO: Decodable {
         } else {
             // Tolerate any other shape: a missing number degrades the
             // match to name+set, it must not fail the whole export.
-            let fixed = (try? container.decodeIfPresent(
+            let fixed = try? container.decodeIfPresent(
                 FixedPropertiesDTO.self, forKey: .fixedProperties
-            )) ?? nil
+            )
             collectorNumber = fixed?.collectorNumber
         }
     }

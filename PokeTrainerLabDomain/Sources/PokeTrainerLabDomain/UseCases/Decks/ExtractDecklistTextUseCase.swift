@@ -26,8 +26,8 @@ public struct ExtractDecklistTextUseCase: Sendable {
         for tag in ["pre", "code", "textarea"] {
             blocks.append(contentsOf: contents(ofTag: tag, in: text))
         }
-        blocks.append(strippingTags(from: text))
-        return blocks.map(decodeHTMLEntities)
+        let explicitBlocks = blocks.map(decodeHTMLEntities).filter { decklistLineCount(in: $0) > 0 }
+        return explicitBlocks.isEmpty ? [decodeHTMLEntities(strippingTags(from: text))] : explicitBlocks
     }
 
     private func contents(ofTag tag: String, in text: String) -> [String] {
@@ -81,7 +81,7 @@ public struct ExtractDecklistTextUseCase: Sendable {
         text.components(separatedBy: .newlines).filter { line in
             let parts = line.trimmingCharacters(in: .whitespaces).split(separator: " ")
             guard parts.count >= 4, let quantity = Int(parts[0]) else { return false }
-            return quantity > 0 && quantity <= 60
+            return (1...60).contains(quantity) && parts.last?.contains(where: \.isNumber) == true
         }.count
     }
 }

@@ -5,10 +5,11 @@ import PokeTrainerLabDomain
 /// condition). The JWT is deliberately not part of this value: it lives
 /// in the Keychain via `KeychainCardTraderTokenStore`, so preferences
 /// can be backed up or inspected without ever exposing the token.
-final class UserDefaultsCardTraderPreferencesRepository:
+final class UserDefaultsCardTraderPreferences:
     CardTraderPreferencesRepository, @unchecked Sendable {
     private enum Constants {
         static let key = "pokeTrainerLab.cardTrader.preferences"
+        static let legacyKey = "pokeTrainerLab.cardTrader.preferences.v1"
     }
 
     private let userDefaults: UserDefaults
@@ -21,7 +22,7 @@ final class UserDefaultsCardTraderPreferencesRepository:
     func load() -> CardTraderPreferences {
         lock.lock()
         defer { lock.unlock() }
-        guard let data = userDefaults.data(forKey: Constants.key),
+        guard let data = userDefaults.data(forKey: Constants.key) ?? userDefaults.data(forKey: Constants.legacyKey),
               let preferences = try? JSONDecoder().decode(
                   CardTraderPreferences.self, from: data
               )

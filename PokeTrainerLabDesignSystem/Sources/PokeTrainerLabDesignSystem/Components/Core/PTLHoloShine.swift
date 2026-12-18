@@ -5,6 +5,8 @@ import SwiftUI
 /// gyroscope, no looping animation), clipped by the caller to the card
 /// radius, and hidden from accessibility. Never covers text.
 public struct PTLHoloShine: ViewModifier {
+    public init() {}
+
     @Environment(\.appTheme) private var appTheme
 
     public func body(content: Content) -> some View {
@@ -30,8 +32,4 @@ public extension View {
     func ptlHoloShine() -> some View {
         modifier(PTLHoloShine())
     }
-}
-
-public extension PTLHoloShine {
-    init() {}
 }

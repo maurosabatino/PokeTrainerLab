@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import PokeTrainerLabDesignSystem
+@testable import PokeTrainerLabDesignSystem
 
 /// Studio pulito token guarantees: exact approved Studio values, WCAG AA
 /// contrast for every text-bearing pair in every theme (light and dark),

@@ -116,6 +116,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.widget
         PRODUCT_NAME: PokeTrainerLabWidget
         INFOPLIST_FILE: Widget/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
         DEVELOPMENT_TEAM: 8CA7MUH5E9
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Development

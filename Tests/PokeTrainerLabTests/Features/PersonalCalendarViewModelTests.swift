@@ -52,7 +52,7 @@ final class PersonalCalendarViewModelTests: XCTestCase {
 
         XCTAssertTrue(saved)
         XCTAssertTrue(model.reminderDenied)
-        XCTAssertEqual(model.events.first?.reminderLeadTime, .none)
+        XCTAssertEqual(model.events.first?.reminderLeadTime, EventReminderLeadTime.none)
     }
 
     func testBlankTitleIsRejected() async {

@@ -3,6 +3,8 @@ import SwiftUI
 public struct PTLInlineLoadingText: View {
     public let text: String
 
+    public init(text: String) { self.text = text }
+
     public var body: some View {
         HStack(spacing: PTLSpacing.xs) {
             ProgressView()
@@ -18,8 +20,4 @@ public struct PTLInlineLoadingText: View {
 #Preview {
     PTLInlineLoadingText(text: "Aggiornamento metadata...")
         .padding()
-}
-
-public extension PTLInlineLoadingText {
-    init(text: String) { self.text = text }
 }

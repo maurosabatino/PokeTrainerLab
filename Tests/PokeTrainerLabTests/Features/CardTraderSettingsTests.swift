@@ -99,7 +99,7 @@ final class CardTraderSettingsTests: XCTestCase {
         )
     }
 
-    func testOptInDefaultsOffAndTokenLivesOnlyInTokenStore() async {
+    func testOptInDefaultsOffAndTokenLivesOnlyInTokenStore() async throws {
         let preferences = FakePreferencesRepository()
         let tokenStore = FakeTokenStore()
         let viewModel = CardTraderSettingsViewModel(
@@ -118,10 +118,9 @@ final class CardTraderSettingsTests: XCTestCase {
         XCTAssertEqual(viewModel.tokenInput, "")
         XCTAssertEqual(tokenStore.stored, "pasted-jwt")
         // Preferences (UserDefaults) must never contain the token.
-        let encoded = try? JSONEncoder().encode(preferences.saved)
-        XCTAssertFalse(
-            String(decoding: encoded ?? Data(), as: UTF8.self).contains("pasted-jwt")
-        )
+        let encoded = try JSONEncoder().encode(preferences.saved)
+        let json = try XCTUnwrap(String(bytes: encoded, encoding: .utf8))
+        XCTAssertFalse(json.contains("pasted-jwt"))
     }
 
     func testRejectedTokenIsNeverSaved() async {
@@ -181,6 +180,29 @@ final class CardTraderSettingsTests: XCTestCase {
         XCTAssertEqual(tokenlessOutcome, .noToken)
         XCTAssertEqual(provider.quoteCalls, 0)
         XCTAssertEqual(provider.expansionCalls, 0)
+    }
+
+    func testDeckCostPricesOnlyCoveredCopies() async {
+        let provider = FakeProvider()
+        let preferences = FakePreferencesRepository()
+        preferences.save(CardTraderPreferences(isEnabled: true))
+        let tokens = FakeTokenStore()
+        tokens.stored = "test-token"
+        let mappings = FakeMappingStore()
+        mappings.save(.init(variantID: "v1", blueprintID: 100, source: .userConfirmed, confirmedAt: .distantPast))
+        let service = CardTraderQuoteService(workspace: makeWorkspace(
+            provider: provider, preferences: preferences, tokenStore: tokens, mappingStore: mappings
+        ))
+        let reference = CardTraderCardReference(
+            variantID: "v1", name: "Gengar ex", setCode: "sv03.5",
+            setAbbreviation: "MEW", setName: "151", collectorNumber: "154"
+        )
+        let outcome = await service.deckCost(lines: [
+            .init(deckLimitID: "gengar", name: "Gengar ex", missingCopies: 4, reference: reference)
+        ])
+        XCTAssertEqual(outcome.cost.coveredTotalEUR, 132)
+        XCTAssertEqual(outcome.cost.lines.first?.coveredCopies, 3)
+        XCTAssertEqual(outcome.cost.partiallyCoveredLineCount, 1)
     }
 
     func testServiceAutoMapsUniqueBlueprintThenQuotes() async throws {
