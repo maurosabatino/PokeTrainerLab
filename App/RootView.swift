@@ -74,6 +74,7 @@ struct RootView: View {
         .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
         .environment(\.priceWatchRepository, dependencyContainer.priceWatchRepository)
+        .environment(\.cardTraderWorkspace, dependencyContainer.cardTraderWorkspace)
         .environment(\.personalCalendarWorkspace, PersonalCalendarWorkspace(
             repository: dependencyContainer.personalEventRepository,
             reminderScheduler: dependencyContainer.personalEventReminderScheduler,
@@ -389,6 +390,7 @@ struct RootView: View {
                     provider: dependencyContainer.aiCoachingProvider,
                     logger: dependencyContainer.logger
                 ),
+                cardTraderWorkspace: dependencyContainer.cardTraderWorkspace,
                 syncStateRepository: dependencyContainer.syncStateRepository,
                 imageCache: dependencyContainer.imageDiskCache,
                 deckNoteRepository: dependencyContainer.deckNoteRepository,

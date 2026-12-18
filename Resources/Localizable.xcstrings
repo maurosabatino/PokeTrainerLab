@@ -3978,6 +3978,2589 @@
         }
       }
     },
+    "cardtrader.condition.any" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beliebig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquiera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualsiasi"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualquer"
+          }
+        }
+      }
+    },
+    "cardtrader.condition.mint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Mint"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mint only"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo Mint"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mint uniquement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo Mint"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apenas Mint"
+          }
+        }
+      }
+    },
+    "cardtrader.condition.near_mint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Near Mint oder besser"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Near Mint or better"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Near Mint o mejor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Near Mint ou mieux"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Near Mint o meglio"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Near Mint ou melhor"
+          }
+        }
+      }
+    },
+    "cardtrader.condition_label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestzustand"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimum condition"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condición mínima"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État minimum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condizione minima"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condição mínima"
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.ambiguous" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übereinstimmungen im Kartendetail zu bestätigen: %lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches to confirm in card detail: %lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondencias por confirmar en el detalle de la carta: %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondances à confirmer dans le détail de la carte : %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenze da confermare nel dettaglio carta: %lld."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondências a confirmar no detalhe da carta: %lld."
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.button" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Zero-Angeboten berechnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculate from Zero offers"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcular con ofertas Zero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculer avec les offres Zero"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcola con offerte Zero"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcular com ofertas Zero"
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.covered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Zero gedeckte Exemplare: %lld von %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copies covered by Zero: %lld of %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias cubiertas por Zero: %lld de %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemplaires couverts par Zero : %lld sur %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie coperte da Zero: %lld su %lld"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cópias cobertas por Zero: %lld de %lld"
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen wegen CardTrader-Fehlern nicht berechnet: %lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rows not calculated due to CardTrader errors: %lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filas no calculadas por errores de CardTrader: %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lignes non calculées à cause d'erreurs CardTrader : %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Righe non calcolate per errori CardTrader: %lld."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linhas não calculadas devido a erros da CardTrader: %lld."
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero ab %@ · gedeckt %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero from %@ · covered %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero desde %@ · cubierto %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero dès %@ · couvert %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero da %@ · coperto %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero desde %@ · coberto %@"
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero-Kosten werden berechnet…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculating Zero cost…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculando coste Zero…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcul du coût Zero…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcolo costo Zero…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A calcular custo Zero…"
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summe der fehlenden Exemplare aus den günstigsten Zero-Angeboten (Mengen beachtet), ohne Versand und Hub-Gebühren. CardTrader-Daten können bis zu 24 Stunden gecacht sein; keine Lieferzeiten aus der API."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sum of missing copies bought from the cheapest Zero offers (quantities respected), excluding shipping and hub fees. CardTrader data may be cached up to 24 hours; no delivery times are available from the API."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suma de las copias que faltan compradas en las ofertas Zero más baratas (cantidades respetadas), sin envío ni costes del hub. Datos de CardTrader en caché hasta 24 horas; sin tiempos de entrega en la API."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somme des exemplaires manquants achetés dans les offres Zero les moins chères (quantités respectées), hors livraison et frais de hub. Données CardTrader en cache jusqu'à 24 h ; aucun délai de livraison via l'API."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somma delle copie mancanti acquistate dalle offerte Zero più economiche (quantità rispettate), senza spedizione e costi hub. Dati CardTrader in cache fino a 24 ore; nessun tempo di consegna disponibile dall'API."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soma das cópias em falta compradas nas ofertas Zero mais baratas (quantidades respeitadas), sem envio e custos do hub. Dados da CardTrader em cache até 24 horas; sem prazos de entrega na API."
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.partial" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karten nur teilweise durch Zero-Bestand gedeckt: %lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cards only partly covered by Zero stock: %lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartas cubiertas solo en parte por el stock Zero: %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartes couvertes seulement en partie par le stock Zero : %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte coperte solo in parte dallo stock Zero: %lld."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartas cobertas apenas em parte pelo stock Zero: %lld."
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero-Vervollständigungskosten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero completion cost"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coste de completar con Zero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coût de complétion Zero"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Costo completamento Zero"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custo de completar com Zero"
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Zero gedeckte Summe: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total covered by Zero: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total cubierto por Zero: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total couvert par Zero : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Totale coperto da Zero: %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total coberto por Zero: %@"
+          }
+        }
+      }
+    },
+    "cardtrader.deck_cost.unpriced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karten ohne Zero-Preis: %lld (nicht in der Summe)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cards without a Zero price: %lld (excluded from the total)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartas sin precio Zero: %lld (fuera del total)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartes sans prix Zero : %lld (hors total)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte senza prezzo Zero: %lld (fuori dal totale)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartas sem preço Zero: %lld (fora do total)."
+          }
+        }
+      }
+    },
+    "cardtrader.error.cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Anfrage abgebrochen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader request cancelled."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitud a CardTrader cancelada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requête CardTrader annulée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richiesta CardTrader annullata."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedido à CardTrader cancelado."
+          }
+        }
+      }
+    },
+    "cardtrader.error.forbidden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader hat den Zugriff verweigert (403): Das Token wird erkannt, aber die API ist für dieses Konto nicht aktiviert oder das Konto ist eingeschränkt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader denied access (403): the token is recognized but API access is not enabled for this account, or the account is restricted."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader denegó el acceso (403): el token se reconoce pero la API no está habilitada para esta cuenta o la cuenta está restringida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader a refusé l'accès (403) : le jeton est reconnu mais l'API n'est pas activée pour ce compte, ou le compte est restreint."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader ha negato l'accesso (403): il token è riconosciuto ma l'API non è abilitata per questo account o l'account è limitato."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A CardTrader negou o acesso (403): o token é reconhecido mas a API não está ativada para esta conta ou a conta está restringida."
+          }
+        }
+      }
+    },
+    "cardtrader.error.invalid_response" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlesbare CardTrader-Antwort. Versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreadable CardTrader response. Try again later."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta de CardTrader ilegible. Inténtalo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponse CardTrader illisible. Réessaie plus tard."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risposta CardTrader non leggibile. Riprova più tardi."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resposta da CardTrader ilegível. Tenta mais tarde."
+          }
+        }
+      }
+    },
+    "cardtrader.error.keychain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Zugriff auf den Schlüsselbund für das CardTrader-Token."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not access the Keychain for the CardTrader token."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo acceder al llavero para el token de CardTrader."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'accéder au trousseau pour le jeton CardTrader."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile accedere al Portachiavi per il token CardTrader."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível aceder ao Porta-chaves para o token da CardTrader."
+          }
+        }
+      }
+    },
+    "cardtrader.error.network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not reach CardTrader. Check your connection and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo contactar con CardTrader. Comprueba tu conexión e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre CardTrader. Vérifie ta connexion et réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile raggiungere CardTrader. Controlla la connessione e riprova."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível contactar a CardTrader. Verifica a ligação e tenta novamente."
+          }
+        }
+      }
+    },
+    "cardtrader.error.not_configured" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader ist nicht eingerichtet: Aktiviere die Option und speichere dein Token."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader is not set up: enable the option and save your token."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader no está configurado: activa la opción y guarda tu token."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader n'est pas configuré : active l'option et enregistre ton jeton."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader non è configurato: attiva l'opzione e salva il tuo token."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A CardTrader não está configurada: ativa a opção e guarda o teu token."
+          }
+        }
+      }
+    },
+    "cardtrader.error.rate_limited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Anfragelimit erreicht (429). Versuche es in ein paar Minuten erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader request limit reached (429). Try again in a few minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límite de solicitudes de CardTrader alcanzado (429). Inténtalo de nuevo en unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite de requêtes CardTrader atteinte (429). Réessaie dans quelques minutes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite di richieste CardTrader raggiunto (429). Riprova tra qualche minuto."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite de pedidos da CardTrader atingido (429). Tenta novamente dentro de alguns minutos."
+          }
+        }
+      }
+    },
+    "cardtrader.error.rate_limited_retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Anfragelimit erreicht (429). Versuche es in etwa %lld Sekunden erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader request limit reached (429). Try again in about %lld seconds."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límite de solicitudes de CardTrader alcanzado (429). Inténtalo de nuevo en unos %lld segundos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite de requêtes CardTrader atteinte (429). Réessaie dans environ %lld secondes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite di richieste CardTrader raggiunto (429). Riprova tra circa %lld secondi."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite de pedidos da CardTrader atingido (429). Tenta novamente dentro de cerca de %lld segundos."
+          }
+        }
+      }
+    },
+    "cardtrader.error.server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Fehler (HTTP %lld). Versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader error (HTTP %lld). Try again later."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de CardTrader (HTTP %lld). Inténtalo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erreur CardTrader (HTTP %lld). Réessaie plus tard."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Errore CardTrader (HTTP %lld). Riprova più tardi."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erro da CardTrader (HTTP %lld). Tenta mais tarde."
+          }
+        }
+      }
+    },
+    "cardtrader.error.unauthorized" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token von CardTrader abgelehnt (401): abgelaufen, unvollständig oder ungültig. Füge ein neues aus deinem Konto ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token rejected by CardTrader (401): it is expired, incomplete, or invalid. Paste a fresh one from your account."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token rechazado por CardTrader (401): está caducado, incompleto o no es válido. Pega uno nuevo desde tu cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeton refusé par CardTrader (401) : expiré, incomplet ou invalide. Colles-en un nouveau depuis ton compte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token rifiutato da CardTrader (401): è scaduto, incompleto o non valido. Incollane uno nuovo dal tuo account."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token recusado pela CardTrader (401): expirado, incompleto ou inválido. Cola um novo da tua conta."
+          }
+        }
+      }
+    },
+    "cardtrader.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardmäßig aus. Bei ausgeschaltetem Schalter kontaktiert die App CardTrader nie. Ausschalten löscht das gespeicherte Token nicht: „Token entfernen“ löscht es samt Zuordnungen und Preis-Cache."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off by default. While the toggle is off the app never contacts CardTrader. Turning it off does not delete the saved token: use “Remove token” to delete it, together with mappings and the price cache."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado por defecto. Con el interruptor apagado la app nunca contacta con CardTrader. Apagarlo no borra el token guardado: usa «Eliminar token» para borrarlo, junto con correspondencias y caché de precios."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé par défaut. Interrupteur éteint, l'app ne contacte jamais CardTrader. L'éteindre ne supprime pas le jeton enregistré : « Retirer le jeton » le supprime, avec les correspondances et le cache de prix."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spento di default. Con il toggle spento l'app non contatta CardTrader. Spegnere non cancella il token salvato: usa «Rimuovi token» per eliminarlo, insieme a corrispondenze e cache prezzi."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligado por defeito. Com o interruptor desligado a app nunca contacta a CardTrader. Desligar não apaga o token guardado: usa «Remover token» para o apagar, juntamente com correspondências e cache de preços."
+          }
+        }
+      }
+    },
+    "cardtrader.get_token_instructions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Token ist persönlich: Du erstellst es in deinem CardTrader-Konto (Profil → API / Zugriffstoken). Die App enthält keines und sendet es nie an den Entwickler."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The token is personal: you create it from your CardTrader account (profile → API / access token). The app ships none and never sends it to the developer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El token es personal: lo creas desde tu cuenta de CardTrader (perfil → API / token de acceso). La app no incluye ninguno y nunca lo envía al desarrollador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le jeton est personnel : tu le crées depuis ton compte CardTrader (profil → API / jeton d'accès). L'app n'en inclut aucun et ne l'envoie jamais au développeur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il token è personale: lo crei dal tuo account CardTrader (profilo → API / token di accesso). L'app non ne include uno e non lo invia mai allo sviluppatore."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O token é pessoal: crias-lo na tua conta CardTrader (perfil → API / token de acesso). A app não inclui nenhum e nunca o envia ao programador."
+          }
+        }
+      }
+    },
+    "cardtrader.language_label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartensprache"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card language"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma de las cartas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue des cartes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lingua delle carte"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma das cartas"
+          }
+        }
+      }
+    },
+    "cardtrader.mapping.ambiguous_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere Blueprints passen zu Name und Nummer: Wähle den richtigen Druck. Deine Wahl wird gespeichert und nicht erneut gefragt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Several blueprints match name and number: pick the right printing. Your choice is saved and won't be asked again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varios blueprints coinciden en nombre y número: elige la impresión correcta. Tu elección se guarda y no se preguntará de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plusieurs blueprints correspondent au nom et au numéro : choisis la bonne impression. Ton choix est enregistré et ne sera plus demandé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più blueprint corrispondono a nome e numero: scegli la stampa giusta. La scelta viene salvata e non ti verrà chiesta di nuovo."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vários blueprints correspondem ao nome e número: escolhe a impressão certa. A escolha fica guardada e não será pedida novamente."
+          }
+        }
+      }
+    },
+    "cardtrader.mapping.ambiguous_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Übereinstimmung bestätigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm the CardTrader match"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirma la correspondencia de CardTrader"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirme la correspondance CardTrader"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conferma la corrispondenza CardTrader"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirma a correspondência da CardTrader"
+          }
+        }
+      }
+    },
+    "cardtrader.mapping.not_found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine CardTrader-Übereinstimmung für diese Karte (Name, Nummer und Set). Es wird kein Preis erfunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No CardTrader match found for this card (name, number, and set). No price is invented."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin correspondencia en CardTrader para esta carta (nombre, número y set). No se inventa ningún precio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune correspondance CardTrader pour cette carte (nom, numéro et extension). Aucun prix n'est inventé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna corrispondenza CardTrader trovata per questa carta (nome, numero e set). Nessun prezzo viene inventato."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem correspondência na CardTrader para esta carta (nome, número e set). Nenhum preço é inventado."
+          }
+        }
+      }
+    },
+    "cardtrader.privacy_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Token bleibt nur im Schlüsselbund dieses Geräts und reist nur im Autorisierungs-Header zu api.cardtrader.com. Nie in Backups, Exporten, iCloud-Sync oder Logs."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The token stays only in this device's Keychain and travels only in the authorization header to api.cardtrader.com. Never in backups, exports, iCloud sync, or logs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El token permanece solo en el llavero de este dispositivo y viaja solo en la cabecera de autorización hacia api.cardtrader.com. Nunca en copias, exportaciones, sincronización iCloud o registros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le jeton reste uniquement dans le trousseau de cet appareil et ne voyage que dans l'en-tête d'autorisation vers api.cardtrader.com. Jamais dans les sauvegardes, exports, la sync iCloud ou les journaux."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il token resta solo nel Portachiavi di questo dispositivo e viaggia solo nell'intestazione di autorizzazione verso api.cardtrader.com. Mai in backup, export, sincronizzazione iCloud o log."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O token fica apenas no Porta-chaves deste dispositivo e viaja apenas no cabeçalho de autorização para api.cardtrader.com. Nunca em cópias, exportações, sincronização iCloud ou registos."
+          }
+        }
+      }
+    },
+    "cardtrader.quote.cache_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader kann bis zu 24 Stunden alte Cache-Daten liefern: kein Live-Preis. Versand und Zero-Hub-Gebühren sind nicht enthalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader may serve data cached for up to 24 hours: this is not a live price. Shipping and Zero hub fees are not included."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader puede servir datos en caché de hasta 24 horas: no es un precio en tiempo real. Envío y costes del hub Zero no incluidos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader peut servir des données en cache jusqu'à 24 h : ce n'est pas un prix en temps réel. Livraison et frais du hub Zero non inclus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader può servire dati in cache fino a 24 ore: non è un prezzo in tempo reale. Spedizione e costi hub Zero non sono inclusi."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A CardTrader pode servir dados em cache até 24 horas: não é um preço em tempo real. Envio e custos do hub Zero não incluídos."
+          }
+        }
+      }
+    },
+    "cardtrader.quote.disabled_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Zero-Preise sind aus: Aktiviere sie in den Einstellungen mit deinem Token."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero prices are off: enable them in Settings with your token."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precios CardTrader Zero desactivados: actívalos en Ajustes con tu token."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix CardTrader Zero désactivés : active-les dans les Réglages avec ton jeton."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prezzi CardTrader Zero spenti: attivalo in Impostazioni con il tuo token."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preços CardTrader Zero desligados: ativa-os nas Definições com o teu token."
+          }
+        }
+      }
+    },
+    "cardtrader.quote.fetched_at" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten abgerufen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data fetched: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos obtenidos: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données récupérées : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati recuperati: %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados obtidos: %@"
+          }
+        }
+      }
+    },
+    "cardtrader.quote.loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anfrage an CardTrader…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asking CardTrader…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consultando CardTrader…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requête à CardTrader…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richiesta a CardTrader…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A consultar a CardTrader…"
+          }
+        }
+      }
+    },
+    "cardtrader.quote.minimum_zero" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero-Minimum: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero minimum: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mínimo Zero: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimum Zero : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimo Zero: %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mínimo Zero: %@"
+          }
+        }
+      }
+    },
+    "cardtrader.quote.no_delivery_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die CardTrader-API liefert keine Lieferzeiten: Es werden keine gezeigt oder geschätzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The CardTrader API provides no delivery times: none are shown or estimated."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La API de CardTrader no ofrece tiempos de entrega: no se muestran ni se estiman."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'API CardTrader ne fournit aucun délai de livraison : aucun n'est affiché ni estimé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'API CardTrader non fornisce tempi di consegna: non vengono mostrati né stimati."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A API da CardTrader não fornece prazos de entrega: nenhum é mostrado ou estimado."
+          }
+        }
+      }
+    },
+    "cardtrader.quote.no_token_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader ist an, aber das Token fehlt: Füge es in den Einstellungen hinzu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader is on but the token is missing: add it in Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader está activo pero falta el token: añádelo en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader est activé mais le jeton manque : ajoute-le dans les Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader è attivo ma manca il token: aggiungilo in Impostazioni."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A CardTrader está ligada mas falta o token: adiciona-o nas Definições."
+          }
+        }
+      }
+    },
+    "cardtrader.quote.no_zero_offers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Zero-Angebote für gewählte Sprache und Zustand."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Zero offers for the chosen language and condition."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin ofertas Zero para el idioma y la condición elegidos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune offre Zero pour la langue et l'état choisis."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna offerta Zero per lingua e condizione scelte."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem ofertas Zero para o idioma e a condição escolhidos."
+          }
+        }
+      }
+    },
+    "cardtrader.quote.offers_count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passende Zero-Angebote: %lld · Angebote gesamt: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matching Zero offers: %lld · total offers: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ofertas Zero coincidentes: %lld · ofertas totales: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offres Zero correspondantes : %lld · offres totales : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offerte Zero corrispondenti: %lld · offerte totali: %lld"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ofertas Zero correspondentes: %lld · ofertas totais: %lld"
+          }
+        }
+      }
+    },
+    "cardtrader.quote.refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Preis aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh CardTrader price"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar precio de CardTrader"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser le prix CardTrader"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna prezzo CardTrader"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar preço da CardTrader"
+          }
+        }
+      }
+    },
+    "cardtrader.quote.seller" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkäufer: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seller: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vendedor: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vendeur : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venditore: %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vendedor: %@"
+          }
+        }
+      }
+    },
+    "cardtrader.quote.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero"
+          }
+        }
+      }
+    },
+    "cardtrader.remove_confirm.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Token wird aus dem Schlüsselbund gelöscht, samt Karten-Blueprint-Zuordnungen und CardTrader-Preis-Cache. Du kannst es jederzeit erneut einfügen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The token is deleted from the Keychain, together with card–blueprint mappings and the CardTrader price cache. You can paste it again at any time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El token se borra del llavero, junto con las correspondencias carta–blueprint y la caché de precios de CardTrader. Podrás pegarlo de nuevo cuando quieras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le jeton est supprimé du trousseau, avec les correspondances carte–blueprint et le cache de prix CardTrader. Tu pourras le coller à nouveau à tout moment."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il token viene cancellato dal Portachiavi, insieme a corrispondenze carta–blueprint e cache prezzi CardTrader. Potrai incollarlo di nuovo in qualsiasi momento."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O token é apagado do Porta-chaves, juntamente com as correspondências carta–blueprint e a cache de preços da CardTrader. Podes colá-lo novamente a qualquer momento."
+          }
+        }
+      }
+    },
+    "cardtrader.remove_confirm.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Token entfernen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the CardTrader token?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar el token de CardTrader?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le jeton CardTrader ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovere il token CardTrader?"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover o token da CardTrader?"
+          }
+        }
+      }
+    },
+    "cardtrader.remove_token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar token"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le jeton"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi token"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover token"
+          }
+        }
+      }
+    },
+    "cardtrader.save_validate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token prüfen und speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify and save token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar y guardar token"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier et enregistrer le jeton"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica e salva token"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar e guardar token"
+          }
+        }
+      }
+    },
+    "cardtrader.section_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader (dein Token)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader (your token)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader (tu token)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader (ton jeton)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader (token tuo)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader (o teu token)"
+          }
+        }
+      }
+    },
+    "cardtrader.status.connected_as" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit CardTrader verbunden als %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected to CardTrader as %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado a CardTrader como %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté à CardTrader en tant que %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collegato a CardTrader come %@."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligado à CardTrader como %@."
+          }
+        }
+      }
+    },
+    "cardtrader.status.no_token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An, aber noch kein Token: füge dein CardTrader-JWT ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On, but no token yet: paste your CardTrader JWT."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activo, pero falta el token: pega tu JWT de CardTrader."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activé, mais jeton manquant : colle ton JWT CardTrader."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attivo, ma manca il token: incolla il tuo JWT CardTrader."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligado, mas falta o token: cola o teu JWT da CardTrader."
+          }
+        }
+      }
+    },
+    "cardtrader.status.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus: keine Anfragen an CardTrader."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off: no requests to CardTrader."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado: ninguna solicitud a CardTrader."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé : aucune requête vers CardTrader."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattivato: nessuna richiesta a CardTrader."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligado: nenhum pedido à CardTrader."
+          }
+        }
+      }
+    },
+    "cardtrader.status.ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token im Schlüsselbund gespeichert, bereit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token saved in the Keychain, ready."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token guardado en el llavero, listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeton enregistré dans le trousseau, prêt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token salvato nel Portachiavi, pronto."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token guardado no Porta-chaves, pronto."
+          }
+        }
+      }
+    },
+    "cardtrader.toggle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Zero-Preise"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero prices"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precios CardTrader Zero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix CardTrader Zero"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prezzi CardTrader Zero"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preços CardTrader Zero"
+          }
+        }
+      }
+    },
+    "cardtrader.token_label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader-Token (JWT)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader token (JWT)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token de CardTrader (JWT)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeton CardTrader (JWT)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token CardTrader (JWT)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token da CardTrader (JWT)"
+          }
+        }
+      }
+    },
+    "cardtrader.token_placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge dein JWT ein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste your JWT"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega tu JWT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colle ton JWT"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incolla il tuo JWT"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cola o teu JWT"
+          }
+        }
+      }
+    },
+    "cardtrader.token_removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token, Zuordnungen und CardTrader-Cache entfernt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token, mappings and CardTrader cache removed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token, correspondencias y caché de CardTrader eliminados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeton, correspondances et cache CardTrader retirés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token, corrispondenze e cache CardTrader rimossi."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token, correspondências e cache da CardTrader removidos."
+          }
+        }
+      }
+    },
+    "cardtrader.token_saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token geprüft und im Schlüsselbund gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token verified and saved in the Keychain."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token verificado y guardado en el llavero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeton vérifié et enregistré dans le trousseau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token verificato e salvato nel Portachiavi."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token verificado e guardado no Porta-chaves."
+          }
+        }
+      }
+    },
+    "cardtrader.validate_saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichertes Token prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify saved token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar token guardado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier le jeton enregistré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica token salvato"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar token guardado"
+          }
+        }
+      }
+    },
+    "cardtrader.validating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfung läuft…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica in corso…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A verificar…"
+          }
+        }
+      }
+    },
+    "cardtrader.watch.below_threshold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero unter Schwelle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero below threshold"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero bajo el umbral"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero sous le seuil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero sotto soglia"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zero abaixo do limite"
+          }
+        }
+      }
+    },
+    "cardtrader.watch.notification_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Zero-Minimum %@, unter deiner Schwelle %@ (CardTrader-Daten können bis zu 24 Stunden gecacht sein)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Zero minimum %@, below your %@ threshold (CardTrader data may be cached up to 24 hours)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: mínimo Zero %@, bajo tu umbral %@ (los datos de CardTrader pueden estar en caché hasta 24 horas)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : minimum Zero %@, sous ton seuil %@ (données CardTrader en cache jusqu'à 24 h)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: minimo Zero %@, sotto la soglia %@ (dati CardTrader in cache fino a 24 ore)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: mínimo Zero %@, abaixo do teu limite %@ (dados da CardTrader em cache até 24 horas)."
+          }
+        }
+      }
+    },
+    "cardtrader.watch.price" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero: %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CardTrader Zero: %@"
+          }
+        }
+      }
+    },
     "collection.accessibility.select_cards" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -29281,37 +31864,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kartendaten und Bilder: TCGDex (api.tcgdex.net), ein öffentlicher mehrsprachiger Katalog.\n\nMeta- und Turnierdaten: Limitless (play.limitlesstcg.com).\n\nOptionales KI-Coaching: Google Gemini über deinen eigenen Google-AI-Studio-Schlüssel.\n\nPoké TrainerLab ist mit SwiftUI und einer lokalen GRDB-Datenbank gebaut. Danke an die Competitive-Community für Decklists, Ergebnisse und Feedback."
+            "value" : "Kartendaten und Bilder: TCGDex (api.tcgdex.net), ein öffentlicher mehrsprachiger Katalog.\n\nMeta- und Turnierdaten: Limitless (play.limitlesstcg.com).\n\nOptionales KI-Coaching: Google Gemini über deinen eigenen Google-AI-Studio-Schlüssel.\n\nPoké TrainerLab ist mit SwiftUI und einer lokalen GRDB-Datenbank gebaut. Danke an die Competitive-Community für Decklists, Ergebnisse und Feedback.\n\nOptionale CardTrader-Zero-Preise: api.cardtrader.com, nur mit deinem Token und nur bei aktivierter Option in den Einstellungen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Card data and images: TCGDex (api.tcgdex.net), a public multilingual catalog.\n\nMeta and tournament data: Limitless (play.limitlesstcg.com).\n\nOptional AI coaching: Google Gemini through your own Google AI Studio key.\n\nPoké TrainerLab is built with SwiftUI and a local GRDB database. Thanks to the competitive community for decklists, results and feedback."
+            "value" : "Card data and images: TCGDex (api.tcgdex.net), a public multilingual catalog.\n\nMeta and tournament data: Limitless (play.limitlesstcg.com).\n\nOptional AI coaching: Google Gemini through your own Google AI Studio key.\n\nPoké TrainerLab is built with SwiftUI and a local GRDB database. Thanks to the competitive community for decklists, results and feedback.\n\nOptional CardTrader Zero prices: api.cardtrader.com, only with your token and only if you enable the option in Settings."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datos e imágenes de cartas: TCGDex (api.tcgdex.net), un catálogo público multilingüe.\n\nDatos de meta y torneos: Limitless (play.limitlesstcg.com).\n\nCoaching con IA opcional: Google Gemini mediante tu propia clave de Google AI Studio.\n\nPoké TrainerLab está desarrollada con SwiftUI y una base de datos local GRDB. Gracias a la comunidad competitiva por las listas, los resultados y los comentarios."
+            "value" : "Datos e imágenes de cartas: TCGDex (api.tcgdex.net), un catálogo público multilingüe.\n\nDatos de meta y torneos: Limitless (play.limitlesstcg.com).\n\nCoaching con IA opcional: Google Gemini mediante tu propia clave de Google AI Studio.\n\nPoké TrainerLab está desarrollada con SwiftUI y una base de datos local GRDB. Gracias a la comunidad competitiva por las listas, los resultados y los comentarios.\n\nPrecios CardTrader Zero opcionales: api.cardtrader.com, solo con tu token y solo si activas la opción en Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Données et images des cartes : TCGDex (api.tcgdex.net), un catalogue public multilingue.\n\nDonnées de méta et de tournois : Limitless (play.limitlesstcg.com).\n\nCoaching IA optionnel : Google Gemini via ta propre clé Google AI Studio.\n\nPoké TrainerLab est développée avec SwiftUI et une base de données locale GRDB. Merci à la communauté compétitive pour les decklists, les résultats et les retours."
+            "value" : "Données et images des cartes : TCGDex (api.tcgdex.net), un catalogue public multilingue.\n\nDonnées de méta et de tournois : Limitless (play.limitlesstcg.com).\n\nCoaching IA optionnel : Google Gemini via ta propre clé Google AI Studio.\n\nPoké TrainerLab est développée avec SwiftUI et une base de données locale GRDB. Merci à la communauté compétitive pour les decklists, les résultats et les retours.\n\nPrix CardTrader Zero optionnels : api.cardtrader.com, uniquement avec ton jeton et si tu actives l'option dans les Réglages."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dati e immagini delle carte: TCGDex (api.tcgdex.net), catalogo pubblico multilingue.\n\nDati di meta e tornei: Limitless (play.limitlesstcg.com).\n\nCoaching AI opzionale: Google Gemini tramite la tua chiave Google AI Studio.\n\nPoké TrainerLab è sviluppata in SwiftUI con database locale GRDB. Grazie alla community competitiva per decklist, risultati e feedback."
+            "value" : "Dati e immagini delle carte: TCGDex (api.tcgdex.net), catalogo pubblico multilingue.\n\nDati di meta e tornei: Limitless (play.limitlesstcg.com).\n\nCoaching AI opzionale: Google Gemini tramite la tua chiave Google AI Studio.\n\nPoké TrainerLab è sviluppata in SwiftUI con database locale GRDB. Grazie alla community competitiva per decklist, risultati e feedback.\n\nPrezzi CardTrader Zero opzionali: api.cardtrader.com, solo con il tuo token e solo se attivi l'opzione in Impostazioni."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dados e imagens das cartas: TCGDex (api.tcgdex.net), um catálogo público multilingue.\n\nDados de meta e torneios: Limitless (play.limitlesstcg.com).\n\nCoaching com IA opcional: Google Gemini através da tua própria chave do Google AI Studio.\n\nO Poké TrainerLab é desenvolvido com SwiftUI e uma base de dados local GRDB. Obrigado à comunidade competitiva pelas decklists, resultados e feedback."
+            "value" : "Dados e imagens das cartas: TCGDex (api.tcgdex.net), um catálogo público multilingue.\n\nDados de meta e torneios: Limitless (play.limitlesstcg.com).\n\nCoaching com IA opcional: Google Gemini através da tua própria chave do Google AI Studio.\n\nO Poké TrainerLab é desenvolvido com SwiftUI e uma base de dados local GRDB. Obrigado à comunidade competitiva pelas decklists, resultados e feedback.\n\nPreços CardTrader Zero opcionais: api.cardtrader.com, apenas com o teu token e se ativares a opção nas Definições."
           }
         }
       }
@@ -29445,37 +32028,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poké TrainerLab läuft auf deinem Gerät: kein Konto, keine Werbung, kein Tracking, und der Entwickler sammelt keine personenbezogenen Daten.\n\nSammlung, Decks, Notizen, Matches und Einstellungen bleiben in einer lokalen Datenbank, bis du sie löschst oder selbst per Backup und Teilen exportierst.\n\nKartenkatalog und Bilder kommen von TCGDex, Meta- und Turnierdaten von Limitless: öffentliche Anfragen ohne persönliche Kennungen und ohne Daten deiner Sammlung.\n\niCloud ist optional und standardmäßig aus: Wenn du es aktivierst, gehen deine Spieldaten in deine private iCloud-Datenbank (CloudKit), auf die der Entwickler keinen Zugriff hat. Bei ausgeschaltetem Schalter stellt die App keine CloudKit-Anfragen.\n\nDas KI-Coaching ist optional und standardmäßig aus, mit deinem eigenen kostenlosen Google-AI-Studio-Schlüssel, der nur im Schlüsselbund deines Geräts gespeichert wird. Vor jeder Anfrage siehst du eine genaue Vorschau der Daten: nur anonymisierte Aggregate, die nach deiner Bestätigung an Google Gemini gesendet werden. In der kostenlosen Stufe kann Google Inhalte und Antworten zur Verbesserung seiner Produkte verwenden.\n\nDer Scanner nutzt die Kamera nur, um Code und Nummer auf den Karten zu lesen: Kein Foto wird gespeichert oder gesendet. Rotationsbenachrichtigungen sind lokal und nur von dir aktiviert."
+            "value" : "Poké TrainerLab läuft auf deinem Gerät: kein Konto, keine Werbung, kein Tracking, und der Entwickler sammelt keine personenbezogenen Daten.\n\nSammlung, Decks, Notizen, Matches und Einstellungen bleiben in einer lokalen Datenbank, bis du sie löschst oder selbst per Backup und Teilen exportierst.\n\nKartenkatalog und Bilder kommen von TCGDex, Meta- und Turnierdaten von Limitless: öffentliche Anfragen ohne persönliche Kennungen und ohne Daten deiner Sammlung.\n\niCloud ist optional und standardmäßig aus: Wenn du es aktivierst, gehen deine Spieldaten in deine private iCloud-Datenbank (CloudKit), auf die der Entwickler keinen Zugriff hat. Bei ausgeschaltetem Schalter stellt die App keine CloudKit-Anfragen.\n\nDas KI-Coaching ist optional und standardmäßig aus, mit deinem eigenen kostenlosen Google-AI-Studio-Schlüssel, der nur im Schlüsselbund deines Geräts gespeichert wird. Vor jeder Anfrage siehst du eine genaue Vorschau der Daten: nur anonymisierte Aggregate, die nach deiner Bestätigung an Google Gemini gesendet werden. In der kostenlosen Stufe kann Google Inhalte und Antworten zur Verbesserung seiner Produkte verwenden.\n\nDer Scanner nutzt die Kamera nur, um Code und Nummer auf den Karten zu lesen: Kein Foto wird gespeichert oder gesendet. Rotationsbenachrichtigungen sind lokal und nur von dir aktiviert.\n\nCardTrader (optional, standardmäßig aus, dein Token): Wenn du es aktivierst, fügst du dein CardTrader-JWT ein, nur im Schlüsselbund des Geräts gespeichert und nur im Autorisierungs-Header an api.cardtrader.com gesendet, um Zero-Angebote zu lesen. Nie an den Entwickler, nie in Backups, Exporten, iCloud-Sync oder Logs. Du kannst es jederzeit in den Einstellungen entfernen, samt Zuordnungen und Preis-Cache."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poké TrainerLab works on your device: no account, no ads, no tracking, and the developer collects no personal data.\n\nYour collection, decks, notes, matches and preferences stay in a local database until you delete them or export them yourself with backup and sharing.\n\nThe card catalog and images come from TCGDex and meta/tournament data from Limitless: public requests with no personal identifiers and none of your collection data.\n\niCloud is optional and off by default: if you enable it, your game data goes to your own private iCloud database (CloudKit), which the developer cannot access. While the toggle is off the app makes no CloudKit requests.\n\nAI coaching is optional and off by default, using your own free Google AI Studio key stored only in your device Keychain. Before every request you see an exact preview of the data: anonymized aggregates only, sent to Google Gemini after your confirmation. On the free tier Google may use content and responses to improve its products.\n\nThe scanner uses the camera only to read the code and number printed on cards: no photo is saved or sent. Rotation notifications are local and enabled only by you."
+            "value" : "Poké TrainerLab works on your device: no account, no ads, no tracking, and the developer collects no personal data.\n\nYour collection, decks, notes, matches and preferences stay in a local database until you delete them or export them yourself with backup and sharing.\n\nThe card catalog and images come from TCGDex and meta/tournament data from Limitless: public requests with no personal identifiers and none of your collection data.\n\niCloud is optional and off by default: if you enable it, your game data goes to your own private iCloud database (CloudKit), which the developer cannot access. While the toggle is off the app makes no CloudKit requests.\n\nAI coaching is optional and off by default, using your own free Google AI Studio key stored only in your device Keychain. Before every request you see an exact preview of the data: anonymized aggregates only, sent to Google Gemini after your confirmation. On the free tier Google may use content and responses to improve its products.\n\nThe scanner uses the camera only to read the code and number printed on cards: no photo is saved or sent. Rotation notifications are local and enabled only by you.\n\nCardTrader (optional, off by default, your own token): if you enable it, you paste your CardTrader JWT, stored only in the device Keychain and sent only in the authorization header to api.cardtrader.com to read Zero offers. Never to the developer, never in backups, exports, iCloud sync, or logs. You can remove it at any time in Settings, together with mappings and the price cache."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poké TrainerLab funciona en tu dispositivo: sin cuenta, sin publicidad, sin rastreo, y el desarrollador no recoge datos personales.\n\nTu colección, mazos, notas, partidas y preferencias permanecen en una base de datos local hasta que los elimines o los exportes tú con copia de seguridad y compartir.\n\nEl catálogo de cartas e imágenes procede de TCGDex y los datos de meta/torneos de Limitless: solicitudes públicas sin identificadores personales y sin datos de tu colección.\n\niCloud es opcional y está desactivado por defecto: si lo activas, tus datos de juego van a tu base de datos privada de iCloud (CloudKit), a la que el desarrollador no tiene acceso. Con el interruptor apagado, la app no hace ninguna solicitud a CloudKit.\n\nEl coaching con IA es opcional y está desactivado por defecto, con tu propia clave gratuita de Google AI Studio guardada solo en el llavero de tu dispositivo. Antes de cada solicitud ves una vista previa exacta de los datos: solo agregados anonimizados, enviados a Google Gemini tras tu confirmación. En el nivel gratuito, Google puede usar contenidos y respuestas para mejorar sus productos.\n\nEl escáner usa la cámara solo para leer el código y el número impresos en las cartas: no se guarda ni se envía ninguna foto. Las notificaciones de rotación son locales y las activas solo tú."
+            "value" : "Poké TrainerLab funciona en tu dispositivo: sin cuenta, sin publicidad, sin rastreo, y el desarrollador no recoge datos personales.\n\nTu colección, mazos, notas, partidas y preferencias permanecen en una base de datos local hasta que los elimines o los exportes tú con copia de seguridad y compartir.\n\nEl catálogo de cartas e imágenes procede de TCGDex y los datos de meta/torneos de Limitless: solicitudes públicas sin identificadores personales y sin datos de tu colección.\n\niCloud es opcional y está desactivado por defecto: si lo activas, tus datos de juego van a tu base de datos privada de iCloud (CloudKit), a la que el desarrollador no tiene acceso. Con el interruptor apagado, la app no hace ninguna solicitud a CloudKit.\n\nEl coaching con IA es opcional y está desactivado por defecto, con tu propia clave gratuita de Google AI Studio guardada solo en el llavero de tu dispositivo. Antes de cada solicitud ves una vista previa exacta de los datos: solo agregados anonimizados, enviados a Google Gemini tras tu confirmación. En el nivel gratuito, Google puede usar contenidos y respuestas para mejorar sus productos.\n\nEl escáner usa la cámara solo para leer el código y el número impresos en las cartas: no se guarda ni se envía ninguna foto. Las notificaciones de rotación son locales y las activas solo tú.\n\nCardTrader (opcional, desactivado por defecto, tu token): si lo activas, pegas tu JWT de CardTrader, guardado solo en el llavero del dispositivo y enviado solo en la cabecera de autorización a api.cardtrader.com para leer ofertas Zero. Nunca al desarrollador, nunca en copias, exportaciones, sincronización iCloud o registros. Puedes eliminarlo cuando quieras en Ajustes, junto con correspondencias y caché de precios."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poké TrainerLab fonctionne sur ton appareil : aucun compte, aucune publicité, aucun suivi, et le développeur ne collecte aucune donnée personnelle.\n\nTa collection, tes decks, tes notes, tes matchs et tes préférences restent dans une base de données locale jusqu'à ce que tu les supprimes ou les exportes toi-même via la sauvegarde et le partage.\n\nLe catalogue de cartes et les images viennent de TCGDex, les données de méta et de tournois de Limitless : des requêtes publiques sans identifiants personnels et sans données de ta collection.\n\niCloud est optionnel et désactivé par défaut : si tu l'actives, tes données de jeu vont dans ta base de données iCloud privée (CloudKit), à laquelle le développeur n'a pas accès. Interrupteur éteint, l'app ne fait aucune requête CloudKit.\n\nLe coaching IA est optionnel et désactivé par défaut, avec ta propre clé gratuite Google AI Studio stockée uniquement dans le trousseau de ton appareil. Avant chaque requête, tu vois un aperçu exact des données : uniquement des agrégats anonymisés, envoyés à Google Gemini après ta confirmation. Sur l'offre gratuite, Google peut utiliser les contenus et les réponses pour améliorer ses produits.\n\nLe scanner n'utilise l'appareil photo que pour lire le code et le numéro imprimés sur les cartes : aucune photo n'est enregistrée ni envoyée. Les notifications de rotation sont locales et activées uniquement par toi."
+            "value" : "Poké TrainerLab fonctionne sur ton appareil : aucun compte, aucune publicité, aucun suivi, et le développeur ne collecte aucune donnée personnelle.\n\nTa collection, tes decks, tes notes, tes matchs et tes préférences restent dans une base de données locale jusqu'à ce que tu les supprimes ou les exportes toi-même via la sauvegarde et le partage.\n\nLe catalogue de cartes et les images viennent de TCGDex, les données de méta et de tournois de Limitless : des requêtes publiques sans identifiants personnels et sans données de ta collection.\n\niCloud est optionnel et désactivé par défaut : si tu l'actives, tes données de jeu vont dans ta base de données iCloud privée (CloudKit), à laquelle le développeur n'a pas accès. Interrupteur éteint, l'app ne fait aucune requête CloudKit.\n\nLe coaching IA est optionnel et désactivé par défaut, avec ta propre clé gratuite Google AI Studio stockée uniquement dans le trousseau de ton appareil. Avant chaque requête, tu vois un aperçu exact des données : uniquement des agrégats anonymisés, envoyés à Google Gemini après ta confirmation. Sur l'offre gratuite, Google peut utiliser les contenus et les réponses pour améliorer ses produits.\n\nLe scanner n'utilise l'appareil photo que pour lire le code et le numéro imprimés sur les cartes : aucune photo n'est enregistrée ni envoyée. Les notifications de rotation sont locales et activées uniquement par toi.\n\nCardTrader (optionnel, désactivé par défaut, ton jeton) : si tu l'actives, tu colles ton JWT CardTrader, enregistré uniquement dans le trousseau de l'appareil et envoyé uniquement dans l'en-tête d'autorisation vers api.cardtrader.com pour lire les offres Zero. Jamais au développeur, jamais dans les sauvegardes, exports, la sync iCloud ou les journaux. Tu peux le retirer à tout moment dans les Réglages, avec les correspondances et le cache de prix."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poké TrainerLab funziona sul tuo dispositivo: nessun account, nessuna pubblicità, nessun tracciamento e lo sviluppatore non raccoglie dati personali.\n\nCollezione, mazzi, note, partite e preferenze restano in un database locale, finché non li elimini o li esporti tu con backup e condivisione.\n\nIl catalogo carte e immagini arriva da TCGDex e i dati di meta/tornei da Limitless: richieste pubbliche senza identificatori personali e senza dati della tua collezione.\n\niCloud è opzionale e spento di default: se lo attivi, i dati di gioco vanno nel tuo database privato iCloud (CloudKit), a cui lo sviluppatore non ha accesso. Con il toggle spento l'app non fa nessuna richiesta CloudKit.\n\nIl coaching AI è opzionale e spento di default, con una tua chiave gratuita Google AI Studio salvata solo nel Portachiavi del dispositivo. Prima di ogni richiesta vedi l'anteprima esatta dei dati: solo aggregati anonimizzati, inviati a Google Gemini dopo la tua conferma. Sul livello gratuito Google può usare contenuti e risposte per migliorare i propri prodotti.\n\nLo scanner usa la fotocamera solo per leggere codice e numero stampati sulle carte: nessuna foto viene salvata o inviata. Le notifiche di rotazione sono locali e attivate solo da te."
+            "value" : "Poké TrainerLab funziona sul tuo dispositivo: nessun account, nessuna pubblicità, nessun tracciamento e lo sviluppatore non raccoglie dati personali.\n\nCollezione, mazzi, note, partite e preferenze restano in un database locale, finché non li elimini o li esporti tu con backup e condivisione.\n\nIl catalogo carte e immagini arriva da TCGDex e i dati di meta/tornei da Limitless: richieste pubbliche senza identificatori personali e senza dati della tua collezione.\n\niCloud è opzionale e spento di default: se lo attivi, i dati di gioco vanno nel tuo database privato iCloud (CloudKit), a cui lo sviluppatore non ha accesso. Con il toggle spento l'app non fa nessuna richiesta CloudKit.\n\nIl coaching AI è opzionale e spento di default, con una tua chiave gratuita Google AI Studio salvata solo nel Portachiavi del dispositivo. Prima di ogni richiesta vedi l'anteprima esatta dei dati: solo aggregati anonimizzati, inviati a Google Gemini dopo la tua conferma. Sul livello gratuito Google può usare contenuti e risposte per migliorare i propri prodotti.\n\nLo scanner usa la fotocamera solo per leggere codice e numero stampati sulle carte: nessuna foto viene salvata o inviata. Le notifiche di rotazione sono locali e attivate solo da te.\n\nCardTrader (opzionale, spento di default, token tuo): se lo attivi, incolli il tuo JWT CardTrader, salvato solo nel Portachiavi del dispositivo e inviato solo nell'intestazione di autorizzazione verso api.cardtrader.com per leggere offerte Zero. Mai allo sviluppatore, mai in backup, export, sincronizzazione iCloud o log. Puoi rimuoverlo in qualsiasi momento da Impostazioni, insieme a corrispondenze e cache prezzi."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Poké TrainerLab funciona no teu dispositivo: sem conta, sem publicidade, sem rastreamento, e o programador não recolhe dados pessoais.\n\nA tua coleção, baralhos, notas, partidas e preferências ficam numa base de dados local até os eliminares ou exportares tu mesmo com cópia de segurança e partilha.\n\nO catálogo de cartas e imagens vem do TCGDex e os dados de meta/torneios do Limitless: pedidos públicos sem identificadores pessoais e sem dados da tua coleção.\n\nO iCloud é opcional e está desligado por predefinição: se o ativares, os teus dados de jogo vão para a tua base de dados privada do iCloud (CloudKit), à qual o programador não tem acesso. Com o interruptor desligado, a app não faz pedidos ao CloudKit.\n\nO coaching com IA é opcional e está desligado por predefinição, com a tua própria chave gratuita do Google AI Studio guardada apenas no Porta-chaves do teu dispositivo. Antes de cada pedido vês uma pré-visualização exata dos dados: apenas agregados anonimizados, enviados ao Google Gemini após a tua confirmação. No nível gratuito, a Google pode usar conteúdos e respostas para melhorar os seus produtos.\n\nO scanner usa a câmara apenas para ler o código e o número impressos nas cartas: nenhuma foto é guardada ou enviada. As notificações de rotação são locais e ativadas apenas por ti."
+            "value" : "O Poké TrainerLab funciona no teu dispositivo: sem conta, sem publicidade, sem rastreamento, e o programador não recolhe dados pessoais.\n\nA tua coleção, baralhos, notas, partidas e preferências ficam numa base de dados local até os eliminares ou exportares tu mesmo com cópia de segurança e partilha.\n\nO catálogo de cartas e imagens vem do TCGDex e os dados de meta/torneios do Limitless: pedidos públicos sem identificadores pessoais e sem dados da tua coleção.\n\nO iCloud é opcional e está desligado por predefinição: se o ativares, os teus dados de jogo vão para a tua base de dados privada do iCloud (CloudKit), à qual o programador não tem acesso. Com o interruptor desligado, a app não faz pedidos ao CloudKit.\n\nO coaching com IA é opcional e está desligado por predefinição, com a tua própria chave gratuita do Google AI Studio guardada apenas no Porta-chaves do teu dispositivo. Antes de cada pedido vês uma pré-visualização exata dos dados: apenas agregados anonimizados, enviados ao Google Gemini após a tua confirmação. No nível gratuito, a Google pode usar conteúdos e respostas para melhorar os seus produtos.\n\nO scanner usa a câmara apenas para ler o código e o número impressos nas cartas: nenhuma foto é guardada ou enviada. As notificações de rotação são locais e ativadas apenas por ti.\n\nCardTrader (opcional, desligado por defeito, o teu token): se o ativares, colas o teu JWT da CardTrader, guardado apenas no Porta-chaves do dispositivo e enviado apenas no cabeçalho de autorização para api.cardtrader.com para ler ofertas Zero. Nunca ao programador, nunca em cópias, exportações, sincronização iCloud ou registos. Podes removê-lo a qualquer momento nas Definições, juntamente com correspondências e cache de preços."
           }
         }
       }

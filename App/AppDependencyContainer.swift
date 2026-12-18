@@ -45,6 +45,29 @@ struct AppDependencyContainer {
         UserDefaultsAICoachingPreferencesRepository()
     let aiCoachingKeyStore: any APIKeyStoring = KeychainAPIKeyStore()
     let aiCoachingProvider: any AICoachingProvider = GeminiCoachingProvider()
+    /// CardTrader BYOK: preferences in UserDefaults, the user's JWT
+    /// only in the Keychain, API client with on-device quote cache.
+    /// Building this touches neither Keychain nor network; both wait
+    /// for the user's opt-in in Settings.
+    let cardTraderPreferencesRepository: any CardTraderPreferencesRepository =
+        UserDefaultsCardTraderPreferencesRepository()
+    let cardTraderTokenStore: any CardTraderTokenStoring =
+        KeychainCardTraderTokenStore()
+    let cardTraderMappingStore: any CardTraderMappingStoring =
+        UserDefaultsCardTraderMappingStore()
+    let cardTraderQuoteCache: any CardTraderQuoteCaching
+    let cardTraderProvider: any CardTraderProvider
+
+    var cardTraderWorkspace: CardTraderWorkspace {
+        CardTraderWorkspace(
+            preferencesRepository: cardTraderPreferencesRepository,
+            tokenStore: cardTraderTokenStore,
+            provider: cardTraderProvider,
+            mappingStore: cardTraderMappingStore,
+            quoteCache: cardTraderQuoteCache,
+            logger: logger
+        )
+    }
     /// Personal league/tournament calendar: local store + opt-in local
     /// reminders. Constructing the service asks for no permission.
     let personalEventRepository: PersonalEventRepository = UserDefaultsPersonalEventRepository()
@@ -59,6 +82,11 @@ struct AppDependencyContainer {
     init(environment: AppEnvironment = .bundled) {
         let logger = ConsoleAppLogger()
         self.logger = logger
+        let quoteCache = UserDefaultsCardTraderQuoteCache()
+        cardTraderQuoteCache = quoteCache
+        cardTraderProvider = CardTraderClient(
+            quoteCache: quoteCache, logger: logger
+        )
 
         // Infra: caches + preferences (app-owned, not in packages)
         expansionMetadataCacheStore = (try? FileExpansionMetadataCacheStore())

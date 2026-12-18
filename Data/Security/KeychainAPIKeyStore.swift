@@ -18,7 +18,13 @@ final class KeychainAPIKeyStore: APIKeyStoring, @unchecked Sendable {
     }
 
     func loadAPIKey(for kind: AICoachingProviderKind) throws -> String? {
-        var query = baseQuery(for: kind)
+        try loadSecret(account: kind.rawValue)
+    }
+
+    /// Account-based secret access, shared with the CardTrader token
+    /// store (its own service namespace, same Keychain guarantees).
+    func loadSecret(account: String) throws -> String? {
+        var query = baseQuery(account: account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
@@ -33,7 +39,11 @@ final class KeychainAPIKeyStore: APIKeyStoring, @unchecked Sendable {
     }
 
     func saveAPIKey(_ apiKey: String, for kind: AICoachingProviderKind) throws {
-        let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        try saveSecret(apiKey, account: kind.rawValue)
+    }
+
+    func saveSecret(_ secret: String, account: String) throws {
+        let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw AICoachingError.notConfigured }
         // Update in place first: delete-then-add would lose the only copy
         // of the key if the add failed after the delete succeeded.
@@ -43,13 +53,13 @@ final class KeychainAPIKeyStore: APIKeyStoring, @unchecked Sendable {
                 kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         ]
         let updateStatus = SecItemUpdate(
-            baseQuery(for: kind) as CFDictionary, update as CFDictionary
+            baseQuery(account: account) as CFDictionary, update as CFDictionary
         )
         if updateStatus == errSecSuccess { return }
         guard updateStatus == errSecItemNotFound else {
             throw KeychainAPIKeyStoreError(status: updateStatus)
         }
-        var attributes = baseQuery(for: kind)
+        var attributes = baseQuery(account: account)
         attributes[kSecValueData as String] = Data(trimmed.utf8)
         attributes[kSecAttrAccessible as String] =
             kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -60,17 +70,21 @@ final class KeychainAPIKeyStore: APIKeyStoring, @unchecked Sendable {
     }
 
     func removeAPIKey(for kind: AICoachingProviderKind) throws {
-        let status = SecItemDelete(baseQuery(for: kind) as CFDictionary)
+        try removeSecret(account: kind.rawValue)
+    }
+
+    func removeSecret(account: String) throws {
+        let status = SecItemDelete(baseQuery(account: account) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainAPIKeyStoreError(status: status)
         }
     }
 
-    private func baseQuery(for kind: AICoachingProviderKind) -> [String: Any] {
+    private func baseQuery(account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: kind.rawValue
+            kSecAttrAccount as String: account
         ]
     }
 }

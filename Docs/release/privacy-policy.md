@@ -4,7 +4,7 @@
 > Connect richiede un **URL pubblico** per questa pagina: va ospitata (per
 > esempio GitHub Pages o una pagina statica) e l'URL inserito in App Store
 > Connect e, se si vuole, linkato dall'app. Nessun URL è ancora stato scelto:
-> non inventarne uno nei metadati. Ultimo aggiornamento del testo: 2026-12-17.
+> non inventarne uno nei metadati. Ultimo aggiornamento del testo: 2026-12-18.
 > Contatto sviluppatore: da inserire prima della pubblicazione
 > (TODO Mauro: indirizzo email di supporto).
 
@@ -58,6 +58,22 @@ nessun identificatore) verso Google Gemini
 (`generativelanguage.googleapis.com`). Sul livello gratuito Google può usare
 contenuti e risposte per migliorare i propri prodotti, secondo i termini di
 Google. Puoi rimuovere la chiave in qualsiasi momento da Impostazioni.
+
+### CardTrader (opzionale, spento di default, token tuo)
+
+I prezzi CardTrader Zero sono disattivati di default. Se li attivi, incolli
+il **tuo JWT CardTrader**: è salvato solo nel Portachiavi del dispositivo
+(this-device-only, nessuna sincronizzazione iCloud del Portachiavi) e viene
+inviato solo nell'intestazione `Authorization: Bearer` verso
+`api.cardtrader.com` per leggere le offerte Zero delle carte che stai
+guardando. Non viene mai inviato allo sviluppatore e non finisce in backup,
+export, sincronizzazione iCloud dell'app o log. Le corrispondenze
+carta–blueprint confermate e la cache delle offerte (dati pubblici di
+mercato, con orario di recupero) restano sul dispositivo. Puoi rimuovere
+token, corrispondenze e cache in qualsiasi momento da Impostazioni. Come
+per qualsiasi richiesta di rete, CardTrader riceve l'indirizzo IP del
+dispositivo e, tramite il tuo token, sa che la richiesta proviene dal tuo
+account, secondo i termini e la policy di CardTrader.
 
 ### Fotocamera e notifiche
 
@@ -129,6 +145,20 @@ anonymized aggregates of your matches and deck (no names, no identifiers) to
 Google Gemini (`generativelanguage.googleapis.com`). On the free tier Google
 may use content and responses to improve its products, under Google's terms.
 You can remove the key at any time in Settings.
+
+### CardTrader (optional, off by default, your own token)
+
+CardTrader Zero prices are off by default. If you enable them, you paste
+**your own CardTrader JWT**: it is stored only in the device Keychain
+(this-device-only, no iCloud Keychain sync) and sent only in the
+`Authorization: Bearer` header to `api.cardtrader.com` to read Zero offers
+for the cards you are looking at. It is never sent to the developer and
+never lands in backups, exports, the app's iCloud sync, or logs. Confirmed
+card–blueprint mappings and the offer cache (public market data, with fetch
+times) stay on the device. You can remove the token, mappings, and cache at
+any time in Settings. As with any network request, CardTrader receives the
+device's IP address and, through your token, knows the request comes from
+your account, under CardTrader's terms and policy.
 
 ### Camera and notifications
 

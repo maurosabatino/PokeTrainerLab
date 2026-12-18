@@ -21,6 +21,7 @@ struct SettingsDependencies {
     let userDataSyncEngine: any UserDataSyncEngine
     let banListRepository: any BanListRepository
     let aiCoachingWorkspace: AICoachingWorkspace
+    let cardTraderWorkspace: CardTraderWorkspace
     let syncStateRepository: SyncStateRepository
     let imageCache: ImageDiskCache?
     let deckNoteRepository: DeckNoteRepository?

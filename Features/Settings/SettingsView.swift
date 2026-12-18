@@ -18,6 +18,7 @@ struct SettingsView: View {
     private let userDataSyncEngine: any UserDataSyncEngine
     private let banListRepository: any BanListRepository
     private let aiCoachingWorkspace: AICoachingWorkspace
+    private let cardTraderWorkspace: CardTraderWorkspace
     let syncStateRepository: SyncStateRepository
     let imageCache: ImageDiskCache?
     let onDatabaseReset: () -> Void
@@ -56,6 +57,7 @@ struct SettingsView: View {
         userDataSyncEngine = dependencies.userDataSyncEngine
         banListRepository = dependencies.banListRepository
         aiCoachingWorkspace = dependencies.aiCoachingWorkspace
+        cardTraderWorkspace = dependencies.cardTraderWorkspace
         syncStateRepository = dependencies.syncStateRepository
         imageCache = dependencies.imageCache
         self.onLanguageChanged = onLanguageChanged
@@ -114,6 +116,8 @@ struct SettingsView: View {
                 BanListSection(repository: banListRepository, logger: logger)
 
                 AICoachingSection(workspace: aiCoachingWorkspace)
+
+                CardTraderSection(workspace: cardTraderWorkspace)
 
                 RotationNotificationsSection(
                     deckRepository: deckRepository,
