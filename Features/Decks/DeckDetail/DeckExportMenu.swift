@@ -4,8 +4,10 @@ import SwiftUI
 struct DeckExportMenu: View {
     @Environment(\.competitionRepository) private var repository
     @State private var statistics: MatchStatistics?
+    @State private var isShareQRPresented = false
 
     let deck: Deck
+    let cardsByVariantID: [String: PokemonCard]
     let list: String
     let gaps: [CardGap]
     let logger: AppLogger?
@@ -22,8 +24,14 @@ struct DeckExportMenu: View {
             ShareLink(item: report) {
                 Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")
             }
+            Button { isShareQRPresented = true } label: {
+                Label(L10n.DeckShare.menu, systemImage: "qrcode")
+            }
         } label: {
             Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")
+        }
+        .sheet(isPresented: $isShareQRPresented) {
+            DeckShareQRView(deck: deck, cardsByVariantID: cardsByVariantID)
         }
         .task(id: deck.id) {
             do {

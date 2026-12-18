@@ -130,6 +130,19 @@ final class DeckImportViewModel {
         importText = text
     }
 
+    /// Shared-deck payload confirmed in the QR preview: fills the same
+    /// name/text fields as a manual paste, so catalog resolution and the
+    /// import confirmation stay identical for every source.
+    func applySharedPayload(_ payload: DeckSharePayload) {
+        deckName = payload.deckName
+        importText = payload.decklistText
+    }
+
+    /// OCR lines confirmed/corrected in the photo preview.
+    func applyPhotoText(_ text: String) {
+        importText = text
+    }
+
     var canFetchURL: Bool {
         decklistURLFetcher != nil && !isFetchingURL
             && !urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
