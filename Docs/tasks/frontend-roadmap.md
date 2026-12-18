@@ -161,3 +161,14 @@ those checks pass.
   (`VNRecognizeTextRequest`, PhotosPicker/camera), editable recognized
   lines plus unrecognized lines shown, then the existing parser; the
   photo never leaves the device.
+
+- CardTrader Zero BYOK (PR #14, verify on Mac/device): opt-in off by
+  default, user's own JWT in Keychain only, validated via `GET /info`;
+  Zero minimum (language/condition from Settings) in card detail and
+  watchlist beside the Cardmarket cache, deck-completion cost from Zero
+  offers in shopping list and deck gap, below-threshold local alerts.
+  Data may be cached by CardTrader up to 24h and the API exposes no
+  delivery times: both declared in UI, never "live". Blueprint mapping
+  is prudent (name+number+set), ambiguity needs user confirmation, no
+  invented mappings. Public API terms not found: confirm with
+  CardTrader before App Store. See Docs/architecture/cardtrader.md.

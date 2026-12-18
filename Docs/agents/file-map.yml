@@ -50,6 +50,7 @@ concepts:
   card scanner (VisionKit, device-only): Features/CardScanner/ + Domain Parse/MatchScannedCardUseCase
   pokédex (species from dexId): Features/Pokedex/ + Domain BuildPokedexUseCase/FilterPokedexSpeciesUseCase
   AI coaching BYOK (Gemini free, key in Keychain): Features/Settings/AICoachingSection.swift + Features/Decks/Competition/AICoachingView.swift + Domain Models/AI + Data Infrastructure/AI/GeminiCoachingProvider.swift; doc Docs/architecture/ai-coaching.md
+  CardTrader Zero BYOK (own JWT in Keychain, opt-in): Features/CardTrader/ + Features/Settings/CardTraderSection.swift + Domain Models/Prices/CardTrader.swift + UseCases/Prices/CardTrader* + Data Infrastructure/CardTrader/; doc Docs/architecture/cardtrader.md
   ban list (validated manual import, no auto source): Features/Settings/BanListSection.swift + Domain ParseBanListDocumentUseCase/BanListDocument; doc Docs/architecture/ban-list.md
   onboarding (first value, new users only): Features/Onboarding/OnboardingView.swift
   design tokens Studio pulito: PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Tokens/PTLColors.swift + AppTheme.swift + PTLTypography.swift
