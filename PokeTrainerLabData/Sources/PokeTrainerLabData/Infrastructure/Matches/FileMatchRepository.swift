@@ -4,7 +4,7 @@ import PokeTrainerLabDomain
 /// One actor owns the local match and assessment archive. Each mutation
 /// completes its read, update and atomic write without an actor suspension.
 public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository, CompetitionBackupRepository,
-    DeckVariantRepository {
+    DeckVariantRepository, PersonalTournamentRepository {
     private struct Archive: Codable, VersionedJSONEnvelope {
         var version = 1
         var matches: [MatchRecord] = []
@@ -12,6 +12,9 @@ public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository
         /// Optional so archives written before variant tracking decode as-is;
         /// no schema migration is needed for this JSON store.
         var variants: [DeckVariant]?
+        /// Optional so archives written before personal tournaments decode
+        /// as-is; same versioned JSON archive, no migration.
+        var personalTournaments: [PersonalTournament]?
 
         static var supportedVersion: Int { 1 }
         static var empty: Archive { Archive() }
@@ -160,6 +163,28 @@ public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository
             }
             archive.assessments.append(entry)
         }
+        try write(archive)
+    }
+
+    // MARK: - Personal tournaments
+
+    public func personalTournaments() throws -> [PersonalTournament] {
+        try load().personalTournaments?
+            .sorted { $0.date > $1.date } ?? []
+    }
+
+    public func save(_ tournament: PersonalTournament) throws {
+        var archive = try load()
+        var tournaments = archive.personalTournaments ?? []
+        tournaments.removeAll { $0.id == tournament.id }
+        tournaments.append(tournament)
+        archive.personalTournaments = tournaments
+        try write(archive)
+    }
+
+    public func deletePersonalTournament(id: UUID) throws {
+        var archive = try load()
+        archive.personalTournaments?.removeAll { $0.id == id }
         try write(archive)
     }
 
