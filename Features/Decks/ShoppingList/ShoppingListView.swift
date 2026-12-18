@@ -15,6 +15,7 @@ struct ShoppingListView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository,
         pricingProvider: (any CardPricingProvider)? = nil,
+        cardTraderWorkspace: CardTraderWorkspace? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -23,6 +24,7 @@ struct ShoppingListView: View {
                 cardOwnershipRepository: cardOwnershipRepository,
                 deckRepository: deckRepository,
                 pricingProvider: pricingProvider,
+                cardTraderWorkspace: cardTraderWorkspace,
                 logger: logger
             )
         )
@@ -70,6 +72,20 @@ struct ShoppingListView: View {
         } else {
             summaryHeader
             purchasePlanHeader
+            if viewModel.hasCardTrader {
+                CardTraderDeckCostView(
+                    outcome: viewModel.cardTraderCostOutcome,
+                    isLoading: viewModel.isCalculatingCardTraderCost,
+                    errorMessage: viewModel.cardTraderCostErrorMessage,
+                    onCalculate: { await viewModel.calculateCardTraderCost() }
+                )
+                .padding(PTLSpacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    appTheme.palette.surface,
+                    in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+                )
+            }
             ForEach(viewModel.purchasePlan.lines) { line in
                 itemRow(line)
             }

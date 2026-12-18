@@ -16,6 +16,11 @@ final class DeckDetailViewModel {
     /// Feedback for manual editing (copy limit reached, save failure).
     private(set) var editMessage: String?
     private(set) var isSavingEdit = false
+    /// CardTrader Zero completion cost for this deck's gaps, computed
+    /// only on explicit user action.
+    private(set) var cardTraderCostOutcome: CardTraderDeckCostOutcome?
+    private(set) var isCalculatingCardTraderCost = false
+    private(set) var cardTraderCostErrorMessage: String?
 
     /// Catalog search state for the add-card sheet (slice 3.3). Reuses the
     /// same index + filter pipeline as the Search feature.
@@ -104,6 +109,36 @@ final class DeckDetailViewModel {
         self.logger = logger
         selectedProbabilityDeckLimitID = probabilityOptions.first?.deckLimitID
         updateCardsBySection()
+    }
+
+    func calculateCardTraderCost(workspace: CardTraderWorkspace?) async {
+        guard let workspace, !isCalculatingCardTraderCost else { return }
+        let service = CardTraderQuoteService(workspace: workspace)
+        guard service.isEnabled else {
+            cardTraderCostErrorMessage = L10n.CardTrader.quoteDisabledHint
+            return
+        }
+        isCalculatingCardTraderCost = true
+        cardTraderCostErrorMessage = nil
+        defer { isCalculatingCardTraderCost = false }
+        let lines = relevantGaps.map { gap in
+            CardTraderDeckCostRequestLine(
+                deckLimitID: gap.deckLimitID, name: gap.name,
+                missingCopies: gap.missing,
+                reference: representativeCard(for: gap)
+                    .map { CardTraderCardReference(card: $0) }
+            )
+        }
+        cardTraderCostOutcome = await service.deckCost(lines: lines)
+    }
+
+    private func representativeCard(for gap: CardGap) -> PokemonCard? {
+        for deckCard in deck.cards where deckCard.deckLimitID == gap.deckLimitID {
+            if let card = cardsByVariantID[deckCard.variantID] {
+                return card
+            }
+        }
+        return nil
     }
 
     func load() async {

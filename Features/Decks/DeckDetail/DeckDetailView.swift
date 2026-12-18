@@ -4,6 +4,7 @@ import PokeTrainerLabDesignSystem
 
 struct DeckDetailView: View {
     @Environment(\.deckNoteRepository) private var deckNoteRepository
+    @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isNotePresented = false
     @State private var viewModel: DeckDetailViewModel
@@ -182,6 +183,18 @@ struct DeckDetailView: View {
 
                 ForEach(viewModel.relevantGaps, id: \.deckLimitID) { gap in
                     gapRow(gap)
+                }
+                if cardTraderWorkspace != nil {
+                    CardTraderDeckCostView(
+                        outcome: viewModel.cardTraderCostOutcome,
+                        isLoading: viewModel.isCalculatingCardTraderCost,
+                        errorMessage: viewModel.cardTraderCostErrorMessage,
+                        onCalculate: {
+                            await viewModel.calculateCardTraderCost(
+                                workspace: cardTraderWorkspace
+                            )
+                        }
+                    )
                 }
             } header: {
                 Text(L10n.Decks.Detail.missingCardsHeader)

@@ -9,6 +9,7 @@ struct DecksView: View {
     @Environment(\.cardPricingProvider) private var cardPricingProvider
     @Environment(\.competitionRepository) private var competitionRepository
     @Environment(\.priceWatchRepository) private var priceWatchRepository
+    @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
     @State private var isImportPresented = false
@@ -158,6 +159,7 @@ struct DecksView: View {
                 PriceWatchView(
                     repository: priceWatchRepository,
                     pricingProvider: cardPricingProvider,
+                    cardTraderWorkspace: cardTraderWorkspace,
                     logger: logger
                 )
             } label: {
@@ -179,6 +181,7 @@ struct DecksView: View {
             cardOwnershipRepository: cardOwnershipRepository,
             deckRepository: deckRepository,
             pricingProvider: cardPricingProvider,
+            cardTraderWorkspace: cardTraderWorkspace,
             logger: logger
         )
     }

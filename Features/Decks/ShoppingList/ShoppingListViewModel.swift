@@ -14,6 +14,11 @@ final class ShoppingListViewModel {
     /// cache only: opening this screen never triggers a price refresh.
     private(set) var pricingByDeckLimitID: [String: CardPricing] = [:]
     private(set) var budgetEUR: Double?
+    /// CardTrader Zero completion cost, computed only on explicit
+    /// user action (network + rate limit), never on screen load.
+    private(set) var cardTraderCostOutcome: CardTraderDeckCostOutcome?
+    private(set) var isCalculatingCardTraderCost = false
+    private(set) var cardTraderCostErrorMessage: String?
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -21,6 +26,7 @@ final class ShoppingListViewModel {
     private let buildShoppingListUseCase: BuildShoppingListUseCase
     private let exportShoppingListUseCase: ExportShoppingListUseCase
     private let pricingProvider: (any CardPricingProvider)?
+    private let cardTraderWorkspace: CardTraderWorkspace?
     private let userDefaults: UserDefaults
     private let logger: AppLogger?
 
@@ -33,6 +39,7 @@ final class ShoppingListViewModel {
         buildShoppingListUseCase: BuildShoppingListUseCase = BuildShoppingListUseCase(),
         exportShoppingListUseCase: ExportShoppingListUseCase = ExportShoppingListUseCase(),
         pricingProvider: (any CardPricingProvider)? = nil,
+        cardTraderWorkspace: CardTraderWorkspace? = nil,
         userDefaults: UserDefaults = .standard,
         logger: AppLogger? = nil
     ) {
@@ -42,6 +49,7 @@ final class ShoppingListViewModel {
         self.buildShoppingListUseCase = buildShoppingListUseCase
         self.exportShoppingListUseCase = exportShoppingListUseCase
         self.pricingProvider = pricingProvider
+        self.cardTraderWorkspace = cardTraderWorkspace
         self.userDefaults = userDefaults
         self.logger = logger
         let storedBudget = userDefaults.object(forKey: Self.budgetDefaultsKey) as? Double
@@ -97,6 +105,32 @@ final class ShoppingListViewModel {
         }
 
         isLoading = false
+    }
+
+    var hasCardTrader: Bool { cardTraderWorkspace != nil }
+
+    /// Prices every missing card from Zero offers (cheapest-first,
+    /// quantities respected). Disabled/no-token is an honest error
+    /// message, not a silent zero total.
+    func calculateCardTraderCost() async {
+        guard let cardTraderWorkspace, !isCalculatingCardTraderCost else { return }
+        let service = CardTraderQuoteService(workspace: cardTraderWorkspace)
+        guard service.isEnabled else {
+            cardTraderCostErrorMessage = L10n.CardTrader.quoteDisabledHint
+            return
+        }
+        isCalculatingCardTraderCost = true
+        cardTraderCostErrorMessage = nil
+        defer { isCalculatingCardTraderCost = false }
+        let lines = shoppingList.items.map { item in
+            CardTraderDeckCostRequestLine(
+                deckLimitID: item.deckLimitID, name: item.name,
+                missingCopies: item.missing,
+                reference: representativeCardsByDeckLimitID[item.deckLimitID]
+                    .map { CardTraderCardReference(card: $0) }
+            )
+        }
+        cardTraderCostOutcome = await service.deckCost(lines: lines)
     }
 
     func exportText() -> String {
