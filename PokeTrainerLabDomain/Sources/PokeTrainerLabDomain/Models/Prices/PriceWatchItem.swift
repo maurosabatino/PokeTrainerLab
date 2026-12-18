@@ -19,11 +19,16 @@ public struct PriceWatchItem: Sendable, Hashable, Identifiable, Codable {
     /// Last price a notification was sent for, so the same cached price
     /// never notifies twice; a further drop notifies again.
     public var lastNotifiedPriceEUR: Double?
+    /// Same guard for CardTrader Zero alerts, kept separate so the two
+    /// price sources never suppress each other's notifications.
+    /// Optional, so watchlists saved before CardTrader decode as nil.
+    public var lastNotifiedCardTraderPriceEUR: Double?
 
     public init(
         variantID: String, cardName: String, setCode: String, collectorNumber: String,
         language: CardLanguage, hasStoredPricingSource: Bool, thresholdEUR: Double,
-        createdAt: Date = Date(), lastNotifiedPriceEUR: Double? = nil
+        createdAt: Date = Date(), lastNotifiedPriceEUR: Double? = nil,
+        lastNotifiedCardTraderPriceEUR: Double? = nil
     ) {
         self.variantID = variantID
         self.cardName = cardName
@@ -34,6 +39,7 @@ public struct PriceWatchItem: Sendable, Hashable, Identifiable, Codable {
         self.thresholdEUR = thresholdEUR
         self.createdAt = createdAt
         self.lastNotifiedPriceEUR = lastNotifiedPriceEUR
+        self.lastNotifiedCardTraderPriceEUR = lastNotifiedCardTraderPriceEUR
     }
 
     public init(card: PokemonCard, thresholdEUR: Double, createdAt: Date = Date()) {
