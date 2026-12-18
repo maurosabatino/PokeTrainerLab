@@ -143,3 +143,21 @@ those checks pass.
   entry with next event, widget fed by future events; local only, outside
   backup/iCloud); statistics export CSV/PDF via ShareLink with n and
   Wilson interval on every row.
+
+- Deck sharing / personal standings / price watch / photo import (PR #14,
+  verify on Mac/device): versioned compressed deck payload
+  (`PTLDECK1.<base64url(zlib)>.<crc32>`) rendered as a CoreImage QR only
+  when it fits the declared 2,000-character scannable budget, otherwise a
+  copyable code with the limit stated; import by VisionKit QR scan
+  (device-only) or paste, always through a preview into the existing
+  import confirmation. Personal tournament standings (W3/D1/L0, bye as a
+  win; tiebreakers points, wins, head-to-head, alphabetical, declared in
+  the UI; no invented resistance) persisted in the existing competition
+  JSON archive as an optional field. Price watchlist with per-card EUR
+  thresholds priced only from the stored TCGDex/Cardmarket cache,
+  CardTrader/Cardmarket search links, and opt-in local notifications
+  after a user-started refresh (no scraping, no background polling).
+  Decklist import from photo with on-device Vision OCR
+  (`VNRecognizeTextRequest`, PhotosPicker/camera), editable recognized
+  lines plus unrecognized lines shown, then the existing parser; the
+  photo never leaves the device.
