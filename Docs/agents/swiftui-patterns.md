@@ -137,3 +137,16 @@ CachedAsyncImage(url: card.images.front) { phase in ... }
 // Forbidden
 AsyncImage(url: card.images.front)
 ```
+
+## Native components and Liquid Glass
+
+Prefer native SwiftUI components that support Liquid Glass
+(`NavigationStack`, `TabView`, `.toolbar`/`ToolbarItem`, `List`, `Form`,
+`.searchable`, sheets, menus) over custom chrome. Never stack a custom
+bar over a native navigation or tab bar. Main tabs use an inline
+navigation title with plain-symbol `topBarTrailing` items (search,
+profile avatar) and an overflow menu for secondary actions, per Apple
+HIG. Floating overlays use `ptlGlassSurface()` and
+`ptlProminentButtonStyle()` (DesignSystem): Liquid Glass on iOS 26+,
+material / bordered-prominent fallback on iOS 17-25, the deployment
+target. Content cards keep Studio pulito surfaces.

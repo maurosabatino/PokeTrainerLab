@@ -65,13 +65,18 @@ struct HomeView: View {
             }
             .background(theme.palette.background)
             .navigationTitle(homeTitle)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 AppTopBarToolbarContent()
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { isDiagnosticsPresented = true } label: {
-                        Image(systemName: "chart.bar.xaxis")
+                    Menu {
+                        Button { isDiagnosticsPresented = true } label: {
+                            Label(L10n.Appearance.diagnostics, systemImage: "chart.bar.xaxis")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel(L10n.Appearance.diagnostics)
+                    .accessibilityLabel(L10n.Common.moreActions)
                 }
             }
             .task { await viewModel.load() }

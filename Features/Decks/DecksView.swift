@@ -84,29 +84,30 @@ struct DecksView: View {
             }
             .background(appTheme.palette.background)
             .navigationTitle(L10n.Decks.title)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 AppTopBarToolbarContent()
-                ToolbarItemGroup(placement: .primaryAction) {
-                    NavigationLink {
-                        shoppingListScreen
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            isNewDeckPresented = true
+                        } label: {
+                            Label(L10n.Decks.Create.newDeck, systemImage: "plus")
+                        }
+                        Button {
+                            isImportPresented = true
+                        } label: {
+                            Label(L10n.Decks.importAction, systemImage: "square.and.arrow.down")
+                        }
+                        NavigationLink {
+                            shoppingListScreen
+                        } label: {
+                            Label(L10n.Decks.Shopping.title, systemImage: "cart")
+                        }
                     } label: {
-                        Label(L10n.Decks.Shopping.title, systemImage: "cart")
-                            .foregroundStyle(PTLColors.accent(for: appTheme))
+                        Image(systemName: "plus")
                     }
-                    Button {
-                        isNewDeckPresented = true
-                    } label: {
-                        Label(L10n.Decks.Create.newDeck, systemImage: "plus")
-                            .foregroundStyle(PTLColors.accent(for: appTheme))
-                    }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        isImportPresented = true
-                    } label: {
-                        Label(L10n.Decks.importAction, systemImage: "square.and.arrow.down")
-                            .foregroundStyle(PTLColors.accent(for: appTheme))
-                    }
+                    .accessibilityLabel(L10n.Decks.Create.newDeck)
                 }
             }
             .alert(L10n.Decks.Create.newDeck, isPresented: $isNewDeckPresented) {

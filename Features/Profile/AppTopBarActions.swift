@@ -27,6 +27,8 @@ extension EnvironmentValues {
 }
 
 /// Search + profile avatar toolbar items, shared by the four main tabs.
+/// Plain symbols in the native navigation bar per Apple HIG: the system
+/// provides sizing, spacing and background; no custom chrome on top.
 /// The bottom tab bar keeps only destinations: Home, Decks, Collection,
 /// Pokédex. Settings lives inside Profile behind a prominent CTA.
 struct AppTopBarToolbarContent: ToolbarContent {
@@ -37,8 +39,6 @@ struct AppTopBarToolbarContent: ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button(action: actions.openSearch) {
                 Image(systemName: "magnifyingglass")
-                    .frame(minWidth: 36, minHeight: 36)
-                    .background(appTheme.palette.surface, in: Circle())
             }
             .accessibilityLabel(L10n.Common.Tab.search)
             .accessibilityIdentifier("topbar.search")
@@ -55,7 +55,7 @@ struct AppTopBarToolbarContent: ToolbarContent {
         ZStack {
             Circle()
                 .fill(appTheme.palette.accent)
-                .frame(width: 36, height: 36)
+                .frame(width: 28, height: 28)
             if actions.avatarInitial.isEmpty {
                 Image(systemName: "person.fill")
                     .font(.subheadline.weight(.semibold))
@@ -66,7 +66,6 @@ struct AppTopBarToolbarContent: ToolbarContent {
                     .foregroundStyle(appTheme.palette.onAccent)
             }
         }
-        .frame(minWidth: 44, minHeight: 44)
         .contentShape(Circle())
     }
 }

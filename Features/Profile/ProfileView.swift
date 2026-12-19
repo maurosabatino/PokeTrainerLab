@@ -52,6 +52,7 @@ struct ProfileView<SettingsDestination: View>: View {
         }
         .background(appTheme.palette.background)
         .navigationTitle(L10n.Profile.title)
+        .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
         .overlay(alignment: .topTrailing) {

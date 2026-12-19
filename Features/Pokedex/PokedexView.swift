@@ -39,9 +39,10 @@ struct PokedexView: View {
         NavigationStack {
             content
                 .navigationTitle(L10n.Pokedex.title)
+                .navigationBarTitleDisplayMode(.inline)
                 .searchable(
                     text: Bindable(viewModel).searchText,
-                    placement: .navigationBarDrawer(displayMode: .always),
+                    placement: .automatic,
                     prompt: L10n.Pokedex.searchPrompt
                 )
                 .toolbar { AppTopBarToolbarContent() }

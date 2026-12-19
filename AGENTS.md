@@ -43,6 +43,20 @@ Docs/                  Canonical documentation root, including product, architec
 
 Dependency flow: `App -> Features -> PokeTrainerLabDomain <- PokeTrainerLabData`. Use constructor injection. Do not introduce singletons.
 
+## Native SwiftUI and Liquid Glass
+
+Always prefer native SwiftUI components that support Liquid Glass:
+`NavigationStack`, `TabView`, `.toolbar` with `ToolbarItem`, `List`,
+`Form`, `.searchable`, sheets and menus. Do not rebuild navigation bars,
+tab bars, toolbars or search fields as custom views, and do not stack a
+custom bar over a native one. One navigation bar per screen: inline title
+on main tabs, search and profile as plain symbols in
+`.topBarTrailing`, secondary actions in an overflow `Menu`. Floating
+overlays use `ptlGlassSurface()` / `ptlProminentButtonStyle()` from the
+DesignSystem: Liquid Glass on iOS 26+, material / bordered-prominent
+fallback on the iOS 17 deployment target. Studio pulito tokens still
+govern content cards, colors and typography.
+
 ## Commands
 
 ```bash

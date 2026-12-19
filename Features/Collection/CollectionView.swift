@@ -64,37 +64,40 @@ struct CollectionView: View {
                 content
             }
             .navigationTitle(L10n.Appearance.collection)
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(
                 text: Bindable(viewModel).searchText,
-                placement: .navigationBarDrawer(displayMode: .automatic),
+                placement: .automatic,
                 prompt: L10n.Collection.searchPrompt
             )
             .toolbar {
                 AppTopBarToolbarContent()
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        isScannerPresented = true
-                    } label: {
-                        Image(systemName: "camera.viewfinder")
-                    }
-                    .accessibilityLabel(L10n.CardScanner.entry)
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        ForEach(CollectionSortMode.allCases, id: \.self) { mode in
-                            Button {
-                                viewModel.sortMode = mode
-                            } label: {
-                                if viewModel.sortMode == mode {
-                                    Label(mode.label, systemImage: "checkmark")
-                                } else {
-                                    Text(mode.label)
+                        Button {
+                            isScannerPresented = true
+                        } label: {
+                            Label(L10n.CardScanner.entry, systemImage: "camera.viewfinder")
+                        }
+                        Menu {
+                            ForEach(CollectionSortMode.allCases, id: \.self) { mode in
+                                Button {
+                                    viewModel.sortMode = mode
+                                } label: {
+                                    if viewModel.sortMode == mode {
+                                        Label(mode.label, systemImage: "checkmark")
+                                    } else {
+                                        Text(mode.label)
+                                    }
                                 }
                             }
+                        } label: {
+                            Label(L10n.Collection.sort, systemImage: "arrow.up.arrow.down")
                         }
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down")
+                        Image(systemName: "ellipsis.circle")
                     }
+                    .accessibilityLabel(L10n.Common.moreActions)
                 }
             }
             .sheet(isPresented: $isScannerPresented) {

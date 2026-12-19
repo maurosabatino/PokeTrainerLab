@@ -6,6 +6,7 @@ extension L10n {
         static let viewOptionsAccessibility = String(localized: "collection.accessibility.view_options")
         static let loadError = String(localized: "collection.load_error")
         static let searchPrompt = String(localized: "collection.search_prompt")
+        static let sort = String(localized: "collection.sort")
 
         enum State {
             static let loadExpansionsError = String(localized: "collection.state.load_expansions_error")

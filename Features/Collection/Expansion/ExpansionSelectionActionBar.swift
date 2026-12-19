@@ -28,12 +28,11 @@ struct ExpansionSelectionActionBar: View {
                         .font(.subheadline.weight(.semibold))
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .ptlProminentButtonStyle()
             .disabled(selectedCount == 0 || isApplying)
         }
         .padding(PTLSpacing.md)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.xl))
+        .ptlGlassSurface()
         .padding(.horizontal, PTLSpacing.md)
         .padding(.bottom, PTLSpacing.sm)
     }

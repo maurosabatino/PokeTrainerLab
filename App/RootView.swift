@@ -19,9 +19,6 @@ struct RootView: View {
         let draft: MatchRecord?
         var id: UUID { deck.id }
     }
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.appTheme) private var appTheme
 
     private enum AppTab: Hashable, CaseIterable {
         case home, collection, decks, pokedex
@@ -57,12 +54,6 @@ struct RootView: View {
                 modernTabs
             } else {
                 legacyTabs
-            }
-        }
-        .toolbar(horizontalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if horizontalSizeClass == .compact {
-                floatingTabBar
             }
         }
         .tint(dependencyContainer.appearance.theme.palette.accent)
@@ -208,56 +199,6 @@ struct RootView: View {
                 .tabItem { Label(L10n.Common.Tab.pokedex, systemImage: "book.closed") }
                 .tag(AppTab.pokedex)
         }
-    }
-
-    /// Studio pulito floating tab bar: capsule surface, radius ~32,
-    /// 16 pt margin, soft cold shadow. Native TabView keeps state and
-    /// structure underneath; regular width keeps the native sidebar.
-    private var floatingTabBar: some View {
-        HStack(spacing: PTLSpacing.xxs) {
-            ForEach(AppTab.allCases, id: \.self) { tab in
-                Button {
-                    selectedTab = tab
-                } label: {
-                    VStack(spacing: 2) {
-                        Image(systemName: tab.systemImage)
-                            .font(PTLTypography.subheadlineSemibold)
-                        Text(tab.title)
-                            .font(
-                                dynamicTypeSize.isAccessibilitySize
-                                    ? .caption.weight(.semibold)
-                                    : .caption2.weight(.semibold)
-                            )
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                            .minimumScaleFactor(0.8)
-                            .multilineTextAlignment(.center)
-                    }
-                    .foregroundStyle(
-                        selectedTab == tab ? appTheme.palette.accentText : appTheme.palette.textSecondary
-                    )
-                    .frame(maxWidth: .infinity, minHeight: dynamicTypeSize.isAccessibilitySize ? 64 : 52)
-                    .background(
-                        selectedTab == tab ? appTheme.palette.accentSoft : Color.clear,
-                        in: Capsule()
-                    )
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(selectedTab == tab ? [.isSelected] : [])
-            }
-        }
-        .padding(PTLSpacing.xs)
-        .background(
-            appTheme.palette.surface,
-            in: RoundedRectangle(cornerRadius: PTLCornerRadius.tabBar)
-        )
-        .ptlShadow(.floating)
-        .sensoryFeedback(.selection, trigger: selectedTab)
-        .padding(.horizontal, PTLCornerRadius.tabBarMargin)
-        .padding(.top, PTLSpacing.xs)
-        .padding(.bottom, PTLSpacing.xs)
-        .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 
     /// Siri/Shortcuts hand-off: open the named deck (or first deck) and,
