@@ -22141,6 +22141,170 @@
         }
       }
     },
+    "offline.branding" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set-Logo und -Symbol"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set logo and symbol"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logo y símbolo de la expansión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logo et symbole de l’extension"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logo e simbolo del set"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logo e símbolo da expansão"
+          }
+        }
+      }
+    },
+    "offline.cacheBranding" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set-Logos und -Symbole"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set logos and symbols"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logos y símbolos de expansiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logos et symboles des extensions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loghi e simboli dei set"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logos e símbolos das expansões"
+          }
+        }
+      }
+    },
+    "offline.cacheCardImages" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartenbilder"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card images"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imágenes de cartas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images des cartes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immagini delle carte"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagens das cartas"
+          }
+        }
+      }
+    },
+    "offline.cardImagesNote" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartenbilder werden nicht alle geladen: Sie laden beim Ansehen, für das geöffnete Set oder für einzeln aktivierte Sets."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card images are not all downloaded: they load when you see them, for the open set, or for sets you enable one by one on their page."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las imágenes de cartas no se descargan todas: se cargan al verlas, para la expansión abierta o para las que actives una a una."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les images des cartes ne sont pas toutes téléchargées : elles se chargent à l’affichage, pour l’extension ouverte ou celles activées une à une."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le immagini delle carte non vengono scaricate tutte: si caricano quando le vedi, per il set aperto, o per i set che attivi uno a uno nella loro pagina."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As imagens das cartas não são todas baixadas: carregam ao serem vistas, para a expansão aberta ou as ativadas uma a uma."
+          }
+        }
+      }
+    },
     "offline.complete" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -22188,37 +22352,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starte diesen Download, um beim Nutzen anderer Apps oder gesperrtem Bildschirm fortzufahren. iOS kann ihn unterbrechen. Erzwungenes Beenden stoppt die Arbeit: Öffne die App zum Fortsetzen. Fertige Sets und gespeicherte Bilder werden wiederverwendet."
+            "value" : "Lädt Daten aller Karten plus Set-Logos/-Symbole, auch bei anderen Apps oder gesperrtem Bildschirm. Kartenbilder laden beim Ansehen oder für einzeln aktivierte Sets: Sie werden nicht alle geladen. iOS kann pausieren; erzwungenes Beenden stoppt, App erneut öffnen zum Fortsetzen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start this download to continue while using other apps or locking the screen. iOS may suspend it. Force-quitting stops the work: reopen the app to resume. Completed sets and saved images are reused."
+            "value" : "Downloads data for every card plus set logos/symbols, also while using other apps or with the screen locked. Card images load when you see them or for sets you enable one by one: they are not all downloaded. iOS may suspend the work; force-quitting stops it, reopen the app to resume."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicia esta descarga para continuar mientras usas otras apps o bloqueas la pantalla. iOS puede suspenderla. Forzar el cierre la detiene: abre la app para reanudar. Se reutilizan expansiones e imágenes guardadas."
+            "value" : "Descarga los datos de todas las cartas y los logos/símbolos de las expansiones, también con otras apps o pantalla bloqueada. Las imágenes se cargan al verlas o en expansiones activadas una a una: no se descargan todas. iOS puede suspender; forzar el cierre detiene, reabre para reanudar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancez ce téléchargement pour continuer avec d’autres apps ou l’écran verrouillé. iOS peut le suspendre. Forcer la fermeture l’arrête : rouvrez l’app pour reprendre. Extensions terminées et images enregistrées sont réutilisées."
+            "value" : "Télécharge les données de toutes les cartes et les logos/symboles des extensions, même avec d’autres apps ou écran verrouillé. Les images se chargent à l’affichage ou pour les extensions activées une à une : elles ne sont pas toutes téléchargées. iOS peut suspendre ; forcer la fermeture arrête, rouvrez pour reprendre."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avvia questo download per continuare mentre usi altre app o blocchi lo schermo. iOS può sospenderlo. Trascinare l’app via dal selettore interrompe il lavoro: riaprila per riprendere. Le espansioni completate e le immagini già salvate vengono riutilizzate."
+            "value" : "Scarica i dati di tutte le carte e i loghi/simboli dei set, anche usando altre app o a schermo bloccato. Le immagini delle carte si caricano quando le vedi o per i set che attivi uno a uno: non vengono scaricate tutte. iOS può sospendere il lavoro; chiudere l’app lo interrompe, riaprila per riprendere."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicie este download para continuar ao usar outros apps ou bloquear a tela. O iOS pode suspendê-lo. Forçar o encerramento interrompe o trabalho: reabra o app para retomar. Expansões concluídas e imagens salvas são reutilizadas."
+            "value" : "Baixa os dados de todas as cartas e os logos/símbolos das expansões, também com outros apps ou tela bloqueada. As imagens carregam ao serem vistas ou em expansões ativadas uma a uma: não são todas baixadas. O iOS pode suspender; forçar o encerramento para, reabra para retomar."
           }
         }
       }
@@ -22311,37 +22475,78 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS entscheidet, wann die Verarbeitung im Hintergrund weiterläuft. Öffne die App zum sofortigen Fortsetzen. Erzwungenes Beenden stoppt die Arbeit; gespeicherter Fortschritt bleibt erhalten."
+            "value" : "Lädt Daten aller Karten plus Set-Logos/-Symbole. Kartenbilder laden beim Ansehen oder für einzeln aktivierte Sets. iOS entscheidet über Hintergrundzeit; App öffnen zum sofortigen Fortsetzen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS decides when to allow background processing. Open the app to resume immediately. Force-quitting stops the work; saved progress remains available."
+            "value" : "Downloads data for every card plus set logos/symbols. Card images load when you see them or for sets you enable one by one. iOS decides when to continue in the background; open the app to resume immediately."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS decide cuándo continuar en segundo plano. Abre la app para reanudar de inmediato. Forzar el cierre detiene el trabajo; el progreso guardado se conserva."
+            "value" : "Descarga los datos de todas las cartas y los logos/símbolos. Las imágenes se cargan al verlas o en expansiones activadas una a una. iOS decide el tiempo en segundo plano; abre la app para reanudar ya."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS décide quand poursuivre en arrière-plan. Ouvrez l’app pour reprendre immédiatement. La fermeture forcée arrête le travail ; la progression enregistrée reste disponible."
+            "value" : "Télécharge les données de toutes les cartes et les logos/symboles. Les images se chargent à l’affichage ou pour les extensions activées une à une. iOS décide du temps en arrière-plan ; ouvrez l’app pour reprendre."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS decide quando concedere tempo per proseguire in background. Apri l’app per riprendere subito. La chiusura forzata interrompe il lavoro; i progressi già salvati restano disponibili."
+            "value" : "Scarica i dati di tutte le carte e i loghi/simboli dei set. Le immagini delle carte si caricano quando le vedi o per i set che attivi uno a uno. iOS decide quando proseguire in background; apri l’app per riprendere subito."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O iOS decide quando continuar em segundo plano. Abra o app para retomar imediatamente. Forçar o encerramento interrompe o trabalho; o progresso salvo é mantido."
+            "value" : "Baixa os dados de todas as cartas e os logos/símbolos. As imagens carregam ao serem vistas ou em expansões ativadas uma a uma. O iOS decide o tempo em segundo plano; abra o app para retomar já."
+          }
+        }
+      }
+    },
+    "offline.optedInSets" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sets mit aktivierten Offline-Bildern: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sets with offline images enabled: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expansiones con imágenes sin conexión activadas: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensions avec images hors ligne activées : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set con immagini offline attivate: %lld"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expansões com imagens offline ativadas: %lld"
           }
         }
       }
@@ -22557,37 +22762,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alles im Hintergrund laden"
+            "value" : "Daten und Logos im Hintergrund laden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Download everything in the background"
+            "value" : "Download data and logos in the background"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descargar todo en segundo plano"
+            "value" : "Descargar datos y logos en segundo plano"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tout télécharger en arrière-plan"
+            "value" : "Télécharger données et logos en arrière-plan"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scarica tutto anche in background"
+            "value" : "Scarica dati e loghi anche in background"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Baixar tudo em segundo plano"
+            "value" : "Baixar dados e logos em segundo plano"
           }
         }
       }

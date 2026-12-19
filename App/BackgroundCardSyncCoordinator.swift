@@ -26,11 +26,18 @@ struct BackgroundDownloadConfiguration {
 @MainActor
 final class BackgroundCardSyncCoordinator {
     struct Progress: Equatable, Sendable {
+        enum Phase: Equatable, Sendable {
+            case cardData
+            case setBranding
+            case cardImages
+        }
+
         let completed: Int
         let total: Int
         let currentSetName: String
         let currentSetFraction: Double
-        let isDownloadingImages: Bool
+        let phase: Phase
+        var isDownloadingImages: Bool { phase == .cardImages }
         var fraction: Double {
             guard total > 0 else { return 0 }
             return min(1, (Double(completed) + currentSetFraction) / Double(total))
@@ -84,16 +91,20 @@ final class BackgroundCardSyncCoordinator {
             guard !sets.isEmpty else { return false }
             for (index, set) in sets.enumerated() {
                 try Task.checkCancellation()
-                update(completed: index, total: sets.count, set: set, fraction: 0, images: false)
+                update(completed: index, total: sets.count, set: set, fraction: 0, phase: .cardData)
                 if try await !ensureCards(for: set, index: index, total: sets.count, id: id, configuration: config) {
                     failedSetCodes.append(set.code)
                 }
                 try Task.checkCancellation()
-                if try await !downloadImages(for: set, index: index, total: sets.count, id: id, configuration: config) {
+                // Priority order per set: card data (above), then logo/symbol.
+                // Card artwork joins only for an explicitly opted-in set.
+                await downloadBranding(for: set, index: index, total: sets.count, id: id, configuration: config)
+                try Task.checkCancellation()
+                if try await !downloadCardImages(for: set, index: index, total: sets.count, id: id, configuration: config) {
                     failedSetCodes.append(set.code)
                 }
                 try Task.checkCancellation()
-                update(completed: index + 1, total: sets.count, set: set, fraction: 0, images: false)
+                update(completed: index + 1, total: sets.count, set: set, fraction: 0, phase: .cardData)
             }
             return failedSetCodes.isEmpty
         } catch is CancellationError {
@@ -121,7 +132,7 @@ final class BackgroundCardSyncCoordinator {
             Task { @MainActor in
                 guard let self, self.runID == id else { return }
                 let fraction = count > 0 ? Double(done) / Double(count) : 0
-                self.update(completed: index, total: total, set: set, fraction: fraction * 0.5, images: false)
+                self.update(completed: index, total: total, set: set, fraction: fraction * 0.85, phase: .cardData)
             }
         }
         try Task.checkCancellation()
@@ -136,16 +147,51 @@ final class BackgroundCardSyncCoordinator {
         return true
     }
 
-    private func downloadImages(
+    /// Logo/symbol are small and shown everywhere, so they are part of the
+    /// default offline payload. A missing/broken branding URL must not fail
+    /// the whole data download or block its checkpoint: it is logged, the
+    /// placeholder stays, and the next pass rechecks the disk cache.
+    private func downloadBranding(
+        for set: CardSet, index: Int, total: Int, id: UUID, configuration config: BackgroundDownloadConfiguration
+    ) async {
+        guard let imagePrefetch = config.imagePrefetch else { return }
+        let optedIn = config.checkpoints.isCardImageOptedIn(set)
+        let base = 0.85
+        let span = optedIn ? 0.05 : 0.15
+        update(completed: index, total: total, set: set, fraction: base, phase: .setBranding)
+        let request = ImagePrefetchRequest(sets: [set], kind: .setBranding, maxConcurrent: 2)
+        let result = await imagePrefetch.execute(request: request, language: config.language) { [weak self] value in
+            Task { @MainActor in
+                guard let self, self.runID == id else { return }
+                self.update(
+                    completed: index, total: total, set: set,
+                    fraction: base + value.fraction * span, phase: .setBranding
+                )
+            }
+        }
+        if !result.succeeded {
+            config.logger?.warning("Set branding incomplete for \(set.code): \(result.failed) failures")
+        }
+    }
+
+    /// Bulk card artwork: explicit per-set opt-in only (see
+    /// `ImageDownloadPolicy`). Failure is reported, as before, because the
+    /// person asked for this set's images offline.
+    private func downloadCardImages(
         for set: CardSet, index: Int, total: Int, id: UUID, configuration config: BackgroundDownloadConfiguration
     ) async throws -> Bool {
-        guard let imagePrefetch = config.imagePrefetch else { return true }
-        update(completed: index, total: total, set: set, fraction: 0.5, images: true)
-        let result = await imagePrefetch.execute(sets: [set], language: config.language) { [weak self] value in
+        guard config.checkpoints.isCardImageOptedIn(set) else { return true }
+        guard let imagePrefetch = config.imagePrefetch else { return false }
+        update(completed: index, total: total, set: set, fraction: 0.9, phase: .cardImages)
+        let request = ImagePrefetchRequest(sets: [set], kind: .cardImages, maxConcurrent: 6)
+        let result = await imagePrefetch.execute(request: request, language: config.language) { [weak self] value in
             Task { @MainActor in
                 guard let self, self.runID == id else { return }
                 config.imageProgress.update(value)
-                self.update(completed: index, total: total, set: set, fraction: 0.5 + value.fraction * 0.5, images: true)
+                self.update(
+                    completed: index, total: total, set: set,
+                    fraction: 0.9 + value.fraction * 0.1, phase: .cardImages
+                )
             }
         }
         try Task.checkCancellation()
@@ -156,10 +202,10 @@ final class BackgroundCardSyncCoordinator {
         return result.succeeded
     }
 
-    private func update(completed: Int, total: Int, set: CardSet, fraction: Double, images: Bool) {
+    private func update(completed: Int, total: Int, set: CardSet, fraction: Double, phase: Progress.Phase) {
         let value = Progress(
             completed: completed, total: total, currentSetName: set.name,
-            currentSetFraction: fraction, isDownloadingImages: images
+            currentSetFraction: fraction, phase: phase
         )
         progress = value
         onProgress?(value)

@@ -20,9 +20,28 @@ struct ImagePrefetchResult: Sendable {
     }
 }
 
+/// Typed prefetch scope: set branding (logo/symbol, bulk-safe) is never
+/// mixed with card artwork (open set or explicit per-set opt-in only).
+struct ImagePrefetchRequest: Sendable {
+    enum Kind: Sendable {
+        case setBranding
+        case cardImages
+    }
+
+    let sets: [CardSet]
+    let kind: Kind
+    let maxConcurrent: Int
+
+    init(sets: [CardSet], kind: Kind, maxConcurrent: Int = 6) {
+        self.sets = sets
+        self.kind = kind
+        self.maxConcurrent = min(8, max(1, maxConcurrent))
+    }
+}
+
 protocol BackgroundImagePrefetching: Sendable {
     func execute(
-        sets: [CardSet], language: CardLanguage,
+        request: ImagePrefetchRequest, language: CardLanguage,
         onProgress: (@Sendable (ImagePrefetchProgress) -> Void)?
     ) async -> ImagePrefetchResult
 }
@@ -40,13 +59,13 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
 
     @discardableResult
     func execute(
-        sets: [CardSet],
+        request: ImagePrefetchRequest,
         language _: CardLanguage,
         onProgress: (@Sendable (ImagePrefetchProgress) -> Void)? = nil
     ) async -> ImagePrefetchResult {
         let state = PerformanceSignpost.begin("ImagePrefetch")
         defer { PerformanceSignpost.end("ImagePrefetch", state) }
-        guard let collected = await collectURLs(sets: sets) else {
+        guard let collected = await collectURLs(request: request) else {
             return .init(total: 0, completed: 0, failed: 1)
         }
         let allURLs = collected.urls
@@ -65,7 +84,7 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
 
         var completed = 0
         var failed = readFailures
-        let maxConcurrent = 6
+        let maxConcurrent = request.maxConcurrent
 
         await withTaskGroup(of: Bool.self) { group in
             var nextIndex = 0
@@ -108,11 +127,16 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
         let readFailures: Int
     }
 
-    /// `nil` when cancelled mid-collection.
-    private func collectURLs(sets: [CardSet]) async -> CollectedURLs? {
+    /// `nil` when cancelled mid-collection. Branding URLs come from the
+    /// set model itself; card artwork requires reading persisted cards.
+    private func collectURLs(request: ImagePrefetchRequest) async -> CollectedURLs? {
         var allURLs: [URL] = []
         var readFailures = 0
-        for set in sets {
+        for set in request.sets {
+            if request.kind == .setBranding {
+                allURLs.append(contentsOf: ImageDownloadPolicy.brandingURLs(for: set))
+                continue
+            }
             guard !Task.isCancelled else { return nil }
             do {
                 let cards = try await cardRepository.cards(set: set)

@@ -4,7 +4,19 @@ import PokeTrainerLabDomain
 import SwiftUI
 import UIKit
 
+/// Cache occupancy split for Settings: set logos/symbols (default offline
+/// payload, current card language) versus everything else, which is card
+/// artwork loaded on demand, for the open set, or for opted-in sets.
+struct ImageCacheStats: Equatable, Sendable {
+    let totalBytes: Int64
+    let brandingBytes: Int64
+    let fileCount: Int
+    var cardImageBytes: Int64 { max(0, totalBytes - brandingBytes) }
+}
+
 /// iOS owns execution time. The pipeline owns checkpoints and can always resume.
+/// Default payload is card data + set logos/symbols; card artwork is bulk
+/// downloaded only for explicitly opted-in sets (`ImageDownloadPolicy`).
 @Observable
 @MainActor
 final class OfflineDownloadManager {
@@ -15,9 +27,10 @@ final class OfflineDownloadManager {
     private(set) var isWaitingForSystem = false
     private(set) var errorMessage: String?
     private(set) var didComplete = false
+    private(set) var cacheStats: ImageCacheStats?
     private let container: AppDependencyContainer
     private let imageProgress: ImagePrefetchCoordinator
-    private let checkpoints: OfflineDownloadState
+    let checkpoints: OfflineDownloadState
     private let scheduler: BGTaskScheduler
     @ObservationIgnored private var systemTask: BGTask?
     @ObservationIgnored private var systemRunID = UUID()
@@ -196,15 +209,49 @@ final class OfflineDownloadManager {
         }
     }
 
-    private func startWorker(language: CardLanguage) -> Task<Bool, Never> {
-        guard let imagePrefetch = container.makeImagePrefetchUseCase() else {
-            container.logger.error("Offline image cache unavailable")
-            return Task { false }
+    /// Explicit per-set opt-in from Expansion. Enabling it also starts (or
+    /// resumes) the offline pipeline so the set's artwork is fetched even
+    /// after leaving the set; disabling only stops future bulk downloads
+    /// and never deletes already cached images.
+    func setCardImageOptIn(_ enabled: Bool, for set: CardSet) async {
+        checkpoints.setCardImageOptIn(enabled, for: set)
+        if enabled {
+            await requestOfflineDownload()
         }
-        return coordinator.start(BackgroundDownloadConfiguration(
+    }
+
+    var optedInImageSetCount: Int {
+        checkpoints.optedInImageSetCount
+    }
+
+    func refreshCacheStats() async {
+        guard let cache = container.imageDiskCache else {
+            cacheStats = nil
+            return
+        }
+        let language = container.userProfileRepository.load().cardLanguage
+        let sets = (try? await container.cardSetRepository.sets(language: language)) ?? []
+        let brandingURLs = sets.flatMap { ImageDownloadPolicy.brandingURLs(for: $0) }
+        cacheStats = ImageCacheStats(
+            totalBytes: await cache.diskUsageBytes,
+            brandingBytes: await cache.usageBytes(for: brandingURLs),
+            fileCount: await cache.cachedCount
+        )
+    }
+
+    func clearImageCache() async throws {
+        try await container.imageDiskCache?.clearCache()
+        await refreshCacheStats()
+    }
+
+    private func startWorker(language: CardLanguage) -> Task<Bool, Never> {
+        // No image cache (e.g. bundled previews) must not block the data
+        // payload: branding/artwork phases simply skip.
+        coordinator.start(BackgroundDownloadConfiguration(
             orchestrator: container.makeSyncOrchestrator(), cardSetRepository: container.cardSetRepository,
             cardRepository: container.cardRepository, language: language, checkpoints: checkpoints,
-            imagePrefetch: imagePrefetch, imageProgress: imageProgress, logger: container.logger
+            imagePrefetch: container.makeImagePrefetchUseCase(), imageProgress: imageProgress,
+            logger: container.logger
         ))
     }
 

@@ -128,6 +128,19 @@ actor ImageDiskCache {
         cachedFiles().reduce(0) { $0 + $1.size }
     }
 
+    /// Bytes occupied by the given URLs when cached (deduplicated).
+    /// Lets Settings split set logos/symbols from card artwork even
+    /// though cache files are hash-named with no category metadata.
+    func usageBytes(for urls: [URL]) -> Int64 {
+        var seen: Set<URL> = []
+        var total: Int64 = 0
+        for url in urls where seen.insert(url).inserted {
+            let values = try? cacheFile(for: url).resourceValues(forKeys: [.fileSizeKey])
+            total += Int64(values?.fileSize ?? 0)
+        }
+        return total
+    }
+
     /// Evicts least-recently-used files until the cache is within
     /// `maxDiskBytes`. Runs automatically after writes that cross the
     /// cap; call explicitly to shrink a pre-existing over-cap cache
