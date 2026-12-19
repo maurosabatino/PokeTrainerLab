@@ -21,6 +21,10 @@ final class DeckPhotoImportModel {
 
     private let normalizeUseCase = NormalizeOCRLinesUseCase()
     private let logger: AppLogger?
+    /// Monotonic token for the latest recognition request: a slower
+    /// earlier photo must never overwrite a newer one's result, error
+    /// or `isRecognizing` flag when it finishes last.
+    private var recognitionGeneration = 0
 
     init(logger: AppLogger? = nil) {
         self.logger = logger
@@ -34,15 +38,26 @@ final class DeckPhotoImportModel {
     }
 
     func recognize(image: UIImage) async {
-        guard let cgImage = image.cgImage else {
+        recognitionGeneration += 1
+        let generation = recognitionGeneration
+        isRecognizing = true
+        errorMessage = nil
+        // Clear the previous photo's lines up front: if this one fails,
+        // stale lines must not read as its result.
+        editableLines = []
+        unrecognizedLines = []
+        defer {
+            if generation == recognitionGeneration {
+                isRecognizing = false
+            }
+        }
+        guard let cgImage = Self.preparedCGImage(from: image) else {
             errorMessage = L10n.DeckPhotoImport.failed
             return
         }
-        isRecognizing = true
-        errorMessage = nil
-        defer { isRecognizing = false }
         do {
             let lines = try await Self.recognizeText(in: cgImage)
+            guard generation == recognitionGeneration else { return }
             let output = normalizeUseCase.execute(recognizedLines: lines)
             editableLines = output.candidateLines
             unrecognizedLines = output.unrecognizedLines
@@ -50,9 +65,45 @@ final class DeckPhotoImportModel {
                 errorMessage = L10n.DeckPhotoImport.noText
             }
         } catch {
+            guard generation == recognitionGeneration else { return }
             logger?.error("Deck photo OCR failed: \(error)")
             errorMessage = L10n.DeckPhotoImport.failed
         }
+    }
+
+    /// Photo loading itself failed (picker/camera): surface it instead
+    /// of silently keeping whatever was on screen, and invalidate any
+    /// recognition still in flight for the previous photo.
+    func reportImageLoadFailure() {
+        recognitionGeneration += 1
+        isRecognizing = false
+        editableLines = []
+        unrecognizedLines = []
+        errorMessage = L10n.DeckPhotoImport.failed
+    }
+
+    /// Downsamples to a Vision-friendly size and bakes the image
+    /// orientation into the pixels. `image.cgImage` alone ignores
+    /// `imageOrientation`, so a portrait camera photo reached Vision
+    /// rotated; drawing through a renderer applies it. The long side
+    /// cap bounds Vision's memory/time on full-resolution photos
+    /// while staying well above decklist-text legibility.
+    private static func preparedCGImage(from image: UIImage) -> CGImage? {
+        let maxDimension: CGFloat = 2_400
+        let size = image.size
+        guard size.width > 0, size.height > 0 else { return nil }
+        let scale = min(1, maxDimension / max(size.width, size.height))
+        let targetSize = CGSize(
+            width: max(1, (size.width * scale).rounded()),
+            height: max(1, (size.height * scale).rounded())
+        )
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let prepared = UIGraphicsImageRenderer(size: targetSize, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: targetSize))
+        }
+        return prepared.cgImage
     }
 
     /// VNRecognizeTextRequest off the main actor; accurate level because
@@ -75,7 +126,11 @@ final class DeckPhotoImportModel {
                     }
                     return lhs.boundingBox.minX < rhs.boundingBox.minX
                 }
-                let lines = sorted.compactMap { $0.topCandidates(1).first?.string }
+                // Cap before materialising strings: only the first
+                // lines in reading order can become decklist rows.
+                let lines = sorted
+                    .prefix(NormalizeOCRLinesUseCase.maxLines)
+                    .compactMap { $0.topCandidates(1).first?.string }
                 resumeOnce.resume(returning: lines)
             }
             request.recognitionLevel = .accurate
@@ -203,10 +258,20 @@ struct DeckPhotoImportView: View {
                     .ignoresSafeArea()
             }
             .task(id: photoItem) {
-                guard let photoItem,
-                      let data = try? await photoItem.loadTransferable(type: Data.self),
-                      let image = UIImage(data: data) else { return }
-                await model.recognize(image: image)
+                guard let photoItem else { return }
+                do {
+                    guard let data = try await photoItem.loadTransferable(type: Data.self),
+                          let image = UIImage(data: data) else {
+                        model.reportImageLoadFailure()
+                        return
+                    }
+                    await model.recognize(image: image)
+                } catch {
+                    // A cancelled task (newer photo picked) is not a
+                    // load failure for the photo now on screen.
+                    guard !Task.isCancelled else { return }
+                    model.reportImageLoadFailure()
+                }
             }
         }
     }
@@ -248,7 +313,10 @@ private struct CameraPickerRepresentable: UIViewControllerRepresentable {
         ) {
             let image = info[.originalImage] as? UIImage
             onFinish?()
-            guard let image else { return }
+            guard let image else {
+                Task { @MainActor [weak model] in model?.reportImageLoadFailure() }
+                return
+            }
             Task { @MainActor [weak model] in await model?.recognize(image: image) }
         }
 

@@ -143,13 +143,26 @@ public struct ParsedMatchLog: Sendable, Equatable {
 /// first", "took a mulligan", "played X to the Active Spot", …); test
 /// fixtures are synthetic until real exported logs are available.
 public struct ParseMatchLogUseCase: Sendable {
+    /// Hard cap on pasted/stored log text. A real TCG Live export is
+    /// far smaller; anything past this is truncated before parsing,
+    /// hashing or rendering so a hostile paste cannot exhaust memory
+    /// or hang the editor. Matches the backup validation bound.
+    public static let maxCharacters = 500_000
+
     public init() {}
+
+    public static func capped(_ text: String) -> String {
+        // Probe one character past the cap instead of counting a
+        // potentially multi-MB paste end to end.
+        let probe = text.prefix(maxCharacters + 1)
+        return probe.count <= maxCharacters ? text : String(probe.prefix(maxCharacters))
+    }
 
     /// Deterministic FNV-1a hash of the normalized log text (trimmed,
     /// whitespace-collapsed, lowercased lines). Not cryptographic: it only
     /// recognizes "the same log pasted twice".
     public static func logHash(for text: String) -> String {
-        let normalized = text.split(whereSeparator: \.isNewline)
+        let normalized = capped(text).split(whereSeparator: \.isNewline)
             .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased() }
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
@@ -162,6 +175,7 @@ public struct ParseMatchLogUseCase: Sendable {
     }
 
     public func execute(_ text: String) -> ParsedMatchLog {
+        let text = Self.capped(text)
         var setup: [String] = []
         var turns: [MatchLogTurn] = []
         var current: (number: Int, player: String, explicit: Bool)?

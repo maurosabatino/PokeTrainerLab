@@ -7,8 +7,12 @@ struct BattleLogView: View {
     private let text: String
 
     init(text: String) {
-        self.text = text
-        self.parsed = ParseMatchLogUseCase().execute(text)
+        // Cap before parsing/rendering: the unrecognized branch below
+        // shows the text verbatim, so an unbounded log would also be
+        // an unbounded Text.
+        let capped = ParseMatchLogUseCase.capped(text)
+        self.text = capped
+        self.parsed = ParseMatchLogUseCase().execute(capped)
     }
 
     var body: some View {

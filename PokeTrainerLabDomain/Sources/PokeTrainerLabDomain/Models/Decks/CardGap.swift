@@ -13,7 +13,10 @@ public struct CardGap: Sendable, Hashable, Codable {
         self.owned = owned
     }
 
-    public var missing: Int { max(0, required - owned) }
+    public var missing: Int {
+        guard required > owned else { return 0 }
+        return max(0, required.saturatedSubtracting(owned))
+    }
 }
 
 public struct DeckGapAnalysis: Sendable, Hashable, Codable {
@@ -24,11 +27,11 @@ public struct DeckGapAnalysis: Sendable, Hashable, Codable {
     }
 
     public var totalRequired: Int {
-        gaps.reduce(0) { $0 + $1.required }
+        Int.saturatedSum(gaps.map(\.required))
     }
 
     public var totalOwned: Int {
-        gaps.reduce(0) { $0 + min($1.owned, $1.required) }
+        Int.saturatedSum(gaps.map { min($0.owned, $0.required) })
     }
 
     public var missingCount: Int {

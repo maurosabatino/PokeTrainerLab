@@ -102,7 +102,10 @@ final class ImportFuzzTests: XCTestCase {
             let text = String(decoding: mutation.bytes, as: UTF8.self)
             let result = useCase.execute(text: text)
             for line in result.lines {
-                XCTAssertGreaterThan(line.quantity, 0, "seed \(mutation.seed)")
+                XCTAssertTrue(
+                    ParseDeckImportUseCase.quantityRange.contains(line.quantity),
+                    "seed \(mutation.seed)"
+                )
                 XCTAssertFalse(line.name.isEmpty, "seed \(mutation.seed)")
                 XCTAssertEqual(line.setCode, line.setCode.uppercased(), "seed \(mutation.seed)")
             }
@@ -134,6 +137,9 @@ final class ImportFuzzTests: XCTestCase {
         XCTAssertTrue(decklist.execute(text: hugeLine).lines.isEmpty)
         let manyLines = Array(repeating: "4 Charizard ex DRI 125", count: 10_000)
             .joined(separator: "\n")
-        XCTAssertEqual(decklist.execute(text: manyLines).lines.count, 10_000)
+        XCTAssertEqual(
+            decklist.execute(text: manyLines).lines.count,
+            ParseDeckImportUseCase.maxLines
+        )
     }
 }

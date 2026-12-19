@@ -11,28 +11,31 @@ public protocol CoachingHTTPTransport: Sendable {
 public struct URLSessionCoachingTransport: CoachingHTTPTransport {
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
-        self.session = session
+    public init(session: URLSession? = nil) {
+        self.session = session ?? BoundedHTTPDownload.ephemeralSession(
+            timeoutForRequest: 60,
+            timeoutForResource: 120
+        )
     }
 
     /// Coaching answers are a few KB; 2 MB is generous and stops a
     /// hostile/broken endpoint from exhausting memory. Streamed, so the
     /// cap aborts the download instead of checking after the fact.
+    /// Redirects stay on the same HTTPS host: the `x-goog-api-key`
+    /// header must never be replayed to another host via a 3xx.
     public static let maximumResponseBytes = 2 * 1024 * 1024
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (bytes, response) = try await session.bytes(for: request)
-        guard let httpResponse = response as? HTTPURLResponse else {
+        do {
+            return try await BoundedHTTPDownload.data(
+                session: session,
+                request: request,
+                maximumBytes: Self.maximumResponseBytes,
+                redirectPolicy: .sameHostHTTPS
+            )
+        } catch is BoundedHTTPDownloadError {
             throw AICoachingError.invalidResponse
         }
-        var data = Data()
-        for try await byte in bytes {
-            data.append(byte)
-            if data.count > Self.maximumResponseBytes {
-                throw AICoachingError.invalidResponse
-            }
-        }
-        return (data, httpResponse)
     }
 }
 
@@ -125,7 +128,9 @@ public struct GeminiCoachingProvider: AICoachingProvider {
         modelID: String, suffix: String, apiKey: String
     ) throws -> URLRequest {
         let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedKey.isEmpty else { throw AICoachingError.notConfigured }
+        guard !trimmedKey.isEmpty, trimmedKey.count <= 512 else {
+            throw AICoachingError.notConfigured
+        }
         // Model IDs come from a user-editable field: percent-encode the
         // model segment (slashes included) so it cannot rewrite the path.
         var allowed = CharacterSet.urlPathAllowed
@@ -199,10 +204,18 @@ public struct GeminiCoachingProvider: AICoachingProvider {
         }
     }
 
-    private static func retryAfterSeconds(data: Data, response: HTTPURLResponse) -> Int? {
+    /// Upper bound for a surfaced retry hint (1 hour). The value is
+    /// provider-controlled and ends up in UI copy/countdowns: negative,
+    /// non-finite or absurd values (`Retry-After: 999999999`,
+    /// `retryDelay: "1e30s"` — the latter also overflowed `Int(...)`)
+    /// are clamped or dropped instead of trusted.
+    static let maximumRetryAfterSeconds = 3_600
+
+    static func retryAfterSeconds(data: Data, response: HTTPURLResponse) -> Int? {
         if let header = response.value(forHTTPHeaderField: "Retry-After"),
-           let seconds = Int(header) {
-            return seconds
+           let seconds = Int(header.trimmingCharacters(in: .whitespaces)),
+           seconds >= 0 {
+            return min(seconds, Self.maximumRetryAfterSeconds)
         }
         guard let decoded = try? JSONDecoder().decode(ErrorResponse.self, from: data),
               let delay = decoded.error?.details?.compactMap(\.retryDelay).first
@@ -211,8 +224,11 @@ public struct GeminiCoachingProvider: AICoachingProvider {
         }
         // Google sends durations like "32s" or "1.5s".
         let numeric = delay.hasSuffix("s") ? String(delay.dropLast()) : delay
-        guard let seconds = Double(numeric) else { return nil }
-        return Int(seconds.rounded(.up))
+        guard let seconds = Double(numeric), seconds.isFinite, seconds >= 0 else {
+            return nil
+        }
+        // Clamp as Double first: Int(1e30) would trap before min() ran.
+        return Int(min(seconds.rounded(.up), Double(Self.maximumRetryAfterSeconds)))
     }
 
     private static func errorMessage(_ data: Data) -> String {

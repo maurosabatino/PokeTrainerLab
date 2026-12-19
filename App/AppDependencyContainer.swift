@@ -124,9 +124,14 @@ struct AppDependencyContainer {
         expansionViewPreferencesStore = ExpansionViewPrefsStore()
         syncStateRepository = UserDefaultsSyncStateRepository()
         userProfileRepository = UserDefaultsUserProfileRepository()
-        deckRepository = (try? FileDeckRepository())
-            .map { $0 as DeckRepository }
+        let fileDeckRepository = try? FileDeckRepository()
+        deckRepository = fileDeckRepository.map { $0 as DeckRepository }
             ?? AppDependencyContainer.makeFallbackDeckRepository(logger: logger)
+        // The in-memory deck fallback is volatile: for iCloud sync it
+        // counts as unavailable, so its empty contents can never
+        // tombstone the cloud decks or claim state for records it
+        // cannot persist.
+        let deckSyncAvailable = fileDeckRepository != nil
 
         do {
             competitionRepository = try FileMatchRepository()
@@ -142,13 +147,15 @@ struct AppDependencyContainer {
         // per-subsystem sliding windows (prefetch 4, offline 6,
         // branding 2, sync 6, visible cells) must not sum.
         let downloadGate = DownloadConcurrencyGate()
+        // Ownership only syncs from the real on-disk database: an
+        // in-memory fallback or a quarantined-and-recreated database
+        // is empty by construction, and syncing that emptiness would
+        // tombstone the cloud ownership records.
+        let ownershipSyncAvailable: Bool
         switch environment {
         case .bundled:
-            do {
-                database = try AppDatabase.inMemory()
-            } catch {
-                preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
-            }
+            database = AppDependencyContainer.makeBundledDatabase(logger: logger)
+            ownershipSyncAvailable = false
             imagePipeline = nil
             cardDataSource = TCGDexCardDataSource(gate: downloadGate, logger: logger)
 
@@ -163,12 +170,36 @@ struct AppDependencyContainer {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 dbURL = directory.appendingPathComponent("poketrainerlab.sqlite")
             } catch {
-                preconditionFailure("Cannot resolve application support dir: \(error)")
+                // Degrade to a temporary database instead of crashing
+                // at launch; the real file is retried next launch.
+                logger.error("Cannot resolve application support dir, using temporary database: \(error)")
+                dbURL = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("PokeTrainerLab", isDirectory: true)
+                    .appendingPathComponent("poketrainerlab.sqlite")
             }
             do {
+                // `onDisk` quarantines provably corrupt files and
+                // recreates the database instead of throwing; a
+                // readable database that fails for another reason
+                // throws with the file left exactly as found.
                 database = try AppDatabase.onDisk(at: dbURL)
+                if let recovery = database.recovery {
+                    logger.warning(
+                        "AppDatabase recovered from corruption; quarantined "
+                            + "\(recovery.quarantinedFiles.map(\.path).joined(separator: ", ")); "
+                            + "ownership sync unavailable this launch"
+                    )
+                    ownershipSyncAvailable = false
+                } else {
+                    ownershipSyncAvailable = true
+                }
             } catch {
-                preconditionFailure("Cannot create AppDatabase at \(dbURL.path): \(error)")
+                logger.error(
+                    "Cannot create AppDatabase at \(dbURL.path), "
+                        + "falling back to in-memory (ownership sync unavailable): \(error)"
+                )
+                database = AppDependencyContainer.makeBundledDatabase(logger: logger)
+                ownershipSyncAvailable = false
             }
             if let imageDir = cachesURL?.appendingPathComponent("ImageCache", isDirectory: true) {
                 imagePipeline = ImagePipeline(directory: imageDir, gate: downloadGate)
@@ -186,9 +217,9 @@ struct AppDependencyContainer {
         userDataSyncEngine = UserDataSyncEngineImpl(
             provider: CloudKitUserDataSyncProvider(),
             repositories: UserDataSyncRepositories(
-                deck: deckRepository,
-                deckNote: deckRepository as? any DeckNoteRepository,
-                ownership: database.cardOwnershipRepository,
+                deck: deckSyncAvailable ? deckRepository : nil,
+                deckNote: deckSyncAvailable ? deckRepository as? any DeckNoteRepository : nil,
+                ownership: ownershipSyncAvailable ? database.cardOwnershipRepository : nil,
                 match: competitionRepository,
                 matchup: competitionRepository,
                 variant: competitionRepository as? DeckVariantRepository,
@@ -197,6 +228,28 @@ struct AppDependencyContainer {
             stateStore: UserDefaultsUserDataSyncStateStore(),
             logger: logger
         )
+    }
+
+    /// In-memory database for previews and as the last-resort
+    /// fallback when the on-disk database cannot open. If even the
+    /// in-memory store fails, a throwaway on-disk database in the
+    /// temporary directory is tried before giving up: the container
+    /// has no honest way to exist without a database, so only the
+    /// failure of every store is a precondition failure.
+    private static func makeBundledDatabase(logger: AppLogger) -> AppDatabase {
+        do {
+            return try AppDatabase.inMemory()
+        } catch {
+            logger.error("Cannot create in-memory AppDatabase, trying temporary on-disk: \(error)")
+        }
+        do {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("PokeTrainerLab", isDirectory: true)
+                .appendingPathComponent("poketrainerlab-fallback.sqlite")
+            return try AppDatabase.onDisk(at: url)
+        } catch {
+            preconditionFailure("Cannot create any AppDatabase: \(error)")
+        }
     }
 
     private static func makeFallbackDeckRepository(logger: AppLogger) -> DeckRepository {

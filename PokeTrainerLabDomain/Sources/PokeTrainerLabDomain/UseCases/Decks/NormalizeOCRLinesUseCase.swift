@@ -6,6 +6,12 @@ import Foundation
 /// checkbox noise, and duplicated whitespace. Card names are never
 /// rewritten: the confirmation preview is where the user corrects them.
 public struct NormalizeOCRLinesUseCase: Sendable {
+    /// Bounds on raw OCR output: a decklist photo yields at most a few
+    /// dozen real lines, so anything past these caps is noise that must
+    /// not become hundreds of editable rows in the confirmation form.
+    public static let maxLines = 200
+    public static let maxLineCharacters = 500
+
     public init() {}
 
     public struct Output: Sendable, Hashable {
@@ -26,8 +32,8 @@ public struct NormalizeOCRLinesUseCase: Sendable {
         var candidates: [String] = []
         var unrecognized: [String] = []
         let parser = ParseDeckImportUseCase()
-        for raw in recognizedLines {
-            let cleaned = Self.clean(raw)
+        for raw in recognizedLines.prefix(Self.maxLines) {
+            let cleaned = Self.clean(String(raw.prefix(Self.maxLineCharacters)))
             guard !cleaned.isEmpty else { continue }
             if Self.isSectionHeader(cleaned) || !parser.execute(text: cleaned).lines.isEmpty {
                 candidates.append(cleaned)

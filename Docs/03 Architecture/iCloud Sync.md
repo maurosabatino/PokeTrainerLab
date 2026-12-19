@@ -66,6 +66,27 @@ parametrizzare logica: dipendenze e clock sono tipi (`UserDataSyncRepositories`,
 - Disattivare il toggle ferma le sync future e non cancella nulla, né locale
   né in iCloud. Cambiare account iCloud: i dati del nuovo account si uniscono
   con quelli locali secondo le stesse regole; nessuna schermata di scelta.
+  Disattivare **durante** una sync la interrompe (generation token): niente
+  push né avanzamento dello stato dopo l'opt-out; un batch già in volo può
+  atterrare in locale e un push già in volo può caricare, ma lo stato non
+  viene avanzato e la sync successiva ri-merge in modo idempotente.
+- Kind con repository indisponibile (archivio non apribile, fallback mazzi
+  in-memory, database quarantinato/ricreato): escluso dalla sync — record
+  remoti non applicati, nessuna tombstone dall'assenza locale, voci di
+  stato last-synced preservate. Un repository che fallisce durante la sync
+  abortisce il pass e marca il kind "suspect" nello stato persistito: finché
+  è suspect, l'assenza locale non genera tombstone (un archivio recuperato
+  vuoto dopo corruzione non cancella la copia cloud) ma i record remoti
+  vengono applicati, così iCloud può ripopolare l'archivio perso.
+- Ogni envelope remoto è validato prima di merge/apply: id payload ==
+  recordID, quantità e lunghezze entro i limiti del restore backup,
+  timestamp futuri (envelope ed entità) clampati a `now`. Un record
+  invalido è isolato: non applicato, non sovrascritto in cloud, non blocca
+  gli altri. Una nota il cui mazzo non esisterà in locale è isolata allo
+  stesso modo (mai tombstone per lei; una modifica locale orfana viene
+  comunque caricata in cloud).
+- Un errore di salvataggio dello stato di sync è propagato come sync
+  fallita, mai riportato come successo.
 
 ## Passi portale Apple (da fare su Mac, una volta)
 

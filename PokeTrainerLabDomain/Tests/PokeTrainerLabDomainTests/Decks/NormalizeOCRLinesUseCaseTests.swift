@@ -31,3 +31,21 @@ final class NormalizeOCRLinesUseCaseTests: XCTestCase {
         XCTAssertEqual(output.candidateLines, ["2 Professor's Research SVI 189"])
     }
 }
+
+extension NormalizeOCRLinesUseCaseTests {
+    func testLineAndLengthCapsBoundOCROutput() {
+        let many = Array(repeating: "4 Charmander MEW 4", count: 1_000)
+        let output = NormalizeOCRLinesUseCase().execute(recognizedLines: many)
+        XCTAssertEqual(
+            output.candidateLines.count + output.unrecognizedLines.count,
+            NormalizeOCRLinesUseCase.maxLines
+        )
+        let long = NormalizeOCRLinesUseCase().execute(recognizedLines: [
+            String(repeating: "x", count: NormalizeOCRLinesUseCase.maxLineCharacters + 100)
+        ])
+        XCTAssertLessThanOrEqual(
+            long.unrecognizedLines.first?.count ?? 0,
+            NormalizeOCRLinesUseCase.maxLineCharacters
+        )
+    }
+}

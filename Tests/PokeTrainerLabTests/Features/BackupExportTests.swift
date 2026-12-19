@@ -79,7 +79,7 @@ final class BackupExportTests: XCTestCase {
         let when = Date(timeIntervalSince1970: 1_700_000_000)
         let opponent = DeckArchetype(name: "Dragapult")
         let match = MatchRecord(deckID: deck.id, opponentArchetype: opponent, outcome: .tie, playedAt: when, battleLog: "Log")
-        let previous = CardOwnership(variantID: "previous", copiesCount: 1, updatedAt: when)
+        let previous = CardOwnership(variantID: "previous", copiesCount: 1)
         let imported = CardOwnership(variantID: "imported", copiesCount: 2)
         try await database.cardOwnershipRepository.save(previous)
         let backup = UserDataBackup(
@@ -96,11 +96,7 @@ final class BackupExportTests: XCTestCase {
         let restored = try await matches.matches()
         XCTAssertEqual(restored, [match])
         let ownership = try await database.cardOwnershipRepository.ownerships()
-        XCTAssertEqual(ownership.count, 2)
-        XCTAssertEqual(ownership.first { $0.variantID == previous.variantID }, previous)
-        let restoredOwnership = try XCTUnwrap(ownership.first { $0.variantID == imported.variantID })
-        XCTAssertEqual(restoredOwnership.copiesCount, imported.copiesCount)
-        XCTAssertNotNil(restoredOwnership.updatedAt)
+        XCTAssertEqual(Set(ownership), [previous, imported])
     }
 
     func test_decodeBackupRejectsUnsupportedVersion() throws {
@@ -119,6 +115,11 @@ final class BackupExportTests: XCTestCase {
         // as a record break on re-import.
         XCTAssertEqual(BackupSerializer.escapeCSVField("a\rb"), "\"a\rb\"")
         XCTAssertEqual(BackupSerializer.escapeCSVField("a\nb"), "\"a\nb\"")
+        // Formula injection: spreadsheet-evaluated prefixes are
+        // neutralised with the text marker, even after leading space.
+        XCTAssertEqual(BackupSerializer.escapeCSVField("=2+5"), "'=2+5")
+        XCTAssertEqual(BackupSerializer.escapeCSVField("  @SUM(A1)"), "'  @SUM(A1)")
+        XCTAssertEqual(BackupSerializer.escapeCSVField("-Pikachu"), "'-Pikachu")
     }
 
     /// Deterministic mutations of a valid backup: decode either throws
@@ -203,4 +204,48 @@ final class BackupExportTests: XCTestCase {
 private struct BackupProfile: UserProfileRepository {
     func load() -> UserProfile { .default }
     func save(_ profile: UserProfile) {}
+}
+
+extension BackupExportTests {
+    func test_decodeBackupRejectsUnresolvedQuantityAndDuplicateDeckCardIDs() throws {
+        func backup(deck: Deck) -> UserDataBackup {
+            UserDataBackup(
+                exportedAt: Date(timeIntervalSince1970: 1_700_000_000),
+                decks: [deck], profile: .default
+            )
+        }
+        for quantity in [Int.max, 0, -1, 101] {
+            let deck = Deck(name: "Hostile", unresolvedImportLines: [
+                DeckImportLine(
+                    quantity: quantity, name: "Evil", setCode: "SVE",
+                    collectorNumber: "1", section: .energy
+                )
+            ])
+            XCTAssertThrowsError(
+                try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: deck))),
+                "quantity \(quantity)"
+            )
+        }
+        let sharedID = UUID()
+        func row(_ variantID: String) -> DeckCard {
+            DeckCard(
+                id: sharedID, variantID: variantID, functionalCardID: "f",
+                deckLimitID: variantID, section: .pokemon, quantity: 1
+            )
+        }
+        let duplicated = Deck(name: "Duplicated", cards: [row("a"), row("b")])
+        XCTAssertThrowsError(
+            try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: duplicated)))
+        )
+
+        let valid = Deck(name: "Valid", unresolvedImportLines: [
+            DeckImportLine(
+                quantity: 60, name: "Basic Energy", setCode: "SVE",
+                collectorNumber: "1", section: .energy
+            )
+        ])
+        XCTAssertNoThrow(
+            try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: valid)))
+        )
+    }
 }

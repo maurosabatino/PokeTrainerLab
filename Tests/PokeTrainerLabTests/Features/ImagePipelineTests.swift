@@ -126,6 +126,22 @@ final class ImagePipelineTests: XCTestCase {
         XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 2)
     }
 
+    func test_oversizedDownloadIsAbortedAndNotCached() async throws {
+        let huge = try url("huge.png")
+        let warmed = await pipeline.prefetch(.prefetch(url: huge))
+        XCTAssertFalse(warmed)
+        let cached = await pipeline.isCached(url: huge)
+        XCTAssertFalse(cached)
+        do {
+            _ = try await pipeline.image(
+                for: PTLImageRequest(url: huge, bucket: .thumbnail)
+            )
+            XCTFail("expected responseTooLarge")
+        } catch let error as PTLImagePipelineError {
+            XCTAssertEqual(error, .responseTooLarge)
+        }
+    }
+
     // MARK: - Winner store
 
     func test_winnerStoreExpiresAfterTTLAndDropsEntry() throws {
@@ -286,7 +302,13 @@ private final class ImageFixtureProtocol: URLProtocol, @unchecked Sendable {
 
         let status: Int
         let body: Data
-        if url.path == "/card.png" || url.path.hasPrefix("/card-") {
+        if url.path == "/huge.png" {
+            status = 200
+            body = Data(
+                repeating: 0x61,
+                count: PTLImageDecoder.maximumDownloadBytes + 1
+            )
+        } else if url.path == "/card.png" || url.path.hasPrefix("/card-") {
             status = 200
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64))
             body = renderer.image { context in

@@ -16,7 +16,18 @@ final class CardTraderSettingsViewModel {
     private(set) var isValidating = false
     private(set) var statusMessage: String?
     private(set) var errorMessage: String?
-    var tokenInput = ""
+    /// Pasted-token ceiling: CardTrader JWTs are a few hundred
+    /// characters; the cap only stops an accidental/hostile
+    /// mega-paste from sitting in memory (and being sent whole).
+    static let maximumTokenInputLength = 4_096
+
+    var tokenInput = "" {
+        didSet {
+            if tokenInput.count > Self.maximumTokenInputLength {
+                tokenInput = String(tokenInput.prefix(Self.maximumTokenInputLength))
+            }
+        }
+    }
 
     private let workspace: CardTraderWorkspace
 
@@ -48,6 +59,15 @@ final class CardTraderSettingsViewModel {
         workspace.preferencesRepository.save(preferences)
         statusMessage = nil
         errorMessage = nil
+        // Turning the feature off hides the field; a pasted-but-unsaved
+        // token must not linger in memory behind the toggle.
+        if !enabled { clearSecretInput() }
+    }
+
+    /// Drops the pasted-but-unsaved token (toggle off, section
+    /// disappearing). The stored Keychain token is unaffected.
+    func clearSecretInput() {
+        tokenInput = ""
     }
 
     func setLanguageCode(_ code: String) {
@@ -71,16 +91,12 @@ final class CardTraderSettingsViewModel {
         defer { isValidating = false }
         do {
             let info = try await workspace.provider.validateToken(pasted)
-            try Task.checkCancellation()
             try workspace.tokenStore.saveToken(pasted)
-            workspace.quoteCache.removeAllQuotes()
             tokenInput = ""
             hasStoredToken = true
             statusMessage = info.username.map {
                 L10n.CardTrader.statusConnectedAs($0)
             } ?? L10n.CardTrader.tokenSaved
-        } catch is CancellationError {
-            return
         } catch let error as CardTraderError {
             errorMessage = L10n.CardTrader.errorText(error)
         } catch {
@@ -165,6 +181,7 @@ struct CardTraderSection: View {
             Text(L10n.CardTrader.footer)
         }
         .task { viewModel.refresh() }
+        .onDisappear { viewModel.clearSecretInput() }
         .confirmationDialog(
             L10n.CardTrader.removeConfirmTitle,
             isPresented: $showRemoveConfirmation,

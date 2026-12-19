@@ -72,7 +72,7 @@ public struct ExportMatchStatisticsUseCase: Sendable {
             let interval = stats.winRateWilsonInterval
             lines.append([
                 row.scope.rawValue,
-                Self.escaped(row.label),
+                CSVFieldEscaper.escape(row.label),
                 String(stats.wins),
                 String(stats.losses),
                 String(stats.ties),
@@ -89,10 +89,4 @@ public struct ExportMatchStatisticsUseCase: Sendable {
         String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), value)
     }
 
-    private static func escaped(_ field: String) -> String {
-        guard field.contains(",") || field.contains("\"") || field.contains("\n") else {
-            return field
-        }
-        return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-    }
 }

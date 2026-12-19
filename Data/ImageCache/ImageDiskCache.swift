@@ -83,13 +83,7 @@ actor ImagePipeline: PTLImagePipeline {
         maxDiskBytes: Int64 = ImagePipeline.defaultMaxDiskBytes,
         winnerStore: ImageChainWinnerStore = ImageChainWinnerStore(),
         gate: DownloadConcurrencyGate = DownloadConcurrencyGate(),
-        session: URLSession = {
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 15
-            config.timeoutIntervalForResource = 30
-            config.urlCache = nil
-            return URLSession(configuration: config)
-        }()
+        session: URLSession = PTLImageDownload.ephemeralSession()
     ) {
         self.directory = directory
         self.maxDiskBytes = maxDiskBytes
@@ -209,10 +203,10 @@ actor ImagePipeline: PTLImagePipeline {
         try await gate.acquire(ticket: ticket, priority: priority.gatePriority)
         let data: Data
         do {
-            let (bytes, response) = try await session.data(from: url)
-            if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
-                throw PTLImagePipelineError.invalidResponse
-            }
+            // Streamed, 12 MB per-file cap, HTTPS-only redirects: an
+            // oversized/hostile body is aborted mid-download and
+            // never reaches disk.
+            let bytes = try await PTLImageDownload.data(session: session, url: url)
             guard PTLImageDecoder.isDecodableImage(bytes) else {
                 throw PTLImagePipelineError.invalidImageData
             }
@@ -236,7 +230,12 @@ actor ImagePipeline: PTLImagePipeline {
     /// cancelled and nobody else is waiting.
     func prefetchCandidate(_ url: URL, priority: PTLImagePriority) async -> Bool {
         let file = cacheFile(for: url)
-        if FileManager.default.fileExists(atPath: file.path) { return true }
+        // An over-cap file (written before the cap existed, or by a
+        // corrupted cache) is not "warmed": re-download under the cap.
+        if let size = Self.fileSize(of: file),
+           size <= Int64(PTLImageDecoder.maximumDownloadBytes) {
+            return true
+        }
         do {
             _ = try await downloadBytes(for: url, file: file, priority: priority)
             return true
@@ -395,7 +394,12 @@ actor ImagePipeline: PTLImagePipeline {
         priority: PTLImagePriority
     ) async -> UIImage? {
         await Task.detached(priority: priority.taskPriority) {
-            guard let data = try? Data(contentsOf: file) else { return nil }
+            // Size-check from metadata before reading: a poisoned
+            // cache file must not be loaded whole into memory.
+            guard let size = fileSize(of: file),
+                  size <= Int64(PTLImageDecoder.maximumDownloadBytes),
+                  let data = try? Data(contentsOf: file)
+            else { return nil }
             return PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize)
         }.value
     }
@@ -410,6 +414,11 @@ actor ImagePipeline: PTLImagePipeline {
         await Task.detached(priority: priority.taskPriority) {
             PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize)
         }.value
+    }
+
+    private nonisolated static func fileSize(of file: URL) -> Int64? {
+        let values = try? file.resourceValues(forKeys: [.fileSizeKey])
+        return values?.fileSize.map(Int64.init)
     }
 
     private func remember(_ image: UIImage, for url: URL, bucket: PTLImageDisplayBucket) {

@@ -350,3 +350,41 @@ private actor FakeDeckRepository: DeckRepository {
         storage[id] = nil
     }
 }
+
+extension EditDeckCardsUseCaseTests {
+    func test_extremeQuantities_saturateInsteadOfTrapping() {
+        let energy = TestCardFactory.make(.init(
+            id: "e1", name: "Energy", cardType: .energy, energyKind: .basic
+        ))
+        let pokemon = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        func row(_ card: PokemonCard, _ quantity: Int) -> DeckCard {
+            DeckCard(
+                variantID: card.id, functionalCardID: card.identity.functionalCardID,
+                deckLimitID: card.identity.deckLimitID, section: .energy, quantity: quantity
+            )
+        }
+        let useCase = EditDeckCardsUseCase()
+        let energyDeck = Deck(name: "Hostile", cards: [row(energy, Int.max), row(energy, Int.max)])
+        XCTAssertEqual(
+            useCase.copiesInDeck(energyDeck, deckLimitID: energy.identity.deckLimitID),
+            Int.max
+        )
+        // Unlimited basic Energy: incrementing Int.max saturates.
+        let added = useCase.execute(deck: energyDeck, edit: .add(card: energy), catalog: [energy])
+        guard case let .updated(updated) = added else {
+            return XCTFail("expected updated deck, got \(added)")
+        }
+        XCTAssertEqual(updated.cards.first?.quantity, Int.max)
+
+        // Delta from a negative stored quantity to Int.max must not trap.
+        let negativeDeck = Deck(name: "Hostile", cards: [row(pokemon, Int.min)])
+        let rejected = useCase.execute(
+            deck: negativeDeck,
+            edit: .setQuantity(variantID: pokemon.id, quantity: Int.max),
+            catalog: [pokemon]
+        )
+        guard case .copyLimitReached = rejected else {
+            return XCTFail("expected copyLimitReached, got \(rejected)")
+        }
+    }
+}

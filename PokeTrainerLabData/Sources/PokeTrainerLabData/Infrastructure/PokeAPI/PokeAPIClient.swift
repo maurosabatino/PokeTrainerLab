@@ -12,33 +12,30 @@ public struct URLSessionPokeAPITransport: PokeAPIHTTPTransport {
     private let session: URLSession
 
     public init(session: URLSession? = nil) {
-        if let session {
-            self.session = session
-        } else {
-            let configuration = URLSessionConfiguration.ephemeral
-            configuration.timeoutIntervalForRequest = 15
-            configuration.timeoutIntervalForResource = 30
-            // The client owns caching (aggressive, persistent); URLCache
-            // would only duplicate it with opaque eviction.
-            configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-            self.session = URLSession(configuration: configuration)
-        }
+        // Ephemeral: the client owns caching (aggressive, persistent);
+        // URLCache/cookies would only duplicate it with opaque eviction.
+        self.session = session ?? BoundedHTTPDownload.ephemeralSession(
+            timeoutForRequest: 15,
+            timeoutForResource: 30
+        )
     }
 
     /// `pokemon/{id}` payloads carry the full move list (hundreds of
     /// KB); 4 MB is generous and stops a broken endpoint exhausting
-    /// memory. Checked on the downloaded data.
+    /// memory. Streamed, same-host-HTTPS redirects only.
     public static let maximumResponseBytes = 4 * 1024 * 1024
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse else {
+        do {
+            return try await BoundedHTTPDownload.data(
+                session: session,
+                request: request,
+                maximumBytes: Self.maximumResponseBytes,
+                redirectPolicy: .sameHostHTTPS
+            )
+        } catch is BoundedHTTPDownloadError {
             throw PokedexEnrichmentError.invalidResponse
         }
-        guard data.count <= Self.maximumResponseBytes else {
-            throw PokedexEnrichmentError.invalidResponse
-        }
-        return (data, httpResponse)
     }
 }
 
@@ -254,6 +251,12 @@ public actor PokeAPIClient: PokedexEnrichmentRepository {
     }
 
     static func retryAfterSeconds(_ response: HTTPURLResponse) -> Int? {
-        response.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
+        guard let seconds = response.value(forHTTPHeaderField: "Retry-After")
+            .flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }),
+            seconds >= 0
+        else { return nil }
+        // Clamp: a hostile/broken header must not park the client (or
+        // the UI countdown) for an unbounded time.
+        return min(seconds, 3_600)
     }
 }

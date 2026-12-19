@@ -36,3 +36,32 @@ final class AnalyzeDeckGapUseCaseTests: XCTestCase {
         XCTAssertEqual(analysis.gaps.first?.name, "missing_dlimit")
     }
 }
+
+extension AnalyzeDeckGapUseCaseTests {
+    func test_extremeQuantitiesAndOwnership_saturateInsteadOfTrapping() {
+        let pikachu = TestCardFactory.make(.init(id: "p1", name: "Pikachu"))
+        func row() -> DeckCard {
+            DeckCard(
+                variantID: "p1", functionalCardID: "fn",
+                deckLimitID: pikachu.identity.deckLimitID, section: .pokemon, quantity: Int.max
+            )
+        }
+        let analysis = AnalyzeDeckGapUseCase().execute(
+            deck: Deck(name: "Hostile", cards: [row(), row()]),
+            ownerships: [
+                CardOwnership(variantID: "p1", copiesCount: Int.max),
+                CardOwnership(variantID: "p1", copiesCount: Int.max)
+            ],
+            cardsByVariantID: ["p1": pikachu]
+        )
+        XCTAssertEqual(analysis.gaps.first?.required, Int.max)
+        XCTAssertEqual(analysis.gaps.first?.owned, Int.max)
+        XCTAssertEqual(analysis.gaps.first?.missing, 0)
+        XCTAssertEqual(analysis.totalRequired, Int.max)
+        XCTAssertEqual(analysis.totalOwned, Int.max)
+
+        let gap = CardGap(deckLimitID: "d", name: "X", required: Int.max, owned: Int.min)
+        XCTAssertEqual(gap.missing, Int.max)
+        XCTAssertEqual(DeckGapAnalysis(gaps: [gap, gap]).totalRequired, Int.max)
+    }
+}

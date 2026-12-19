@@ -36,7 +36,7 @@ public struct AnalyzeDeckGapUseCase: Sendable {
 
         let gaps = groupedDeckCards
             .map { deckLimitID, deckCards -> CardGap in
-                let required = deckCards.reduce(0) { $0 + $1.quantity }
+                let required = Int.saturatedSum(deckCards.map(\.quantity))
                 let owned = ownedByDeckLimitID[deckLimitID] ?? 0
                 let name = deckCards.compactMap { cardsByVariantID[$0.variantID]?.name }.first ?? deckLimitID
                 return CardGap(deckLimitID: deckLimitID, name: name, required: required, owned: owned)
@@ -53,7 +53,8 @@ public struct AnalyzeDeckGapUseCase: Sendable {
         var result: [String: Int] = [:]
         for ownership in ownerships where ownership.isOwned {
             guard let card = cardsByVariantID[ownership.variantID] else { continue }
-            result[card.identity.deckLimitID, default: 0] += ownership.copiesCount
+            let key = card.identity.deckLimitID
+            result[key] = (result[key] ?? 0).saturatedAdding(ownership.copiesCount)
         }
         return result
     }

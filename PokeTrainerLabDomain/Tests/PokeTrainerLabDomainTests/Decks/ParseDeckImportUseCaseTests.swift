@@ -76,3 +76,35 @@ final class ParseDeckImportUseCaseTests: XCTestCase {
         XCTAssertEqual(result.lines.first?.setCode, "PAL")
     }
 }
+
+extension ParseDeckImportUseCaseTests {
+    func test_quantityAboveSixty_isIgnored() {
+        let result = ParseDeckImportUseCase().execute(
+            text: "60 Basic Energy SVE 1\n61 Basic Energy SVE 1"
+        )
+        XCTAssertEqual(result.lines.map(\.quantity), [60])
+        XCTAssertEqual(result.ignoredLines.count, 1)
+    }
+
+    func test_inputCaps_boundLinesTextAndFields() {
+        let useCase = ParseDeckImportUseCase()
+        let manyLines = Array(repeating: "4 Dreepy TWM 128", count: 10_000)
+            .joined(separator: "\n")
+        let capped = useCase.execute(text: manyLines)
+        XCTAssertEqual(capped.lines.count, ParseDeckImportUseCase.maxLines)
+
+        let longName = String(repeating: "A", count: ParseDeckImportUseCase.maxNameCharacters + 1)
+        let fields = useCase.execute(text: """
+        4 \(longName) TWM 128
+        4 Dreepy TOOLONGSETCODE 128
+        4 Dreepy TWM 1234567890123
+        """)
+        XCTAssertTrue(fields.lines.isEmpty)
+        XCTAssertEqual(fields.ignoredLines.count, 3)
+
+        let overlong = useCase.execute(
+            text: String(repeating: "x", count: ParseDeckImportUseCase.maxLineCharacters + 100)
+        )
+        XCTAssertEqual(overlong.ignoredLines.first?.count, ParseDeckImportUseCase.maxLineCharacters)
+    }
+}

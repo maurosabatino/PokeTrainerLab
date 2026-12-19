@@ -11,6 +11,12 @@ public extension Int {
         return other >= 0 ? Int.max : Int.min
     }
 
+    func saturatedSubtracting(_ other: Int) -> Int {
+        let (result, overflow) = subtractingReportingOverflow(other)
+        guard overflow else { return result }
+        return other >= 0 ? Int.min : Int.max
+    }
+
     /// Sum that saturates instead of trapping; empty sequences sum to 0.
     static func saturatedSum<S: Sequence>(_ values: S) -> Int where S.Element == Int {
         values.reduce(0) { $0.saturatedAdding($1) }

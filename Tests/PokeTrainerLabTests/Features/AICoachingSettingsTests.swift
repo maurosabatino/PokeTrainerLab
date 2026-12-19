@@ -105,4 +105,29 @@ final class AICoachingSettingsTests: XCTestCase {
         XCTAssertTrue(viewModel.errorMessage?.contains("60") ?? false)
         XCTAssertNil(viewModel.statusMessage)
     }
+
+    func testSecretInputClearsOnToggleOffAndDisappearAndIsCapped() {
+        let viewModel = AICoachingSettingsViewModel(
+            preferencesRepository: FakePreferencesRepository(),
+            keyStore: FakeAPIKeyStore(),
+            provider: FakeProvider()
+        )
+        viewModel.setEnabled(true)
+        viewModel.keyInput = "pasted-but-unsaved"
+        viewModel.setEnabled(false)
+        XCTAssertEqual(viewModel.keyInput, "")
+
+        viewModel.setEnabled(true)
+        viewModel.keyInput = "pasted-again"
+        viewModel.clearSecretInput()
+        XCTAssertEqual(viewModel.keyInput, "")
+
+        viewModel.keyInput = String(
+            repeating: "k", count: AICoachingSettingsViewModel.maximumKeyInputLength + 100
+        )
+        XCTAssertEqual(
+            viewModel.keyInput.count,
+            AICoachingSettingsViewModel.maximumKeyInputLength
+        )
+    }
 }

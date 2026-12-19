@@ -16,7 +16,18 @@ final class AICoachingSettingsViewModel {
     private(set) var isTesting = false
     private(set) var statusMessage: String?
     private(set) var errorMessage: String?
-    var keyInput = ""
+    /// Pasted-key ceiling: real Gemini keys are ~40 characters; the
+    /// cap only stops an accidental/hostile mega-paste from sitting
+    /// in memory (and being handed to the Keychain/provider whole).
+    static let maximumKeyInputLength = 512
+
+    var keyInput = "" {
+        didSet {
+            if keyInput.count > Self.maximumKeyInputLength {
+                keyInput = String(keyInput.prefix(Self.maximumKeyInputLength))
+            }
+        }
+    }
     var modelInput: String
 
     private let preferencesRepository: any AICoachingPreferencesRepository
@@ -62,6 +73,15 @@ final class AICoachingSettingsViewModel {
         preferencesRepository.save(preferences)
         statusMessage = nil
         errorMessage = nil
+        // Turning the feature off hides the field; a pasted-but-unsaved
+        // key must not linger in memory behind the toggle.
+        if !enabled { clearSecretInput() }
+    }
+
+    /// Drops the pasted-but-unsaved key (toggle off, section
+    /// disappearing). The stored Keychain key is unaffected.
+    func clearSecretInput() {
+        keyInput = ""
     }
 
     func saveKey() {
@@ -164,6 +184,7 @@ struct AICoachingSection: View {
             Text(L10n.Settings.AICoaching.footer)
         }
         .task { viewModel.refresh() }
+        .onDisappear { viewModel.clearSecretInput() }
         .confirmationDialog(
             L10n.Settings.AICoaching.removeConfirmTitle,
             isPresented: $showRemoveConfirmation,

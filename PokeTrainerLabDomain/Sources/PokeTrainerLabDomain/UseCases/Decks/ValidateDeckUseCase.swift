@@ -62,7 +62,7 @@ public struct ValidateDeckUseCase: Sendable {
     ) {
         let groupedCards = Dictionary(grouping: deck.cards, by: \.deckLimitID)
         for (deckLimitID, deckCards) in groupedCards {
-            let quantity = deckCards.reduce(0) { $0 + $1.quantity }
+            let quantity = Int.saturatedSum(deckCards.map(\.quantity))
             guard let representativeCard = deckCards.compactMap { cardsByVariantID[$0.variantID] }.first else {
                 continue
             }
@@ -86,7 +86,7 @@ public struct ValidateDeckUseCase: Sendable {
             guard let card = cardsByVariantID[deckCard.variantID], card.ruleIdentity.contains(.aceSpec) else {
                 return partial
             }
-            return partial + deckCard.quantity
+            return partial.saturatedAdding(deckCard.quantity)
         }
         if quantity > Self.aceSpecMaximum {
             issues.append(.tooManyAceSpec(quantity: quantity, maximum: Self.aceSpecMaximum))
@@ -102,7 +102,7 @@ public struct ValidateDeckUseCase: Sendable {
             guard let card = cardsByVariantID[deckCard.variantID], card.ruleIdentity.contains(.radiant) else {
                 return partial
             }
-            return partial + deckCard.quantity
+            return partial.saturatedAdding(deckCard.quantity)
         }
         if quantity > Self.radiantMaximum {
             issues.append(.tooManyRadiant(quantity: quantity, maximum: Self.radiantMaximum))

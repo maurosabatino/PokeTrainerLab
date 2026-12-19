@@ -65,4 +65,26 @@ final class VariantComparisonAndExportTests: XCTestCase {
         XCTAssertTrue(csv.contains("variant,\"v1, test\",3,1,0,4,0.7500,"))
         XCTAssertTrue(csv.contains("deck,Deck,0,0,0,0,0.0000,,\n"))
     }
+
+    func testCSVFormulaInjectionLabelsAreNeutralised() {
+        let useCase = ExportMatchStatisticsUseCase()
+        for label in [
+            "=2+5", "+2+5", "-2+5", "@SUM(A1:A9)", "|calc", "%calc",
+            "  =2+5", "\t=2+5"
+        ] {
+            let rows = useCase.rows(.init(slices: [
+                .init(scope: .deck, label: label, matches: [])
+            ]))
+            let csv = useCase.csv(rows: rows)
+            XCTAssertTrue(
+                csv.contains("deck,'\(label),0,"),
+                "label \(label.debugDescription) not neutralised: \(csv)"
+            )
+        }
+        // Ordinary labels are untouched, quoting still applies.
+        XCTAssertEqual(CSVFieldEscaper.escape("Pikachu"), "Pikachu")
+        XCTAssertEqual(CSVFieldEscaper.escape("a,b"), "\"a,b\"")
+        XCTAssertEqual(CSVFieldEscaper.escape("a\rb"), "\"a\rb\"")
+        XCTAssertEqual(CSVFieldEscaper.escape("=a,b"), "\"'=a,b\"")
+    }
 }

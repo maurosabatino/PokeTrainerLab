@@ -25,7 +25,12 @@ final class PersonalEventNotificationService: EventReminderScheduler, @unchecked
             .filter { $0.hasPrefix(PlanEventRemindersUseCase.identifierPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: staleIdentifiers)
 
-        let eventsByID = Dictionary(uniqueKeysWithValues: events.map { ($0.id, $0) })
+        // Duplicate event ids in the local store must not trap
+        // rescheduling: first entry wins.
+        let eventsByID = Dictionary(
+            events.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         for plan in planner.execute(.init(events: events, now: now)) {
             guard let event = eventsByID[plan.eventID] else { continue }
             let content = UNMutableNotificationContent()

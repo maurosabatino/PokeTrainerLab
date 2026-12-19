@@ -55,6 +55,24 @@ the app closed: replace `poketrainerlab.sqlite` (and delete any
 `-wal`/`-shm` sidecars) with the chosen file from `Backups/`, then
 relaunch — the migrator will run again from that schema version.
 
+## Corrupt database quarantine and recovery
+
+`AppDatabase.onDisk` no longer crashes launch on a corrupt file. If the
+strict open (pre-migration backup + pool + migrator) fails, readability
+is probed with `PRAGMA quick_check`: a **readable** database is never
+quarantined — migration, backup-write, permission, or disk-full
+failures rethrow with the file exactly as found, and the dependency
+container falls back to an in-memory database for that launch. A
+provably corrupt database first loses only its `-wal`/`-shm`/`-journal`
+sidecars to `Quarantine/` beside the database and retries (the main
+file often still holds every checkpointed row); if it is still corrupt,
+main file and sidecars are quarantined — moved, never deleted — and a
+fresh database is created. The recovery is reported as
+`AppDatabase.recovery`; for that launch ownership sync is unavailable,
+so the empty recreated database cannot tombstone the cloud ownership
+records. Quarantined files are kept for manual inspection and are not
+pruned automatically.
+
 ## Import/export hardening
 
 - Backup restore (`BackupSerializer.decodeBackup`) now caps input at

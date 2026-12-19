@@ -1,4 +1,4 @@
-import PokeTrainerLabDesignSystem
+@testable import PokeTrainerLabDesignSystem
 import UIKit
 import XCTest
 
@@ -243,6 +243,57 @@ final class PTLImagePipelineTests: XCTestCase {
         XCTAssertFalse(cached)
         let usage = await pipeline.usage()
         XCTAssertEqual(usage, .zero)
+    }
+
+    func test_decoderRejectsOversizedBytesAndDimensions() throws {
+        // Byte cap: valid PNG header padded past 12 MB is refused.
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64))
+        var padded = try XCTUnwrap(
+            renderer.image { context in
+                UIColor.green.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            }.pngData()
+        )
+        padded.append(Data(
+            repeating: 0,
+            count: PTLImageDecoder.maximumDownloadBytes - padded.count + 1
+        ))
+        XCTAssertFalse(PTLImageDecoder.isDecodableImage(padded))
+        XCTAssertNil(PTLImageDecoder.decodedImage(padded, maxPixelSize: 512))
+
+        // Dimension cap: a header declaring a huge side is refused
+        // before decode (decompression bomb), even though the file
+        // itself is small.
+        let bombSize = CGSize(width: 9_000, height: 10)
+        let bomb = UIGraphicsImageRenderer(size: bombSize)
+        let bombData = try XCTUnwrap(
+            bomb.image { context in
+                UIColor.black.setFill()
+                context.fill(CGRect(origin: .zero, size: bombSize))
+            }.pngData()
+        )
+        XCTAssertLessThan(bombData.count, PTLImageDecoder.maximumDownloadBytes)
+        XCTAssertFalse(PTLImageDecoder.isDecodableImage(bombData))
+        XCTAssertNil(PTLImageDecoder.decodedImage(bombData, maxPixelSize: 512))
+
+        // Per-side and total-pixel bounds (pure check, no giant
+        // bitmaps materialised in the test).
+        XCTAssertTrue(PTLImageDecoder.isBoundedPixelSize(width: 734, height: 1_024))
+        XCTAssertFalse(PTLImageDecoder.isBoundedPixelSize(width: 8_193, height: 10))
+        XCTAssertFalse(PTLImageDecoder.isBoundedPixelSize(width: 8_000, height: 8_000))
+        XCTAssertFalse(PTLImageDecoder.isBoundedPixelSize(width: 0, height: 100))
+    }
+
+    func test_imageDownloadRejectsNonHTTPSAndCredentialURLs() {
+        XCTAssertFalse(PTLImageDownload.isAllowedImageURL(
+            URL(string: "http://example.com/card.png")!
+        ))
+        XCTAssertFalse(PTLImageDownload.isAllowedImageURL(
+            URL(string: "https://user:pass@example.com/card.png")!
+        ))
+        XCTAssertTrue(PTLImageDownload.isAllowedImageURL(
+            URL(string: "https://example.com/card.png")!
+        ))
     }
 }
 

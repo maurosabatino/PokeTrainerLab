@@ -57,3 +57,49 @@ on `feature/deck-variants`, still to verify on Mac/device.
 - Backup restore is merge-based and not transactional across repositories:
   a failure mid-restore can leave earlier decks saved. Validation now
   runs fully before any write, which removes the malformed-file case.
+
+## Round 2 (2026-12-19, head b2f86b0)
+
+Static audit of BYOK keys, network, images, imports, backup, QR/OCR,
+iCloud, logging, crash and concurrency surfaces. Fixed in code (Mac
+compile/tests still pending):
+
+- **Credential redirect leak closed**: fixed-host API clients now use
+  ephemeral sessions with same-host HTTPS redirect policy, so the Gemini
+  `x-goog-api-key` header and CardTrader bearer token are never replayed
+  cross-host. Decklist URLs keep cross-host HTTPS with per-hop policy
+  revalidation. Resource timeouts bound slow-drip responses.
+- **Bounded streaming downloads everywhere**: central
+  `BoundedHTTPDownload` caps catalog/pricing (32 MB), CardTrader (16 MB),
+  PokeAPI (4 MB), Limitless (8 MB), Gemini (2 MB) and decklists (512 KB)
+  during streaming, not after materializing the body. Images cap at
+  12 MB per file with source pixel-dimension limits before decode.
+- **SSRF policy hardening**: trailing-dot hosts, numeric shorthand and
+  expanded/mapped/NAT64 IPv6 forms are parsed and rejected when
+  non-public. DNS rebinding remains the declared residual.
+- **Import crash class closed**: deck text caps (100k chars, 500 lines,
+  quantity 1...60, field lengths), saturating arithmetic in validation/
+  gap/edit/export, battle-log 500k cap with single parse, OCR
+  downsample/orientation/generation guard, QR newline/control injection
+  rejected, backup unresolved quantities and duplicate DeckCard ids
+  validated.
+- **iCloud poisoning closed**: unavailable/suspect repository kinds no
+  longer create tombstones from local absence; envelopes are validated
+  before merge (payload id, quantities, lengths, future-timestamp clamp),
+  invalid records are isolated instead of blocking or being overwritten,
+  orphan notes are non-fatal, opt-out generation aborts in-flight sync,
+  and state-save failures propagate.
+- **Database recovery**: corrupt SQLite is quarantined (never deleted)
+  and recreated; readable databases are never quarantined on migration
+  or permission errors. No precondition crash loop on disk failure.
+- **Privacy/hygiene**: os_log messages are private by default, CSV
+  formula injection is escaped, secret inputs clear on disappear/toggle
+  and are length-capped, retry delays are clamped, CardTrader throttle
+  reserves slots before sleeping.
+
+Declared residuals: DNS rebinding; image hosts from a compromised
+catalog are HTTPS/cap-bound but not allowlisted; backup restore remains
+merge-based without pre-restore snapshot/confirmation; personal
+tournaments are not in backup/iCloud; sync journal/atomicity across
+apply-push-state is improved by validation/generation/save errors but
+not fully transactional; quarantine has no UI or pruning yet.

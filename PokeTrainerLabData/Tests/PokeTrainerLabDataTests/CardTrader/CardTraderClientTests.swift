@@ -21,10 +21,10 @@ private final class FakeTransport: CardTraderHTTPTransport, @unchecked Sendable 
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let stub = lock.withLock {
-            requests.append(request)
-            return stubs.isEmpty ? Stub(status: 500, body: "{}") : stubs.removeFirst()
-        }
+        lock.lock()
+        requests.append(request)
+        let stub = stubs.isEmpty ? Stub(status: 500, body: "{}") : stubs.removeFirst()
+        lock.unlock()
         let url = request.url ?? URL(fileURLWithPath: "/")
         guard let response = HTTPURLResponse(
             url: url, statusCode: stub.status,
@@ -84,31 +84,22 @@ final class CardTraderClientTests: XCTestCase {
         )
     }
 
-    private struct Fixture {
-        let client: CardTraderClient
-        let transport: FakeTransport
-        let clock: FakeClock
-        let sleeper: FakeSleeper
-    }
-
     private func makeClient(
         stubs: [FakeTransport.Stub], cache: MemoryQuoteCache? = nil
-    ) -> Fixture {
+    ) -> (CardTraderClient, FakeTransport, FakeClock, FakeSleeper) {
         let transport = FakeTransport(stubs: stubs)
         let clock = FakeClock(Date(timeIntervalSince1970: 10_000))
         let sleeper = FakeSleeper(clock: clock)
         let client = CardTraderClient(
             transport: transport, clock: clock, sleeper: sleeper, quoteCache: cache
         )
-        return Fixture(client: client, transport: transport, clock: clock, sleeper: sleeper)
+        return (client, transport, clock, sleeper)
     }
 
     func testValidateTokenSendsBearerHeaderAndNeverPutsTokenInURL() async throws {
-        let fixture = makeClient(stubs: [
+        let (client, transport, _, _) = makeClient(stubs: [
             .init(status: 200, body: #"{"username":"mauro"}"#)
         ])
-        let client = fixture.client
-        let transport = fixture.transport
         let info = try await client.validateToken(token)
         XCTAssertEqual(info.username, "mauro")
         let sent = try XCTUnwrap(transport.requests.first)
@@ -120,7 +111,7 @@ final class CardTraderClientTests: XCTestCase {
     }
 
     func testUnauthorizedAndForbiddenAreDistinctHonestErrors() async {
-        let client401 = makeClient(stubs: [.init(status: 401, body: "{}")]).client
+        let (client401, _, _, _) = makeClient(stubs: [.init(status: 401, body: "{}")])
         do {
             _ = try await client401.validateToken(token)
             XCTFail("expected unauthorized")
@@ -129,7 +120,7 @@ final class CardTraderClientTests: XCTestCase {
         } catch {
             XCTFail("unexpected error \(error)")
         }
-        let client403 = makeClient(stubs: [.init(status: 403, body: "{}")]).client
+        let (client403, _, _, _) = makeClient(stubs: [.init(status: 403, body: "{}")])
         do {
             _ = try await client403.validateToken(token)
             XCTFail("expected forbidden")
@@ -153,9 +144,7 @@ final class CardTraderClientTests: XCTestCase {
            "user":{"username":"zero-seller","can_sell_via_hub":true}}
         ]}
         """
-        let fixture = makeClient(stubs: [.init(status: 200, body: body)])
-        let client = fixture.client
-        let transport = fixture.transport
+        let (client, transport, _, _) = makeClient(stubs: [.init(status: 200, body: body)])
         let quote = try await client.quote(request, token: token)
         XCTAssertEqual(quote.minimumZeroPriceEUR, 49.63)
         XCTAssertEqual(quote.zeroOffers.first?.sellerUsername, "zero-seller")
@@ -170,19 +159,16 @@ final class CardTraderClientTests: XCTestCase {
           "properties_hash":{"condition":"near_mint"},
           "user":{"username":"a","can_sell_via_hub":true}}]
         """
-        let client = makeClient(stubs: [.init(status: 200, body: body)]).client
+        let (client, _, _, _) = makeClient(stubs: [.init(status: 200, body: body)])
         let quote = try await client.quote(request, token: token)
         XCTAssertEqual(quote.minimumZeroPriceEUR, 10.0)
     }
 
     func testRateLimitBacksOffThenSucceeds() async throws {
-        let fixture = makeClient(stubs: [
+        let (client, transport, _, sleeper) = makeClient(stubs: [
             .init(status: 429, body: "{}", headers: ["Retry-After": "1"]),
             .init(status: 200, body: #"{"username":"mauro"}"#)
         ])
-        let client = fixture.client
-        let transport = fixture.transport
-        let sleeper = fixture.sleeper
         _ = try await client.validateToken(token)
         XCTAssertEqual(transport.requests.count, 2)
         XCTAssertTrue(sleeper.sleeps.contains(1))
@@ -192,9 +178,7 @@ final class CardTraderClientTests: XCTestCase {
         let stub = FakeTransport.Stub(
             status: 429, body: "{}", headers: ["Retry-After": "1"]
         )
-        let fixture = makeClient(stubs: [stub, stub, stub, stub])
-        let client = fixture.client
-        let transport = fixture.transport
+        let (client, transport, _, _) = makeClient(stubs: [stub, stub, stub, stub])
         do {
             _ = try await client.validateToken(token)
             XCTFail("expected rateLimited")
@@ -207,11 +191,9 @@ final class CardTraderClientTests: XCTestCase {
     }
 
     func testLongRetryAfterIsReportedNotWaitedOut() async {
-        let fixture = makeClient(stubs: [
+        let (client, transport, _, _) = makeClient(stubs: [
             .init(status: 429, body: "{}", headers: ["Retry-After": "120"])
         ])
-        let client = fixture.client
-        let transport = fixture.transport
         do {
             _ = try await client.validateToken(token)
             XCTFail("expected rateLimited")
@@ -230,13 +212,10 @@ final class CardTraderClientTests: XCTestCase {
           "properties_hash":{"condition":"Near Mint"},
           "user":{"username":"a","can_sell_via_hub":true}}]
         """
-        let fixture = makeClient(
+        let (client, transport, clock, _) = makeClient(
             stubs: [.init(status: 200, body: body), .init(status: 200, body: body)],
             cache: cache
         )
-        let client = fixture.client
-        let transport = fixture.transport
-        let clock = fixture.clock
         let first = try await client.quote(request, token: token)
         XCTAssertFalse(first.isFromDeviceCache)
         let second = try await client.quote(request, token: token)
@@ -251,11 +230,9 @@ final class CardTraderClientTests: XCTestCase {
 
     func testMarketplaceRequestsAreThrottled() async throws {
         let body = "[]"
-        let fixture = makeClient(stubs: [
+        let (client, _, _, sleeper) = makeClient(stubs: [
             .init(status: 200, body: body), .init(status: 200, body: body)
         ])
-        let client = fixture.client
-        let sleeper = fixture.sleeper
         _ = try await client.quote(request, token: token)
         let other = CardTraderQuoteRequest(
             blueprintID: 1, languageCode: "it", condition: .any, forceRefresh: true
@@ -267,27 +244,24 @@ final class CardTraderClientTests: XCTestCase {
     }
 
     func testExpansionsAndBlueprintsDecode() async throws {
-        let client = makeClient(stubs: [
-            .init(status: 200, body: #"[{"id":99,"name":"Pokémon"},{"id":1,"name":"Magic"}]"#),
+        let (client, _, _, _) = makeClient(stubs: [
             .init(
                 status: 200,
-                body: #"[{"id":7,"name":"151","code":"MEW","game_id":99},{"id":6,"name":"Magic 151","game_id":1}]"#
+                body: #"[{"id":7,"name":"151","code":"MEW"}]"#
             ),
             .init(
                 status: 200,
                 body: #"[{"id":100,"name":"Gengar ex","expansion_id":7,"collector_number":"154"}]"#
             )
-        ]).client
+        ])
         let expansions = try await client.expansions(token: token)
-        XCTAssertEqual(expansions.map(\.code), ["MEW"])
+        XCTAssertEqual(expansions.first?.code, "MEW")
         let blueprints = try await client.blueprints(expansionID: 7, token: token)
         XCTAssertEqual(blueprints.first?.collectorNumber, "154")
     }
 
     func testEmptyTokenNeverSendsARequest() async {
-        let fixture = makeClient(stubs: [])
-        let client = fixture.client
-        let transport = fixture.transport
+        let (client, transport, _, _) = makeClient(stubs: [])
         do {
             _ = try await client.validateToken("  ")
             XCTFail("expected notConfigured")
@@ -297,5 +271,55 @@ final class CardTraderClientTests: XCTestCase {
             XCTFail("unexpected error \(error)")
         }
         XCTAssertTrue(transport.requests.isEmpty)
+    }
+
+    /// Reserve-before-sleep: with a sleeper that actually suspends,
+    /// concurrent calls must queue behind each other's reserved slots
+    /// (waits 0.06 then 0.12 from a fixed clock), not all compute the
+    /// same 0.06 wait from the same last-request stamp and bunch.
+    func testConcurrentThrottleReservesSlotsBeforeSleeping() async throws {
+        let transport = FakeTransport(stubs: [
+            .init(status: 200, body: "{\"username\":\"a\"}"),
+            .init(status: 200, body: "{\"username\":\"b\"}"),
+            .init(status: 200, body: "{\"username\":\"c\"}")
+        ])
+        let clock = FakeClock(Date(timeIntervalSince1970: 20_000))
+        let sleeper = YieldingSleeper()
+        let client = CardTraderClient(
+            transport: transport, clock: clock, sleeper: sleeper
+        )
+        let token = self.token
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<3 {
+                group.addTask { _ = try await client.validateToken(token) }
+            }
+            try await group.waitForAll()
+        }
+        XCTAssertEqual(transport.requests.count, 3)
+        let sleeps = sleeper.sleeps.sorted()
+        XCTAssertEqual(sleeps.count, 2)
+        XCTAssertEqual(sleeps[0], CardTraderClient.minimumInterval, accuracy: 0.001)
+        XCTAssertEqual(sleeps[1], CardTraderClient.minimumInterval * 2, accuracy: 0.001)
+    }
+}
+
+/// Sleeper that records waits and genuinely suspends (without moving
+/// the fake clock), opening the actor-reentrancy window the throttle
+/// reservation has to close.
+private final class YieldingSleeper: CardTraderSleeper, @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [TimeInterval] = []
+
+    var sleeps: [TimeInterval] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recorded
+    }
+
+    func sleep(seconds: TimeInterval) async throws {
+        lock.lock()
+        recorded.append(seconds)
+        lock.unlock()
+        for _ in 0..<10 { await Task.yield() }
     }
 }

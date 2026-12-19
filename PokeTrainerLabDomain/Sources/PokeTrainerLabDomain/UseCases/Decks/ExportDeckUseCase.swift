@@ -40,8 +40,8 @@ public struct ExportDeckUseCase: Sendable {
                     let rhsName = cardsByVariantID[rhs.variantID]?.name ?? rhs.variantID
                     return lhsName < rhsName
                 }
-            let sectionTotal = deckCards.reduce(0) { $0 + $1.quantity }
-            totalCards += sectionTotal
+            let sectionTotal = Int.saturatedSum(deckCards.map(\.quantity))
+            totalCards = totalCards.saturatedAdding(sectionTotal)
             let lines = deckCards.map { line(for: $0, cardsByVariantID: cardsByVariantID) }
             blocks.append((["\(entry.title): \(sectionTotal)"] + lines).joined(separator: "\n"))
         }

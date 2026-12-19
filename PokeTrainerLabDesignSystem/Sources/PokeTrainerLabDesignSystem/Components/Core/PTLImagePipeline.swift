@@ -154,6 +154,9 @@ public enum PTLImagePipelineError: Error, Equatable, Sendable {
     case noCandidates
     case invalidResponse
     case invalidImageData
+    /// Body exceeded `PTLImageDecoder.maximumDownloadBytes` while
+    /// streaming; the download was aborted, nothing was stored.
+    case responseTooLarge
 }
 
 /// The single image service boundary. DesignSystem stays
@@ -344,31 +347,179 @@ public extension PTLImagePipeline {
     /// when no candidate succeeds.
     private static func isDefinitiveFailure(_ error: Error) -> Bool {
         guard let pipelineError = error as? PTLImagePipelineError else { return false }
-        return pipelineError == .invalidResponse || pipelineError == .invalidImageData
+        return pipelineError == .invalidResponse
+            || pipelineError == .invalidImageData
+            || pipelineError == .responseTooLarge
     }
 }
 
 /// Shared decode step for every pipeline: downsample to the bucket's
 /// longest edge while decoding, so grid cells never materialise the
 /// fullscreen bitmap.
+///
+/// Decompression-bomb bounds: a small file can declare enormous pixel
+/// dimensions, and thumbnail creation may still decode the full frame
+/// internally for some formats. Bytes, per-side dimension and total
+/// pixel count are therefore capped from the header *before* any
+/// decode, and the requested thumbnail edge is clamped.
 public enum PTLImageDecoder {
+    /// Per-file download/storage cap. Card artwork and set branding
+    /// are well under 1 MB; 12 MB is generous headroom, not a target.
+    public static let maximumDownloadBytes = 12 * 1024 * 1024
+    /// Longest declared side, in pixels.
+    public static let maximumPixelDimension = 8_192
+    /// Declared width x height ceiling (32 MP).
+    public static let maximumPixelCount = 32_000_000
+    /// Ceiling for a decoded thumbnail edge, whatever the caller asks.
+    public static let maximumDecodedPixelSize = 2_048
+
     public static func decodedImage(_ data: Data, maxPixelSize: Int) -> UIImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true,
-                  kCGImageSourceCreateThumbnailWithTransform: true,
-                  kCGImageSourceShouldCacheImmediately: true,
-                  kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
-              ] as CFDictionary) else { return nil }
+        guard data.count <= maximumDownloadBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              hasBoundedDimensions(source)
+        else { return nil }
+        let clamped = min(max(maxPixelSize, 1), maximumDecodedPixelSize)
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: clamped
+        ] as CFDictionary) else { return nil }
         return UIImage(cgImage: image)
     }
 
     /// Header-level validity check for bytes that will be stored
     /// without decoding (prefetch): decodable container, at least one
-    /// image inside.
+    /// image inside, within the byte/dimension caps above.
     public static func isDecodableImage(_ data: Data) -> Bool {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return false }
-        return CGImageSourceGetCount(source) > 0
+        guard data.count <= maximumDownloadBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetCount(source) > 0
+        else { return false }
+        return hasBoundedDimensions(source)
+    }
+
+    /// Declared pixel size from the header, without decoding pixels.
+    public static func pixelSize(of data: Data) -> CGSize? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+            return nil
+        }
+        return pixelSize(of: source)
+    }
+
+    private static func hasBoundedDimensions(_ source: CGImageSource) -> Bool {
+        guard let size = pixelSize(of: source) else { return false }
+        return isBoundedPixelSize(width: Int(size.width), height: Int(size.height))
+    }
+
+    static func isBoundedPixelSize(width: Int, height: Int) -> Bool {
+        guard width > 0, height > 0,
+              width <= maximumPixelDimension,
+              height <= maximumPixelDimension
+        else { return false }
+        // Both sides are capped above, so this cannot overflow.
+        return width * height <= maximumPixelCount
+    }
+
+    private static func pixelSize(of source: CGImageSource) -> CGSize? {
+        guard CGImageSourceGetCount(source) > 0,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
+                as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+              let height = properties[kCGImagePropertyPixelHeight] as? NSNumber
+        else { return nil }
+        return CGSize(width: width.doubleValue, height: height.doubleValue)
+    }
+}
+
+/// The one image download path for both pipelines (disk-backed in the
+/// app target, transient here): streamed with the per-file byte cap,
+/// HTTPS only (initial URL and every redirect hop — image hosts are
+/// not fixed, so cross-host CDN redirects stay allowed, but never a
+/// downgrade to HTTP and never with embedded credentials), redirect
+/// count capped. Sessions are ephemeral with request+resource
+/// timeouts unless a caller injects its own (tests).
+public enum PTLImageDownload {
+    public static let maximumRedirects = 5
+
+    public static func ephemeralSession(
+        timeoutForRequest: TimeInterval = 15,
+        timeoutForResource: TimeInterval = 30
+    ) -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = timeoutForRequest
+        configuration.timeoutIntervalForResource = timeoutForResource
+        configuration.waitsForConnectivity = false
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }
+
+    public static func data(session: URLSession, url: URL) async throws -> Data {
+        guard Self.isAllowedImageURL(url) else {
+            throw PTLImagePipelineError.invalidResponse
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        let delegate = PTLImageRedirectDelegate()
+        let (bytes, response) = try await session.bytes(for: request, delegate: delegate)
+        if let http = response as? HTTPURLResponse,
+           !(200 ..< 300).contains(http.statusCode) {
+            throw PTLImagePipelineError.invalidResponse
+        }
+        if response.expectedContentLength > Int64(PTLImageDecoder.maximumDownloadBytes) {
+            throw PTLImagePipelineError.responseTooLarge
+        }
+        var data = Data()
+        data.reserveCapacity(min(PTLImageDecoder.maximumDownloadBytes, 256 * 1024))
+        var chunk: [UInt8] = []
+        chunk.reserveCapacity(64 * 1024)
+        for try await byte in bytes {
+            chunk.append(byte)
+            if data.count + chunk.count > PTLImageDecoder.maximumDownloadBytes {
+                throw PTLImagePipelineError.responseTooLarge
+            }
+            if chunk.count == 64 * 1024 {
+                data.append(contentsOf: chunk)
+                chunk.removeAll(keepingCapacity: true)
+            }
+        }
+        data.append(contentsOf: chunk)
+        return data
+    }
+
+    static func isAllowedImageURL(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https"
+            && url.user == nil
+            && url.password == nil
+            && !(url.host ?? "").isEmpty
+    }
+}
+
+/// Per-request redirect gate for image downloads: HTTPS hops only,
+/// bounded count. Refusing a hop surfaces the 3xx, which the caller
+/// maps to `invalidResponse` and the candidate chain moves on.
+private final class PTLImageRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private var redirectCount = 0
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        redirectCount += 1
+        guard redirectCount <= PTLImageDownload.maximumRedirects,
+              let target = request.url,
+              PTLImageDownload.isAllowedImageURL(target)
+        else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(request)
     }
 }
 
@@ -380,8 +531,8 @@ public enum PTLImageDecoder {
 public actor PTLTransientImagePipeline: PTLImagePipeline {
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
-        self.session = session
+    public init(session: URLSession? = nil) {
+        self.session = session ?? PTLImageDownload.ephemeralSession()
     }
 
     public func image(
@@ -389,10 +540,7 @@ public actor PTLTransientImagePipeline: PTLImagePipeline {
         bucket: PTLImageDisplayBucket,
         priority _: PTLImagePriority
     ) async throws -> UIImage {
-        let (data, response) = try await session.data(from: url)
-        if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
-            throw PTLImagePipelineError.invalidResponse
-        }
+        let data = try await PTLImageDownload.data(session: session, url: url)
         guard let decoded = PTLImageDecoder.decodedImage(data, maxPixelSize: bucket.maxPixelSize) else {
             throw PTLImagePipelineError.invalidImageData
         }

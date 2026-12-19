@@ -21,8 +21,18 @@ public actor LimitlessTournamentRepository: TournamentRepository {
     private var results: [Tournament.ID: Cached<[TournamentStanding]>] = [:]
     private var retryAfter: Date?
 
-    public init(session: URLSession = .shared, endpoint: URL? = URL(string: "https://play.limitlesstcg.com/api")) {
-        self.session = session
+    /// Standings with full decklists are the largest payload; 8 MB is
+    /// generous and, streamed, bounds a broken/hostile endpoint.
+    public static let maximumResponseBytes = 8 * 1024 * 1024
+
+    public init(
+        session: URLSession? = nil,
+        endpoint: URL? = URL(string: "https://play.limitlesstcg.com/api")
+    ) {
+        self.session = session ?? BoundedHTTPDownload.ephemeralSession(
+            timeoutForRequest: 15,
+            timeoutForResource: 30
+        )
         self.endpoint = endpoint
     }
 
@@ -65,11 +75,26 @@ public actor LimitlessTournamentRepository: TournamentRepository {
         let url = endpoint.appendingPathComponent(path).appending(queryItems: query)
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        let data: Data
+        let http: HTTPURLResponse
+        do {
+            (data, http) = try await BoundedHTTPDownload.data(
+                session: session,
+                request: request,
+                maximumBytes: Self.maximumResponseBytes,
+                redirectPolicy: .sameHostHTTPS
+            )
+        } catch is BoundedHTTPDownloadError {
+            throw APIError.invalidResponse
+        }
         if http.statusCode == 429 {
-            let wait = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? 300
-            retryAfter = Date().addingTimeInterval(max(1, wait))
+            // Clamp the provider-controlled wait: an absurd or
+            // non-finite Retry-After must not lock the repository out
+            // (or overflow the date) for an unbounded time.
+            let rawWait = http.value(forHTTPHeaderField: "Retry-After")
+                .flatMap(TimeInterval.init) ?? 300
+            let wait = rawWait.isFinite ? min(max(1, rawWait), 3_600) : 300
+            retryAfter = Date().addingTimeInterval(wait)
             throw APIError.rateLimited
         }
         guard (200..<300).contains(http.statusCode) else { throw APIError.http(http.statusCode) }

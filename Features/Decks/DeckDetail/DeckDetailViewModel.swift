@@ -180,7 +180,7 @@ final class DeckDetailViewModel {
                 DeckProbabilityOption(
                     deckLimitID: deckLimitID,
                     name: deckCards.compactMap { cardsByVariantID[$0.variantID]?.name }.first ?? deckLimitID,
-                    copies: deckCards.reduce(0) { $0 + max($1.quantity, 0) }
+                    copies: Int.saturatedSum(deckCards.map { max($0.quantity, 0) })
                 )
             }
             .sorted {
@@ -243,11 +243,11 @@ final class DeckDetailViewModel {
     }
 
     func increment(_ deckCard: DeckCard) async {
-        await applyEdit(.setQuantity(variantID: deckCard.variantID, quantity: deckCard.quantity + 1))
+        await applyEdit(.setQuantity(variantID: deckCard.variantID, quantity: deckCard.quantity.saturatedAdding(1)))
     }
 
     func decrement(_ deckCard: DeckCard) async {
-        await applyEdit(.setQuantity(variantID: deckCard.variantID, quantity: deckCard.quantity - 1))
+        await applyEdit(.setQuantity(variantID: deckCard.variantID, quantity: deckCard.quantity.saturatedSubtracting(1)))
     }
 
     func removeCard(_ deckCard: DeckCard) async {
@@ -318,12 +318,15 @@ final class DeckDetailViewModel {
             ownerships: ownerships,
             cardsByVariantID: cardsByVariantID
         )
+        // Duplicate DeckCard ids (corrupted/restored deck) must not
+        // trap here: first entry wins, like the catalog dictionary.
         alternativePrintingsByDeckCardID = Dictionary(
-            uniqueKeysWithValues: findAlternativePrintingsUseCase.execute(
+            findAlternativePrintingsUseCase.execute(
                 deck: deck,
                 ownerships: ownerships,
                 cardsByVariantID: cardsByVariantID
-            ).map { ($0.deckCardID, $0.alternatives) }
+            ).map { ($0.deckCardID, $0.alternatives) },
+            uniquingKeysWith: { first, _ in first }
         )
         if !probabilityOptions.contains(where: { $0.deckLimitID == selectedProbabilityDeckLimitID }) {
             selectedProbabilityDeckLimitID = probabilityOptions.first?.deckLimitID

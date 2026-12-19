@@ -197,3 +197,25 @@ final class ValidateDeckUseCaseTests: XCTestCase {
         }))
     }
 }
+
+extension ValidateDeckUseCaseTests {
+    func test_extremeQuantities_saturateInsteadOfTrapping() {
+        let ace = TestCardFactory.make(.init(id: "a1", name: "Ace", ruleMarks: [.aceSpec]))
+        let radiant = TestCardFactory.make(.init(id: "r1", name: "Rad", ruleMarks: [.radiant]))
+        func row(_ card: PokemonCard) -> DeckCard {
+            DeckCard(
+                variantID: card.id, functionalCardID: card.identity.functionalCardID,
+                deckLimitID: card.identity.deckLimitID, section: .pokemon, quantity: Int.max
+            )
+        }
+        let deck = Deck(name: "Hostile", cards: [row(ace), row(ace), row(radiant), row(radiant)])
+        let issues = ValidateDeckUseCase().execute(deck: deck, catalog: [ace, radiant])
+        XCTAssertTrue(issues.contains(.invalidTotalCards(current: Int.max, expected: 60)))
+        XCTAssertTrue(issues.contains(.tooManyAceSpec(quantity: Int.max, maximum: 1)))
+        XCTAssertTrue(issues.contains(.tooManyRadiant(quantity: Int.max, maximum: 1)))
+        XCTAssertTrue(issues.contains {
+            if case let .tooManyCopies(_, quantity, _) = $0 { return quantity == Int.max }
+            return false
+        })
+    }
+}

@@ -140,4 +140,50 @@ final class GeminiCoachingProviderTests: XCTestCase {
             XCTFail("unexpected error \(error)")
         }
     }
+
+    func testRetryHintIsClampedAndAbsurdValuesDropped() async {
+        // Header form: clamped to one hour, negative dropped.
+        for (header, expected) in [("999999999", 3_600), ("-5", nil), ("45", 45)] {
+            let response = HTTPURLResponse(
+                url: URL(string: "https://generativelanguage.googleapis.com")!,
+                statusCode: 429, httpVersion: nil,
+                headerFields: ["Retry-After": header]
+            )!
+            XCTAssertEqual(
+                GeminiCoachingProvider.retryAfterSeconds(data: Data(), response: response),
+                expected, "Retry-After: \(header)"
+            )
+        }
+        // Body form: huge durations clamp without Int overflow trapping,
+        // negative/non-finite are dropped.
+        for (delay, expected) in [
+            ("1e30s", 3_600), ("-3s", nil), ("inf s", nil), ("1.5s", 2)
+        ] {
+            let body = Data(
+                "{\"error\":{\"details\":[{\"retryDelay\":\"\(delay)\"}]}}".utf8
+            )
+            let response = HTTPURLResponse(
+                url: URL(string: "https://generativelanguage.googleapis.com")!,
+                statusCode: 429, httpVersion: nil, headerFields: nil
+            )!
+            XCTAssertEqual(
+                GeminiCoachingProvider.retryAfterSeconds(data: body, response: response),
+                expected, "retryDelay: \(delay)"
+            )
+        }
+    }
+
+    func testOversizedKeyNeverReachesTransport() async {
+        let transport = FakeTransport()
+        do {
+            _ = try await GeminiCoachingProvider(transport: transport)
+                .generate(request, apiKey: String(repeating: "k", count: 513))
+            XCTFail("expected not configured")
+        } catch let error as AICoachingError {
+            XCTAssertEqual(error, .notConfigured)
+            XCTAssertNil(transport.lastRequest)
+        } catch {
+            XCTFail("unexpected error \(error)")
+        }
+    }
 }

@@ -75,9 +75,9 @@ public struct EditDeckCardsUseCase: Sendable {
 
     /// Total copies in the deck summed across printings sharing `deckLimitID`.
     public func copiesInDeck(_ deck: Deck, deckLimitID: String) -> Int {
-        deck.cards
-            .filter { $0.deckLimitID == deckLimitID }
-            .reduce(0) { $0 + $1.quantity }
+        Int.saturatedSum(
+            deck.cards.filter { $0.deckLimitID == deckLimitID }.map(\.quantity)
+        )
     }
 
     /// Whether one more copy of `card` fits under its copy limit.
@@ -117,7 +117,7 @@ public struct EditDeckCardsUseCase: Sendable {
         }
         var updatedDeck = deck
         if let index = updatedDeck.cards.firstIndex(where: { $0.variantID == card.id }) {
-            updatedDeck.cards[index].quantity += 1
+            updatedDeck.cards[index].quantity = updatedDeck.cards[index].quantity.saturatedAdding(1)
         } else {
             updatedDeck.cards.append(
                 DeckCard(
@@ -145,11 +145,11 @@ public struct EditDeckCardsUseCase: Sendable {
         guard quantity > 0 else {
             return remove(variantID: variantID, from: deck)
         }
-        let delta = quantity - deckCard.quantity
-        if delta > 0 {
+        if quantity > deckCard.quantity {
+            let delta = quantity.saturatedSubtracting(deckCard.quantity)
             let maximum = maximumCopies(of: deckCard, catalog: catalog)
             let total = copiesInDeck(deck, deckLimitID: deckCard.deckLimitID)
-            if let maximum, total + delta > maximum {
+            if let maximum, total.saturatedAdding(delta) > maximum {
                 return .copyLimitReached(deckLimitID: deckCard.deckLimitID, maximum: maximum)
             }
         }

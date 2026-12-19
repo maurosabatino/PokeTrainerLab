@@ -194,3 +194,17 @@ extension ParseMatchLogUseCaseTests {
         XCTAssertEqual(candidates.last?.unmatchedCards, ["Buddy-Buddy Poffin", "Drakloak"])
     }
 }
+
+extension ParseMatchLogUseCaseTests {
+    func testBattleLogIsCappedBeforeParsingAndHashing() {
+        let atCap = String(repeating: "a", count: ParseMatchLogUseCase.maxCharacters)
+        XCTAssertEqual(ParseMatchLogUseCase.capped(atCap + "extra").count, ParseMatchLogUseCase.maxCharacters)
+        XCTAssertEqual(
+            ParseMatchLogUseCase.logHash(for: atCap + "extra"),
+            ParseMatchLogUseCase.logHash(for: atCap)
+        )
+        // A turn header past the cap is never parsed.
+        let parsed = ParseMatchLogUseCase().execute(atCap + "\nTurn #1 - Alex's Turn")
+        XCTAssertTrue(parsed.turns.isEmpty)
+    }
+}

@@ -24,17 +24,42 @@ public struct UserDataSyncState: Codable, Sendable, Equatable {
     public var lastSyncAt: Date?
     /// Keyed by `SyncRecordEnvelope.id`.
     public var entries: [String: Entry]
+    /// Kinds whose repository failed during a sync (corrupt archive,
+    /// unreadable database, …). While a kind is suspect, records that
+    /// are in `entries` but absent locally are protected instead of
+    /// tombstoned: an archive that recovered to empty after corruption
+    /// must not read as "the user deleted everything" and wipe the
+    /// cloud copy. The engine clears a kind once it collects cleanly
+    /// and every protected entry is accounted for again. Optional so
+    /// state written before this field existed still decodes.
+    public var suspectKinds: [SyncRecordKind]?
 
-    public init(isEnabled: Bool = false, lastSyncAt: Date? = nil, entries: [String: Entry] = [:]) {
+    public init(
+        isEnabled: Bool = false,
+        lastSyncAt: Date? = nil,
+        entries: [String: Entry] = [:],
+        suspectKinds: [SyncRecordKind]? = nil
+    ) {
         self.isEnabled = isEnabled
         self.lastSyncAt = lastSyncAt
         self.entries = entries
+        self.suspectKinds = suspectKinds
     }
 }
 
 public protocol UserDataSyncStateStore: Sendable {
     func load() -> UserDataSyncState
-    func save(_ state: UserDataSyncState)
+    /// Throws when the state could not be persisted. The engine
+    /// surfaces that as a failed sync instead of claiming success:
+    /// silently losing the opt-in flag or the per-record entries
+    /// would corrupt every later merge decision.
+    func save(_ state: UserDataSyncState) throws
+}
+
+public enum UserDataSyncStateStoreError: Error, Equatable {
+    /// The bytes read back after writing do not match what was
+    /// encoded, so the persisted state cannot be trusted.
+    case writeVerificationFailed
 }
 
 /// UserDefaults-backed store. The state is small (one entry per user
@@ -55,9 +80,15 @@ public struct UserDefaultsUserDataSyncStateStore: UserDataSyncStateStore {
         return state
     }
 
-    public func save(_ state: UserDataSyncState) {
-        guard let data = try? JSONEncoder().encode(state) else { return }
+    public func save(_ state: UserDataSyncState) throws {
+        let data = try JSONEncoder().encode(state)
         defaults.set(data, forKey: Self.key)
+        // UserDefaults offers no throwing write; read-back is the
+        // only verification available, and it catches the write being
+        // dropped or replaced before the engine trusts it.
+        guard defaults.data(forKey: Self.key) == data else {
+            throw UserDataSyncStateStoreError.writeVerificationFailed
+        }
     }
 }
 

@@ -7,9 +7,16 @@ import PokeTrainerLabDomain
 /// `onDisk(at:)` for production.
 public final class AppDatabase: @unchecked Sendable {
     public let dbWriter: DatabaseWriter
+    /// Set when `onDisk(at:)` had to quarantine corrupt files to open
+    /// at all. The database is then fresh/partial, so callers must
+    /// not treat local absence as user deletion — in particular the
+    /// iCloud sync engine gets ownership as unavailable for that
+    /// launch instead of tombstoning the cloud copy.
+    public let recovery: AppDatabaseRecovery?
 
-    private init(dbWriter: DatabaseWriter) throws {
+    init(dbWriter: DatabaseWriter, recovery: AppDatabaseRecovery? = nil) throws {
         self.dbWriter = dbWriter
+        self.recovery = recovery
         try AppDatabase.migrator.migrate(dbWriter)
     }
 
@@ -18,15 +25,35 @@ public final class AppDatabase: @unchecked Sendable {
         try AppDatabase(dbWriter: try DatabaseQueue())
     }
 
-    /// Disk-backed store at the given file URL. Parent directory must exist.
-    /// When the file predates the current schema, a consistent copy is
-    /// written to `Backups/` beside it before the migrator runs; if that
-    /// copy cannot be written this throws instead of migrating
-    /// unprotected (see `DatabasePreMigrationBackup`).
+    /// Disk-backed store at the given file URL; the parent directory
+    /// is created when missing. When the file predates the current
+    /// schema, a consistent copy is written to `Backups/` beside it
+    /// before the migrator runs; if that copy cannot be written this
+    /// throws instead of migrating unprotected (see
+    /// `DatabasePreMigrationBackup`).
+    ///
+    /// Corruption recovery: if opening fails and the file is provably
+    /// not a readable SQLite database (integrity probe fails), the
+    /// corrupt files are quarantined under `Quarantine/` beside the
+    /// database — never deleted — and a fresh database is created;
+    /// the returned database reports the recovery in `recovery`. A
+    /// readable database that fails for another reason (migration,
+    /// backup write, permissions, disk full) is left exactly as
+    /// found and the error is rethrown, so the caller can fall back
+    /// without destroying data a fixed build could still read.
     public static func onDisk(at url: URL) throws -> AppDatabase {
+        try AppDatabaseRecovery.openOnDisk(at: url)
+    }
+
+    /// One strict open attempt, no recovery. Used by
+    /// `AppDatabaseRecovery` for the first try and for the fresh
+    /// database after quarantine.
+    static func openOnDiskStrict(
+        at url: URL, recovery: AppDatabaseRecovery? = nil
+    ) throws -> AppDatabase {
         try DatabasePreMigrationBackup.backUpIfMigrationPending(databaseURL: url)
         let pool = try DatabasePool(path: url.path)
-        return try AppDatabase(dbWriter: pool)
+        return try AppDatabase(dbWriter: pool, recovery: recovery)
     }
 
     public func eraseAllRows() async throws {

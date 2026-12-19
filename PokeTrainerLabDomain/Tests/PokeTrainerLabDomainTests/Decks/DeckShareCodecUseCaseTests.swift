@@ -79,3 +79,29 @@ final class DeckShareCodecUseCaseTests: XCTestCase {
         XCTAssertEqual(try codec.decode(encoded.text).lines.count, 120)
     }
 }
+
+extension DeckShareCodecUseCaseTests {
+    func testNewlineControlAndEmptyTokenFieldsAreRejected() {
+        let codec = DeckShareCodecUseCase()
+        func payload(
+            deckName: String = "Deck", name: String = "Charmander",
+            setCode: String = "MEW", collectorNumber: String = "4"
+        ) -> DeckSharePayload {
+            DeckSharePayload(deckName: deckName, lines: [
+                DeckImportLine(
+                    quantity: 4, name: name, setCode: setCode,
+                    collectorNumber: collectorNumber, section: .pokemon
+                )
+            ])
+        }
+        // A newline in a rendered field would inject a decklist line.
+        XCTAssertThrowsError(try codec.encode(payload(name: "Charmander\n60 Evil SVE 1")))
+        XCTAssertThrowsError(try codec.encode(payload(name: "Char\u{0007}mander")))
+        XCTAssertThrowsError(try codec.encode(payload(deckName: "Deck\n60 Evil SVE 1")))
+        XCTAssertThrowsError(try codec.encode(payload(setCode: "")))
+        XCTAssertThrowsError(try codec.encode(payload(setCode: "ME W")))
+        XCTAssertThrowsError(try codec.encode(payload(collectorNumber: "")))
+        XCTAssertThrowsError(try codec.encode(payload(collectorNumber: "  ")))
+        XCTAssertNoThrow(try codec.encode(payload()))
+    }
+}

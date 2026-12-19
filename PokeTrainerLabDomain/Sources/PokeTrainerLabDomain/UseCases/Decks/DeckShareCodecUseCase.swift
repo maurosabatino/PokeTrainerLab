@@ -90,17 +90,42 @@ public struct DeckShareCodecUseCase: Sendable {
         guard payload.lines.count <= DeckSharePayload.maxLines else {
             throw DeckShareCodecError.tooManyLines(count: payload.lines.count, limit: DeckSharePayload.maxLines)
         }
-        guard payload.deckName.count <= DeckSharePayload.maxNameCharacters else {
+        guard payload.deckName.count <= DeckSharePayload.maxNameCharacters,
+              Self.isSingleLine(payload.deckName) else {
             throw DeckShareCodecError.nameTooLong(limit: DeckSharePayload.maxNameCharacters)
         }
         for (index, line) in payload.lines.enumerated() {
+            // Fields are rendered into plain decklist text on receipt, so
+            // a newline/control character in any of them would inject
+            // extra decklist lines. Set code and collector number are
+            // single tokens in that text: non-empty, no whitespace at all.
             guard (1...60).contains(line.quantity),
+                  Self.isSingleLine(line.name),
                   !line.name.trimmingCharacters(in: .whitespaces).isEmpty,
-                  line.name.count <= 120, line.setCode.count <= 12,
+                  line.name.count <= 120,
+                  Self.isSingleToken(line.setCode), line.setCode.count <= 12,
+                  Self.isSingleToken(line.collectorNumber),
                   line.collectorNumber.count <= 12 else {
                 throw DeckShareCodecError.invalidQuantity(lineIndex: index)
             }
         }
+    }
+
+    /// No newline or control characters (tab included): the value must
+    /// stay on the one decklist line it is rendered into.
+    private static func isSingleLine(_ value: String) -> Bool {
+        value.unicodeScalars.allSatisfy {
+            !CharacterSet.controlCharacters.contains($0)
+                && !CharacterSet.newlines.contains($0)
+        }
+    }
+
+    private static func isSingleToken(_ value: String) -> Bool {
+        !value.isEmpty
+            && value.unicodeScalars.allSatisfy {
+                !CharacterSet.whitespacesAndNewlines.contains($0)
+                    && !CharacterSet.controlCharacters.contains($0)
+            }
     }
 
     // MARK: - Base64URL + CRC32 (deterministic, dependency-free)

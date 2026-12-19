@@ -65,12 +65,11 @@ enum BackupSerializer {
     }
 
     static func escapeCSVField(_ field: String) -> String {
-        // \r matters too: the importer normalises it to a newline, so an
-        // unquoted carriage return would split the record on re-import.
-        guard field.contains(",") || field.contains("\"") || field.contains("\n") || field.contains("\r") else {
-            return field
-        }
-        return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        // Shared escaper: RFC 4180 quoting (\r included — the importer
+        // normalises it to a newline, so an unquoted carriage return
+        // would split the record on re-import) plus formula-injection
+        // neutralisation for spreadsheet opens.
+        CSVFieldEscaper.escape(field)
     }
 
     static func backupJSON(_ backup: UserDataBackup) throws -> Data {
@@ -113,10 +112,20 @@ enum BackupSerializer {
             && backup.decks.allSatisfy { deck in
                 deck.name.count <= 500 && deck.cards.count <= 500
                     && deck.unresolvedImportLines.count <= 500
+                    && Set(deck.cards.map(\.id)).count == deck.cards.count
                     && deck.cards.allSatisfy {
                         (0...100).contains($0.quantity)
                             && $0.variantID.count <= 200
                             && $0.deckLimitID.count <= 200
+                    }
+                    && deck.unresolvedImportLines.allSatisfy {
+                        // Same generous magnitude bound as deck cards:
+                        // an unchecked quantity here (e.g. Int.max)
+                        // would overflow every deck total after restore.
+                        (1...100).contains($0.quantity)
+                            && $0.name.count <= 500
+                            && $0.setCode.count <= 200
+                            && $0.collectorNumber.count <= 200
                     }
             }
             && ownership.count <= 100_000

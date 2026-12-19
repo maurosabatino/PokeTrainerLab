@@ -94,3 +94,20 @@ final class ExportDeckUseCaseTests: XCTestCase {
         return (deck, ["p1": pikachu, "t1": iono])
     }
 }
+
+extension ExportDeckUseCaseTests {
+    func test_extremeQuantities_saturateSectionAndTotal() {
+        func row(_ variantID: String) -> DeckCard {
+            DeckCard(
+                variantID: variantID, functionalCardID: "fn", deckLimitID: variantID,
+                section: .pokemon, quantity: Int.max
+            )
+        }
+        let text = ExportDeckUseCase().execute(
+            deck: Deck(name: "Hostile", cards: [row("a"), row("b")]),
+            cardsByVariantID: [:]
+        )
+        XCTAssertTrue(text.contains("Pokémon: \(Int.max)"))
+        XCTAssertTrue(text.hasSuffix("Total Cards: \(Int.max)"))
+    }
+}

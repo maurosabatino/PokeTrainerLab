@@ -10,6 +10,10 @@ struct MatchEditorView: View {
     @State private var date: Date
     @State private var notes: String
     @State private var battleLog: String
+    /// Parsed once per distinct battle-log text (see `onChange` below),
+    /// not on every body evaluation: `duplicate` and `proposedVariant`
+    /// both read it, and a capped log is still up to 500k characters.
+    @State private var parsedLogCache: ParsedMatchLog?
     @State private var variantSelection: String
     @State private var wentFirstSelection: String
     @State private var didFail = false
@@ -37,7 +41,14 @@ struct MatchEditorView: View {
         _format = State(initialValue: record.format)
         _date = State(initialValue: record.playedAt)
         _notes = State(initialValue: record.notes ?? "")
-        _battleLog = State(initialValue: record.battleLog ?? "")
+        let initialBattleLog = ParseMatchLogUseCase.capped(record.battleLog ?? "")
+        _battleLog = State(initialValue: initialBattleLog)
+        _parsedLogCache = State(initialValue: Self.parsed(initialBattleLog))
+    }
+
+    private static func parsed(_ text: String) -> ParsedMatchLog? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : ParseMatchLogUseCase().execute(trimmed)
     }
 
     private var opponentName: String { opponent.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -45,10 +56,7 @@ struct MatchEditorView: View {
     /// Mandatory confirmation preview: nothing extracted from a pasted log
     /// is applied or saved until the player reviews this section and taps
     /// Save (or explicitly applies the proposals).
-    private var parsedLog: ParsedMatchLog? {
-        let text = battleLog.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? nil : ParseMatchLogUseCase().execute(text)
-    }
+    private var parsedLog: ParsedMatchLog? { parsedLogCache }
 
     private var duplicate: MatchRecord? {
         guard let parsedLog else { return nil }
@@ -111,7 +119,9 @@ struct MatchEditorView: View {
                 CompetitionNotesField(notes: $notes)
                 Section(L10n.Decks.Competition.battleLog) {
                     PasteButton(payloadType: String.self) { values in
-                        if let value = values.first { battleLog = value }
+                        if let value = values.first {
+                            battleLog = ParseMatchLogUseCase.capped(value)
+                        }
                     }
                     if !battleLog.isEmpty {
                         NavigationLink(L10n.Decks.Competition.reviewBattleLog) { BattleLogView(text: battleLog) }
@@ -150,6 +160,9 @@ struct MatchEditorView: View {
             }
         }
         .interactiveDismissDisabled(model.isWorking)
+        .onChange(of: battleLog) { _, newValue in
+            parsedLogCache = Self.parsed(newValue)
+        }
     }
 
     private func applyProposals(from analysis: BattleLogAnalysis) {

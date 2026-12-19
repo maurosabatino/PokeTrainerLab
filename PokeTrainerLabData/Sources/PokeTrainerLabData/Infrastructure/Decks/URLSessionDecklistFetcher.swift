@@ -5,10 +5,15 @@ import PokeTrainerLabDomain
 ///
 /// Security shape (see `DecklistURLPolicy` and the security audit doc):
 /// - initial URL and every redirect target pass the SSRF policy before
-///   the request is made (redirect delegate), not after;
+///   the request is made (redirect delegate in `BoundedHTTPDownload`),
+///   not after; cross-host HTTPS redirects stay allowed (shorteners,
+///   CDNs) because no credential header rides along;
 /// - the body is streamed and aborted as soon as it exceeds the cap, so
 ///   a hostile server cannot exhaust memory with an unbounded response
 ///   (the previous `data(for:)` checked size only after downloading);
+/// - the session is ephemeral (no cookies/cache from a user-pasted URL
+///   persist or leak into later requests) with request+resource
+///   timeouts;
 /// - final status and a text-like content type are validated before any
 ///   parsing happens.
 public struct URLSessionDecklistFetcher: DecklistURLFetcher {
@@ -16,8 +21,11 @@ public struct URLSessionDecklistFetcher: DecklistURLFetcher {
 
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
-        self.session = session
+    public init(session: URLSession? = nil) {
+        self.session = session ?? BoundedHTTPDownload.ephemeralSession(
+            timeoutForRequest: 20,
+            timeoutForResource: 30
+        )
     }
 
     public func fetchText(from url: URL) async throws -> String {
@@ -26,33 +34,25 @@ public struct URLSessionDecklistFetcher: DecklistURLFetcher {
         request.timeoutInterval = 20
         request.setValue("text/plain, text/html;q=0.9", forHTTPHeaderField: "Accept")
         let data: Data
-        let response: URLResponse
+        let response: HTTPURLResponse
         do {
-            let (bytes, urlResponse) = try await session.bytes(
-                for: request, delegate: RedirectPolicyDelegate()
+            (data, response) = try await BoundedHTTPDownload.data(
+                session: session,
+                request: request,
+                maximumBytes: Self.maximumBytes,
+                redirectPolicy: .decklist
             )
-            response = urlResponse
-            if response.expectedContentLength > Int64(Self.maximumBytes) {
-                throw DecklistURLFetchError.responseTooLarge
-            }
-            var collected = Data()
-            collected.reserveCapacity(min(Self.maximumBytes, 64 * 1024))
-            for try await byte in bytes {
-                collected.append(byte)
-                if collected.count > Self.maximumBytes {
-                    throw DecklistURLFetchError.responseTooLarge
-                }
-            }
-            data = collected
-        } catch let error as DecklistURLFetchError {
-            throw error
+        } catch BoundedHTTPDownloadError.responseTooLarge {
+            throw DecklistURLFetchError.responseTooLarge
+        } catch is BoundedHTTPDownloadError {
+            throw DecklistURLFetchError.unsupportedContentType(nil)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             throw DecklistURLFetchError.network(error.localizedDescription)
         }
-        if let http = response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) {
-            throw DecklistURLFetchError.httpStatus(http.statusCode)
+        if !(200 ..< 300).contains(response.statusCode) {
+            throw DecklistURLFetchError.httpStatus(response.statusCode)
         }
         let contentType = response.mimeType?.lowercased()
         let textTypes = ["text/plain", "text/html", "application/json", "text/markdown"]
@@ -64,23 +64,5 @@ public struct URLSessionDecklistFetcher: DecklistURLFetcher {
             throw DecklistURLFetchError.unsupportedContentType(contentType)
         }
         return text
-    }
-}
-
-/// Validates each redirect hop against the same policy as the initial
-/// URL; an invalid hop stops the redirect and surfaces as HTTP status.
-private final class RedirectPolicyDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        guard let url = request.url, (try? DecklistURLPolicy.validate(url)) != nil else {
-            completionHandler(nil)
-            return
-        }
-        completionHandler(request)
     }
 }

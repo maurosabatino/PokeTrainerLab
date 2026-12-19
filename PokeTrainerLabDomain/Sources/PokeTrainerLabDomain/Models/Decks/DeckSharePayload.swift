@@ -27,7 +27,7 @@ public struct DeckSharePayload: Sendable, Hashable, Codable {
     }
 
     public var totalCards: Int {
-        lines.reduce(0) { $0 + $1.quantity }
+        Int.saturatedSum(lines.map(\.quantity))
     }
 
     /// Plain decklist text for the existing import parser/preview.

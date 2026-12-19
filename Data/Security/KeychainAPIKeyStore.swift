@@ -44,7 +44,11 @@ final class KeychainAPIKeyStore: APIKeyStoring, @unchecked Sendable {
 
     func saveSecret(_ secret: String, account: String) throws {
         let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw AICoachingError.notConfigured }
+        // Real keys/tokens are far below this; refuse to persist a
+        // mega-paste that would later ride in a request header whole.
+        guard !trimmed.isEmpty, trimmed.count <= 4_096 else {
+            throw AICoachingError.notConfigured
+        }
         // Update in place first: delete-then-add would lose the only copy
         // of the key if the add failed after the delete succeeded.
         let update: [String: Any] = [
