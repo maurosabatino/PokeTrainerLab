@@ -1,0 +1,164 @@
+import PokeTrainerLabDomain
+import XCTest
+@testable import PokeTrainerLab
+
+final class CardFullscreenViewerTests: XCTestCase {
+    private let cardSize = CGSize(width: 315, height: 440)
+
+    // MARK: - Zoom / pan clamp
+
+    func test_pinchClampsScaleAndRecentresAtRest() {
+        var transform = CardFullscreenTransform()
+        transform.applyPinch(magnification: 10, cardSize: cardSize)
+        XCTAssertEqual(transform.scale, CardFullscreenTransform.maxScale)
+        transform.applyPan(translation: CGSize(width: 40, height: 40), cardSize: cardSize)
+        XCTAssertNotEqual(transform.offset, .zero)
+        transform.applyPinch(magnification: 0.01, cardSize: cardSize)
+        XCTAssertEqual(transform.scale, CardFullscreenTransform.minScale)
+        XCTAssertEqual(transform.offset, .zero)
+    }
+
+    func test_panClampsToScaledCardEdges() {
+        var transform = CardFullscreenTransform()
+        transform.toggleZoom(
+            tapLocation: CGPoint(x: cardSize.width / 2, y: cardSize.height / 2),
+            cardSize: cardSize
+        )
+        transform.applyPan(translation: CGSize(width: 10_000, height: -10_000), cardSize: cardSize)
+        let maxX = cardSize.width * (transform.scale - 1) / 2
+        let maxY = cardSize.height * (transform.scale - 1) / 2
+        XCTAssertEqual(transform.offset.width, maxX, accuracy: 0.001)
+        XCTAssertEqual(transform.offset.height, -maxY, accuracy: 0.001)
+    }
+
+    func test_panIgnoredAtRestScale() {
+        var transform = CardFullscreenTransform()
+        transform.applyPan(translation: CGSize(width: 80, height: 80), cardSize: cardSize)
+        XCTAssertEqual(transform.offset, .zero)
+    }
+
+    func test_doubleTapAnchorsTappedPointAndTogglesBack() {
+        var transform = CardFullscreenTransform()
+        let tap = CGPoint(x: cardSize.width * 0.75, y: cardSize.height * 0.25)
+        transform.toggleZoom(tapLocation: tap, cardSize: cardSize)
+        XCTAssertEqual(transform.scale, CardFullscreenTransform.doubleTapScale)
+        XCTAssertLessThan(transform.offset.width, 0)
+        XCTAssertGreaterThan(transform.offset.height, 0)
+        transform.toggleZoom(tapLocation: tap, cardSize: cardSize)
+        XCTAssertEqual(transform.scale, 1)
+        XCTAssertEqual(transform.offset, .zero)
+    }
+
+    func test_visibleRectShrinksAndFollowsPan() {
+        var transform = CardFullscreenTransform()
+        XCTAssertEqual(transform.visibleRect(cardSize: cardSize), CGRect(x: 0, y: 0, width: 1, height: 1))
+        transform.toggleZoom(
+            tapLocation: CGPoint(x: cardSize.width / 2, y: cardSize.height / 2),
+            cardSize: cardSize
+        )
+        let centred = transform.visibleRect(cardSize: cardSize)
+        XCTAssertEqual(centred.width, 1 / CardFullscreenTransform.doubleTapScale, accuracy: 0.001)
+        XCTAssertEqual(centred.minX, (1 - centred.width) / 2, accuracy: 0.001)
+        transform.applyPan(translation: CGSize(width: -10_000, height: 0), cardSize: cardSize)
+        let panned = transform.visibleRect(cardSize: cardSize)
+        XCTAssertEqual(panned.maxX, 1, accuracy: 0.001)
+    }
+
+    func test_livePreviewClampsLikeCommit() {
+        let transform = CardFullscreenTransform()
+        let live = transform.applyingLive(pinch: 99, drag: .zero, cardSize: cardSize)
+        XCTAssertEqual(live.scale, CardFullscreenTransform.maxScale)
+        XCTAssertEqual(transform.scale, 1)
+    }
+
+    // MARK: - Tilt clamp
+
+    func test_dragTiltClampsBothAxes() {
+        var transform = CardFullscreenTransform()
+        transform.applyDragTilt(translation: CGSize(width: 5_000, height: -5_000))
+        XCTAssertEqual(transform.tiltYDegrees, CardFullscreenTransform.maxTiltDegrees)
+        XCTAssertEqual(transform.tiltXDegrees, CardFullscreenTransform.maxTiltDegrees)
+        transform.applyDragTilt(translation: CGSize(width: -5_000, height: 5_000))
+        XCTAssertEqual(transform.tiltYDegrees, -CardFullscreenTransform.maxTiltDegrees)
+        XCTAssertEqual(transform.tiltXDegrees, -CardFullscreenTransform.maxTiltDegrees)
+    }
+
+    func test_gravityTiltIsRelativeToBaselineAndClamped() {
+        var transform = CardFullscreenTransform()
+        let baseline = CardGravityVector(x: 0, y: -1, z: 0)
+        transform.applyGravityTilt(gravity: baseline, baseline: baseline)
+        XCTAssertEqual(transform.tiltXDegrees, 0, accuracy: 0.001)
+        XCTAssertEqual(transform.tiltYDegrees, 0, accuracy: 0.001)
+        transform.applyGravityTilt(
+            gravity: CardGravityVector(x: -2, y: 1, z: 0),
+            baseline: baseline
+        )
+        XCTAssertEqual(transform.tiltXDegrees, CardFullscreenTransform.maxTiltDegrees)
+        XCTAssertEqual(transform.tiltYDegrees, CardFullscreenTransform.maxTiltDegrees)
+    }
+
+    func test_tiltDisabledWhileZoomed() {
+        var transform = CardFullscreenTransform()
+        transform.toggleZoom(
+            tapLocation: CGPoint(x: cardSize.width / 2, y: cardSize.height / 2),
+            cardSize: cardSize
+        )
+        transform.applyDragTilt(translation: CGSize(width: 200, height: 200))
+        XCTAssertEqual(transform.tiltMagnitude, 0, accuracy: 0.001)
+    }
+
+    // MARK: - Variant selection
+
+    func test_selectionWrapsAndRejectsOutOfRange() {
+        var selection = CardFullscreenSelection(count: 3, initialIndex: 2)
+        XCTAssertTrue(selection.step(by: 1))
+        XCTAssertEqual(selection.index, 0)
+        XCTAssertTrue(selection.step(by: -1))
+        XCTAssertEqual(selection.index, 2)
+        selection.select(9)
+        XCTAssertEqual(selection.index, 2)
+        selection.select(1)
+        XCTAssertEqual(selection.index, 1)
+    }
+
+    func test_singleVariantCannotStep() {
+        var selection = CardFullscreenSelection(count: 1, initialIndex: 0)
+        XCTAssertFalse(selection.canStep)
+        XCTAssertFalse(selection.step(by: 1))
+        XCTAssertEqual(selection.index, 0)
+    }
+
+    func test_swipeClassification() {
+        XCTAssertEqual(CardFullscreenSelection.swipeDelta(translation: CGSize(width: -120, height: 10)), 1)
+        XCTAssertEqual(CardFullscreenSelection.swipeDelta(translation: CGSize(width: 120, height: -10)), -1)
+        XCTAssertEqual(CardFullscreenSelection.swipeDelta(translation: CGSize(width: -40, height: 0)), 0)
+        XCTAssertEqual(CardFullscreenSelection.swipeDelta(translation: CGSize(width: -100, height: 90)), 0)
+    }
+
+    // MARK: - Shine eligibility
+
+    func test_shineEligibilityFromVariantSlugs() {
+        XCTAssertEqual(CardShineKind.kind(for: nil), .none)
+        XCTAssertEqual(CardShineKind.kind(for: CardFoil(type: "reverse", mask: "reverse")), .holographic)
+        XCTAssertEqual(
+            CardShineKind.kind(for: CardFoil(type: "reverse+stamp-30th-pokeday", mask: "reverse")),
+            .holographic
+        )
+        XCTAssertEqual(CardShineKind.kind(for: CardFoil(type: "holo")), .holographic)
+        XCTAssertEqual(CardShineKind.kind(for: CardFoil(type: "holo+foil-cosmos")), .holographic)
+        XCTAssertEqual(CardShineKind.kind(for: CardFoil(type: "normal+stamp-1st-edition")), .subtle)
+        XCTAssertEqual(CardShineKind.kind(for: CardFoil(type: "normal+size-jumbo")), .subtle)
+    }
+
+    func test_shineOpacityFollowsTiltAndReduceMotionPinsIt() {
+        var transform = CardFullscreenTransform()
+        let flat = transform.shineOpacity(kind: .holographic, reduceMotion: false)
+        transform.applyDragTilt(translation: CGSize(width: 220, height: 0))
+        let tilted = transform.shineOpacity(kind: .holographic, reduceMotion: false)
+        XCTAssertGreaterThan(tilted, flat)
+        XCTAssertLessThanOrEqual(tilted, CardShineKind.holographic.peakOpacity)
+        let pinned = transform.shineOpacity(kind: .holographic, reduceMotion: true)
+        XCTAssertEqual(pinned, CardShineKind.holographic.peakOpacity * 0.45, accuracy: 0.001)
+        XCTAssertEqual(transform.shineOpacity(kind: .none, reduceMotion: false), 0)
+    }
+}

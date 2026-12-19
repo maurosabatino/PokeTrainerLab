@@ -433,7 +433,8 @@ Features:
     Components/CardRulesView.swift: stacked list of rule blocks
     Components/CardDetailHeroView.swift: large card image hero
     Components/CardPricingSection.swift: marketplace prices, variants, dates, refresh and offline states
-    Components/CardDetailFullscreenSheet.swift: full-screen image presenter
+    Components/CardDetailFullscreenSheet.swift: fullscreen viewer, Pocket Tilt + Immersive Zoom
+    Components/CardFullscreenViewerModel.swift: pure zoom/pan/tilt/shine/selection math
     Components/CardMetadataView.swift: set + collector number + rarity
     Components/PokemonDetailsView.swift: hp, retreat, weaknesses
     Components/TrainerDetailsView.swift: trainer subtype + rules

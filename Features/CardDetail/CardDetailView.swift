@@ -67,9 +67,14 @@ struct CardDetailView: View {
             await viewModel.loadPricing(using: pricingProvider)
             await viewModel.loadCardTraderQuote(workspace: cardTraderWorkspace)
         }
-        .sheet(isPresented: $isFullscreenPresented) {
+        .fullScreenCover(isPresented: $isFullscreenPresented) {
             if let card = viewModel.card {
-                CardDetailFullscreenSheet(card: card)
+                CardDetailFullscreenSheet(
+                    card: card,
+                    options: viewModel.variants.map { variant in
+                        CardFullscreenVariantOption(card: variant, title: viewModel.variantTitle(for: variant))
+                    }
+                )
             }
         }
     }

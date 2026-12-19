@@ -17,6 +17,17 @@ extension L10n {
         static let removeFromFavorites = String(localized: "card_detail.accessibility.remove_favorites")
         static let openFullscreen = String(localized: "card_detail.accessibility.open_fullscreen")
 
+        static let fullscreenZoomIn = String(localized: "card_detail.fullscreen.zoom_in")
+        static let fullscreenZoomOut = String(localized: "card_detail.fullscreen.zoom_out")
+        static let fullscreenNextVariant = String(localized: "card_detail.fullscreen.next_variant")
+        static let fullscreenPreviousVariant = String(localized: "card_detail.fullscreen.previous_variant")
+        static let fullscreenVariants = String(localized: "card_detail.fullscreen.variants")
+        static let fullscreenHint = String(localized: "card_detail.fullscreen.hint")
+
+        static func fullscreenZoomValue(_ percent: Int) -> String {
+            String(format: String(localized: "card_detail.fullscreen.zoom_value"), percent)
+        }
+
         static let printings = String(localized: "card_detail.layout.printings")
         static let rules = String(localized: "card_detail.layout.rules")
         static let ownedCopies = String(localized: "card_detail.layout.ownedCopies")
