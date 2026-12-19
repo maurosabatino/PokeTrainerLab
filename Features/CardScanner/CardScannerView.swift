@@ -11,6 +11,7 @@ import PokeTrainerLabDesignSystem
 struct CardScannerView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.deepCollectionRepository) private var deepCollectionRepository
     @State private var viewModel: CardScannerViewModel
     @State private var showsManualSearch = false
 
@@ -19,7 +20,8 @@ struct CardScannerView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
         preferredLanguage: CardLanguage? = nil,
-        logger: AppLogger? = nil
+        logger: AppLogger? = nil,
+        startsInSweepMode: Bool = false
     ) {
         _viewModel = State(
             initialValue: CardScannerViewModel(
@@ -27,6 +29,7 @@ struct CardScannerView: View {
                 cardOwnershipRepository: cardOwnershipRepository,
                 deckRepository: deckRepository,
                 preferredLanguage: preferredLanguage,
+                startsInSweepMode: startsInSweepMode,
                 logger: logger
             )
         )
@@ -43,7 +46,10 @@ struct CardScannerView: View {
                         Button(L10n.CardScanner.close) { dismiss() }
                     }
                 }
-                .task { await viewModel.prepare() }
+                .task {
+                    viewModel.configure(deepRepository: deepCollectionRepository)
+                    await viewModel.prepare()
+                }
         }
     }
 
@@ -92,6 +98,7 @@ struct CardScannerView: View {
                         .foregroundStyle(appTheme.palette.successText)
                 }
                 manualSearchSection
+                sweepSection
             }
             .padding(PTLSpacing.md)
         }
@@ -134,15 +141,27 @@ struct CardScannerView: View {
                         .font(.subheadline)
                         .foregroundStyle(appTheme.palette.danger)
                 }
-                Button {
-                    Task { await viewModel.addSelectedToCollection() }
-                } label: {
-                    Label(L10n.CardScanner.addToCollection, systemImage: "plus.circle.fill")
-                        .frame(maxWidth: .infinity)
+                if viewModel.isSweepMode {
+                    Button {
+                        Task { await viewModel.enqueueSelectedForSweep() }
+                    } label: {
+                        Label(L10n.Deep.Sweep.addToQueue, systemImage: "rectangle.stack.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(viewModel.isSaving || viewModel.selectedMatch == nil)
+                } else {
+                    Button {
+                        Task { await viewModel.addSelectedToCollection() }
+                    } label: {
+                        Label(L10n.CardScanner.addToCollection, systemImage: "plus.circle.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(viewModel.isSaving || viewModel.selectedMatch == nil)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(viewModel.isSaving || viewModel.selectedMatch == nil)
                 deckSection
+                sweepSection
                 Button(L10n.CardScanner.resume) {
                     viewModel.resumeScanning()
                 }
@@ -258,9 +277,188 @@ struct CardScannerView: View {
                     .frame(maxWidth: .infinity)
                 }
                 manualSearchSection
+                sweepSection
             }
             .padding(PTLSpacing.md)
         }
+    }
+
+    // MARK: - Sweep scan queue (v1.1)
+
+    @ViewBuilder
+    private var sweepSection: some View {
+        if viewModel.canSweep {
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                Toggle(
+                    L10n.Deep.Sweep.title,
+                    isOn: Binding(
+                        get: { viewModel.isSweepMode },
+                        set: { viewModel.setSweepMode($0) }
+                    )
+                )
+                .font(.headline)
+                if viewModel.isSweepMode {
+                    Text(L10n.Deep.Sweep.hint)
+                        .font(.caption)
+                        .foregroundStyle(PTLColors.secondaryText)
+                    sweepTargetPickers
+                    if let session = viewModel.sweepSession, !session.items.isEmpty {
+                        Text(L10n.Deep.Sweep.queueSummary(
+                            confirmed: session.confirmedCopies,
+                            pending: session.pendingCount
+                        ))
+                        .font(.subheadline.weight(.semibold))
+                        ForEach(session.items) { item in
+                            sweepItemRow(item)
+                        }
+                        HStack(spacing: PTLSpacing.sm) {
+                            Button(L10n.Deep.Sweep.undoLast) {
+                                Task { await viewModel.undoLastSweepSighting() }
+                            }
+                            .buttonStyle(.bordered)
+                            Spacer()
+                            Button(role: .destructive) {
+                                Task { await viewModel.discardSweepSession() }
+                            } label: {
+                                Text(L10n.Deep.Sweep.discard)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        if session.status == .completed {
+                            Button {
+                                Task { await viewModel.undoAppliedSweepBatch() }
+                            } label: {
+                                Label(L10n.Deep.Sweep.undoBatch, systemImage: "arrow.uturn.backward")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(viewModel.isSaving)
+                        } else {
+                            Button {
+                                Task { await viewModel.applySweepSession() }
+                            } label: {
+                                Label(L10n.Deep.Sweep.apply, systemImage: "checkmark.circle.fill")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(viewModel.isSaving || session.confirmedItems.isEmpty)
+                        }
+                    } else {
+                        Text(L10n.Deep.Sweep.queueEmpty)
+                            .font(.subheadline)
+                            .foregroundStyle(PTLColors.secondaryText)
+                    }
+                }
+            }
+            .padding(PTLSpacing.sm)
+            .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: 18))
+        }
+    }
+
+    private var sweepTargetPickers: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            Picker(
+                L10n.Deep.Sweep.target,
+                selection: Binding(
+                    get: { viewModel.sweepSession?.locationID },
+                    set: { locationID in
+                        Task {
+                            await viewModel.setSweepTarget(
+                                locationID: locationID,
+                                positionLabel: viewModel.sweepSession?.positionLabel ?? "",
+                                ledgerKind: viewModel.sweepSession?.ledgerKind
+                            )
+                        }
+                    }
+                )
+            ) {
+                Text(L10n.Deep.Sweep.noTarget).tag(UUID?.none)
+                ForEach(viewModel.sweepLocations) { location in
+                    Text(verbatim: location.name).tag(Optional(location.id))
+                }
+            }
+            Picker(
+                L10n.Deep.Sweep.ledgerKind,
+                selection: Binding(
+                    get: { viewModel.sweepSession?.ledgerKind },
+                    set: { ledgerKind in
+                        Task {
+                            await viewModel.setSweepTarget(
+                                locationID: viewModel.sweepSession?.locationID,
+                                positionLabel: viewModel.sweepSession?.positionLabel ?? "",
+                                ledgerKind: ledgerKind
+                            )
+                        }
+                    }
+                )
+            ) {
+                Text(L10n.Deep.Sweep.noLedger).tag(LedgerEntryKind?.none)
+                ForEach(
+                    [LedgerEntryKind.purchase, .productPull, .giftIn, .tradeIn],
+                    id: \.self
+                ) { kind in
+                    Text(L10n.Deep.Ledger.kindLabel(kind)).tag(Optional(kind))
+                }
+            }
+        }
+    }
+
+    private func sweepItemRow(_ item: SweepScanItem) -> some View {
+        HStack(spacing: PTLSpacing.sm) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: item.displayName)
+                    .font(.subheadline.weight(.semibold))
+                HStack(spacing: PTLSpacing.xs) {
+                    Text(verbatim: "\(item.setCode) · \(item.collectorNumber)")
+                        .font(.caption)
+                        .foregroundStyle(PTLColors.secondaryText)
+                    if item.isDuplicate {
+                        Label(L10n.Deep.Sweep.duplicate, systemImage: "doc.on.doc")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(appTheme.palette.warning)
+                    }
+                }
+            }
+            Spacer()
+            Stepper(
+                value: Binding(
+                    get: { item.quantity },
+                    set: { quantity in
+                        Task {
+                            await viewModel.setSweepItemQuantity(
+                                itemID: item.id, quantity: quantity
+                            )
+                        }
+                    }
+                ),
+                in: 0...999
+            ) {
+                Text(item.quantity, format: .number)
+                    .font(.subheadline.monospacedDigit())
+            }
+            .fixedSize()
+            Button {
+                Task {
+                    await viewModel.setSweepItemStatus(
+                        itemID: item.id,
+                        status: item.status == .confirmed ? .pending : .confirmed
+                    )
+                }
+            } label: {
+                Image(systemName: item.status == .confirmed
+                    ? "checkmark.circle.fill" : "circle")
+            }
+            .accessibilityLabel(L10n.Deep.Sweep.confirm)
+            Button(role: .destructive) {
+                Task {
+                    await viewModel.setSweepItemStatus(itemID: item.id, status: .rejected)
+                }
+            } label: {
+                Image(systemName: "xmark.circle")
+            }
+            .accessibilityLabel(L10n.Deep.Sweep.reject)
+        }
+        .opacity(item.status == .rejected ? 0.45 : 1)
     }
 
     private var manualSearchSection: some View {

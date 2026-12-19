@@ -27,6 +27,13 @@ final class CardScannerViewModel {
     private(set) var manualMatches: [ScannedCardMatch] = []
     private(set) var hasSearchedManually = false
     private(set) var isSaving = false
+    // v1.1 sweep scan: continuous session with a confirmation queue.
+    private(set) var isSweepMode = false
+    private(set) var sweepSession: SweepScanSession?
+    private(set) var sweepLocations: [StorageLocation] = []
+    private(set) var lastAppliedBatchID: UUID?
+    private var deepRepository: (any DeepCollectionRepository)?
+    private let deepUseCase = DeepCollectionUseCase()
     private(set) var successMessage: String?
     private(set) var errorMessage: String?
 
@@ -84,6 +91,8 @@ final class CardScannerViewModel {
         matchUseCase: MatchScannedCardUseCase = MatchScannedCardUseCase(),
         updateOwnershipUseCase: UpdateCardOwnershipUseCase = UpdateCardOwnershipUseCase(),
         editDeckCardsUseCase: EditDeckCardsUseCase = EditDeckCardsUseCase(),
+        deepRepository: (any DeepCollectionRepository)? = nil,
+        startsInSweepMode: Bool = false,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
@@ -95,13 +104,24 @@ final class CardScannerViewModel {
         self.matchUseCase = matchUseCase
         self.updateOwnershipUseCase = updateOwnershipUseCase
         self.editDeckCardsUseCase = editDeckCardsUseCase
+        self.deepRepository = deepRepository
+        isSweepMode = startsInSweepMode
         self.logger = logger
+    }
+
+    /// The view injects the deep-collection repository from the
+    /// environment after init (environment is not readable in init).
+    func configure(deepRepository: (any DeepCollectionRepository)?) {
+        if self.deepRepository == nil {
+            self.deepRepository = deepRepository
+        }
     }
 
     /// Resolves availability, asking for camera permission once when the
     /// system has not decided yet. Denied or unsupported devices land on
     /// the manual-search fallback.
     func prepare() async {
+        await loadSweepState()
         switch availabilityProvider.availability() {
         case .available:
             phase = .scanning
@@ -244,6 +264,207 @@ final class CardScannerViewModel {
         } catch {
             logger?.error("Scanner add to deck \(deck.id) failed for \(match.card.id): \(error)")
             errorMessage = L10n.CardScanner.saveError
+        }
+    }
+
+    // MARK: - Sweep scan (v1.1)
+
+    var canSweep: Bool { deepRepository != nil }
+
+    func setSweepMode(_ enabled: Bool) {
+        isSweepMode = enabled && canSweep
+    }
+
+    /// Loads locations and resumes the interrupted active session,
+    /// if any: the queue survives leaving the sheet/app.
+    private func loadSweepState() async {
+        guard let deepRepository else { return }
+        do {
+            sweepLocations = try await deepRepository.locations()
+                .filter { !$0.isArchived }
+            let sessions = try await deepRepository.sweepSessions()
+            sweepSession = sessions.first { $0.status == .active }
+            if sweepSession != nil, isSweepMode {
+                successMessage = L10n.Deep.Sweep.resume
+            }
+        } catch {
+            logger?.error("Sweep state load failed: \(error)")
+        }
+    }
+
+    private func persistSweepSession() async {
+        guard let deepRepository, let sweepSession else { return }
+        do {
+            try await deepRepository.saveSweepSession(sweepSession)
+        } catch {
+            logger?.error("Sweep session save failed: \(error)")
+            errorMessage = L10n.Deep.saveError
+        }
+    }
+
+    /// Confirmation in sweep mode enqueues instead of writing:
+    /// duplicates merge into their row and are called out, then
+    /// scanning resumes for the next card in the stack.
+    func enqueueSelectedForSweep() async {
+        guard let match = selectedMatch, canSweep, !isSaving else { return }
+        let item = SweepScanItem(
+            variantID: match.card.identity.variantID,
+            displayName: match.card.name,
+            setCode: match.card.setCode,
+            collectorNumber: match.card.collectorNumber.full
+        )
+        let session = sweepSession ?? SweepScanSession()
+        sweepSession = deepUseCase.enqueueing(session: session, item: item)
+        await persistSweepSession()
+        successMessage = L10n.Deep.Sweep.addToQueue
+        resumeScanning()
+    }
+
+    func setSweepItemStatus(itemID: UUID, status: SweepItemStatus) async {
+        guard let sweepSession else { return }
+        self.sweepSession = deepUseCase.settingSweepItem(
+            session: sweepSession, itemID: itemID, status: status
+        )
+        await persistSweepSession()
+    }
+
+    func setSweepItemQuantity(itemID: UUID, quantity: Int) async {
+        guard let sweepSession else { return }
+        self.sweepSession = deepUseCase.settingSweepItem(
+            session: sweepSession, itemID: itemID, quantity: quantity
+        )
+        await persistSweepSession()
+    }
+
+    func undoLastSweepSighting() async {
+        guard let sweepSession else { return }
+        self.sweepSession = deepUseCase.undoingLastSweepSighting(session: sweepSession)
+        await persistSweepSession()
+    }
+
+    func setSweepTarget(
+        locationID: UUID?, positionLabel: String, ledgerKind: LedgerEntryKind?
+    ) async {
+        var session = sweepSession ?? SweepScanSession()
+        session.locationID = locationID
+        session.positionLabel = positionLabel
+        session.ledgerKind = ledgerKind
+        session.updatedAt = Date()
+        sweepSession = session
+        await persistSweepSession()
+    }
+
+    /// Applies the confirmed queue as one batch: ownership,
+    /// placements into the target place, optional ledger entries.
+    /// Undoable as a whole via `undoAppliedSweepBatch`.
+    func applySweepSession() async {
+        guard let deepRepository, let cardOwnershipRepository,
+              let session = sweepSession, !session.confirmedItems.isEmpty,
+              !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+        let plan = deepUseCase.sweepApplyPlan(session: session)
+        do {
+            for (variantID, delta) in plan.ownershipDeltas {
+                let current = try await cardOwnershipRepository
+                    .ownership(for: variantID)?.copiesCount ?? 0
+                try await cardOwnershipRepository.save(CardOwnership(
+                    variantID: variantID, copiesCount: current + delta
+                ))
+            }
+            let existingPlacements = try await deepRepository.placements()
+            for placement in plan.placements {
+                let merged = deepUseCase.normalized(
+                    existingPlacements.filter { $0.variantID == placement.variantID }
+                        + [placement]
+                )
+                try await deepRepository.savePlacements(
+                    merged, for: placement.variantID
+                )
+            }
+            if !plan.ledgerEntries.isEmpty {
+                try await deepRepository.appendLedger(plan.ledgerEntries)
+            }
+            var completed = session
+            completed.status = .completed
+            completed.appliedBatchID = plan.batchID
+            completed.updatedAt = Date()
+            sweepSession = completed
+            lastAppliedBatchID = plan.batchID
+            await persistSweepSession()
+            successMessage = L10n.Deep.Sweep.applied
+            errorMessage = nil
+        } catch {
+            logger?.error("Sweep apply failed: \(error)")
+            errorMessage = L10n.Deep.saveError
+        }
+    }
+
+    /// Whole-batch undo: reversal ledger entries (history is never
+    /// rewritten), ownership decremented back, placements trimmed,
+    /// session reopened so the queue can be fixed and re-applied.
+    func undoAppliedSweepBatch() async {
+        guard let deepRepository, let cardOwnershipRepository,
+              let session = sweepSession,
+              let batchID = session.appliedBatchID ?? lastAppliedBatchID,
+              !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            let batchEntries = try await deepRepository.ledgerEntries()
+                .filter { $0.batchID == batchID }
+            let undo = deepUseCase.sweepUndoPlan(batchEntries: batchEntries)
+            var deltas = undo.ownershipDeltas
+            if deltas.isEmpty {
+                for item in session.confirmedItems {
+                    deltas[item.variantID, default: 0] -= item.quantity
+                }
+            }
+            if !undo.reversals.isEmpty {
+                try await deepRepository.appendLedger(undo.reversals)
+            }
+            let placements = try await deepRepository.placements()
+            for (variantID, delta) in deltas {
+                let current = try await cardOwnershipRepository
+                    .ownership(for: variantID)?.copiesCount ?? 0
+                let updated = max(0, current + delta)
+                if updated > 0 {
+                    try await cardOwnershipRepository.save(CardOwnership(
+                        variantID: variantID, copiesCount: updated
+                    ))
+                } else {
+                    try await cardOwnershipRepository.deleteOwnership(for: variantID)
+                }
+                let trimmed = deepUseCase.trimmedToOwned(
+                    placements: placements.filter { $0.variantID == variantID },
+                    variantID: variantID, ownedCopies: updated
+                )
+                try await deepRepository.savePlacements(trimmed, for: variantID)
+            }
+            var reopened = session
+            reopened.status = .active
+            reopened.appliedBatchID = nil
+            reopened.updatedAt = Date()
+            sweepSession = reopened
+            lastAppliedBatchID = nil
+            await persistSweepSession()
+            successMessage = nil
+            errorMessage = nil
+        } catch {
+            logger?.error("Sweep undo failed: \(error)")
+            errorMessage = L10n.Deep.saveError
+        }
+    }
+
+    func discardSweepSession() async {
+        guard let deepRepository, let session = sweepSession else { return }
+        do {
+            try await deepRepository.deleteSweepSession(id: session.id)
+            sweepSession = nil
+            lastAppliedBatchID = nil
+        } catch {
+            logger?.error("Sweep discard failed: \(error)")
+            errorMessage = L10n.Deep.saveError
         }
     }
 

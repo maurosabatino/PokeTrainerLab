@@ -46,6 +46,19 @@ extension ExpansionViewModel {
         selectedSlotIDs = []
     }
 
+    var allVisibleSelected: Bool {
+        !filteredSlots.isEmpty
+            && filteredSlots.allSatisfy { selectedSlotIDs.contains($0.id) }
+    }
+
+    func selectAllVisible() {
+        selectedSlotIDs = Set(filteredSlots.map(\.id))
+    }
+
+    func deselectAll() {
+        selectedSlotIDs = []
+    }
+
     func toggleSelection(slotID: String) {
         guard isSelectionModeEnabled else {
             return

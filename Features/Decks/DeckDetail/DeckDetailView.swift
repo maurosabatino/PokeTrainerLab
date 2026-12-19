@@ -5,6 +5,7 @@ import PokeTrainerLabDesignSystem
 struct DeckDetailView: View {
     @Environment(\.deckNoteRepository) private var deckNoteRepository
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
+    @Environment(\.leagueDayWorkspace) private var leagueDayWorkspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isNotePresented = false
     @State private var viewModel: DeckDetailViewModel
@@ -103,7 +104,12 @@ struct DeckDetailView: View {
                 DeckNoteView(deckID: viewModel.deck.id, repository: deckNoteRepository, logger: logger)
             }
         }
-        .task { await viewModel.load() }
+        .task {
+            // Loan-aware gap analysis (v1.3): a failed loan load reads
+            // as no loans rather than blocking the deck screen.
+            let loans = (try? await leagueDayWorkspace?.repository.outstandingLoans()) ?? []
+            await viewModel.load(loans: loans)
+        }
         .onDisappear { onDeckChanged?(viewModel.deck) }
         .overlay {
             if viewModel.isLoading {
@@ -178,7 +184,7 @@ struct DeckDetailView: View {
         if let analysis = viewModel.gapAnalysis, analysis.missingCount > 0, !viewModel.isLoading {
             Section {
                 LabeledContent(L10n.Decks.Detail.ownedCards) {
-                    Text(verbatim: "\(analysis.totalOwned)/\(analysis.totalRequired)")
+                    Text(verbatim: "\(analysis.totalAvailable)/\(analysis.totalRequired)")
                         .foregroundStyle(PTLColors.warning)
                 }
 
@@ -210,12 +216,28 @@ struct DeckDetailView: View {
                 Text(L10n.Decks.Detail.ownedRequired(owned: gap.owned, required: gap.required))
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
+                if gap.lentOut > 0 || gap.borrowedIn > 0 {
+                    Text(verbatim: loanLine(gap))
+                        .font(.caption)
+                        .foregroundStyle(PTLColors.warning)
+                }
             }
             Spacer()
             Text(verbatim: "−\(gap.missing)")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(PTLColors.warning)
         }
+    }
+
+    private func loanLine(_ gap: CardGap) -> String {
+        var parts: [String] = []
+        if gap.lentOut > 0 {
+            parts.append("\(L10n.LeagueDay.lentOut): \(gap.lentOut)")
+        }
+        if gap.borrowedIn > 0 {
+            parts.append("\(L10n.LeagueDay.borrowedIn): \(gap.borrowedIn)")
+        }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: - Unresolved

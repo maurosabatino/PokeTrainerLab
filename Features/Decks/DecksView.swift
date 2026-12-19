@@ -9,6 +9,7 @@ struct DecksView: View {
     @Environment(\.cardPricingProvider) private var cardPricingProvider
     @Environment(\.competitionRepository) private var competitionRepository
     @Environment(\.priceWatchRepository) private var priceWatchRepository
+    @Environment(\.leagueDayWorkspace) private var leagueDayWorkspace
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DecksViewModel
@@ -69,6 +70,7 @@ struct DecksView: View {
                         .accessibilityIdentifier("tournaments.open")
                     }
                     personalStandingsEntry
+                    leagueDayEntry
                     priceWatchEntry
                     if viewModel.isLoading {
                         PTLStateView(PTLStateContent(kind: .loading, title: L10n.Decks.loading))
@@ -159,6 +161,24 @@ struct DecksView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("tournaments.personal.open")
+        }
+    }
+
+    @ViewBuilder
+    private var leagueDayEntry: some View {
+        if let leagueDayWorkspace {
+            NavigationLink {
+                LeagueDayView(workspace: leagueDayWorkspace)
+            } label: {
+                Label(L10n.LeagueDay.title, systemImage: "trophy")
+                    .font(PTLTypography.headline)
+                    .foregroundStyle(PTLColors.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(PTLSpacing.md)
+                    .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("leagueDay.open")
         }
     }
 

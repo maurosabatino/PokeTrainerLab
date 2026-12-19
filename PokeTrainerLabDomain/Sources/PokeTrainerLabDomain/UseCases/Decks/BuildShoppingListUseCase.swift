@@ -15,20 +15,25 @@ public struct BuildShoppingListUseCase: Sendable {
     public func execute(
         decks: [Deck],
         ownerships: [CardOwnership],
-        cardsByVariantID: [String: PokemonCard]
+        cardsByVariantID: [String: PokemonCard],
+        loans: [CardLoan] = []
     ) -> ShoppingList {
         execute(
             decks: decks,
             ownerships: ownerships,
-            summariesByVariantID: cardsByVariantID.mapValues(CardSummary.init(card:))
+            summariesByVariantID: cardsByVariantID.mapValues(CardSummary.init(card:)),
+            loans: loans
         )
     }
 
     /// Summary variant, see `AnalyzeDeckGapUseCase`.
+    /// Loan-aware (v1.3), via `AnalyzeDeckGapUseCase`: a card whose
+    /// copies are lent out is shopped for, a borrowed card is not.
     public func execute(
         decks: [Deck],
         ownerships: [CardOwnership],
-        summariesByVariantID: [String: CardSummary]
+        summariesByVariantID: [String: CardSummary],
+        loans: [CardLoan] = []
     ) -> ShoppingList {
         var aggregated: [String: ShoppingListItem] = [:]
 
@@ -36,7 +41,8 @@ public struct BuildShoppingListUseCase: Sendable {
             let analysis = analyzeDeckGapUseCase.execute(
                 deck: deck,
                 ownerships: ownerships,
-                summariesByVariantID: summariesByVariantID
+                summariesByVariantID: summariesByVariantID,
+                loans: loans
             )
             for gap in analysis.gaps where gap.missing > 0 {
                 aggregated[gap.deckLimitID] = merged(
@@ -65,19 +71,27 @@ public struct BuildShoppingListUseCase: Sendable {
                 name: gap.name,
                 required: gap.required,
                 owned: gap.owned,
-                deckNames: [deckName]
+                deckNames: [deckName],
+                available: gap.available,
+                lentOut: gap.lentOut,
+                borrowedIn: gap.borrowedIn
             )
         }
         var deckNames = existing.deckNames
         if !deckNames.contains(deckName) {
             deckNames.append(deckName)
         }
+        // Ownership/availability are one physical pool shared by every
+        // deck, so merging keeps them and only the requirement grows.
         return ShoppingListItem(
             deckLimitID: gap.deckLimitID,
             name: existing.name,
             required: max(existing.required, gap.required),
             owned: existing.owned,
-            deckNames: deckNames
+            deckNames: deckNames,
+            available: existing.available,
+            lentOut: existing.lentOut,
+            borrowedIn: existing.borrowedIn
         )
     }
 }

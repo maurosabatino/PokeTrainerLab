@@ -32,6 +32,14 @@ final class CardDetailViewModel {
     private let buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase
     private let updateCardOwnershipUseCase: UpdateCardOwnershipUseCase
     private let logger: AppLogger?
+    private var deepRepository: (any DeepCollectionRepository)?
+    private let deepUseCase = DeepCollectionUseCase()
+
+    func configure(deepRepository: (any DeepCollectionRepository)?) {
+        if self.deepRepository == nil {
+            self.deepRepository = deepRepository
+        }
+    }
 
     init(
         cardID: PokemonCard.ID,
@@ -129,6 +137,7 @@ final class CardDetailViewModel {
             let refreshed = try await provider.refreshPricing(cardID: remoteID, language: card.language)
             try Task.checkCancellation()
             pricing = refreshed
+            await capturePriceSnapshots(from: refreshed)
         } catch is CancellationError {
             return
         } catch {
@@ -152,6 +161,12 @@ final class CardDetailViewModel {
                 for: CardTraderCardReference(card: card),
                 forceRefresh: forceRefresh
             )
+            if case let .quote(quote) = cardTraderOutcome,
+               let snapshot = deepUseCase.snapshot(
+                   from: quote, variantID: card.identity.variantID
+               ) {
+                await appendSnapshots([snapshot])
+            }
         } catch let error as CardTraderError {
             cardTraderErrorMessage = L10n.CardTrader.errorText(error)
         } catch {
@@ -240,12 +255,49 @@ final class CardDetailViewModel {
                     forKey: updatedOwnership.variantID
                 )
             }
+            await trimPlacements(
+                variantID: updatedOwnership.variantID,
+                ownedCopies: updatedOwnership.copiesCount
+            )
         } catch {
             logger?.error("Failed updating ownership for variant \(variant.identity.variantID): \(error)")
             errorMessage = L10n.CardDetail.ownershipError
         }
 
         isUpdatingOwnership = false
+    }
+
+    /// Dated price-history capture from the sources already in use:
+    /// stored TCGdex pricing here, CardTrader Zero in the quote path.
+    private func capturePriceSnapshots(from pricing: CardPricing?) async {
+        guard let pricing else { return }
+        await appendSnapshots(deepUseCase.snapshots(from: pricing))
+    }
+
+    private func appendSnapshots(_ snapshots: [PriceSnapshot]) async {
+        guard let deepRepository, !snapshots.isEmpty else { return }
+        do {
+            try await deepRepository.appendPriceSnapshots(snapshots)
+        } catch {
+            logger?.warning("Price snapshot capture failed: \(error)")
+        }
+    }
+
+    private func trimPlacements(variantID: String, ownedCopies: Int) async {
+        guard let deepRepository else { return }
+        do {
+            let placements = try await deepRepository.placements()
+                .filter { $0.variantID == variantID }
+            let trimmed = deepUseCase.trimmedToOwned(
+                placements: placements, variantID: variantID,
+                ownedCopies: ownedCopies
+            )
+            if trimmed != placements {
+                try await deepRepository.savePlacements(trimmed, for: variantID)
+            }
+        } catch {
+            logger?.warning("Placement trim failed: \(error)")
+        }
     }
 
     private func sortedVariants(_ variants: [PokemonCard]) -> [PokemonCard] {

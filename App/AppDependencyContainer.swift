@@ -76,6 +76,14 @@ struct AppDependencyContainer {
     /// Personal league/tournament calendar: local store + opt-in local
     /// reminders. Constructing the service asks for no permission.
     let personalEventRepository: PersonalEventRepository = UserDefaultsPersonalEventRepository()
+    /// v1.1 deep collection archive (locations/ledger/price history/
+    /// sweep sessions). Nil if the file archive cannot be created:
+    /// the feature hides rather than pretending to persist. Included
+    /// in backup export; not in iCloud sync yet (ownership syncs).
+    let deepCollectionRepository: (any DeepCollectionRepository)?
+    /// League day (v1.3): tournament sessions, manual Championship
+    /// Points and card loans in one local, offline store.
+    let leagueDayRepository: LeagueDayRepository = UserDefaultsLeagueDayRepository()
     let personalEventReminderScheduler: any EventReminderScheduler =
         PersonalEventNotificationService()
     let logger: AppLogger
@@ -124,6 +132,10 @@ struct AppDependencyContainer {
         expansionViewPreferencesStore = ExpansionViewPrefsStore()
         syncStateRepository = UserDefaultsSyncStateRepository()
         userProfileRepository = UserDefaultsUserProfileRepository()
+        deepCollectionRepository = try? FileDeepCollectionRepository()
+        if deepCollectionRepository == nil {
+            logger.warning("FileDeepCollectionRepository unavailable; deep collection hidden")
+        }
         let fileDeckRepository = try? FileDeckRepository()
         deckRepository = fileDeckRepository.map { $0 as DeckRepository }
             ?? AppDependencyContainer.makeFallbackDeckRepository(logger: logger)

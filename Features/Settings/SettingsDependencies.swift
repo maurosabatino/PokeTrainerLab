@@ -29,4 +29,5 @@ struct SettingsDependencies {
     let imagePipeline: (any PTLImagePipeline)?
     let deckNoteRepository: DeckNoteRepository?
     let competitionBackupRepository: CompetitionBackupRepository?
+    let deepCollectionRepository: (any DeepCollectionRepository)?
 }

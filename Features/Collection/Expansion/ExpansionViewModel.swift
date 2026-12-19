@@ -20,6 +20,7 @@ final class ExpansionViewModel {
     var isSelectionModeEnabled = false
     var selectedSlotIDs: Set<String> = []
     private(set) var isApplyingBulkOwnership = false
+    private(set) var bulkLocations: [StorageLocation] = []
     /// Open-set artwork prefetch progress; nil when idle or finished.
     private(set) var imagePrefetchProgress: ImagePrefetchProgress?
     private(set) var isCardImageOptedIn: Bool
@@ -91,6 +92,8 @@ final class ExpansionViewModel {
     private let addCardsToCollectionUseCase: AddCardsToCollectionUseCase
     private let imagePrefetch: (any BackgroundImagePrefetching)?
     private let offlineDownloads: OfflineDownloadManager?
+    private var deepRepository: (any DeepCollectionRepository)?
+    private let deepUseCase = DeepCollectionUseCase()
 
     var canManageOfflineImages: Bool { offlineDownloads != nil }
 
@@ -121,7 +124,8 @@ final class ExpansionViewModel {
         logger: AppLogger? = nil,
         addCardsToCollectionUseCase: AddCardsToCollectionUseCase = AddCardsToCollectionUseCase(),
         imagePrefetch: (any BackgroundImagePrefetching)? = nil,
-        offlineDownloads: OfflineDownloadManager? = nil
+        offlineDownloads: OfflineDownloadManager? = nil,
+        deepRepository: (any DeepCollectionRepository)? = nil
     ) {
         self.set = set
         self.cardRepository = cardRepository
@@ -141,11 +145,18 @@ final class ExpansionViewModel {
         self.addCardsToCollectionUseCase = addCardsToCollectionUseCase
         self.imagePrefetch = imagePrefetch
         self.offlineDownloads = offlineDownloads
+        self.deepRepository = deepRepository
         isCardImageOptedIn = offlineDownloads?.checkpoints.isCardImageOptedIn(set) ?? false
 
         let preferences = preferencesStore?.load() ?? .default
         displayMode = preferences.displayMode
         sortMode = preferences.sortMode
+    }
+
+    func configure(deepRepository: (any DeepCollectionRepository)?) {
+        if self.deepRepository == nil {
+            self.deepRepository = deepRepository
+        }
     }
 
     func load() async {
@@ -277,42 +288,93 @@ final class ExpansionViewModel {
         )
     }
 
-    func addSelectedSlotsToCollection() async {
-        guard let cardOwnershipRepository,
-              !selectedSlotIDs.isEmpty
-        else {
-            return
-        }
-
+    /// Foto-style bulk actions over the selection: ±1 copy for every
+    /// selected printing (clamped at zero), placements trimmed when
+    /// copies disappear.
+    func applyBulkOwnershipDelta(_ delta: Int) async {
+        guard let cardOwnershipRepository, !selectedSlotIDs.isEmpty else { return }
         isApplyingBulkOwnership = true
-
+        defer { isApplyingBulkOwnership = false }
         do {
-            let selectedVariantIDs = filteredSlots
-                .filter { slot in
-                    selectedSlotIDs.contains(slot.id)
-                }
-                .map { slot in
-                    slot.representativeCard.identity.variantID
-                }
-
-            try await addCardsToCollectionUseCase.execute(
-                variantIDs: selectedVariantIDs,
-                repository: cardOwnershipRepository
+            let variantIDs = Set(selectedVariantIDs)
+            let changed = deepUseCase.bulkOwnershipDelta(
+                ownerships: Array(ownershipsByVariantID.values),
+                variantIDs: variantIDs, delta: delta
             )
-
-            let ownerships = try await cardOwnershipRepository.ownerships()
-
-            ownershipsByVariantID = ownerships.dictionaryByVariantID()
-
+            try await cardOwnershipRepository.saveAll(
+                changed.filter { $0.copiesCount > 0 }
+            )
+            try await cardOwnershipRepository.deleteOwnerships(
+                for: changed.filter { $0.copiesCount == 0 }.map(\.variantID)
+            )
+            if delta < 0, let deepRepository {
+                let placements = try await deepRepository.placements()
+                for row in changed {
+                    let trimmed = deepUseCase.trimmedToOwned(
+                        placements: placements.filter { $0.variantID == row.variantID },
+                        variantID: row.variantID, ownedCopies: row.copiesCount
+                    )
+                    try await deepRepository.savePlacements(trimmed, for: row.variantID)
+                }
+            }
+            ownershipsByVariantID = try await cardOwnershipRepository.ownerships()
+                .dictionaryByVariantID()
             rebuildExpansionOwnershipSummary()
             applyFilters()
             exitSelectionMode()
         } catch {
-            logger?.error("Failed adding selected slots to collection for set \(set.code): \(error)")
+            logger?.error("Failed bulk ownership delta for set \(set.code): \(error)")
             errorMessage = L10n.Collection.Expansion.updateError
         }
+    }
 
-        isApplyingBulkOwnership = false
+    func addSelectedSlotsToCollection() async {
+        await applyBulkOwnershipDelta(1)
+    }
+
+    /// Assigns every unassigned copy of the selected printings to a
+    /// physical place (bulk shelving after a sweep/purchase).
+    func assignSelectedToLocation(_ locationID: UUID) async {
+        guard let deepRepository, !selectedSlotIDs.isEmpty else { return }
+        isApplyingBulkOwnership = true
+        defer { isApplyingBulkOwnership = false }
+        do {
+            let placements = try await deepRepository.placements()
+            for variantID in selectedVariantIDs {
+                let owned = ownershipsByVariantID[variantID]?.copiesCount ?? 0
+                let own = placements.filter { $0.variantID == variantID }
+                let unassigned = deepUseCase.unassignedCopies(
+                    placements: own, variantID: variantID, ownedCopies: owned
+                )
+                guard unassigned > 0 else { continue }
+                let updated = try deepUseCase.assigning(
+                    placements: own, variantID: variantID, ownedCopies: owned,
+                    locationID: locationID, quantity: unassigned
+                )
+                try await deepRepository.savePlacements(updated, for: variantID)
+            }
+            exitSelectionMode()
+        } catch {
+            logger?.error("Failed bulk assign for set \(set.code): \(error)")
+            errorMessage = L10n.Collection.Expansion.updateError
+        }
+    }
+
+    func loadBulkLocations() async {
+        guard let deepRepository else { return }
+        do {
+            bulkLocations = try await deepRepository.locations()
+                .filter { !$0.isArchived }
+        } catch {
+            logger?.warning("Bulk locations load failed: \(error)")
+            bulkLocations = []
+        }
+    }
+
+    var selectedVariantIDs: [String] {
+        filteredSlots
+            .filter { selectedSlotIDs.contains($0.id) }
+            .map { $0.representativeCard.identity.variantID }
     }
 
     func refreshOwnership() async {

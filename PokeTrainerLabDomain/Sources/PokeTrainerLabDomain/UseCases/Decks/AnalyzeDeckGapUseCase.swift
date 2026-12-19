@@ -9,22 +9,29 @@ public struct AnalyzeDeckGapUseCase: Sendable {
     public func execute(
         deck: Deck,
         ownerships: [CardOwnership],
-        cardsByVariantID: [String: PokemonCard]
+        cardsByVariantID: [String: PokemonCard],
+        loans: [CardLoan] = []
     ) -> DeckGapAnalysis {
         execute(
             deck: deck,
             ownerships: ownerships,
-            summariesByVariantID: cardsByVariantID.mapValues(CardSummary.init(card:))
+            summariesByVariantID: cardsByVariantID.mapValues(CardSummary.init(card:)),
+            loans: loans
         )
     }
 
     /// Summary variant: gap analysis only needs identity and name, so
     /// callers with a lightweight catalog projection never decode the
     /// full card payloads.
+    /// Loan-aware (v1.3): outstanding lent-out copies are unavailable
+    /// and borrowed-in copies complete the deck without entering
+    /// ownership. The default empty `loans` keeps the pre-v1.3
+    /// ownership-only behaviour for callers that cannot load loans.
     public func execute(
         deck: Deck,
         ownerships: [CardOwnership],
-        summariesByVariantID: [String: CardSummary]
+        summariesByVariantID: [String: CardSummary],
+        loans: [CardLoan] = []
     ) -> DeckGapAnalysis {
         let cardsByVariantID = summariesByVariantID
         let ownedByDeckLimitID = buildOwnedByDeckLimitID(
@@ -32,6 +39,7 @@ public struct AnalyzeDeckGapUseCase: Sendable {
             cardsByVariantID: cardsByVariantID
         )
 
+        let availability = LoanAvailability(loans: loans)
         let groupedDeckCards = Dictionary(grouping: deck.cards, by: \.deckLimitID)
 
         let gaps = groupedDeckCards
@@ -39,7 +47,12 @@ public struct AnalyzeDeckGapUseCase: Sendable {
                 let required = Int.saturatedSum(deckCards.map(\.quantity))
                 let owned = ownedByDeckLimitID[deckLimitID] ?? 0
                 let name = deckCards.compactMap { cardsByVariantID[$0.variantID]?.name }.first ?? deckLimitID
-                return CardGap(deckLimitID: deckLimitID, name: name, required: required, owned: owned)
+                return CardGap(
+                    deckLimitID: deckLimitID, name: name, required: required, owned: owned,
+                    lentOut: availability.lentOut(deckLimitID: deckLimitID),
+                    borrowedIn: availability.borrowedIn(deckLimitID: deckLimitID),
+                    available: availability.available(deckLimitID: deckLimitID, owned: owned)
+                )
             }
             .sorted { $0.name < $1.name }
 

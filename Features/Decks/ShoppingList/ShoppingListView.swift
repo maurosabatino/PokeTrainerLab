@@ -5,6 +5,7 @@ import PokeTrainerLabDesignSystem
 
 struct ShoppingListView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.leagueDayWorkspace) private var leagueDayWorkspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @PTLStoredLayout("shoppingList") private var layout
     @State private var viewModel: ShoppingListViewModel
@@ -43,7 +44,10 @@ struct ShoppingListView: View {
         .navigationTitle(L10n.Decks.Shopping.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
-        .task { await viewModel.load() }
+        .task {
+            let loans = (try? await leagueDayWorkspace?.repository.outstandingLoans()) ?? []
+            await viewModel.load(loans: loans)
+        }
         .overlay(alignment: .bottom) { copiedFeedback }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showCopiedFeedback)
         .sensoryFeedback(.success, trigger: showCopiedFeedback)

@@ -7,6 +7,7 @@ struct CardDetailView: View {
     @Environment(\.cardPricingProvider) private var pricingProvider
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.banListRepository) private var banListRepository
+    @Environment(\.deepCollectionRepository) private var deepCollectionRepository
     @State private var viewModel: CardDetailViewModel
     @State private var isFullscreenPresented = false
     @State private var rulesExpanded = false
@@ -61,6 +62,7 @@ struct CardDetailView: View {
         .navigationTitle(viewModel.card?.name ?? L10n.CardDetail.title)
         .navigationBarTitleDisplayMode(.inline)
         .task {
+            viewModel.configure(deepRepository: deepCollectionRepository)
             await viewModel.load()
             await viewModel.loadPricing(using: pricingProvider)
             await viewModel.loadCardTraderQuote(workspace: cardTraderWorkspace)
@@ -115,6 +117,13 @@ struct CardDetailView: View {
         VStack(alignment: .leading, spacing: PTLSpacing.lg) {
             sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
             variantsContent
+            CardDeepCollectionSection(
+                deepRepository: deepCollectionRepository,
+                variants: viewModel.variants,
+                copiesCount: viewModel.copiesCount(for:),
+                variantTitle: viewModel.variantTitle(for:),
+                logger: logger
+            )
             PTLCardContainer {
                 DisclosureGroup(isExpanded: $rulesExpanded) {
                     infoTabContent(card: card).padding(.top, PTLSpacing.md)

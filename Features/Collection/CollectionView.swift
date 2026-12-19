@@ -4,9 +4,13 @@ import PokeTrainerLabDesignSystem
 
 struct CollectionView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.deepCollectionRepository) private var deepCollectionRepository
+    @Environment(\.cardPricingRepository) private var cardPricingRepository
     @PTLStoredLayout("collectionSets") private var layout
     @State private var viewModel: CollectionViewModel
     @State private var isScannerPresented = false
+    @State private var isDeepCollectionPresented = false
+    @State private var isSweepPresented = false
     private let imagePrefetchCoordinator: ImagePrefetchCoordinator
 
     private let cardRepository: CardRepository
@@ -87,6 +91,16 @@ struct CollectionView: View {
                         } label: {
                             Label(L10n.CardScanner.entry, systemImage: "camera.viewfinder")
                         }
+                        Button {
+                            isSweepPresented = true
+                        } label: {
+                            Label(L10n.Deep.Sweep.entry, systemImage: "rectangle.stack.badge.plus")
+                        }
+                        Button {
+                            isDeepCollectionPresented = true
+                        } label: {
+                            Label(L10n.Deep.entry, systemImage: "tray.full")
+                        }
                         Menu {
                             ForEach(CollectionSortMode.allCases, id: \.self) { mode in
                                 Button {
@@ -104,6 +118,36 @@ struct CollectionView: View {
                         }
                     }
                 }
+            }
+            .sheet(isPresented: $isDeepCollectionPresented) {
+                NavigationStack {
+                    DeepCollectionView(
+                        deepRepository: deepCollectionRepository,
+                        cardRepository: cardRepository,
+                        cardOwnershipRepository: cardOwnershipRepository,
+                        deckRepository: deckRepository,
+                        cardPricingRepository: cardPricingRepository,
+                        language: language,
+                        logger: logger
+                    )
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(L10n.Common.close) {
+                                isDeepCollectionPresented = false
+                            }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $isSweepPresented) {
+                CardScannerView(
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    preferredLanguage: language,
+                    logger: logger,
+                    startsInSweepMode: true
+                )
             }
             .sheet(isPresented: $isScannerPresented) {
                 CardScannerView(

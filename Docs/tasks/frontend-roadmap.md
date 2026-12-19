@@ -225,6 +225,10 @@ v1.1 because it depends on none of it.
 
 ### v1.1 — Collezione profonda (deep collection)
 
+Status: **implemented** (local deep-collection archive, no GRDB
+migration; backup included, iCloud moves ownership quantities only
+for now — declared in the UI). Device verification still open.
+
 The collection stops being a quantity per printing and becomes a physical
 inventory: where each copy lives, how it got there, and what it has been
 worth over time.
@@ -328,6 +332,20 @@ afterwards.
 
 One low-friction flow for the day itself, offline-first, usable
 one-handed between rounds.
+
+Status: **implemented locally (2026-12-19), not yet compiled on Mac.**
+Tournament mode (start from personal calendar or free title, locked
+deck variant, per-round table/opponent/archetype/result in a few taps,
+running record + end-of-day summary, rounds kept in step with the
+match tracker on the locked variant), manual Championship Points
+season register (no bundled points table, no official-account reads),
+and lent/borrowed cards with return checklist (partial returns,
+overdue badge) feeding loan-aware gap analysis and shopping list.
+Persistence is one local versioned JSON store in UserDefaults,
+retrocompatible on decode, fully offline; not in backup/iCloud.
+Declared limits: no round timer/Live Activity, no loan reminder
+notifications, Home missing-cards summary stays ownership-based,
+personal standings are not auto-fed (pairings stay manual).
 
 - **Modalità torneo (tournament mode):**
   - Scope: start an event day from the personal calendar: lock the deck

@@ -62,6 +62,9 @@ final class DeckDetailViewModel {
     private var catalog: [PokemonCard] = []
     private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
     private var ownerships: [CardOwnership] = []
+    /// Outstanding card loans (v1.3), loaded by the view from the
+    /// league-day store so gap analysis counts what is in hand.
+    private var loans: [CardLoan] = []
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -141,7 +144,8 @@ final class DeckDetailViewModel {
         return nil
     }
 
-    func load() async {
+    func load(loans: [CardLoan] = []) async {
+        self.loans = loans
         isLoading = true
         errorMessage = nil
 
@@ -316,7 +320,8 @@ final class DeckDetailViewModel {
         gapAnalysis = analyzeDeckGapUseCase.execute(
             deck: deck,
             ownerships: ownerships,
-            cardsByVariantID: cardsByVariantID
+            cardsByVariantID: cardsByVariantID,
+            loans: loans
         )
         // Duplicate DeckCard ids (corrupted/restored deck) must not
         // trap here: first entry wins, like the catalog dictionary.

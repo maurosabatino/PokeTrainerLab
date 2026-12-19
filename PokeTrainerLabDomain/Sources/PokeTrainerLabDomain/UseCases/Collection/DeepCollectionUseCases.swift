@@ -1,0 +1,557 @@
+import Foundation
+
+/// Pure v1.1 deep-collection logic: placement arithmetic, pull/return
+/// plans, ledger reconciliation, price snapshots/coverage, sweep
+/// queue handling and bulk ownership deltas. No persistence here —
+/// callers persist the returned values through
+/// `DeepCollectionRepository` / `CardOwnershipRepository`.
+public struct DeepCollectionUseCase: Sendable {
+    public init() {}
+
+    // MARK: Placements
+
+    public func assignedCopies(placements: [CopyPlacement], variantID: String) -> Int {
+        placements.filter { $0.variantID == variantID }.reduce(0) { $0 + $1.quantity }
+    }
+
+    /// Owned copies with no known place. Negative when placements
+    /// claim more than ownership (ownership shrank elsewhere): the
+    /// caller surfaces it and `trimmedToOwned` repairs it.
+    public func unassignedCopies(
+        placements: [CopyPlacement], variantID: String, ownedCopies: Int
+    ) -> Int {
+        ownedCopies - assignedCopies(placements: placements, variantID: variantID)
+    }
+
+    /// Merges duplicate (variant, location, position) rows and drops
+    /// zero quantities. Position labels compare trimmed/case-folded
+    /// so "Pagina 3" and "pagina 3 " are the same shelf.
+    public func normalized(_ placements: [CopyPlacement]) -> [CopyPlacement] {
+        var merged: [String: CopyPlacement] = [:]
+        var order: [String] = []
+        for placement in placements where placement.quantity > 0 {
+            let label = placement.positionLabel.trimmingCharacters(in: .whitespaces)
+            let key = "\(placement.variantID)|\(placement.locationID.uuidString)|\(label.lowercased())"
+            if var existing = merged[key] {
+                existing.quantity += placement.quantity
+                existing.updatedAt = max(existing.updatedAt, placement.updatedAt)
+                merged[key] = existing
+            } else {
+                var copy = placement
+                copy.positionLabel = label
+                merged[key] = copy
+                order.append(key)
+            }
+        }
+        return order.compactMap { merged[$0] }
+    }
+
+    /// Moves `quantity` unassigned copies of a printing into a place.
+    public func assigning(
+        placements: [CopyPlacement], variantID: String, ownedCopies: Int,
+        locationID: UUID, positionLabel: String = "", quantity: Int, now: Date = Date()
+    ) throws -> [CopyPlacement] {
+        guard quantity > 0 else { throw DeepCollectionError.invalidQuantity(quantity) }
+        let available = unassignedCopies(
+            placements: placements, variantID: variantID, ownedCopies: ownedCopies
+        )
+        guard quantity <= available else {
+            throw DeepCollectionError.insufficientCopies(
+                variantID: variantID, requested: quantity, available: max(0, available)
+            )
+        }
+        return normalized(placements + [CopyPlacement(
+            variantID: variantID, locationID: locationID,
+            positionLabel: positionLabel, quantity: quantity, updatedAt: now
+        )])
+    }
+
+    /// Moves copies between places (split across binders, re-shelve).
+    public func moving(
+        placements: [CopyPlacement], placementID: UUID,
+        toLocationID: UUID, positionLabel: String = "", quantity: Int, now: Date = Date()
+    ) throws -> [CopyPlacement] {
+        guard quantity > 0 else { throw DeepCollectionError.invalidQuantity(quantity) }
+        guard let source = placements.first(where: { $0.id == placementID }) else {
+            throw DeepCollectionError.insufficientCopies(
+                variantID: "", requested: quantity, available: 0
+            )
+        }
+        guard quantity <= source.quantity else {
+            throw DeepCollectionError.insufficientCopies(
+                variantID: source.variantID, requested: quantity, available: source.quantity
+            )
+        }
+        var result = placements.map { placement -> CopyPlacement in
+            guard placement.id == placementID else { return placement }
+            var copy = placement
+            copy.quantity -= quantity
+            copy.updatedAt = now
+            return copy
+        }
+        result.append(CopyPlacement(
+            variantID: source.variantID, locationID: toLocationID,
+            positionLabel: positionLabel, quantity: quantity, updatedAt: now
+        ))
+        return normalized(result)
+    }
+
+    /// Returns copies to the unassigned pool (place unknown again).
+    public func unassigning(
+        placements: [CopyPlacement], placementID: UUID, quantity: Int, now: Date = Date()
+    ) throws -> [CopyPlacement] {
+        guard quantity > 0 else { throw DeepCollectionError.invalidQuantity(quantity) }
+        guard let source = placements.first(where: { $0.id == placementID }),
+              quantity <= source.quantity else {
+            throw DeepCollectionError.insufficientCopies(
+                variantID: placements.first(where: { $0.id == placementID })?.variantID ?? "",
+                requested: quantity,
+                available: placements.first(where: { $0.id == placementID })?.quantity ?? 0
+            )
+        }
+        return normalized(placements.map { placement in
+            guard placement.id == placementID else { return placement }
+            var copy = placement
+            copy.quantity -= quantity
+            copy.updatedAt = now
+            return copy
+        })
+    }
+
+    /// After ownership shrinks (stepper, bulk −1, sale) placements
+    /// must not claim copies that no longer exist. Trims from the
+    /// most recently touched placements first.
+    public func trimmedToOwned(
+        placements: [CopyPlacement], variantID: String, ownedCopies: Int, now: Date = Date()
+    ) -> [CopyPlacement] {
+        var excess = assignedCopies(placements: placements, variantID: variantID) - ownedCopies
+        guard excess > 0 else { return normalized(placements) }
+        let trimOrder = placements
+            .filter { $0.variantID == variantID }
+            .sorted { $0.updatedAt > $1.updatedAt }
+            .map(\.id)
+        var result = placements
+        for id in trimOrder where excess > 0 {
+            guard let index = result.firstIndex(where: { $0.id == id }) else { continue }
+            let cut = min(excess, result[index].quantity)
+            result[index].quantity -= cut
+            result[index].updatedAt = now
+            excess -= cut
+        }
+        return normalized(result)
+    }
+
+    // MARK: Pull / return
+
+    /// Allocates deck requirements to physical places: assigned
+    /// copies first (grouped by location, so the user walks binder
+    /// by binder), then unassigned, then declares the shortfall.
+    /// The same groups read backwards are the return list.
+    public func pullPlan(
+        requirements: [PullRequirement], placements: [CopyPlacement],
+        locations: [StorageLocation], ownerships: [CardOwnership]
+    ) -> PullPlan {
+        let ownedByVariant = Dictionary(
+            ownerships.map { ($0.variantID, $0.copiesCount) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let locationNames = Dictionary(
+            locations.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }
+        )
+        let locationOrder = Dictionary(
+            locations.enumerated().map { ($0.element.id, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var linesByLocation: [UUID?: [PullLine]] = [:]
+        var missing: [PullRequirement] = []
+        var totalNeeded = 0
+        for requirement in requirements where requirement.quantity > 0 {
+            totalNeeded += requirement.quantity
+            var remaining = requirement.quantity
+            let owned = ownedByVariant[requirement.variantID] ?? 0
+            let ownPlacements = normalized(placements)
+                .filter { $0.variantID == requirement.variantID }
+                .sorted {
+                    (locationOrder[$0.locationID] ?? Int.max, $0.positionLabel)
+                        < (locationOrder[$1.locationID] ?? Int.max, $1.positionLabel)
+                }
+            var assignedAvailable = min(owned, ownPlacements.reduce(0) { $0 + $1.quantity })
+            for placement in ownPlacements where remaining > 0 && assignedAvailable > 0 {
+                let take = min(remaining, placement.quantity, assignedAvailable)
+                guard take > 0 else { continue }
+                linesByLocation[placement.locationID, default: []].append(PullLine(
+                    variantID: requirement.variantID, displayName: requirement.displayName,
+                    locationID: placement.locationID,
+                    positionLabel: placement.positionLabel, quantity: take
+                ))
+                remaining -= take
+                assignedAvailable -= take
+            }
+            if remaining > 0 {
+                let unassigned = max(0, owned - ownPlacements.reduce(0) { $0 + $1.quantity })
+                let take = min(remaining, unassigned)
+                if take > 0 {
+                    linesByLocation[nil, default: []].append(PullLine(
+                        variantID: requirement.variantID, displayName: requirement.displayName,
+                        locationID: nil, positionLabel: "", quantity: take
+                    ))
+                    remaining -= take
+                }
+            }
+            if remaining > 0 {
+                missing.append(PullRequirement(
+                    variantID: requirement.variantID,
+                    displayName: requirement.displayName, quantity: remaining
+                ))
+            }
+        }
+        let groups = linesByLocation
+            .map { locationID, lines in
+                PullGroup(
+                    locationID: locationID,
+                    locationName: locationID.flatMap { locationNames[$0] },
+                    lines: lines.sorted {
+                        ($0.displayName, $0.positionLabel) < ($1.displayName, $1.positionLabel)
+                    }
+                )
+            }
+            .sorted {
+                let lhsOrder = $0.locationID.flatMap { locationOrder[$0] } ?? Int.max
+                let rhsOrder = $1.locationID.flatMap { locationOrder[$0] } ?? Int.max
+                return lhsOrder < rhsOrder
+            }
+        return PullPlan(groups: groups, missing: missing, totalNeeded: totalNeeded)
+    }
+
+    // MARK: Ledger
+
+    public func ledgerNet(entries: [LedgerEntry], variantID: String) -> Int {
+        entries.filter { $0.variantID == variantID }.reduce(0) { $0 + $1.signedQuantity }
+    }
+
+    /// Every printing that is owned or has ledger history, so both
+    /// "owned but never recorded" and "recorded but gone" surface.
+    public func reconciliations(
+        ownerships: [CardOwnership], entries: [LedgerEntry]
+    ) -> [LedgerReconciliation] {
+        let owned = Dictionary(
+            ownerships.map { ($0.variantID, $0.copiesCount) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let variantIDs = Set(owned.keys).union(entries.map(\.variantID))
+        return variantIDs.sorted().map { variantID in
+            LedgerReconciliation(
+                variantID: variantID,
+                ownedCopies: owned[variantID] ?? 0,
+                ledgerNetCopies: ledgerNet(entries: entries, variantID: variantID)
+            )
+        }
+    }
+
+    /// Correction that aligns the ledger to the owned quantity
+    /// (opening balance for pre-ledger copies). Ownership itself is
+    /// not touched: the shelf is the truth, the register catches up.
+    public func openingCorrection(
+        for reconciliation: LedgerReconciliation, now: Date = Date(), note: String = ""
+    ) -> LedgerEntry? {
+        guard reconciliation.discrepancy != 0 else { return nil }
+        return LedgerEntry(
+            variantID: reconciliation.variantID, kind: .correction,
+            quantity: reconciliation.discrepancy,
+            occurredAt: now, createdAt: now, note: note
+        )
+    }
+
+    /// Reversal of a recorded movement, as a new correction entry.
+    public func reversal(of entry: LedgerEntry, now: Date = Date()) -> LedgerEntry {
+        LedgerEntry(
+            variantID: entry.variantID, kind: .correction,
+            quantity: -entry.signedQuantity,
+            unitPrice: entry.unitPrice, currencyCode: entry.currencyCode,
+            counterparty: entry.counterparty, source: entry.source,
+            locationID: entry.locationID, positionLabel: entry.positionLabel,
+            occurredAt: now, createdAt: now, batchID: entry.batchID,
+            reversesEntryID: entry.id
+        )
+    }
+
+    public struct LedgerApplication: Sendable, Hashable {
+        public let ownedCopies: Int
+        public let placements: [CopyPlacement]
+    }
+
+    /// Applies a movement to ownership + placements: inbound copies
+    /// land in the entry's place (or unassigned), outbound copies
+    /// leave from that place first, then anywhere, then unassigned.
+    /// Selling more than owned throws instead of going negative.
+    public func applying(
+        entry: LedgerEntry, ownedCopies: Int, placements: [CopyPlacement], now: Date = Date()
+    ) throws -> LedgerApplication {
+        let delta = entry.signedQuantity
+        guard delta != 0 else { throw DeepCollectionError.invalidQuantity(0) }
+        let newOwned = ownedCopies + delta
+        guard newOwned >= 0 else {
+            throw DeepCollectionError.insufficientCopies(
+                variantID: entry.variantID, requested: -delta, available: ownedCopies
+            )
+        }
+        var result = placements
+        if delta > 0, let locationID = entry.locationID {
+            result.append(CopyPlacement(
+                variantID: entry.variantID, locationID: locationID,
+                positionLabel: entry.positionLabel, quantity: delta, updatedAt: now
+            ))
+        }
+        if delta < 0 {
+            result = trimmedToOwned(
+                placements: result, variantID: entry.variantID,
+                ownedCopies: newOwned, now: now
+            )
+        }
+        return LedgerApplication(ownedCopies: newOwned, placements: normalized(result))
+    }
+
+    // MARK: Price history
+
+    /// Snapshots from the stored TCGdex pricing the app already
+    /// caches (Cardmarket trend, TCGplayer market price). Entries
+    /// without a usable amount produce nothing — no invented prices.
+    public func snapshots(
+        from pricing: CardPricing, capturedAt: Date = Date()
+    ) -> [PriceSnapshot] {
+        pricing.entries.compactMap { entry in
+            let amount: Double?
+            let source: PriceSnapshotSource
+            switch entry.market {
+            case .cardmarket:
+                amount = entry.trend ?? entry.average ?? entry.low
+                source = .tcgdexCardmarket
+            case .tcgPlayer:
+                amount = entry.marketPrice ?? entry.mid ?? entry.low
+                source = .tcgdexTCGplayer
+            }
+            guard let amount, amount.isFinite, amount >= 0 else { return nil }
+            return PriceSnapshot(
+                id: snapshotID(
+                    variantID: pricing.variantID, source: source,
+                    capturedAt: capturedAt, variantLabel: entry.variant
+                ),
+                variantID: pricing.variantID, source: source,
+                amount: amount, currencyCode: entry.currencyCode,
+                capturedAt: capturedAt,
+                sourceUpdatedAt: entry.updatedAt.flatMap(Self.parseISODate),
+                languageCode: pricing.language.identifier,
+                variantLabel: entry.variant
+            )
+        }
+    }
+
+    /// Snapshot from a CardTrader Zero quote (BYOK, user-enabled):
+    /// the Zero minimum, with the fetch time and the language/
+    /// condition the quote was filtered by.
+    public func snapshot(
+        from quote: CardTraderQuote, variantID: String
+    ) -> PriceSnapshot? {
+        guard let amount = quote.minimumZeroPriceEUR else { return nil }
+        let condition: String? = switch quote.condition {
+        case .any: nil
+        case .nearMintOrBetter: "Near Mint+"
+        case .mintOnly: "Mint"
+        }
+        return PriceSnapshot(
+            id: snapshotID(
+                variantID: variantID, source: .cardTraderZero,
+                capturedAt: quote.fetchedAt, variantLabel: condition
+            ),
+            variantID: variantID, source: .cardTraderZero,
+            amount: amount, currencyCode: "EUR",
+            capturedAt: quote.fetchedAt,
+            languageCode: quote.languageCode, condition: condition
+        )
+    }
+
+    private func snapshotID(
+        variantID: String, source: PriceSnapshotSource,
+        capturedAt: Date, variantLabel: String?
+    ) -> String {
+        let day = Int(capturedAt.timeIntervalSince1970 / 86_400)
+        return "\(variantID)|\(source.rawValue)|\(day)|\(variantLabel ?? "")"
+    }
+
+    private static func parseISODate(_ value: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        if let date = formatter.date(from: value) { return date }
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.date(from: value)
+    }
+
+    /// Latest snapshot per printing (any source), valued against
+    /// owned copies, with coverage declared.
+    public func coverage(
+        ownerships: [CardOwnership], snapshots: [PriceSnapshot]
+    ) -> PriceCoverage {
+        var latestByVariant: [String: PriceSnapshot] = [:]
+        for snapshot in snapshots {
+            if let current = latestByVariant[snapshot.variantID],
+               current.capturedAt >= snapshot.capturedAt {
+                continue
+            }
+            latestByVariant[snapshot.variantID] = snapshot
+        }
+        var totalCopies = 0
+        var pricedCopies = 0
+        var totals: [String: Double] = [:]
+        var sources: Set<PriceSnapshotSource> = []
+        var oldest: Date?
+        var newest: Date?
+        for ownership in ownerships where ownership.copiesCount > 0 {
+            totalCopies += ownership.copiesCount
+            guard let snapshot = latestByVariant[ownership.variantID] else { continue }
+            pricedCopies += ownership.copiesCount
+            totals[snapshot.currencyCode, default: 0]
+                += snapshot.amount * Double(ownership.copiesCount)
+            sources.insert(snapshot.source)
+            oldest = min(oldest ?? snapshot.capturedAt, snapshot.capturedAt)
+            newest = max(newest ?? snapshot.capturedAt, snapshot.capturedAt)
+        }
+        return PriceCoverage(
+            totalCopies: totalCopies, pricedCopies: pricedCopies,
+            totalsByCurrency: totals,
+            sources: PriceSnapshotSource.allCases.filter { sources.contains($0) },
+            oldestCapture: oldest, newestCapture: newest
+        )
+    }
+
+    // MARK: Sweep scan
+
+    /// Enqueues a recognition. The same printing sighted again
+    /// merges into its queue row (quantity and sightings grow, the
+    /// duplicate is called out) instead of spawning a second row;
+    /// a rejected row stays rejected and a fresh row starts.
+    public func enqueueing(
+        session: SweepScanSession, item: SweepScanItem, now: Date = Date()
+    ) -> SweepScanSession {
+        var result = session
+        if let index = result.items.firstIndex(where: {
+            $0.variantID == item.variantID && $0.status != .rejected
+        }) {
+            result.items[index].quantity += max(1, item.quantity)
+            result.items[index].sightings += 1
+            if result.items[index].status == .confirmed {
+                result.items[index].status = .pending
+            }
+        } else {
+            result.items.append(item)
+        }
+        result.updatedAt = now
+        return result
+    }
+
+    public func settingSweepItem(
+        session: SweepScanSession, itemID: UUID,
+        status: SweepItemStatus? = nil, quantity: Int? = nil, now: Date = Date()
+    ) -> SweepScanSession {
+        var result = session
+        guard let index = result.items.firstIndex(where: { $0.id == itemID }) else {
+            return result
+        }
+        if let status { result.items[index].status = status }
+        if let quantity { result.items[index].quantity = max(0, quantity) }
+        result.updatedAt = now
+        return result
+    }
+
+    /// Undo for the queue: takes back the most recent sighting
+    /// (decrementing a merged duplicate, removing a single row).
+    public func undoingLastSweepSighting(
+        session: SweepScanSession, now: Date = Date()
+    ) -> SweepScanSession {
+        var result = session
+        guard let last = result.items.last else { return result }
+        if last.sightings > 1 {
+            result.items[result.items.count - 1].sightings -= 1
+            result.items[result.items.count - 1].quantity =
+                max(0, last.quantity - 1)
+        } else {
+            result.items.removeLast()
+        }
+        result.updatedAt = now
+        return result
+    }
+
+    public struct SweepApplyPlan: Sendable, Hashable {
+        public let batchID: UUID
+        /// Ownership increments per printing.
+        public let ownershipDeltas: [String: Int]
+        public let ledgerEntries: [LedgerEntry]
+        public let placements: [CopyPlacement]
+    }
+
+    /// What applying the confirmed queue writes: ownership deltas,
+    /// one ledger entry per printing (when a kind was chosen) and
+    /// placements into the session's target place. Pure plan — the
+    /// caller persists it and can undo the batch from `batchID`.
+    public func sweepApplyPlan(
+        session: SweepScanSession, batchID: UUID = UUID(), now: Date = Date()
+    ) -> SweepApplyPlan {
+        var deltas: [String: Int] = [:]
+        for item in session.confirmedItems {
+            deltas[item.variantID, default: 0] += item.quantity
+        }
+        let entries: [LedgerEntry] = session.ledgerKind.map { kind in
+            deltas.sorted { $0.key < $1.key }.map { variantID, quantity in
+                LedgerEntry(
+                    variantID: variantID, kind: kind, quantity: quantity,
+                    locationID: session.locationID,
+                    positionLabel: session.positionLabel,
+                    occurredAt: now, createdAt: now, batchID: batchID
+                )
+            }
+        } ?? []
+        let placements: [CopyPlacement] = session.locationID.map { locationID in
+            deltas.sorted { $0.key < $1.key }.map { variantID, quantity in
+                CopyPlacement(
+                    variantID: variantID, locationID: locationID,
+                    positionLabel: session.positionLabel,
+                    quantity: quantity, updatedAt: now
+                )
+            }
+        } ?? []
+        return SweepApplyPlan(
+            batchID: batchID, ownershipDeltas: deltas,
+            ledgerEntries: entries, placements: placements
+        )
+    }
+
+    /// Undo of an applied batch: reversal entries for its ledger
+    /// rows plus the ownership decrements that mirror the plan.
+    public func sweepUndoPlan(
+        batchEntries: [LedgerEntry], now: Date = Date()
+    ) -> (reversals: [LedgerEntry], ownershipDeltas: [String: Int]) {
+        var deltas: [String: Int] = [:]
+        for entry in batchEntries where entry.reversesEntryID == nil {
+            deltas[entry.variantID, default: 0] -= entry.signedQuantity
+        }
+        return (batchEntries.filter { $0.reversesEntryID == nil }.map {
+            reversal(of: $0, now: now)
+        }, deltas)
+    }
+
+    // MARK: Bulk selection
+
+    /// Foto-style bulk ±N over a selection: returns only the rows
+    /// that actually change, clamped at zero.
+    public func bulkOwnershipDelta(
+        ownerships: [CardOwnership], variantIDs: Set<String>, delta: Int
+    ) -> [CardOwnership] {
+        let byVariant = Dictionary(
+            ownerships.map { ($0.variantID, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+        return variantIDs.sorted().compactMap { variantID in
+            let current = byVariant[variantID]?.copiesCount ?? 0
+            let updated = max(0, current + delta)
+            guard updated != current else { return nil }
+            return CardOwnership(variantID: variantID, copiesCount: updated)
+        }
+    }
+}

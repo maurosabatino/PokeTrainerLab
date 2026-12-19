@@ -18,28 +18,34 @@ struct CardOwnershipCounterRow: View {
 
             Spacer()
 
-            Button(action: onDecrement) {
-                Image(systemName: "minus.circle.fill")
-                    .font(.title3)
+            // Native Stepper (Foto/Settings pattern): immediate copy
+            // editing with system repeat, accessibility and Glass.
+            Stepper(
+                value: Binding(
+                    get: { copiesCount },
+                    set: { newValue in
+                        if newValue > copiesCount {
+                            onIncrement()
+                        } else if newValue < copiesCount {
+                            onDecrement()
+                        }
+                    }
+                ),
+                in: 0...999
+            ) {
+                Text(copiesCount, format: .number)
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(PTLColors.primaryText)
+                    .frame(minWidth: 28)
+                    .accessibilityLabel(
+                        L10n.Common.Accessibility.ownedCopies(
+                            name: title, count: copiesCount
+                        )
+                    )
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(copiesCount > 0 ? PTLColors.accent(for: appTheme) : PTLColors.secondaryText.opacity(0.35))
-            .disabled(copiesCount == 0 || isUpdating)
-            .accessibilityLabel(L10n.Common.Accessibility.removeCopy(title: title))
-
-            Text(copiesCount, format: .number)
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(PTLColors.primaryText)
-                .frame(minWidth: 28)
-
-            Button(action: onIncrement) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title3)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(PTLColors.accent(for: appTheme))
+            .fixedSize()
             .disabled(isUpdating)
-            .accessibilityLabel(L10n.Common.Accessibility.addCopy(title: title))
+            .tint(PTLColors.accent(for: appTheme))
         }
         .padding(.vertical, PTLSpacing.xs)
         .sensoryFeedback(.impact(weight: .light), trigger: copiesCount)

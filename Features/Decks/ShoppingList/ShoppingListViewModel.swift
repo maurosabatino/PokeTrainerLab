@@ -74,7 +74,7 @@ final class ShoppingListViewModel {
         }
     }
 
-    func load() async {
+    func load(loans: [CardLoan] = []) async {
         isLoading = true
         errorMessage = nil
 
@@ -91,6 +91,7 @@ final class ShoppingListViewModel {
             // blobs (performance audit 2026-12-19).
             let wantedVariantIDs = Array(Set(
                 decks.flatMap { $0.cards.map(\.variantID) } + ownerships.map(\.variantID)
+                    + loans.map(\.variantID)
             ))
             let summaries = try await cardRepository.cardSummaries(variantIDs: wantedVariantIDs)
             let summariesByVariantID = Dictionary(
@@ -101,7 +102,8 @@ final class ShoppingListViewModel {
             shoppingList = buildShoppingListUseCase.execute(
                 decks: decks,
                 ownerships: ownerships,
-                summariesByVariantID: summariesByVariantID
+                summariesByVariantID: summariesByVariantID,
+                loans: loans
             )
             representativeCardsByDeckLimitID = try await representativeCards(
                 decks: decks,

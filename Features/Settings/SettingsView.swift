@@ -74,6 +74,7 @@ struct SettingsView: View {
                 userProfileRepository: dependencies.userProfileRepository,
                 deckNoteRepository: dependencies.deckNoteRepository,
                 competitionRepository: dependencies.competitionBackupRepository,
+                deepCollectionRepository: dependencies.deepCollectionRepository,
                 logger: dependencies.logger
             )
         )

@@ -12,10 +12,14 @@ struct UserDataBackup: Codable, Sendable {
     let deckNotes: [DeckNote]?
     let ownership: [CardOwnership]?
     let competition: CompetitionBackup?
+    /// v1.1 deep collection. Optional inside the existing backup
+    /// version: older backups decode as nil, older builds ignore it.
+    let deepCollection: DeepCollectionBackup?
 
     init(
         exportedAt: Date, decks: [Deck], profile: UserProfile, deckNotes: [DeckNote]? = nil,
-        ownership: [CardOwnership]? = nil, competition: CompetitionBackup? = nil
+        ownership: [CardOwnership]? = nil, competition: CompetitionBackup? = nil,
+        deepCollection: DeepCollectionBackup? = nil
     ) {
         version = Self.currentVersion
         self.exportedAt = exportedAt
@@ -24,6 +28,7 @@ struct UserDataBackup: Codable, Sendable {
         self.deckNotes = deckNotes
         self.ownership = ownership
         self.competition = competition
+        self.deepCollection = deepCollection
     }
 }
 
@@ -145,6 +150,7 @@ enum BackupSerializer {
             }
             && assessments.count <= 50_000
             && assessments.allSatisfy { $0.opponentArchetype.name.count <= 200 }
+            && deepIsValid(backup.deepCollection)
         guard shapeIsValid else { throw BackupError.invalidContents }
         let variantIDs = Set(variants.map(\.id))
         let ownershipIsValid = ownership.allSatisfy { !$0.variantID.isEmpty && $0.copiesCount >= 0 }
@@ -165,12 +171,40 @@ enum BackupSerializer {
         return backup
     }
 
+    /// Bounds for the v1.1 deep-collection payload, same spirit as
+    /// the rest: generous for a real library, hostile-file safe.
+    private static func deepIsValid(_ deep: DeepCollectionBackup?) -> Bool {
+        guard let deep else { return true }
+        return deep.locations.count <= 1_000
+            && deep.locations.allSatisfy { $0.name.count <= 500 && $0.note.count <= 2_000 }
+            && Set(deep.locations.map(\.id)).count == deep.locations.count
+            && deep.placements.count <= 100_000
+            && deep.placements.allSatisfy {
+                $0.variantID.count <= 200 && (0...1_000_000).contains($0.quantity)
+                    && $0.positionLabel.count <= 500
+            }
+            && deep.ledger.count <= 200_000
+            && deep.ledger.allSatisfy {
+                $0.variantID.count <= 200 && abs($0.quantity) <= 1_000_000
+                    && $0.counterparty.count <= 500 && $0.source.count <= 500
+                    && $0.note.count <= 10_000
+            }
+            && Set(deep.ledger.map(\.id)).count == deep.ledger.count
+            && deep.priceSnapshots.count <= 200_000
+            && deep.priceSnapshots.allSatisfy {
+                $0.variantID.count <= 200 && $0.amount.isFinite && $0.amount >= 0
+            }
+            && deep.sweepSessions.count <= 1_000
+            && deep.sweepSessions.allSatisfy { $0.items.count <= 5_000 }
+    }
+
     enum BackupError: Error {
         case fileTooLarge(limitBytes: Int)
         case unsupportedVersion(Int)
         case orphanedDeckNote
         case deckNotesUnavailable
         case competitionUnavailable
+        case deepCollectionUnavailable
         case invalidContents
     }
 }
@@ -189,6 +223,7 @@ final class BackupExportViewModel {
     private let deckRepository: DeckRepository
     private let deckNoteRepository: DeckNoteRepository?
     private let competitionRepository: CompetitionBackupRepository?
+    private let deepCollectionRepository: (any DeepCollectionRepository)?
     private let userProfileRepository: any UserProfileRepository
     private let logger: AppLogger?
 
@@ -199,6 +234,7 @@ final class BackupExportViewModel {
         userProfileRepository: any UserProfileRepository,
         deckNoteRepository: DeckNoteRepository? = nil,
         competitionRepository: CompetitionBackupRepository? = nil,
+        deepCollectionRepository: (any DeepCollectionRepository)? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
@@ -206,6 +242,7 @@ final class BackupExportViewModel {
         self.deckRepository = deckRepository
         self.deckNoteRepository = deckNoteRepository
         self.competitionRepository = competitionRepository
+        self.deepCollectionRepository = deepCollectionRepository
         self.userProfileRepository = userProfileRepository
         self.logger = logger
     }
@@ -244,7 +281,8 @@ final class BackupExportViewModel {
             let backup = UserDataBackup(
                 exportedAt: Date(), decks: decks, profile: userProfileRepository.load(), deckNotes: notes,
                 ownership: try await cardOwnershipRepository.ownerships().sorted { $0.variantID < $1.variantID },
-                competition: try await competitionRepository?.competitionBackup()
+                competition: try await competitionRepository?.competitionBackup(),
+                deepCollection: try await deepCollectionRepository?.deepCollectionBackup()
             )
             backupExportURL = try writeTemporaryFile(
                 named: "poketrainerlab-backup.json", contents: BackupSerializer.backupJSON(backup)
@@ -277,6 +315,9 @@ final class BackupExportViewModel {
             if backup.competition != nil, competitionRepository == nil {
                 throw BackupSerializer.BackupError.competitionUnavailable
             }
+            if backup.deepCollection != nil, deepCollectionRepository == nil {
+                throw BackupSerializer.BackupError.deepCollectionUnavailable
+            }
             // Batched restore: one archive rewrite per kind and one
             // ownership transaction, instead of a full archive
             // reload/rewrite (plus `.bak`) per deck/note and a
@@ -296,6 +337,11 @@ final class BackupExportViewModel {
                 try await competitionRepository?.mergeCompetitionBackup(competition)
             }
             try await cardOwnershipRepository.saveAll(backup.ownership ?? [])
+            if let deepCollection = backup.deepCollection {
+                // Merge, never replace: the ledger unions by id so a
+                // restore cannot erase movements recorded since.
+                try await deepCollectionRepository?.mergeDeepCollectionBackup(deepCollection)
+            }
             userProfileRepository.save(backup.profile)
             statusMessage = L10n.Settings.Backup.restoreCompleted(backup.decks.count)
         }

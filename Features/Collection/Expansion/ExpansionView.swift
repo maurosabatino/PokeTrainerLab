@@ -4,6 +4,7 @@ import PokeTrainerLabDesignSystem
 
 struct ExpansionView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.deepCollectionRepository) private var deepCollectionRepository
     /// Defaults to the mosaic so the screen keeps its current
     /// presentation; the row list is opt-in from the toolbar toggle.
     @PTLStoredLayout("expansionCards", default: .grid) private var layout
@@ -68,7 +69,7 @@ struct ExpansionView: View {
 
                 if viewModel.isSelectionModeEnabled {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Text(viewModel.selectedSlotIDs.count, format: .number)
+                        Text(L10n.Deep.Bulk.selected(viewModel.selectedSlotIDs.count))
                             .font(.headline)
                             .foregroundStyle(PTLColors.secondaryText)
                     }
@@ -118,21 +119,66 @@ struct ExpansionView: View {
                     onResetFilters: viewModel.resetFilters
                 )
             }
-            .safeAreaInset(edge: .bottom) {
+            .toolbar {
                 if viewModel.isSelectionModeEnabled {
-                    ExpansionSelectionActionBar(
-                        selectedCount: viewModel.selectedSlotIDs.count,
-                        isApplying: viewModel.isApplyingBulkOwnership
-                    ) {
-                        Task { [weak viewModel = viewModel] in
-                            await viewModel?.addSelectedSlotsToCollection()
+                    ToolbarItem(placement: .bottomBar) {
+                        Button(viewModel.allVisibleSelected
+                            ? L10n.Deep.Bulk.deselectAll
+                            : L10n.Deep.Bulk.selectAll) {
+                            if viewModel.allVisibleSelected {
+                                viewModel.deselectAll()
+                            } else {
+                                viewModel.selectAllVisible()
+                            }
                         }
+                    }
+                    ToolbarSpacer(.flexible, placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) {
+                        Button {
+                            Task { await viewModel.applyBulkOwnershipDelta(-1) }
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .accessibilityLabel(L10n.Deep.Bulk.removeOne)
+                        .disabled(viewModel.selectedSlotIDs.isEmpty
+                            || viewModel.isApplyingBulkOwnership)
+                    }
+                    ToolbarSpacer(.fixed, placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) {
+                        Button {
+                            Task { await viewModel.applyBulkOwnershipDelta(1) }
+                        } label: {
+                            Image(systemName: "plus.circle")
+                        }
+                        .accessibilityLabel(L10n.Deep.Bulk.addOne)
+                        .disabled(viewModel.selectedSlotIDs.isEmpty
+                            || viewModel.isApplyingBulkOwnership)
+                    }
+                    ToolbarSpacer(.fixed, placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) {
+                        Menu {
+                            ForEach(viewModel.bulkLocations) { location in
+                                Button(verbatim: location.name) {
+                                    Task {
+                                        await viewModel.assignSelectedToLocation(location.id)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "tray.full")
+                        }
+                        .accessibilityLabel(L10n.Deep.Bulk.assignLocation)
+                        .disabled(viewModel.selectedSlotIDs.isEmpty
+                            || viewModel.bulkLocations.isEmpty
+                            || viewModel.isApplyingBulkOwnership)
                     }
                 }
             }
             .task {
+                viewModel.configure(deepRepository: deepCollectionRepository)
                 await viewModel.load()
                 await viewModel.refreshOwnership()
+                await viewModel.loadBulkLocations()
                 // Open set only; cancelled automatically when leaving it.
                 await viewModel.prefetchOpenSetImages()
             }
@@ -387,6 +433,17 @@ struct ExpansionView: View {
                 slotContent(slot, isSelection: false)
             }
             .buttonStyle(.plain)
+            .contextMenu {
+                Button {
+                    viewModel.enterSelectionMode()
+                    viewModel.toggleSelection(slotID: slot.id)
+                } label: {
+                    Label(
+                        L10n.Collection.selectCardsAccessibility,
+                        systemImage: "checkmark.circle"
+                    )
+                }
+            }
         }
     }
 

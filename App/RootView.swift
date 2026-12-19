@@ -63,12 +63,23 @@ struct RootView: View {
         .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
         .environment(\.priceWatchRepository, dependencyContainer.priceWatchRepository)
+        .environment(\.deepCollectionRepository, dependencyContainer.deepCollectionRepository)
+        .environment(\.cardPricingRepository, dependencyContainer.cardPricingRepository)
         .environment(\.cardTraderWorkspace, dependencyContainer.cardTraderWorkspace)
         .environment(\.pokedexEnrichmentRepository, dependencyContainer.pokedexEnrichmentRepository)
         .environment(\.personalCalendarWorkspace, PersonalCalendarWorkspace(
             repository: dependencyContainer.personalEventRepository,
             reminderScheduler: dependencyContainer.personalEventReminderScheduler,
             deckRepository: dependencyContainer.deckRepository,
+            logger: dependencyContainer.logger
+        ))
+        .environment(\.leagueDayWorkspace, LeagueDayWorkspace(
+            repository: dependencyContainer.leagueDayRepository,
+            deckRepository: dependencyContainer.deckRepository,
+            variantRepository: dependencyContainer.deckVariantRepository,
+            matchRepository: dependencyContainer.competitionRepository,
+            personalEventRepository: dependencyContainer.personalEventRepository,
+            cardRepository: dependencyContainer.cardRepository,
             logger: dependencyContainer.logger
         ))
         .environment(\.aiCoachingWorkspace, AICoachingWorkspace(
@@ -397,7 +408,8 @@ struct RootView: View {
                 syncStateRepository: dependencyContainer.syncStateRepository,
                 imagePipeline: dependencyContainer.imagePipeline,
                 deckNoteRepository: dependencyContainer.deckNoteRepository,
-                competitionBackupRepository: dependencyContainer.competitionBackupRepository
+                competitionBackupRepository: dependencyContainer.competitionBackupRepository,
+                deepCollectionRepository: dependencyContainer.deepCollectionRepository
             ),
             onLanguageChanged: onLanguageChanged,
             onDatabaseReset: {

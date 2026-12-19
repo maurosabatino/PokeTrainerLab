@@ -71,6 +71,14 @@ struct DeckCompetitionView: View {
                 VariantComparisonSectionView(model: model)
                 statisticsExport
                 consistency
+                if let competitionRepository {
+                    TestingLabSectionView(
+                        deck: deck, format: format, model: model,
+                        matchRepository: competitionRepository,
+                        tournamentRepository: tournaments?.repository,
+                        aiWorkspace: aiCoachingWorkspace, logger: logger
+                    )
+                }
                 matchHistory
                 matchupMatrix
                 if let aiCoachingWorkspace {
