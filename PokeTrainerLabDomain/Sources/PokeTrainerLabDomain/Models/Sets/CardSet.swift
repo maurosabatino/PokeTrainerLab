@@ -64,35 +64,130 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
         max(totalCount, recordsCount)
     }
 
-    /// Branding image candidates in fallback order: localised logo,
-    /// English logo, symbol. TCGDex omits the localised logo for some
-    /// sets (e.g. `sv10.5b` has no Italian logo but an English one and
-    /// a universal symbol), so the English logo is derived from the
-    /// symbol path when only the symbol was provided. Derivation only
-    /// applies to `assets.tcgdex.net` URLs; other sources keep exactly
-    /// the URLs they provided.
+    /// Subsets TCGDex ships without any logo/symbol of their own
+    /// (verified 2026-12-19: no asset in it/en/fr/de/es/pt/univ,
+    /// webp/png/jpg); they inherit the parent set's branding.
+    private static let parentSetCode: [String: String] = [
+        "swsh9tg": "swsh9", "swsh10tg": "swsh10", "swsh11tg": "swsh11",
+        "swsh12tg": "swsh12", "swsh12.5gg": "swsh12.5",
+        "cel25cc": "cel25", "swsh4.5sv": "swsh4.5", "30th-c": "30th"
+    ]
+
+    /// Series segment in the asset path when it cannot be read off
+    /// the set code (`30th` lives under `me`, `cel25` under `swsh`).
+    private static let assetSeriesOverride: [String: String] = [
+        "cel25": "swsh", "cel25cc": "swsh", "30th": "me",
+        "30th-c": "me", "mee": "me", "mep": "me"
+    ]
+
+    /// Sets whose upstream branding is incomplete: their asset may
+    /// exist only as PNG (`30th` logo/symbol are PNG-only in every
+    /// language; `me06` has none yet), so PNG variants join the
+    /// chain. The mapper also marks future such sets by deriving
+    /// `.png` URLs when upstream provides neither logo nor symbol.
+    private static let pngFallbackCodes: Set<String> = [
+        "30th", "me06", "mee", "mep"
+    ]
+
+    /// Branding image candidates in fallback order: own localised
+    /// logo, English logo, universal symbol; PNG variants of the
+    /// same when branding is incomplete (see `pngFallbackCodes`);
+    /// then the same chain for the parent set of a subset (Trainer
+    /// Gallery `swsh9tg`…`swsh12tg`, Galarian Gallery
+    /// `swsh12.5gg`, `cel25cc`, `swsh4.5sv`, `30th-c`). TCGDex omits
+    /// the localised logo for some sets (e.g. `sv10.5b`), so every
+    /// step is derived from the asset path, not just the stored
+    /// URLs. Derivation only applies to `assets.tcgdex.net` URLs
+    /// (or the known codes above); other sources keep exactly the
+    /// URLs they provided. Failures are not cached by the image
+    /// layer, so a candidate hooks up the day the asset appears.
     public var brandingURLCandidates: [URL] {
-        var raw: [String?] = [logoURL]
-        if let derived = Self.derivedTCGDexAsset(from: symbolURL, language: "en", kind: "logo") {
-            raw.append(derived)
+        let stored = [logoURL, symbolURL].compactMap { $0 }
+        let parsed = stored.compactMap(Self.parseTCGDexAsset)
+        let knownCode = Self.parentSetCode[code] != nil
+            || Self.assetSeriesOverride[code] != nil
+            || Self.pngFallbackCodes.contains(code)
+        guard let first = parsed.first ?? (knownCode ? Self.syntheticAsset(code: code) : nil) else {
+            return Self.deduplicated(stored)
         }
-        raw.append(symbolURL)
-        if let derived = Self.derivedTCGDexAsset(from: logoURL, language: "univ", kind: "symbol") {
-            raw.append(derived)
+        let ownCode = first.setCode
+        let series = Self.assetSeriesOverride[ownCode] ?? first.series
+        let localised = Self.localisedSegment(
+            storedLogo: parsed.first { $0.kind == "logo" }, language: language
+        )
+        let wantsPNG = Self.pngFallbackCodes.contains(ownCode)
+            || Self.pngFallbackCodes.contains(code)
+            || Self.parentSetCode[ownCode] != nil
+            || parsed.contains { $0.ext == "png" }
+        var raw: [String] = []
+        for setCode in [ownCode, Self.parentSetCode[ownCode]].compactMap({ $0 }) {
+            raw += Self.assetChain(series: series, setCode: setCode, localised: localised, ext: "webp")
+            if wantsPNG {
+                raw += Self.assetChain(series: series, setCode: setCode, localised: localised, ext: "png")
+            }
         }
-        var seen: Set<URL> = []
-        return raw.compactMap { $0.flatMap { URL(string: $0) } }
-            .filter { seen.insert($0).inserted }
+        // Keep a stored URL the derivation did not reproduce (odd
+        // but valid upstream path), unless its series segment is
+        // the wrong one a list-fallback mapping derived (`30th`).
+        raw += stored.filter { url in
+            guard let asset = Self.parseTCGDexAsset(url) else { return false }
+            return asset.series == series && asset.setCode == ownCode
+        }
+        return Self.deduplicated(raw)
     }
 
-    /// `https://assets.tcgdex.net/univ/sv/sv10.5b/symbol.webp` with
-    /// language `en`, kind `logo` becomes
-    /// `https://assets.tcgdex.net/en/sv/sv10.5b/logo.webp`.
-    private static func derivedTCGDexAsset(from raw: String?, language: String, kind: String) -> String? {
-        guard let raw, let url = URL(string: raw), url.host == "assets.tcgdex.net" else { return nil }
+    private struct TCGDexAsset {
+        let language: String
+        let series: String
+        let setCode: String
+        let kind: String
+        let ext: String
+    }
+
+    private static func syntheticAsset(code: String) -> TCGDexAsset {
+        TCGDexAsset(
+            language: "en", series: assetSeriesOverride[code] ?? code,
+            setCode: code, kind: "logo", ext: "webp"
+        )
+    }
+
+    /// `https://assets.tcgdex.net/univ/sv/sv10.5b/symbol.webp`
+    /// parses to language `univ`, series `sv`, set `sv10.5b`.
+    private static func parseTCGDexAsset(_ raw: String) -> TCGDexAsset? {
+        guard let url = URL(string: raw), url.host == "assets.tcgdex.net" else { return nil }
         let parts = url.pathComponents.filter { $0 != "/" }
         guard parts.count == 4 else { return nil }
+        let kind = (parts[3] as NSString).deletingPathExtension
         let ext = url.pathExtension.isEmpty ? "webp" : url.pathExtension
-        return "https://assets.tcgdex.net/\(language)/\(parts[1])/\(parts[2])/\(kind).\(ext)"
+        return TCGDexAsset(
+            language: parts[0], series: parts[1], setCode: parts[2], kind: kind, ext: ext
+        )
+    }
+
+    /// Asset language segment for this set's language. A stored
+    /// non-English logo segment wins (`es-mx`); otherwise the
+    /// language prefix (`it-IT` -> `it`), because a stored English
+    /// logo may just be the mapper's derived fallback.
+    private static func localisedSegment(storedLogo: TCGDexAsset?, language: CardLanguage) -> String {
+        if let storedLogo, storedLogo.language != "en" {
+            return storedLogo.language
+        }
+        let prefix = language.identifier.split(separator: "-").first.map(String.init)?.lowercased()
+        return prefix.flatMap { $0.isEmpty || $0 == "unknown" ? nil : $0 } ?? "en"
+    }
+
+    private static func assetChain(
+        series: String, setCode: String, localised: String, ext: String
+    ) -> [String] {
+        [
+            "https://assets.tcgdex.net/\(localised)/\(series)/\(setCode)/logo.\(ext)",
+            "https://assets.tcgdex.net/en/\(series)/\(setCode)/logo.\(ext)",
+            "https://assets.tcgdex.net/univ/\(series)/\(setCode)/symbol.\(ext)"
+        ]
+    }
+
+    private static func deduplicated(_ raw: [String]) -> [URL] {
+        var seen: Set<URL> = []
+        return raw.compactMap { URL(string: $0) }.filter { seen.insert($0).inserted }
     }
 }

@@ -11,6 +11,9 @@ import PokeTrainerLabDesignSystem
 struct PokedexSpeciesDetailView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.pokedexEnrichmentRepository) private var enrichmentRepository
+    /// Linked printings were a mosaic before the toggle existed, so the
+    /// stored choice defaults to grid to keep the current presentation.
+    @PTLStoredLayout("pokedexLinkedCards", default: .grid) private var layout
     @State private var enrichmentViewModel: PokedexEnrichmentViewModel
 
     let species: PokedexSpecies
@@ -62,20 +65,38 @@ struct PokedexSpeciesDetailView: View {
                     deckRepository: deckRepository,
                     logger: logger
                 )
-                Text(L10n.Pokedex.printingsTitle)
-                    .font(PTLTypography.headline)
-                    .foregroundStyle(appTheme.palette.accent)
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)],
-                    spacing: PTLSpacing.md
-                ) {
-                    ForEach(species.printings) { printing in
-                        NavigationLink {
-                            cardDetail(printing)
-                        } label: {
-                            printingCell(printing)
+                HStack {
+                    Text(L10n.Pokedex.printingsTitle)
+                        .font(PTLTypography.headline)
+                        .foregroundStyle(appTheme.palette.accent)
+                    Spacer()
+                    PTLLayoutToggle(
+                        layout: $layout,
+                        listLabel: L10n.Common.layoutList,
+                        gridLabel: L10n.Common.layoutGrid
+                    )
+                }
+                if layout == .grid {
+                    LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.sm) {
+                        ForEach(species.printings) { printing in
+                            NavigationLink {
+                                cardDetail(printing)
+                            } label: {
+                                printingCell(printing)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                    }
+                } else {
+                    LazyVStack(spacing: PTLSpacing.sm) {
+                        ForEach(species.printings) { printing in
+                            NavigationLink {
+                                cardDetail(printing)
+                            } label: {
+                                printingRow(printing)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
             }
@@ -227,6 +248,44 @@ struct PokedexSpeciesDetailView: View {
             appTheme.palette.surface,
             in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
         )
+        .accessibilityElement(children: .combine)
+    }
+
+    private func printingRow(_ printing: PokedexPrinting) -> some View {
+        let card = printing.representative
+        return HStack(spacing: PTLSpacing.md) {
+            CardThumbnailImageView(card: card)
+                .frame(width: 46, height: 64)
+            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                Text(card.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(appTheme.palette.textPrimary)
+                    .lineLimit(2)
+                Text(verbatim: "\(setLabel(card)) · \(card.collectorNumber.full)")
+                    .font(.caption)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                if printing.variants.count > 1 {
+                    Text(L10n.Pokedex.variantsCount(printing.variants.count))
+                        .font(.caption)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if printing.ownedCopies > 0 {
+                PTLOwnershipBadge(copiesCount: printing.ownedCopies)
+            } else {
+                Text(L10n.Pokedex.notOwned)
+                    .font(.caption)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+            }
+        }
+        .padding(PTLSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            appTheme.palette.surface,
+            in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
+        )
+        .accessibilityElement(children: .combine)
     }
 
     private func setLabel(_ card: PokemonCard) -> String {

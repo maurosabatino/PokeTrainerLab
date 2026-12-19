@@ -12,6 +12,7 @@ import PokeTrainerLabDesignSystem
 struct PokedexView: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: PokedexViewModel
+    @PTLStoredLayout("pokedex") private var layout
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -49,7 +50,16 @@ struct PokedexView: View {
                     placement: .automatic,
                     prompt: L10n.Pokedex.searchPrompt
                 )
-                .toolbar { AppTopBarToolbarContent() }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        PTLLayoutToggle(
+                            layout: $layout,
+                            listLabel: L10n.Common.layoutList,
+                            gridLabel: L10n.Common.layoutGrid
+                        )
+                    }
+                    AppTopBarToolbarContent()
+                }
                 .task { await viewModel.load() }
         }
     }
@@ -99,7 +109,11 @@ struct PokedexView: View {
             if viewModel.availableGenerations.count > 1 {
                 generationFilterBar
             }
-            speciesRows
+            if layout == .grid {
+                speciesGrid
+            } else {
+                speciesRows
+            }
         }
         .background(appTheme.palette.background)
     }
@@ -144,6 +158,38 @@ struct PokedexView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var speciesGrid: some View {
+        ScrollView {
+            LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.md) {
+                ForEach(viewModel.visibleSpecies) { species in
+                    NavigationLink {
+                        PokedexSpeciesDetailView(
+                            species: species,
+                            catalogSpecies: viewModel.catalog?.species ?? [],
+                            cardRepository: cardRepository,
+                            cardOwnershipRepository: cardOwnershipRepository,
+                            deckRepository: deckRepository,
+                            logger: logger
+                        )
+                    } label: {
+                        PokedexGridCellView(species: species)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(PTLSpacing.md)
+            if let catalog = viewModel.catalog, catalog.pokemonCardsWithoutDexID > 0 {
+                Text(L10n.Pokedex.missingDexNote(catalog.pokemonCardsWithoutDexID))
+                    .font(.caption)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, PTLSpacing.md)
+                    .padding(.bottom, PTLSpacing.md)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private var speciesRows: some View {

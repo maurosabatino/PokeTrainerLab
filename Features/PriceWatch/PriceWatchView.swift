@@ -3,7 +3,9 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct PriceWatchView: View {
+    @PTLStoredLayout("priceWatch") private var layout
     @State private var viewModel: PriceWatchViewModel
+    @State private var openedItem: PriceWatchItem?
 
     init(
         repository: PriceWatchRepository,
@@ -57,15 +59,66 @@ struct PriceWatchView: View {
                     ))
                 }
             }
-            ForEach(viewModel.items) { item in
-                PriceWatchRowView(viewModel: viewModel, item: item)
-            }
-            .onDelete { offsets in
-                let removed = offsets.map { viewModel.items[$0] }
-                Task { for item in removed { await viewModel.remove(item) } }
+            if layout == .grid, !viewModel.items.isEmpty {
+                Section {
+                    LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.sm) {
+                        ForEach(viewModel.items) { item in
+                            PriceWatchGridCell(
+                                item: item,
+                                cachedPriceEUR: viewModel.cachedPriceEUR(for: item),
+                                cardTraderPriceEUR: viewModel.cardTraderQuote(for: item)?
+                                    .minimumZeroPriceEUR,
+                                isBelowThreshold: viewModel.isBelowThreshold(item)
+                                    || viewModel.isCardTraderBelowThreshold(item),
+                                onOpen: { openedItem = item },
+                                onRemove: { Task { await viewModel.remove(item) } }
+                            )
+                        }
+                    }
+                    .padding(PTLSpacing.sm)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                }
+            } else {
+                ForEach(viewModel.items) { item in
+                    PriceWatchRowView(viewModel: viewModel, item: item)
+                }
+                .onDelete { offsets in
+                    let removed = offsets.map { viewModel.items[$0] }
+                    Task { for item in removed { await viewModel.remove(item) } }
+                }
             }
         }
         .navigationTitle(L10n.PriceWatch.title)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                PTLLayoutToggle(
+                    layout: $layout,
+                    listLabel: L10n.Common.layoutList,
+                    gridLabel: L10n.Common.layoutGrid
+                )
+            }
+        }
+        .sheet(item: $openedItem) { item in
+            NavigationStack {
+                List {
+                    PriceWatchRowView(viewModel: viewModel, item: item)
+                }
+                .navigationTitle(item.cardName)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.Common.done) { openedItem = nil }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .onChange(of: viewModel.items.map(\.variantID)) { _, variantIDs in
+            if let openedItem, !variantIDs.contains(openedItem.variantID) {
+                self.openedItem = nil
+            }
+        }
         .task { await viewModel.load() }
     }
 

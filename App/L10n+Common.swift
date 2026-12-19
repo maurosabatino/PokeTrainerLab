@@ -6,6 +6,8 @@ extension L10n {
         static let retry = String(localized: "common.retry")
         static let cancel = String(localized: "common.cancel")
         static let moreActions = String(localized: "common.more_actions")
+        static let layoutList = String(localized: "layout.list")
+        static let layoutGrid = String(localized: "layout.grid")
         static let done = String(localized: "common.done")
         static let reset = String(localized: "common.reset")
         static let noResultsTitle = String(localized: "common.no_results.title")

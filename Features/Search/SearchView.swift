@@ -7,6 +7,8 @@ struct SearchView: View {
     @State private var viewModel: SearchViewModel
     @State private var isFiltersPresented = false
     @State private var isScannerPresented = false
+    @PTLStoredLayout("search") private var layout
+    @State private var ownedCopiesByVariantID: [String: Int] = [:]
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -75,6 +77,13 @@ struct SearchView: View {
                         }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
+                        PTLLayoutToggle(
+                            layout: $layout,
+                            listLabel: L10n.Common.layoutList,
+                            gridLabel: L10n.Common.layoutGrid
+                        )
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             isScannerPresented = true
                         } label: {
@@ -109,6 +118,7 @@ struct SearchView: View {
                 }
                 .task { await viewModel.load() }
                 .task(id: viewModel.criteria) { await viewModel.updateResults() }
+                .task(id: layout) { await loadOwnedCopiesIfNeeded() }
         }
     }
 
@@ -271,7 +281,9 @@ struct SearchView: View {
 
     private var cardResults: some View {
         Group {
-            if appTheme == .album {
+            if layout == .grid {
+                cardResultsGrid
+            } else if appTheme == .album {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 135))], spacing: PTLSpacing.md) {
                         ForEach(viewModel.results) { card in
@@ -304,6 +316,37 @@ struct SearchView: View {
         .background(appTheme.palette.background)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { resultsCountBanner }
+    }
+
+    private var cardResultsGrid: some View {
+        ScrollView {
+            LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.md) {
+                ForEach(viewModel.results) { card in
+                    NavigationLink { cardDetail(card) } label: {
+                        SearchResultGridCellView(
+                            card: card,
+                            ownedCopies: ownedCopiesByVariantID[card.id] ?? 0
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(PTLSpacing.md)
+        }
+    }
+
+    /// Owned copies only feed the mosaic badge, so they load when the
+    /// grid is selected instead of on every search. Kept in the view
+    /// because the search view model does not expose ownership.
+    private func loadOwnedCopiesIfNeeded() async {
+        guard layout == .grid, let cardOwnershipRepository else { return }
+        do {
+            let ownerships = try await cardOwnershipRepository.ownerships()
+            ownedCopiesByVariantID = ownerships.dictionaryByVariantID()
+                .mapValues(\.copiesCount)
+        } catch {
+            logger?.error("Failed loading owned copies for search grid: \(error)")
+        }
     }
 
     private func cardDetail(_ card: PokemonCard) -> some View {

@@ -24,9 +24,11 @@ struct ImageDownloadPolicy: Equatable, Sendable {
         "\(set.language.identifier)|\(set.code)"
     }
 
-    /// Localised logo, English logo, then symbol (see
-    /// `CardSet.brandingURLCandidates`). Prefetching the whole chain
-    /// means the fallback the UI would show is already on disk.
+    /// Localised logo, English logo, symbol, PNG variants for
+    /// incomplete branding, then the parent set's chain for subsets
+    /// (see `CardSet.brandingURLCandidates`). Prefetching the whole
+    /// chain means the fallback the UI would show is already on
+    /// disk; parent URLs deduplicate against the parent set itself.
     static func brandingURLs(for set: CardSet) -> [URL] {
         set.brandingURLCandidates
     }

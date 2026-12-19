@@ -15,6 +15,8 @@ struct DecksView: View {
     @State private var isImportPresented = false
     @State private var isNewDeckPresented = false
     @State private var newDeckName = ""
+    @PTLStoredLayout("decks") private var layout
+    @State private var artworkCardByDeckID: [UUID: PokemonCard] = [:]
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -86,6 +88,13 @@ struct DecksView: View {
             .navigationTitle(L10n.Decks.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    PTLLayoutToggle(
+                        layout: $layout,
+                        listLabel: L10n.Common.layoutList,
+                        gridLabel: L10n.Common.layoutGrid
+                    )
+                }
                 AppTopBarToolbarContent()
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -133,6 +142,7 @@ struct DecksView: View {
                 }
             }
             .task(id: tournamentImportRevision) { await viewModel.load() }
+            .task(id: artworkTaskID) { await loadDeckArtworkIfNeeded() }
         }
     }
 
@@ -242,7 +252,7 @@ struct DecksView: View {
 
     private var deckListGrid: some View {
         LazyVGrid(
-            columns: [GridItem(.flexible())],
+            columns: layout == .grid ? PTLCollectionLayout.gridColumns : [GridItem(.flexible())],
             spacing: PTLSpacing.md
         ) {
             ForEach(Array(viewModel.decks.enumerated()), id: \.element.id) { index, deck in
@@ -258,7 +268,11 @@ struct DecksView: View {
                         viewModel.deckAdded(updatedDeck)
                     }
                 } label: {
-                    deckCardRow(deck: deck, index: index + 1)
+                    if layout == .grid {
+                        DeckGridCellView(deck: deck, artworkCard: artworkCardByDeckID[deck.id])
+                    } else {
+                        deckCardRow(deck: deck, index: index + 1)
+                    }
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -292,6 +306,53 @@ struct DecksView: View {
         .padding(PTLSpacing.md)
         .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Reloads artwork when the grid is selected and whenever the deck
+    /// set changes (decks may still be loading on first appearance).
+    private var artworkTaskID: String {
+        let decksSignature = viewModel.decks
+            .map { "\($0.id)-\($0.totalCardsCount)" }
+            .joined(separator: ",")
+        return "\(layout.rawValue)-\(decksSignature)"
+    }
+
+    /// Main-card artwork only feeds the mosaic, so the catalog lookup
+    /// runs when the grid is selected. Kept in the view because the
+    /// decks view model does not expose catalog cards; cells fall back
+    /// to the deck icon tile until (or unless) artwork resolves.
+    private func loadDeckArtworkIfNeeded() async {
+        guard layout == .grid, !viewModel.decks.isEmpty else { return }
+        do {
+            let wantedVariantIDs = Set(viewModel.decks.flatMap { $0.cards.map(\.variantID) })
+            let cards = try await cardRepository.cards()
+            let cardsByVariantID = Dictionary(
+                cards.filter { wantedVariantIDs.contains($0.id) }.map { ($0.id, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            artworkCardByDeckID = Dictionary(
+                uniqueKeysWithValues: viewModel.decks.compactMap { deck in
+                    mainCard(for: deck, cardsByVariantID: cardsByVariantID)
+                        .map { (deck.id, $0) }
+                }
+            )
+        } catch {
+            logger?.error("Failed loading deck artwork for grid: \(error)")
+        }
+    }
+
+    /// A Pokémon first, then the highest quantity, then any section:
+    /// the card that best represents the deck at mosaic size.
+    private func mainCard(for deck: Deck, cardsByVariantID: [String: PokemonCard]) -> PokemonCard? {
+        let candidates = deck.cards
+            .sorted { lhs, rhs in
+                let lhsIsPokemon = lhs.section == .pokemon
+                let rhsIsPokemon = rhs.section == .pokemon
+                if lhsIsPokemon != rhsIsPokemon { return lhsIsPokemon }
+                return lhs.quantity > rhs.quantity
+            }
+            .compactMap { cardsByVariantID[$0.variantID] }
+        return candidates.first { $0.images.front != nil } ?? candidates.first
     }
 
     private func deckInformation(_ deck: Deck) -> some View {

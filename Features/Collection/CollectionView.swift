@@ -4,6 +4,7 @@ import PokeTrainerLabDesignSystem
 
 struct CollectionView: View {
     @Environment(\.appTheme) private var appTheme
+    @PTLStoredLayout("collectionSets") private var layout
     @State private var viewModel: CollectionViewModel
     @State private var isScannerPresented = false
     private let imagePrefetchCoordinator: ImagePrefetchCoordinator
@@ -72,6 +73,13 @@ struct CollectionView: View {
             )
             .toolbar {
                 AppTopBarToolbarContent()
+                ToolbarItem(placement: .topBarTrailing) {
+                    PTLLayoutToggle(
+                        layout: $layout,
+                        listLabel: L10n.Common.layoutList,
+                        gridLabel: L10n.Common.layoutGrid
+                    )
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button {
@@ -233,16 +241,24 @@ struct CollectionView: View {
         return L10n.Collection.State.expansionsAvailable(viewModel.totalSetsCount)
     }
 
+    /// List keeps the current presentation (single column, adaptive
+    /// tiles in the album theme); grid is the fixed 3-column mosaic.
+    private var setsColumns: [GridItem] {
+        switch layout {
+        case .grid:
+            PTLCollectionLayout.gridColumns
+        case .list:
+            appTheme == .album
+                ? [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)]
+                : [GridItem(.flexible())]
+        }
+    }
+
     private var setsList: some View {
         LazyVStack(spacing: PTLSpacing.lg, pinnedViews: .sectionHeaders) {
             ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
                 Section {
-                    LazyVGrid(
-                        columns: appTheme == .album
-                            ? [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)]
-                            : [GridItem(.flexible())],
-                        spacing: PTLSpacing.md
-                    ) {
+                    LazyVGrid(columns: setsColumns, spacing: PTLSpacing.md) {
                         ForEach(summaries) { summary in
                             NavigationLink {
                                 ExpansionView(
@@ -257,7 +273,11 @@ struct CollectionView: View {
                                     offlineDownloads: offlineDownloads
                                 )
                             } label: {
-                                CollectionSetCardView(summary: summary)
+                                if layout == .grid {
+                                    CollectionSetGridCellView(summary: summary)
+                                } else {
+                                    CollectionSetCardView(summary: summary)
+                                }
                             }
                             .buttonStyle(.plain)
                         }

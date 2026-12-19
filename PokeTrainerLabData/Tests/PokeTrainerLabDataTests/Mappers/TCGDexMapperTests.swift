@@ -66,8 +66,9 @@ final class TCGDexMapperTests: XCTestCase {
     }
 
     // Regression 2026-12-19 (screenshot Collezione): Italian detail for
-    // sv10.5b has no logo, only the universal symbol; mee/30th have no
-    // branding at all upstream. Counts must come from cardCount and
+    // sv10.5b has no logo, only the universal symbol; mee/30th/me06
+    // have no branding fields upstream (30th assets exist PNG-only).
+    // Counts must come from cardCount and
     // branding must fall back to derived English/universal candidates.
     func test_mapSetFromDetail_missingLocalizedLogoDerivesEnglishCandidate() throws {
         let json = """
@@ -96,8 +97,39 @@ final class TCGDexMapperTests: XCTestCase {
         let detail = try decoder.decode(TCGDexSetDetailDTO.self, from: Data(json.utf8))
         let set = TCGDexMapper.mapSetFromDetail(detail, language: italian, sortOrder: 0, fallbackID: "mee")
         XCTAssertEqual(set.totalCount, 16)
-        XCTAssertEqual(set.logoURL, "https://assets.tcgdex.net/en/me/mee/logo.webp")
-        XCTAssertEqual(set.symbolURL, "https://assets.tcgdex.net/univ/me/mee/symbol.webp")
+        // Neither logo nor symbol upstream: derived paths are PNG,
+        // marking incomplete branding for the candidate chain.
+        XCTAssertEqual(set.logoURL, "https://assets.tcgdex.net/en/me/mee/logo.png")
+        XCTAssertEqual(set.symbolURL, "https://assets.tcgdex.net/univ/me/mee/symbol.png")
+    }
+
+    // Regression 2026-12-19: list fallback must derive the real
+    // series segment (`30th` -> `me`, `cel25cc` -> `swsh`) and mark
+    // branding-less sets (TG subsets, Dominio Delta `me06`, `30th`)
+    // with derived PNG paths so the candidate chain tries PNG and
+    // the parent set instead of stopping at a webp 404.
+    func test_mapSet_noBrandingUpstreamDerivesSeriesAndPNGMarker() {
+        let cases = [
+            ("swsh9tg", "swsh"), ("swsh12.5gg", "swsh"), ("cel25cc", "swsh"),
+            ("me06", "me"), ("30th", "me"), ("30th-c", "me")
+        ]
+        for (id, series) in cases {
+            let entry = TCGDexSetListEntryDTO(
+                id: id, name: id, logo: nil, symbol: nil,
+                cardCount: TCGDexCardCountDTO(total: 30, official: 30)
+            )
+            let set = TCGDexMapper.mapSet(entry, language: italian)
+            XCTAssertEqual(set.seriesID, series, id)
+            XCTAssertEqual(set.logoURL, "https://assets.tcgdex.net/en/\(series)/\(id)/logo.png", id)
+            XCTAssertEqual(
+                set.symbolURL, "https://assets.tcgdex.net/univ/\(series)/\(id)/symbol.png", id
+            )
+            XCTAssertTrue(
+                set.brandingURLCandidates.map(\.absoluteString)
+                    .contains("https://assets.tcgdex.net/it/\(series)/\(id)/logo.png"),
+                "\(id) chain must try the localised PNG logo"
+            )
+        }
     }
 
     func test_appendWebPIfNeeded_appendsWhenMissingExtension() {
@@ -382,6 +414,13 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "sv10"), "sv")
         XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "swsh"), "swsh")
         XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "base1"), "base")
+        XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "cel25"), "swsh")
+        XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "cel25cc"), "swsh")
+        XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "30th"), "me")
+        XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "30th-c"), "me")
+        XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "mee"), "me")
+        XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "me06"), "me")
+        XCTAssertEqual(TCGDexMapper.deriveSeriesID(fromSetID: "swsh9tg"), "swsh")
     }
 }
 

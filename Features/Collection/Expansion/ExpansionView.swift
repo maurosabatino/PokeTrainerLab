@@ -4,12 +4,11 @@ import PokeTrainerLabDesignSystem
 
 struct ExpansionView: View {
     @Environment(\.appTheme) private var appTheme
+    /// Defaults to the mosaic so the screen keeps its current
+    /// presentation; the row list is opt-in from the toolbar toggle.
+    @PTLStoredLayout("expansionCards", default: .grid) private var layout
     @State private var viewModel: ExpansionViewModel
     @State private var isViewOptionsPresented = false
-
-    private let columns = [
-        GridItem(.adaptive(minimum: 108), spacing: PTLSpacing.md)
-    ]
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -74,6 +73,12 @@ struct ExpansionView: View {
                             .foregroundStyle(PTLColors.secondaryText)
                     } else {
                         HStack(spacing: PTLSpacing.md) {
+                            PTLLayoutToggle(
+                                layout: $layout,
+                                listLabel: L10n.Common.layoutList,
+                                gridLabel: L10n.Common.layoutGrid
+                            )
+
                             Button {
                                 viewModel.enterSelectionMode()
                             } label: {
@@ -197,7 +202,7 @@ struct ExpansionView: View {
             )
             .padding(.top, PTLSpacing.lg)
         } else {
-            cardsGrid
+            cardsContent
         }
     }
 
@@ -339,34 +344,69 @@ struct ExpansionView: View {
         }
     }
 
-    private var cardsGrid: some View {
-        LazyVGrid(columns: columns, spacing: PTLSpacing.lg) {
-            ForEach(viewModel.filteredSlots) { slot in
-                if viewModel.isSelectionModeEnabled {
-                    Button {
-                        viewModel.toggleSelection(slotID: slot.id)
-                    } label: {
-                        slotThumbnail(slot, isSelection: true)
-                    }
-                    .buttonStyle(.plain)
-                    .sensoryFeedback(.selection, trigger: viewModel.selectedSlotIDs.contains(slot.id))
-                } else {
-                    NavigationLink {
-                        CardDetailView(
-                            cardID: slot.representativeCard.id,
-                            cardLanguage: slot.representativeCard.language,
-                            variants: slot.variants,
-                            cardRepository: cardRepository,
-                            cardOwnershipRepository: cardOwnershipRepository,
-                            deckRepository: deckRepository,
-                            logger: logger
-                        )
-                    } label: {
-                        slotThumbnail(slot, isSelection: false)
-                    }
-                    .buttonStyle(.plain)
+    /// Mosaic (default) is the fixed 3-column grid; list is one row
+    /// per slot. Selection and navigation wrap both presentations
+    /// through `slotCell`, so they behave identically (no price is
+    /// available on the slot cell in either layout).
+    @ViewBuilder
+    private var cardsContent: some View {
+        switch layout {
+        case .grid:
+            LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.md) {
+                ForEach(viewModel.filteredSlots) { slot in
+                    slotCell(slot)
                 }
             }
+        case .list:
+            LazyVStack(spacing: PTLSpacing.sm) {
+                ForEach(viewModel.filteredSlots) { slot in
+                    slotCell(slot)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func slotCell(_ slot: CardCollectionSlot) -> some View {
+        if viewModel.isSelectionModeEnabled {
+            Button {
+                viewModel.toggleSelection(slotID: slot.id)
+            } label: {
+                slotContent(slot, isSelection: true)
+            }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: viewModel.selectedSlotIDs.contains(slot.id))
+        } else {
+            NavigationLink {
+                CardDetailView(
+                    cardID: slot.representativeCard.id,
+                    cardLanguage: slot.representativeCard.language,
+                    variants: slot.variants,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    logger: logger
+                )
+            } label: {
+                slotContent(slot, isSelection: false)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private func slotContent(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
+        switch layout {
+        case .grid:
+            slotThumbnail(slot, isSelection: isSelection)
+        case .list:
+            ExpansionCardRowView(
+                slot: slot,
+                ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
+                relevance: viewModel.relevance(for: slot.representativeCard),
+                isSelectionModeEnabled: isSelection,
+                isSelected: isSelection && viewModel.selectedSlotIDs.contains(slot.id)
+            )
         }
     }
 }

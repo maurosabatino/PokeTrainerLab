@@ -112,9 +112,142 @@ final class OwnershipUseCaseTests: XCTestCase {
         XCTAssertEqual(
             set.brandingURLCandidates.map(\.absoluteString),
             [
+                "https://assets.tcgdex.net/it/sv/sv10.5b/logo.webp",
                 "https://assets.tcgdex.net/en/sv/sv10.5b/logo.webp",
                 "https://assets.tcgdex.net/univ/sv/sv10.5b/symbol.webp"
             ]
+        )
+    }
+
+    // Regression 2026-12-19 (screenshot Mauro): Trainer Gallery /
+    // Galarian Gallery subsets have no TCGDex branding asset in any
+    // language or format; they must inherit the parent set's logo
+    // after their own localised/English/symbol candidates.
+    func test_brandingCandidates_trainerGalleryInheritsParentLogo() {
+        let set = brandingSet(
+            code: "swsh9tg", seriesID: "swsh",
+            logo: "https://assets.tcgdex.net/en/swsh/swsh9tg/logo.png",
+            symbol: "https://assets.tcgdex.net/univ/swsh/swsh9tg/symbol.png"
+        )
+        XCTAssertEqual(
+            set.brandingURLCandidates.map(\.absoluteString),
+            [
+                "https://assets.tcgdex.net/it/swsh/swsh9tg/logo.webp",
+                "https://assets.tcgdex.net/en/swsh/swsh9tg/logo.webp",
+                "https://assets.tcgdex.net/univ/swsh/swsh9tg/symbol.webp",
+                "https://assets.tcgdex.net/it/swsh/swsh9tg/logo.png",
+                "https://assets.tcgdex.net/en/swsh/swsh9tg/logo.png",
+                "https://assets.tcgdex.net/univ/swsh/swsh9tg/symbol.png",
+                "https://assets.tcgdex.net/it/swsh/swsh9/logo.webp",
+                "https://assets.tcgdex.net/en/swsh/swsh9/logo.webp",
+                "https://assets.tcgdex.net/univ/swsh/swsh9/symbol.webp",
+                "https://assets.tcgdex.net/it/swsh/swsh9/logo.png",
+                "https://assets.tcgdex.net/en/swsh/swsh9/logo.png",
+                "https://assets.tcgdex.net/univ/swsh/swsh9/symbol.png"
+            ]
+        )
+    }
+
+    func test_brandingCandidates_everySubsetMapsToItsParent() {
+        let parents = [
+            "swsh10tg": "swsh10", "swsh11tg": "swsh11", "swsh12tg": "swsh12",
+            "swsh12.5gg": "swsh12.5", "cel25cc": "cel25",
+            "swsh4.5sv": "swsh4.5", "30th-c": "30th"
+        ]
+        for (code, parent) in parents {
+            let series = code == "30th-c" ? "me" : "swsh"
+            let set = brandingSet(
+                code: code, seriesID: series,
+                logo: "https://assets.tcgdex.net/en/\(series)/\(code)/logo.webp",
+                symbol: "https://assets.tcgdex.net/univ/\(series)/\(code)/symbol.webp"
+            )
+            let candidates = set.brandingURLCandidates.map(\.absoluteString)
+            XCTAssertTrue(
+                candidates.contains("https://assets.tcgdex.net/it/\(series)/\(parent)/logo.webp"),
+                "\(code) must inherit \(parent) localised logo: \(candidates)"
+            )
+            XCTAssertTrue(
+                candidates.contains("https://assets.tcgdex.net/it/\(series)/\(parent)/logo.png"),
+                "\(code) must inherit \(parent) PNG logo: \(candidates)"
+            )
+        }
+    }
+
+    // `30th` branding exists only as PNG (webp 404 in every
+    // language, PNG 200 it/en/fr/de/es/pt/univ, verified
+    // 2026-12-19), under series `me` — also when a persisted
+    // list-fallback mapping stored the wrong `30th` series segment.
+    func test_brandingCandidates_30thUsesLocalisedPNGUnderMeSeries() {
+        for storedLogo in [
+            "https://assets.tcgdex.net/en/me/30th/logo.webp",
+            "https://assets.tcgdex.net/en/30th/30th/logo.webp"
+        ] {
+            let set = brandingSet(
+                code: "30th", seriesID: "me", logo: storedLogo,
+                symbol: "https://assets.tcgdex.net/univ/me/30th/symbol.webp"
+            )
+            let candidates = set.brandingURLCandidates.map(\.absoluteString)
+            XCTAssertEqual(candidates.first, "https://assets.tcgdex.net/it/me/30th/logo.webp")
+            XCTAssertTrue(candidates.contains("https://assets.tcgdex.net/it/me/30th/logo.png"))
+            XCTAssertLessThan(
+                candidates.firstIndex(of: "https://assets.tcgdex.net/it/me/30th/logo.png") ?? .max,
+                candidates.firstIndex(of: "https://assets.tcgdex.net/en/me/30th/logo.png") ?? .max
+            )
+            XCTAssertFalse(candidates.contains { $0.contains("/30th/30th/") })
+        }
+    }
+
+    // `me06` (Dominio Delta) has no branding asset anywhere yet:
+    // the chain stays ready to hook webp or PNG, localised first,
+    // and the UI keeps its honest placeholder until then.
+    func test_brandingCandidates_me06ChainReadyWithoutParent() {
+        let set = brandingSet(
+            code: "me06", seriesID: "me",
+            logo: "https://assets.tcgdex.net/en/me/me06/logo.png",
+            symbol: "https://assets.tcgdex.net/univ/me/me06/symbol.png"
+        )
+        XCTAssertEqual(
+            set.brandingURLCandidates.map(\.absoluteString),
+            [
+                "https://assets.tcgdex.net/it/me/me06/logo.webp",
+                "https://assets.tcgdex.net/en/me/me06/logo.webp",
+                "https://assets.tcgdex.net/univ/me/me06/symbol.webp",
+                "https://assets.tcgdex.net/it/me/me06/logo.png",
+                "https://assets.tcgdex.net/en/me/me06/logo.png",
+                "https://assets.tcgdex.net/univ/me/me06/symbol.png"
+            ]
+        )
+    }
+
+    func test_brandingCandidates_completeSetGetsNoPNGOrParentTail() {
+        let set = brandingSet(
+            code: "sv10", seriesID: "sv",
+            logo: "https://assets.tcgdex.net/it/sv/sv10/logo.webp",
+            symbol: "https://assets.tcgdex.net/univ/sv/sv10/symbol.webp"
+        )
+        XCTAssertEqual(
+            set.brandingURLCandidates.map(\.absoluteString),
+            [
+                "https://assets.tcgdex.net/it/sv/sv10/logo.webp",
+                "https://assets.tcgdex.net/en/sv/sv10/logo.webp",
+                "https://assets.tcgdex.net/univ/sv/sv10/symbol.webp"
+            ]
+        )
+        let other = brandingSet(
+            code: "one", seriesID: "test",
+            logo: "https://example.com/logo.png", symbol: "https://example.com/symbol.png"
+        )
+        XCTAssertEqual(
+            other.brandingURLCandidates.map(\.absoluteString),
+            ["https://example.com/logo.png", "https://example.com/symbol.png"]
+        )
+    }
+
+    private func brandingSet(code: String, seriesID: String, logo: String?, symbol: String?) -> CardSet {
+        CardSet(
+            id: code, code: code, name: code, abbreviation: code,
+            language: .appDefault, recordsCount: 1, totalCount: 1,
+            logoURL: logo, symbolURL: symbol, seriesID: seriesID, sortOrder: 0
         )
     }
 }
