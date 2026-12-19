@@ -24,12 +24,11 @@ struct ImageDownloadPolicy: Equatable, Sendable {
         "\(set.language.identifier)|\(set.code)"
     }
 
-    /// Logo first, then symbol, deduplicated. Either may be missing upstream.
+    /// Localised logo, English logo, then symbol (see
+    /// `CardSet.brandingURLCandidates`). Prefetching the whole chain
+    /// means the fallback the UI would show is already on disk.
     static func brandingURLs(for set: CardSet) -> [URL] {
-        var seen: Set<URL> = []
-        return [set.logoURL, set.symbolURL]
-            .compactMap { $0.flatMap { URL(string: $0) } }
-            .filter { seen.insert($0).inserted }
+        set.brandingURLCandidates
     }
 
     /// Rough planning estimate shown before opting a set in. Real artwork

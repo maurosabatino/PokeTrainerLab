@@ -56,6 +56,16 @@ public final class FileExpansionMetadataCacheStore: @unchecked Sendable, Expansi
             return nil
         }
 
+        // Metadata computed before the set's cards were downloaded
+        // counts zero slots. With an empty set hash that stale zero
+        // used to stick forever and the collection rendered `0 / 0`
+        // after a complete download. Treat it as a miss so it is
+        // recomputed from the downloaded cards.
+        guard metadata.regularSlotsCount > 0 || set.expectedCardCount == 0 else {
+            try? fileManager.removeItem(at: url)
+            return nil
+        }
+
         return metadata
     }
 

@@ -65,6 +65,41 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(set.logoURL, "https://assets.tcgdex.net/en/base/base1/logo.webp")
     }
 
+    // Regression 2026-12-19 (screenshot Collezione): Italian detail for
+    // sv10.5b has no logo, only the universal symbol; mee/30th have no
+    // branding at all upstream. Counts must come from cardCount and
+    // branding must fall back to derived English/universal candidates.
+    func test_mapSetFromDetail_missingLocalizedLogoDerivesEnglishCandidate() throws {
+        let json = """
+        {"id":"sv10.5b","name":"Luce Nera",
+         "symbol":"https://assets.tcgdex.net/univ/sv/sv10.5b/symbol",
+         "cardCount":{"official":86,"total":172},
+         "serie":{"id":"sv","name":"Scarlatto e Violetto"},"cards":[]}
+        """
+        let detail = try decoder.decode(TCGDexSetDetailDTO.self, from: Data(json.utf8))
+        let set = TCGDexMapper.mapSetFromDetail(detail, language: italian, sortOrder: 0, fallbackID: "sv10.5b")
+        XCTAssertEqual(set.recordsCount, 86)
+        XCTAssertEqual(set.totalCount, 172)
+        XCTAssertEqual(set.expectedCardCount, 172)
+        XCTAssertEqual(set.logoURL, "https://assets.tcgdex.net/en/sv/sv10.5b/logo.webp")
+        XCTAssertEqual(set.symbolURL, "https://assets.tcgdex.net/univ/sv/sv10.5b/symbol.webp")
+        XCTAssertFalse(set.hash.isEmpty)
+    }
+
+    func test_mapSetFromDetail_noBrandingUpstreamDerivesCandidatesAndCountsCards() throws {
+        let json = """
+        {"id":"mee","name":"Megaevoluzione Energia",
+         "cardCount":{"official":16,"total":16},
+         "serie":{"id":"me","name":"Megaevoluzione"},
+         "cards":[{"id":"mee-1"},{"id":"mee-2"}]}
+        """
+        let detail = try decoder.decode(TCGDexSetDetailDTO.self, from: Data(json.utf8))
+        let set = TCGDexMapper.mapSetFromDetail(detail, language: italian, sortOrder: 0, fallbackID: "mee")
+        XCTAssertEqual(set.totalCount, 16)
+        XCTAssertEqual(set.logoURL, "https://assets.tcgdex.net/en/me/mee/logo.webp")
+        XCTAssertEqual(set.symbolURL, "https://assets.tcgdex.net/univ/me/mee/symbol.webp")
+    }
+
     func test_appendWebPIfNeeded_appendsWhenMissingExtension() {
         XCTAssertEqual(TCGDexMapper.appendWebPIfNeeded("https://assets.tcgdex.net/it/sv/sv10/logo"),
                        "https://assets.tcgdex.net/it/sv/sv10/logo.webp")

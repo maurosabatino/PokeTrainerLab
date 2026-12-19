@@ -227,8 +227,8 @@ struct ExpansionView: View {
             PTLExpansionHeaderCard(
                 title: viewModel.set.name,
                 abbreviation: viewModel.set.abbreviation,
-                recordsCount: viewModel.set.recordsCount,
-                logoURL: viewModel.set.logoURL.flatMap { URL(string: $0) },
+                recordsCount: viewModel.set.expectedCardCount,
+                logoURL: viewModel.set.brandingURLCandidates.first,
                 symbolURL: viewModel.set.symbolURL.flatMap { URL(string: $0) }
             )
 

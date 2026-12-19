@@ -74,6 +74,21 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
         XCTAssertNil(metadata)
     }
 
+    // Regression 2026-12-19: metadata computed before the download
+    // (zero slots, empty hash) stuck forever, rendering `0 / 0`.
+    func test_metadata_rejectsStaleZeroSlotsForNonEmptySet() async throws {
+        let sut = FileExpansionMetadataCacheStore(directoryURL: temporaryDirectory)
+        let set = makeSet(hash: "")
+        let stale = ExpansionComputedMetadata(
+            setID: set.id, setHash: "", regularSlotsCount: 0,
+            masterVariantsCount: 0, releaseDate: nil,
+            computedAt: Date(timeIntervalSince1970: 100)
+        )
+        try await sut.save(stale, for: set)
+        let loaded = try await sut.metadata(for: set)
+        XCTAssertNil(loaded)
+    }
+
     private func makeSet(hash: String) -> CardSet {
         CardSet(
             id: "me3_it-IT",

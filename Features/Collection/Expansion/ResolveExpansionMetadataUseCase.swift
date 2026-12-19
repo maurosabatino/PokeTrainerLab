@@ -23,7 +23,12 @@ struct ResolveExpansionMetadataUseCase {
     func execute(set: CardSet, cards: [PokemonCard]) async throws -> ExpansionComputedMetadata {
         if let cached = try await cachedMetadata(for: set) { return cached }
         let metadata = buildExpansionMetadataUseCase.execute(set: set, cards: cards)
-        try await cacheStore?.save(metadata, for: set)
+        // Never persist a zero-slot result for a set that upstream
+        // says has cards: it was computed before the download and
+        // would freeze the counter at `0 / 0`.
+        if metadata.regularSlotsCount > 0 || set.expectedCardCount == 0 {
+            try await cacheStore?.save(metadata, for: set)
+        }
         return metadata
     }
 }

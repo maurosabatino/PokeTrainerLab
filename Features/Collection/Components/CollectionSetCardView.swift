@@ -14,7 +14,7 @@ struct CollectionSetCardView: View {
     }
 
     private var total: Int {
-        summary.metadata?.regularSlotsCount ?? cardSet.recordsCount
+        summary.totalCount
     }
 
     var body: some View {
@@ -72,7 +72,7 @@ struct CollectionSetCardView: View {
     }
 
     private var logoIcon: some View {
-        CachedAsyncImage(url: imageURL(from: cardSet.logoURL ?? cardSet.symbolURL)) { phase in
+        CachedAsyncImage(urls: cardSet.brandingURLCandidates) { phase in
             if case let .success(image) = phase {
                 image.resizable().scaledToFit()
             } else {
@@ -81,12 +81,6 @@ struct CollectionSetCardView: View {
                     .foregroundStyle(theme.palette.accentText.opacity(0.7))
             }
         }
-    }
-
-    private func imageURL(from raw: String?) -> URL? {
-        guard let raw, !raw.isEmpty else { return nil }
-        let hasExtension = [".webp", ".png", ".jpg", ".jpeg"].contains(where: raw.hasSuffix)
-        return URL(string: hasExtension ? raw : raw + ".webp")
     }
 }
 

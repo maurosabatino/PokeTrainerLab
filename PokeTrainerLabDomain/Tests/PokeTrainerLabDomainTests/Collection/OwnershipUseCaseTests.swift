@@ -82,4 +82,39 @@ final class OwnershipUseCaseTests: XCTestCase {
         XCTAssertEqual(summary.totalRegularSlotsCount, 1)
         XCTAssertEqual(summary.regularCompletionRatio, 1.0)
     }
+
+    // Regression 2026-12-19: sets rendered `0 / 0` after a complete
+    // download because metadata computed before the download (zero
+    // slots, empty set hash) was trusted over the upstream count.
+    func test_collectionSetSummary_totalNeverBelowUpstreamCardCount() {
+        let set = CardSet(
+            id: "sv10.5b_it-IT", code: "sv10.5b", name: "Luce Nera", abbreviation: "BLK",
+            language: .appDefault, recordsCount: 86, totalCount: 172,
+            symbolURL: "https://assets.tcgdex.net/univ/sv/sv10.5b/symbol.webp",
+            seriesID: "sv", sortOrder: 0
+        )
+        let stale = ExpansionComputedMetadata(
+            setID: set.id, setHash: "", regularSlotsCount: 0, masterVariantsCount: 0
+        )
+        XCTAssertEqual(CollectionSetSummary(cardSet: set, metadata: stale).totalCount, 172)
+        XCTAssertEqual(CollectionSetSummary(cardSet: set).totalCount, 172)
+    }
+
+    func test_brandingCandidates_deriveEnglishLogoFromSymbol() {
+        // TCGDex has no Italian logo for sv10.5b, only the universal
+        // symbol; the English logo exists and must be tried first.
+        let set = CardSet(
+            id: "sv10.5b_it-IT", code: "sv10.5b", name: "Luce Nera", abbreviation: "BLK",
+            language: .appDefault, recordsCount: 86, totalCount: 172,
+            symbolURL: "https://assets.tcgdex.net/univ/sv/sv10.5b/symbol.webp",
+            seriesID: "sv", sortOrder: 0
+        )
+        XCTAssertEqual(
+            set.brandingURLCandidates.map(\.absoluteString),
+            [
+                "https://assets.tcgdex.net/en/sv/sv10.5b/logo.webp",
+                "https://assets.tcgdex.net/univ/sv/sv10.5b/symbol.webp"
+            ]
+        )
+    }
 }

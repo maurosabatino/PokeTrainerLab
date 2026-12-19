@@ -19,4 +19,12 @@ public struct CollectionSetSummary: Sendable, Hashable, Identifiable, Codable {
     }
 
     public var id: String { cardSet.id }
+
+    /// Display total for the collection counter. Computed metadata can
+    /// be stale (built before the set's cards were downloaded, when it
+    /// counted zero slots); the upstream card count is the floor, so a
+    /// downloaded set never renders as `0 / 0`.
+    public var totalCount: Int {
+        max(metadata?.regularSlotsCount ?? 0, cardSet.expectedCardCount)
+    }
 }
