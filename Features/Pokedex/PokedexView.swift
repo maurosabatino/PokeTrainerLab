@@ -51,14 +51,18 @@ struct PokedexView: View {
                     prompt: L10n.Pokedex.searchPrompt
                 )
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        PTLLayoutToggle(
-                            layout: $layout,
-                            listLabel: L10n.Common.layoutList,
-                            gridLabel: L10n.Common.layoutGrid
-                        )
-                    }
                     AppTopBarToolbarContent()
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        AppOverflowMenu {
+                            PTLLayoutPicker(
+                                layout: $layout,
+                                viewLabel: L10n.Common.view,
+                                listLabel: L10n.Common.layoutList,
+                                gridLabel: L10n.Common.layoutGrid
+                            )
+                        }
+                    }
                 }
                 .task { await viewModel.load() }
         }

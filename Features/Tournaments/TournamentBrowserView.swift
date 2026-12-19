@@ -83,6 +83,7 @@ struct TournamentBrowserView: View {
             }
         }
         .navigationTitle(L10n.Tournaments.title)
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search)
         .task {
             if model.events.isEmpty { await model.loadNextPage() }

@@ -73,15 +73,15 @@ struct CollectionView: View {
             )
             .toolbar {
                 AppTopBarToolbarContent()
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    PTLLayoutToggle(
-                        layout: $layout,
-                        listLabel: L10n.Common.layoutList,
-                        gridLabel: L10n.Common.layoutGrid
-                    )
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
+                    AppOverflowMenu {
+                        PTLLayoutPicker(
+                            layout: $layout,
+                            viewLabel: L10n.Common.view,
+                            listLabel: L10n.Common.layoutList,
+                            gridLabel: L10n.Common.layoutGrid
+                        )
                         Button {
                             isScannerPresented = true
                         } label: {
@@ -102,10 +102,7 @@ struct CollectionView: View {
                         } label: {
                             Label(L10n.Collection.sort, systemImage: "arrow.up.arrow.down")
                         }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel(L10n.Common.moreActions)
                 }
             }
             .sheet(isPresented: $isScannerPresented) {

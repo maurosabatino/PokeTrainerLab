@@ -49,6 +49,7 @@ struct PersonalTournamentsView: View {
             }
         }
         .navigationTitle(L10n.PersonalTournaments.title)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {

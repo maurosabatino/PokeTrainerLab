@@ -75,6 +75,7 @@ struct PersonalCalendarView: View {
         .scrollContentBackground(.hidden)
         .background(appTheme.palette.background)
         .navigationTitle(L10n.Calendar.title)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {

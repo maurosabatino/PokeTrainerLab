@@ -66,32 +66,38 @@ struct ExpansionView: View {
                     }
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
-                    if viewModel.isSelectionModeEnabled {
+                if viewModel.isSelectionModeEnabled {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Text(viewModel.selectedSlotIDs.count, format: .number)
                             .font(.headline)
                             .foregroundStyle(PTLColors.secondaryText)
-                    } else {
-                        HStack(spacing: PTLSpacing.md) {
-                            PTLLayoutToggle(
+                    }
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            isViewOptionsPresented = true
+                        } label: {
+                            viewOptionsToolbarIcon
+                        }
+                        .accessibilityLabel(L10n.Collection.viewOptionsAccessibility)
+                    }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        AppOverflowMenu {
+                            PTLLayoutPicker(
                                 layout: $layout,
+                                viewLabel: L10n.Common.view,
                                 listLabel: L10n.Common.layoutList,
                                 gridLabel: L10n.Common.layoutGrid
                             )
-
                             Button {
                                 viewModel.enterSelectionMode()
                             } label: {
-                                Image(systemName: "checkmark.circle")
+                                Label(
+                                    L10n.Collection.selectCardsAccessibility,
+                                    systemImage: "checkmark.circle"
+                                )
                             }
-                            .accessibilityLabel(L10n.Collection.selectCardsAccessibility)
-
-                            Button {
-                                isViewOptionsPresented = true
-                            } label: {
-                                viewOptionsToolbarIcon
-                            }
-                            .accessibilityLabel(L10n.Collection.viewOptionsAccessibility)
                         }
                     }
                 }
@@ -132,23 +138,14 @@ struct ExpansionView: View {
             }
     }
 
+    /// Plain symbol, no custom badge bubble: the glass toolbar button
+    /// supplies the circle and the filled variant marks active filters.
     private var viewOptionsToolbarIcon: some View {
-        ZStack(alignment: .topTrailing) {
-            Image(systemName: viewModel
-                .activeFiltersCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                .font(.title3)
-                .foregroundStyle(viewModel.activeFiltersCount > 0 ? PTLColors.accent(for: appTheme) : PTLColors.primaryText)
-
-            if viewModel.activeFiltersCount > 0 {
-                Text(viewModel.activeFiltersCount, format: .number)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(PTLColors.overlayText)
-                    .frame(width: 16, height: 16)
-                    .background(PTLColors.accent(for: appTheme))
-                    .clipShape(Circle())
-                    .offset(x: 7, y: -7)
-            }
-        }
+        Image(
+            systemName: viewModel.activeFiltersCount > 0
+                ? "line.3.horizontal.decrease.circle.fill"
+                : "line.3.horizontal.decrease"
+        )
     }
 
     private var content: some View {

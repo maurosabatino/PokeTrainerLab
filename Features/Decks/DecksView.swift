@@ -88,16 +88,10 @@ struct DecksView: View {
             .navigationTitle(L10n.Decks.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    PTLLayoutToggle(
-                        layout: $layout,
-                        listLabel: L10n.Common.layoutList,
-                        gridLabel: L10n.Common.layoutGrid
-                    )
-                }
                 AppTopBarToolbarContent()
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
+                    AppOverflowMenu {
                         Button {
                             isNewDeckPresented = true
                         } label: {
@@ -113,10 +107,14 @@ struct DecksView: View {
                         } label: {
                             Label(L10n.Decks.Shopping.title, systemImage: "cart")
                         }
-                    } label: {
-                        Image(systemName: "plus")
+                        Divider()
+                        PTLLayoutPicker(
+                            layout: $layout,
+                            viewLabel: L10n.Common.view,
+                            listLabel: L10n.Common.layoutList,
+                            gridLabel: L10n.Common.layoutGrid
+                        )
                     }
-                    .accessibilityLabel(L10n.Decks.Create.newDeck)
                 }
             }
             .alert(L10n.Decks.Create.newDeck, isPresented: $isNewDeckPresented) {

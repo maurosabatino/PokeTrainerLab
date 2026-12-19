@@ -73,7 +73,7 @@ struct DeckDetailView: View {
             cardSections
         }
         .navigationTitle(viewModel.deck.name)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if viewModel.canEdit {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -84,6 +84,7 @@ struct DeckDetailView: View {
                     }
                     .disabled(viewModel.isLoading)
                 }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 DeckExportMenu(

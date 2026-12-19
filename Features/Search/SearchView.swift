@@ -62,6 +62,7 @@ struct SearchView: View {
         NavigationStack {
             content
                 .navigationTitle(L10n.Common.Tab.search)
+                .navigationBarTitleDisplayMode(.inline)
                 .searchable(
                     text: Bindable(viewModel).searchText,
                     placement: .navigationBarDrawer(displayMode: .always),
@@ -77,22 +78,23 @@ struct SearchView: View {
                         }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        PTLLayoutToggle(
-                            layout: $layout,
-                            listLabel: L10n.Common.layoutList,
-                            gridLabel: L10n.Common.layoutGrid
-                        )
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            isScannerPresented = true
-                        } label: {
-                            Image(systemName: "camera.viewfinder")
-                        }
-                        .accessibilityLabel(L10n.CardScanner.entry)
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
                         filterButton
+                    }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        AppOverflowMenu {
+                            PTLLayoutPicker(
+                                layout: $layout,
+                                viewLabel: L10n.Common.view,
+                                listLabel: L10n.Common.layoutList,
+                                gridLabel: L10n.Common.layoutGrid
+                            )
+                            Button {
+                                isScannerPresented = true
+                            } label: {
+                                Label(L10n.CardScanner.entry, systemImage: "camera.viewfinder")
+                            }
+                        }
                     }
                 }
                 .sheet(isPresented: $isScannerPresented) {
@@ -415,29 +417,14 @@ struct SearchView: View {
         )
     }
 
+    /// Plain symbol, no custom badge bubble: the glass toolbar button
+    /// supplies the circle, the filled variant marks active filters and
+    /// the count stays in the accessibility label.
     private var filterButtonIcon: some View {
-        ZStack(alignment: .topTrailing) {
-            Image(
-                systemName: viewModel.activeFiltersCount > 0
-                    ? "line.3.horizontal.decrease.circle.fill"
-                    : "line.3.horizontal.decrease.circle"
-            )
-            .font(.title3)
-            .foregroundStyle(
-                viewModel.activeFiltersCount > 0
-                    ? PTLColors.accent(for: appTheme)
-                    : PTLColors.primaryText
-            )
-
-            if viewModel.activeFiltersCount > 0 {
-                Text(viewModel.activeFiltersCount, format: .number)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(PTLColors.selectedSegmentText)
-                    .frame(minWidth: 16, minHeight: 16)
-                    .background(PTLColors.accent(for: appTheme))
-                    .clipShape(Circle())
-                    .offset(x: 7, y: -7)
-            }
-        }
+        Image(
+            systemName: viewModel.activeFiltersCount > 0
+                ? "line.3.horizontal.decrease.circle.fill"
+                : "line.3.horizontal.decrease"
+        )
     }
 }

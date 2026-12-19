@@ -22,7 +22,7 @@ struct DeckCardSearchSheet: View {
                     prompt: L10n.Decks.Builder.searchPrompt
                 )
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.Decks.Builder.done) {
                             dismiss()
                         }

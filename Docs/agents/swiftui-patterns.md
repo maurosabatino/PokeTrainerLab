@@ -143,10 +143,15 @@ AsyncImage(url: card.images.front)
 Prefer native SwiftUI components that support Liquid Glass
 (`NavigationStack`, `TabView`, `.toolbar`/`ToolbarItem`, `List`, `Form`,
 `.searchable`, sheets, menus) over custom chrome. Never stack a custom
-bar over a native navigation or tab bar. Main tabs use an inline
-navigation title with plain-symbol `topBarTrailing` items (search,
-profile avatar) and an overflow menu for secondary actions, per Apple
-HIG. Floating overlays use `ptlGlassSurface()` and
+bar over a native navigation or tab bar. Every screen uses an inline
+navigation title. Main tabs show at most search + profile avatar +
+overflow (`AppOverflowMenu`), each a separate `ToolbarItem` in
+`.topBarTrailing` split by `ToolbarSpacer(.fixed)` so Liquid Glass
+renders separate buttons instead of one grouped pill; never
+`ToolbarItemGroup` or an `HStack` inside a toolbar item, and no custom
+background/frame/badge on toolbar icons. Layout, sort, scan and import
+live inside the overflow menu (`PTLLayoutPicker` for layout), per
+Apple HIG. Floating overlays use `ptlGlassSurface()` and
 `ptlProminentButtonStyle()` (DesignSystem): Liquid Glass on iOS 26+,
 Latest-iOS-only personal app: deployment target tracks the newest iOS
 (currently 27.0, SDK 27.3); no availability fallbacks. Content cards keep Studio pulito surfaces.

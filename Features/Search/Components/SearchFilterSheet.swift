@@ -50,7 +50,7 @@ struct SearchFilterSheet: View {
                     }
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.Common.done) { dismiss() }
                         .fontWeight(.semibold)
                 }

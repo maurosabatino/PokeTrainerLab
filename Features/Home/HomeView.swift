@@ -75,15 +75,13 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 AppTopBarToolbarContent()
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
+                    AppOverflowMenu {
                         Button { isDiagnosticsPresented = true } label: {
                             Label(L10n.Appearance.diagnostics, systemImage: "chart.bar.xaxis")
                         }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel(L10n.Common.moreActions)
                 }
             }
             .task { await loadAll() }

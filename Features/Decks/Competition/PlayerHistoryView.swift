@@ -91,6 +91,7 @@ struct PlayerHistoryView: View {
             }
         }
         .navigationTitle(L10n.Decks.Competition.playerHistory)
+        .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
     }
 }

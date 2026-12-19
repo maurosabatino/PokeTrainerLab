@@ -63,17 +63,50 @@ public struct PTLLayoutToggle: View {
 
     public var body: some View {
         Menu {
-            Picker(selection: $layout) {
-                Label(listLabel, systemImage: PTLCollectionLayout.list.symbolName)
-                    .tag(PTLCollectionLayout.list)
-                Label(gridLabel, systemImage: PTLCollectionLayout.grid.symbolName)
-                    .tag(PTLCollectionLayout.grid)
-            } label: {
-                Text(layout == .list ? listLabel : gridLabel)
-            }
+            PTLLayoutPicker(
+                layout: $layout,
+                viewLabel: layout == .list ? listLabel : gridLabel,
+                listLabel: listLabel,
+                gridLabel: gridLabel
+            )
         } label: {
             Image(systemName: layout.symbolName)
         }
         .accessibilityLabel(layout == .list ? listLabel : gridLabel)
+    }
+}
+
+/// Layout choice as menu content, for screens whose toolbar already
+/// carries search + avatar + overflow: the picker lives inside the
+/// overflow `Menu` as a native submenu with checkmarks, instead of
+/// taking a toolbar slot of its own. Labels are injected by the app so
+/// the DesignSystem stays free of localization resources.
+public struct PTLLayoutPicker: View {
+    @Binding private var layout: PTLCollectionLayout
+    private let viewLabel: String
+    private let listLabel: String
+    private let gridLabel: String
+
+    public init(
+        layout: Binding<PTLCollectionLayout>,
+        viewLabel: String,
+        listLabel: String,
+        gridLabel: String
+    ) {
+        _layout = layout
+        self.viewLabel = viewLabel
+        self.listLabel = listLabel
+        self.gridLabel = gridLabel
+    }
+
+    public var body: some View {
+        Picker(selection: $layout) {
+            Label(listLabel, systemImage: PTLCollectionLayout.list.symbolName)
+                .tag(PTLCollectionLayout.list)
+            Label(gridLabel, systemImage: PTLCollectionLayout.grid.symbolName)
+                .tag(PTLCollectionLayout.grid)
+        } label: {
+            Label(viewLabel, systemImage: layout.symbolName)
+        }
     }
 }

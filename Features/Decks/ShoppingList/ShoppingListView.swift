@@ -41,6 +41,7 @@ struct ShoppingListView: View {
         }
         .background(appTheme.palette.background)
         .navigationTitle(L10n.Decks.Shopping.title)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
         .task { await viewModel.load() }
         .overlay(alignment: .bottom) { copiedFeedback }
@@ -307,22 +308,26 @@ struct ShoppingListView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            PTLLayoutToggle(
-                layout: $layout,
-                listLabel: L10n.Common.layoutList,
-                gridLabel: L10n.Common.layoutGrid
-            )
-            Button {
-                copyList()
-            } label: {
-                Label(L10n.Decks.Shopping.copyList, systemImage: "doc.on.doc")
+        ToolbarItem(placement: .primaryAction) {
+            AppOverflowMenu {
+                PTLLayoutPicker(
+                    layout: $layout,
+                    viewLabel: L10n.Common.view,
+                    listLabel: L10n.Common.layoutList,
+                    gridLabel: L10n.Common.layoutGrid
+                )
+                Divider()
+                Button {
+                    copyList()
+                } label: {
+                    Label(L10n.Decks.Shopping.copyList, systemImage: "doc.on.doc")
+                }
+                .disabled(viewModel.shoppingList.isEmpty)
+                ShareLink(item: viewModel.exportText()) {
+                    Label(L10n.Decks.Shopping.shareList, systemImage: "square.and.arrow.up")
+                }
+                .disabled(viewModel.shoppingList.isEmpty)
             }
-            .disabled(viewModel.shoppingList.isEmpty)
-            ShareLink(item: viewModel.exportText()) {
-                Label(L10n.Decks.Shopping.shareList, systemImage: "square.and.arrow.up")
-            }
-            .disabled(viewModel.shoppingList.isEmpty)
         }
     }
 

@@ -155,6 +155,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(appTheme.palette.background)
             .navigationTitle(L10n.Settings.title)
+            .navigationBarTitleDisplayMode(.inline)
             .task {
                 displayNameDraft = userProfileViewModel.profile.displayName
                 await userProfileViewModel.loadDownloadedLanguages()

@@ -60,6 +60,7 @@ struct PriceWatchView: View {
         }
         .background(appTheme.palette.background)
         .navigationTitle(L10n.PriceWatch.title)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 PTLLayoutToggle(

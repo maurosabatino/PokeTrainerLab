@@ -43,8 +43,9 @@ struct DeckExportMenu: View {
             }
             .accessibilityIdentifier("deckListPDF.open")
         } label: {
-            Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")
+            Image(systemName: "square.and.arrow.up")
         }
+        .accessibilityLabel(L10n.Decks.Competition.shareDeck)
         .sheet(isPresented: $isShareQRPresented) {
             DeckShareQRView(deck: deck, cardsByVariantID: cardsByVariantID)
         }

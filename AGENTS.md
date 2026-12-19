@@ -50,8 +50,14 @@ Always prefer native SwiftUI components that support Liquid Glass:
 `Form`, `.searchable`, sheets and menus. Do not rebuild navigation bars,
 tab bars, toolbars or search fields as custom views, and do not stack a
 custom bar over a native one. One navigation bar per screen: inline title
-on main tabs, search and profile as plain symbols in
-`.topBarTrailing`, secondary actions in an overflow `Menu`. Floating
+everywhere, search and profile as plain symbols in `.topBarTrailing`,
+secondary actions in an overflow `Menu`. Each toolbar action is its own
+`ToolbarItem`, separated by `ToolbarSpacer(.fixed)` so Liquid Glass
+renders separate buttons, never one grouped pill (`ToolbarItemGroup` /
+`HStack` inside an item are banned in toolbars); no custom background,
+frame or badge bubble on toolbar icons. Main tabs show at most
+search + avatar + overflow: layout/sort/scan/import live in the overflow
+menu (`AppOverflowMenu`, `PTLLayoutPicker`). Floating
 overlays use `ptlGlassSurface()` / `ptlProminentButtonStyle()` from the
 DesignSystem: Liquid Glass on iOS 26+, material / bordered-prominent
 Latest-iOS-only personal app: deployment target tracks the newest iOS (currently 27.0, SDK 27.3); no minimum-version or availability fallbacks. Studio pulito tokens still
