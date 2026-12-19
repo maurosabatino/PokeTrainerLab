@@ -138,6 +138,10 @@ struct AppDependencyContainer {
         // Database + repositories — both environments use the Data package.
         // In-memory in `.bundled` keeps SwiftUI previews snappy and isolated.
         let cachesURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        // One download gate for sync details and image downloads: the
+        // per-subsystem sliding windows (prefetch 4, offline 6,
+        // branding 2, sync 6, visible cells) must not sum.
+        let downloadGate = DownloadConcurrencyGate()
         switch environment {
         case .bundled:
             do {
@@ -146,7 +150,7 @@ struct AppDependencyContainer {
                 preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
             }
             imagePipeline = nil
-            cardDataSource = TCGDexCardDataSource(logger: logger)
+            cardDataSource = TCGDexCardDataSource(gate: downloadGate, logger: logger)
 
         case .remoteCached:
             let dbURL: URL
@@ -167,12 +171,12 @@ struct AppDependencyContainer {
                 preconditionFailure("Cannot create AppDatabase at \(dbURL.path): \(error)")
             }
             if let imageDir = cachesURL?.appendingPathComponent("ImageCache", isDirectory: true) {
-                imagePipeline = ImagePipeline(directory: imageDir)
+                imagePipeline = ImagePipeline(directory: imageDir, gate: downloadGate)
             } else {
                 imagePipeline = nil
                 logger.warning("ImagePipeline: cannot resolve caches directory")
             }
-            cardDataSource = TCGDexCardDataSource(logger: logger)
+            cardDataSource = TCGDexCardDataSource(gate: downloadGate, logger: logger)
         }
         cardPricingProvider = environment == .remoteCached
             ? TCGDexCardPricingProvider(repository: database.cardPricingRepository) : nil

@@ -10,6 +10,15 @@ extension L10n {
             String(format: String(localized: "search.results_count"), Int64(count))
         }
 
+        /// Declares the result cap: shown count, total matches, and the
+        /// invitation to narrow the query instead of scrolling forever.
+        static func resultsTruncated(shown: Int, total: Int) -> String {
+            String(
+                format: String(localized: "search.results_truncated"),
+                Int64(shown), Int64(total)
+            )
+        }
+
         enum Filters {
             static let title = String(localized: "search.filters.title")
             static let subtitle = String(localized: "search.filters.subtitle")

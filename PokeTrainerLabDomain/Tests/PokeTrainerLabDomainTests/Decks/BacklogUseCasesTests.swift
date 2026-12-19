@@ -50,6 +50,23 @@ final class BacklogUseCasesTests: XCTestCase {
         XCTAssertTrue(useCase.execute(sets: sets, query: "zzz").isEmpty)
     }
 
+    func testFilterCardSetsIndexCapsResultsButCountsEveryMatch() {
+        let sets = (0..<4).map {
+            makeSet(id: "\($0)", code: "sv\($0)", name: "Pokémon Set \($0)",
+                    abbreviation: "PS\($0)", sortOrder: $0)
+        }
+        let index = FilterCardSetsUseCase.Index(sets: sets)
+        // Pre-folded at build time: the unaccented query still matches,
+        // the cap keeps the newest sets and the total declares the rest.
+        let output = FilterCardSetsUseCase().execute(index: index, query: "pokemon", limit: 2)
+        XCTAssertEqual(output?.sets.map(\.id), ["3", "2"])
+        XCTAssertEqual(output?.totalCount, 4)
+        XCTAssertEqual(output?.isTruncated, true)
+        XCTAssertEqual(
+            FilterCardSetsUseCase().execute(index: index, query: "  ", limit: 2)?.totalCount, 0
+        )
+    }
+
     // MARK: - Competitive relevance
 
     func testCompetitiveRelevanceUsesMaxCopiesAcrossDecks() {

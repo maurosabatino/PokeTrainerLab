@@ -5,6 +5,14 @@ import PokeTrainerLabDomain
 @Observable
 @MainActor
 final class SearchViewModel {
+    /// Result caps (performance audit 2026-12-19, Search pre-debounce):
+    /// a broad query over the whole catalog must not materialize or diff
+    /// an unbounded array. Totals are published alongside, so the UI
+    /// declares the truncation and asks for a narrower query.
+    nonisolated static let cardResultsLimit = 200
+    nonisolated static let expansionResultsLimit = 24
+    nonisolated static let globalResultsLimitPerSection = 5
+
     var searchText = ""
 
     var selectedCardType: CardType?
@@ -18,12 +26,21 @@ final class SearchViewModel {
     var selectedFormatFilter: CardFormatFilter = .all
 
     private(set) var results: [PokemonCard] = []
+    private(set) var totalCardResults = 0
     private(set) var expansionResults: [CardSet] = []
+    private(set) var totalExpansionResults = 0
     /// Unified sections (decks / Pokédex / personal tournaments) beside
     /// the card and expansion results.
     private(set) var globalResults = GlobalSearchUseCase.Results.empty
+    /// True from the keystroke until its results publish, so the view
+    /// shows a searching state instead of flashing "no results" while
+    /// the debounce runs. Previous results stay visible meanwhile.
+    private(set) var isSearching = false
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+
+    var isCardResultsTruncated: Bool { totalCardResults > results.count }
+    var isExpansionResultsTruncated: Bool { totalExpansionResults > expansionResults.count }
 
     var hasActiveFilters: Bool {
         selectedCardType != nil || !selectedTags.isEmpty || selectedFormatFilter != .all
@@ -38,21 +55,24 @@ final class SearchViewModel {
     }
 
     private var allCards: [PokemonCard] = []
-    private var allSets: [CardSet] = []
-    private var allDecks: [Deck] = []
-    private var allSpecies: [PokedexSpecies] = []
-    private var allEvents: [PersonalEvent] = []
     private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
+    /// Pre-folded expansion/global indexes, built once at load off the
+    /// main actor: a keystroke never folds a name.
+    private var cardSetIndex = FilterCardSetsUseCase.Index(sets: [])
+    private var globalIndex = GlobalSearchUseCase.Index(decks: [], species: [], events: [])
+    /// Monotonic search generation: only the latest `updateResults`
+    /// may publish or clear `isSearching`, even if an older task was
+    /// not cancelled (typing back to the same text included).
+    private var searchGeneration = 0
 
     private let cardRepository: CardRepository
     private let cardSetRepository: CardSetRepository?
     private let userProfileRepository: (any UserProfileRepository)?
-    private let filterCardSetsUseCase = FilterCardSetsUseCase()
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let banListRepository: (any BanListRepository)?
     private let deckRepository: DeckRepository?
     private let personalEventRepository: PersonalEventRepository?
-    private let globalSearchUseCase = GlobalSearchUseCase()
+    private let debounceDuration: Duration
     private let logger: AppLogger?
 
     init(
@@ -63,6 +83,7 @@ final class SearchViewModel {
         banListRepository: (any BanListRepository)? = nil,
         deckRepository: DeckRepository? = nil,
         personalEventRepository: PersonalEventRepository? = nil,
+        debounceDuration: Duration = .milliseconds(180),
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
@@ -72,6 +93,7 @@ final class SearchViewModel {
         self.banListRepository = banListRepository
         self.deckRepository = deckRepository
         self.personalEventRepository = personalEventRepository
+        self.debounceDuration = debounceDuration
         self.logger = logger
     }
 
@@ -102,9 +124,21 @@ final class SearchViewModel {
             PerformanceSignpost.end("SearchIndexBuild", indexState)
             allCards = cards
             searchIndex = built.index
-            allSpecies = built.species
-            await loadSets()
-            await loadGlobalSections()
+            let sets = await loadSets()
+            let global = await loadGlobalSections()
+            // Folding deck/event/set names happens here, once, detached —
+            // never per keystroke and never on the main actor.
+            let species = built.species
+            let indexes = await Task.detached(priority: .utility) {
+                (
+                    cardSets: FilterCardSetsUseCase.Index(sets: sets),
+                    global: GlobalSearchUseCase.Index(
+                        decks: global.decks, species: species, events: global.events
+                    )
+                )
+            }.value
+            cardSetIndex = indexes.cardSets
+            globalIndex = indexes.global
             await updateResults(debounce: false)
         } catch {
             logger?.error("Failed loading search catalog: \(error)")
@@ -114,37 +148,43 @@ final class SearchViewModel {
         isLoading = false
     }
 
-    private func loadSets() async {
-        guard let cardSetRepository else { return }
+    private func loadSets() async -> [CardSet] {
+        guard let cardSetRepository else { return [] }
         let language = userProfileRepository?.load().cardLanguage ?? .appDefault
         do {
-            allSets = try await cardSetRepository.sets(language: language)
+            return try await cardSetRepository.sets(language: language)
         } catch {
             // Cards still work; expansions just stay absent, logged honestly.
             logger?.warning("Failed loading expansions for search: \(error)")
-            allSets = []
+            return []
         }
+    }
+
+    private struct LoadedGlobalSections: Sendable {
+        let decks: [Deck]
+        let events: [PersonalEvent]
     }
 
     /// Decks/events are decoration for global search: failures are logged
     /// and the card search keeps working, never blocked by them.
-    private func loadGlobalSections() async {
+    private func loadGlobalSections() async -> LoadedGlobalSections {
+        var decks: [Deck] = []
+        var events: [PersonalEvent] = []
         if let deckRepository {
             do {
-                allDecks = try await deckRepository.decks()
+                decks = try await deckRepository.decks()
             } catch {
                 logger?.warning("Failed loading decks for global search: \(error)")
-                allDecks = []
             }
         }
         if let personalEventRepository {
             do {
-                allEvents = try await personalEventRepository.events()
+                events = try await personalEventRepository.events()
             } catch {
                 logger?.warning("Failed loading events for global search: \(error)")
-                allEvents = []
             }
         }
+        return LoadedGlobalSections(decks: decks, events: events)
     }
 
     func selectCardType(_ type: CardType?) {
@@ -169,7 +209,7 @@ final class SearchViewModel {
         selectedFormatFilter = .all
     }
 
-    struct Criteria: Hashable {
+    struct Criteria: Hashable, Sendable {
         let text: String
         let type: CardType?
         let tags: Set<CompetitiveTag>
@@ -185,38 +225,121 @@ final class SearchViewModel {
         )
     }
 
+    /// Typed snapshot handed to the detached computation: everything the
+    /// scan needs, nothing isolated to the main actor.
+    private struct Computation: Sendable {
+        let cards: [PokemonCard]
+        let index: [PokemonCard.ID: CardSearchIndex]
+        let cardSetIndex: FilterCardSetsUseCase.Index
+        let globalIndex: GlobalSearchUseCase.Index
+        let criteria: Criteria
+        let banLists: FormatBanLists
+
+        struct Output: Sendable {
+            let cards: FilterCardsUseCase.Output
+            let expansions: FilterCardSetsUseCase.Output
+            let global: GlobalSearchUseCase.Results
+        }
+
+        /// All three sections in one background pass, each capped.
+        /// `nil` means cancelled mid-scan: publish nothing.
+        func run() -> Output? {
+            let filter = CardFilter(
+                query: criteria.text,
+                cardTypes: criteria.type.map { Set([$0]) } ?? [],
+                tags: criteria.tags,
+                formatFilter: criteria.formatFilter
+            )
+            guard let cards = FilterCardsUseCase(banLists: banLists).execute(
+                cards: cards, index: index, filter: filter,
+                limit: SearchViewModel.cardResultsLimit
+            ) else { return nil }
+            guard let expansions = FilterCardSetsUseCase().execute(
+                index: cardSetIndex, query: criteria.text,
+                limit: SearchViewModel.expansionResultsLimit
+            ) else { return nil }
+            let global = GlobalSearchUseCase().execute(
+                index: globalIndex, query: criteria.text,
+                limitPerSection: SearchViewModel.globalResultsLimitPerSection
+            )
+            guard !Task.isCancelled else { return nil }
+            return Output(cards: cards, expansions: expansions, global: global)
+        }
+    }
+
     func updateResults(debounce: Bool = true) async {
+        searchGeneration += 1
+        let generation = searchGeneration
         guard isSearchActive else {
             results = []
+            totalCardResults = 0
             expansionResults = []
+            totalExpansionResults = 0
             globalResults = .empty
+            isSearching = false
             return
         }
-        expansionResults = filterCardSetsUseCase.execute(sets: allSets, query: searchText)
-        globalResults = globalSearchUseCase.execute(GlobalSearchUseCase.Input(
-            query: searchText, decks: allDecks, species: allSpecies, events: allEvents
-        ))
-
+        isSearching = true
         let request = criteria
+
+        // Debounce first: no section (cards, expansions, global) does
+        // any work per keystroke. The view's `.task(id: criteria)`
+        // cancels this sleep when the next key lands.
         if debounce {
-            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+            do {
+                try await Task.sleep(for: debounceDuration)
+            } catch {
+                finishSearch(generation: generation, request: request)
+                return
+            }
         }
-        let cards = allCards
-        let indexByID = searchIndex
-        // Reloaded per query so a Settings import applies immediately.
-        let filterUseCase = FilterCardsUseCase(banLists: banListRepository?.banLists ?? .empty)
-        let filter = CardFilter(
-            query: request.text,
-            cardTypes: request.type.map { Set([$0]) } ?? [],
-            tags: request.tags,
-            formatFilter: request.formatFilter
+        guard !Task.isCancelled, generation == searchGeneration, criteria == request else {
+            finishSearch(generation: generation, request: request)
+            return
+        }
+
+        let computation = Computation(
+            cards: allCards,
+            index: searchIndex,
+            cardSetIndex: cardSetIndex,
+            globalIndex: globalIndex,
+            criteria: request,
+            // Reloaded per query so a Settings import applies immediately.
+            banLists: banListRepository?.banLists ?? .empty
         )
+        // Detached for the scan, but cancellation of this task (next
+        // keystroke) propagates into it: the use cases bail mid-scan
+        // instead of finishing work nobody will publish.
+        let detached = Task.detached(priority: .userInitiated) { computation.run() }
         let filterState = PerformanceSignpost.begin("SearchFilter")
-        let filtered = await Task.detached(priority: .userInitiated) {
-            filterUseCase.execute(cards: cards, index: indexByID, filter: filter)
-        }.value
+        let output = await withTaskCancellationHandler {
+            await detached.value
+        } onCancel: {
+            detached.cancel()
+        }
         PerformanceSignpost.end("SearchFilter", filterState)
-        guard !Task.isCancelled, criteria == request else { return }
-        results = filtered
+
+        guard let output, !Task.isCancelled,
+              generation == searchGeneration, criteria == request
+        else {
+            finishSearch(generation: generation, request: request)
+            return
+        }
+        // One atomic publish: sections never show different keystrokes.
+        results = output.cards.cards
+        totalCardResults = output.cards.totalCount
+        expansionResults = output.expansions.sets
+        totalExpansionResults = output.expansions.totalCount
+        globalResults = output.global
+        isSearching = false
+    }
+
+    /// Clears `isSearching` only when this search truly ended. If a
+    /// newer keystroke already superseded it, the successor owns the
+    /// flag and clearing here would flash the no-results state.
+    private func finishSearch(generation: Int, request: Criteria) {
+        if generation == searchGeneration, criteria == request {
+            isSearching = false
+        }
     }
 }

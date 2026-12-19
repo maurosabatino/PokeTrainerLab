@@ -128,9 +128,23 @@ mai stimati come tempi. La conferma richiede Instruments sul device
 - **Toggle lista/mosaico** a griglia unica (colonne variabili) in
   Search/Pokédex/dettaglio specie/Shopping/Expansion/PriceWatch.
 
+## Corretto nel giro residui (stesso giorno)
+
+- **Branding chain con vincitore ricordato**: identità catena =
+  fingerprint candidati ordinati; vincitore persistito (TTL 30 giorni,
+  cap 512) provato per primo, dimenticato solo su fallimento definitivo;
+  prefetch branding = una unità per catena, stop al primo successo,
+  `failed` solo se nessun candidato carica.
+- **Search debounce-first**: nessuno scan a ogni tasto; un calcolo
+  detached cancellabile dopo il debounce, generation guard, cap
+  dichiarati in UI (carte 200, espansioni 24), indici pre-foldati.
+- **Sync sliding window + gate globale**: DetailFetcher a finestra
+  scorrevole (niente chunk chiusi); `DownloadConcurrencyGate` limite 6
+  condiviso sync/immagini con priorità interactive > standard >
+  background e promozione dei download visibili.
+
 Restano da misurare su device con Instruments (checklist sotto) e i punti
-minori non toccati: branding prefetch intera catena, Search pre-debounce,
-DeckCompetition snapshot, sync sliding window, flicker/peek sincrono.
+minori non toccati: DeckCompetition snapshot, flicker/peek sincrono.
 
 ## Da verificare su device (Instruments)
 

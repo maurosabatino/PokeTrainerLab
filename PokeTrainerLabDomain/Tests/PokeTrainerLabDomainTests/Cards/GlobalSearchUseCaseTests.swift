@@ -49,4 +49,31 @@ final class GlobalSearchUseCaseTests: XCTestCase {
         ))
         XCTAssertEqual(results.species.count, 3)
     }
+
+    func testIndexPrefoldsNamesAndMatchesOneShotResults() {
+        let decks = [Deck(name: "Pokémon League")]
+        let species = [
+            PokedexSpecies(
+                dexID: 669, displayName: "Flabébé",
+                searchableNames: ["Flabébé"], printings: []
+            )
+        ]
+        let events = [PersonalEvent(title: "Città League Cup", startsAt: Date(), location: "Zürich")]
+        let index = GlobalSearchUseCase.Index(decks: decks, species: species, events: events)
+        let useCase = GlobalSearchUseCase()
+        XCTAssertEqual(
+            useCase.execute(index: index, query: "pokemon").decks.map(\.name),
+            ["Pokémon League"]
+        )
+        XCTAssertEqual(useCase.execute(index: index, query: "flabebe").species.map(\.dexID), [669])
+        XCTAssertEqual(
+            useCase.execute(index: index, query: "zurich").events.map(\.title),
+            ["Città League Cup"]
+        )
+        // The reused index and the one-shot convenience agree.
+        XCTAssertEqual(
+            useCase.execute(index: index, query: "league"),
+            useCase.execute(.init(query: "league", decks: decks, species: species, events: events))
+        )
+    }
 }

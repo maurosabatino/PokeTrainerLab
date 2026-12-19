@@ -46,10 +46,11 @@ public enum PTLImageDisplayBucket: String, CaseIterable, Hashable, Sendable {
 
 /// Why the image is being loaded. `.visible` work (a cell on screen)
 /// runs ahead of `.prefetch` work (disk-only warming nobody is looking
-/// at yet); the pipeline maps it onto download/decode task priority.
-/// When a visible request joins a download a prefetch already started
-/// (or vice versa) the first waiter's priority stands — the bytes are
-/// shared either way.
+/// at yet); the pipeline maps it onto download/decode task priority
+/// and onto the shared download gate's grant order. When a visible
+/// request joins a download a prefetch already queued, the queued
+/// download is promoted; one already running keeps its task priority
+/// — the bytes are shared either way.
 public enum PTLImagePriority: Hashable, Sendable {
     case visible
     case prefetch
@@ -199,52 +200,151 @@ public protocol PTLImagePipeline: Sendable {
 
     /// Evicts least-recently-used files until within the disk cap.
     func enforceDiskCap() async
+
+    // MARK: Chain-winner memory
+
+    /// The candidate that won this exact chain last time, if the
+    /// conformer remembers one. Set-branding chains (localised logo
+    /// -> English logo -> symbol -> parent set) routinely start with
+    /// candidates that 404 forever; without memory every cell and
+    /// every prefetch pass re-requests those dead URLs before
+    /// reaching the asset that exists (performance audit
+    /// 2026-12-19). The chain itself is the identity: a changed
+    /// candidate list (new set metadata, language switch) is a
+    /// different chain and starts unremembered. Conformers that
+    /// retain nothing use the default no-memory implementation.
+    func rememberedWinner(for candidates: [URL]) async -> URL?
+
+    /// Records `winner` as the candidate that satisfied `candidates`.
+    /// Only called for a winner that is not the first candidate:
+    /// when the first candidate wins there is no dead prefix to skip.
+    func rememberWinner(_ winner: URL, for candidates: [URL]) async
+
+    /// Drops the remembered winner for `candidates` (it failed
+    /// definitively, or the first candidate wins again), so the next
+    /// request walks the chain in its declared order.
+    func forgetWinner(for candidates: [URL]) async
 }
 
 public extension PTLImagePipeline {
-    /// First candidate that loads wins; failures are never cached, so
-    /// a candidate that appears upstream later is picked up on the
-    /// next request. Cancellation stops the chain instead of trying
-    /// the remaining candidates for nobody.
+    /// Default chain-winner memory: none. The disk-backed conformer
+    /// overrides these with a persistent store; the transient
+    /// pipeline retains nothing, winners included.
+    func rememberedWinner(for _: [URL]) async -> URL? { nil }
+
+    func rememberWinner(_: URL, for _: [URL]) async {}
+
+    func forgetWinner(for _: [URL]) async {}
+
+    /// First candidate that loads wins, starting from the remembered
+    /// winner when there is one, so the dead prefix of a branding
+    /// chain is not re-requested on every cell. If the remembered
+    /// winner now fails, the rest of the chain is walked in declared
+    /// order in the same request; a definitive failure (non-2xx or
+    /// undecodable bytes, as opposed to a transient network error)
+    /// also forgets it, while a later success replaces it. A success
+    /// by the first candidate clears any memory: there is no dead
+    /// prefix left to skip. Cancellation stops the chain instead of
+    /// trying the remaining candidates for nobody, and never touches
+    /// the memory.
     func image(for request: PTLImageRequest) async throws -> UIImage {
+        let ordered = await winnerFirst(request.candidates)
         var lastError: Error = PTLImagePipelineError.noCandidates
-        for candidate in request.candidates {
+        var winnerFailedDefinitively = false
+        for candidate in ordered.candidates {
             do {
-                return try await image(
+                let image = try await image(
                     forCandidate: candidate,
                     bucket: request.bucket,
                     priority: request.priority
                 )
+                await recordOutcome(winner: candidate, chain: request.candidates)
+                return image
             } catch {
                 if Task.isCancelled || error is CancellationError {
                     throw CancellationError()
                 }
+                if candidate == ordered.remembered, Self.isDefinitiveFailure(error) {
+                    winnerFailedDefinitively = true
+                }
                 lastError = error
             }
+        }
+        if winnerFailedDefinitively {
+            await forgetWinner(for: request.candidates)
         }
         throw lastError
     }
 
     /// Warms the disk cache for the first candidate that can be
-    /// fetched, mirroring `image(for:)` without decoding. Bulk
-    /// callers that want every candidate of a chain on disk (set
-    /// branding) issue one single-candidate request per URL.
+    /// fetched, mirroring `image(for:)` without decoding: remembered
+    /// winner first, stop at the first success, record the winner.
+    /// A set-branding chain is therefore one prefetch request, not
+    /// one per candidate. Prefetch failure carries no error kind, so
+    /// it never forgets a winner (the device may simply be offline);
+    /// the next pass retries the winner first and a later success
+    /// replaces it.
     func prefetch(_ request: PTLImageRequest) async -> Bool {
-        for candidate in request.candidates {
+        let ordered = await winnerFirst(request.candidates)
+        for candidate in ordered.candidates {
             if Task.isCancelled { return false }
             if await prefetchCandidate(candidate, priority: request.priority) {
+                await recordOutcome(winner: candidate, chain: request.candidates)
                 return true
             }
         }
         return false
     }
 
-    /// Whether any candidate is already on disk.
+    /// Whether any candidate is already on disk, probing the
+    /// remembered winner first (the likeliest hit).
     func isCached(_ request: PTLImageRequest) async -> Bool {
-        for candidate in request.candidates where await isCached(url: candidate) {
+        for candidate in await winnerFirst(request.candidates).candidates
+        where await isCached(url: candidate) {
             return true
         }
         return false
+    }
+
+    /// A chain reordered winner-first, plus the winner it came from
+    /// (`nil` for single-candidate chains and unremembered chains,
+    /// which keep their declared order).
+    private struct WinnerFirstChain {
+        let candidates: [URL]
+        let remembered: URL?
+    }
+
+    private func winnerFirst(_ candidates: [URL]) async -> WinnerFirstChain {
+        guard candidates.count > 1,
+              let winner = await rememberedWinner(for: candidates),
+              winner != candidates.first,
+              candidates.contains(winner) else {
+            return WinnerFirstChain(candidates: candidates, remembered: nil)
+        }
+        return WinnerFirstChain(
+            candidates: [winner] + candidates.filter { $0 != winner },
+            remembered: winner
+        )
+    }
+
+    /// Persists the outcome of a walked chain: a non-first winner is
+    /// remembered, a first-candidate winner clears any stale memory.
+    /// Single-candidate chains record nothing.
+    private func recordOutcome(winner: URL, chain: [URL]) async {
+        guard chain.count > 1 else { return }
+        if winner == chain.first {
+            await forgetWinner(for: chain)
+        } else {
+            await rememberWinner(winner, for: chain)
+        }
+    }
+
+    /// The asset itself is gone or broken, as opposed to the network
+    /// being unreachable: only this invalidates a remembered winner
+    /// when no candidate succeeds.
+    private static func isDefinitiveFailure(_ error: Error) -> Bool {
+        guard let pipelineError = error as? PTLImagePipelineError else { return false }
+        return pipelineError == .invalidResponse || pipelineError == .invalidImageData
     }
 }
 

@@ -26,9 +26,12 @@ struct ImageDownloadPolicy: Equatable, Sendable {
 
     /// Localised logo, English logo, symbol, PNG variants for
     /// incomplete branding, then the parent set's chain for subsets
-    /// (see `CardSet.brandingURLCandidates`). Prefetching the whole
-    /// chain means the fallback the UI would show is already on
-    /// disk; parent URLs deduplicate against the parent set itself.
+    /// (see `CardSet.brandingURLCandidates`). This is one fallback
+    /// chain, not a download list: prefetch and cells walk it until
+    /// the first candidate loads and the pipeline remembers that
+    /// winner, so dead candidates are not re-requested on every
+    /// pass. The full list still serves cache accounting, where any
+    /// candidate's bytes count as branding.
     static func brandingURLs(for set: CardSet) -> [URL] {
         set.brandingURLCandidates
     }

@@ -1,4 +1,5 @@
 import PokeTrainerLabDesignSystem
+import PokeTrainerLabDomain
 import UIKit
 import XCTest
 @testable import PokeTrainerLab
@@ -10,6 +11,8 @@ final class ImagePipelineTests: XCTestCase {
     private var directory: URL!
     private var session: URLSession!
     private var pipeline: ImagePipeline!
+    private var defaults: UserDefaults!
+    private var defaultsSuite: String!
 
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory
@@ -17,12 +20,21 @@ final class ImagePipelineTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [ImageFixtureProtocol.self]
         session = URLSession(configuration: config)
-        pipeline = ImagePipeline(directory: directory, session: session)
+        // Isolated winner store: remembered chains must not leak
+        // between tests (or into the standard defaults).
+        defaultsSuite = "ImagePipelineTests-\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
+        pipeline = ImagePipeline(
+            directory: directory,
+            winnerStore: ImageChainWinnerStore(defaults: defaults),
+            session: session
+        )
         ImageFixtureProtocol.resetCounts()
     }
 
     override func tearDownWithError() throws {
         session.invalidateAndCancel()
+        defaults.removePersistentDomain(forName: defaultsSuite)
         try? FileManager.default.removeItem(at: directory)
     }
 
@@ -83,6 +95,156 @@ final class ImagePipelineTests: XCTestCase {
         XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/card.png"), 1)
     }
 
+    /// The winner survives a new pipeline instance (app relaunch):
+    /// the dead first candidate is not re-requested even though the
+    /// winner itself is served from disk.
+    func test_chainWinnerPersistsAcrossPipelineInstances() async throws {
+        let missing = try url("missing.png")
+        let card = try url("card.png")
+        let request = PTLImageRequest(candidates: [missing, card], bucket: .thumbnail)
+        _ = try await pipeline.image(for: request)
+        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 1)
+
+        let relaunched = ImagePipeline(
+            directory: directory,
+            winnerStore: ImageChainWinnerStore(defaults: defaults),
+            session: session
+        )
+        _ = try await relaunched.image(for: request)
+        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 1)
+        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/card.png"), 1)
+    }
+
+    func test_clearCacheForgetsChainWinners() async throws {
+        let missing = try url("missing.png")
+        let card = try url("card.png")
+        let request = PTLImageRequest(candidates: [missing, card], bucket: .thumbnail)
+        _ = try await pipeline.image(for: request)
+        try await pipeline.clearCache()
+
+        _ = try await pipeline.image(for: request)
+        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 2)
+    }
+
+    // MARK: - Winner store
+
+    func test_winnerStoreExpiresAfterTTLAndDropsEntry() throws {
+        let store = ImageChainWinnerStore(defaults: defaults)
+        let chain = [try url("it.png"), try url("en.png")]
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        store.remember(chain[1], for: chain, now: start)
+        let fresh = store.winner(
+            for: chain, now: start.addingTimeInterval(ImageChainWinnerStore.ttl - 1)
+        )
+        XCTAssertEqual(fresh, chain[1])
+        let expired = store.winner(
+            for: chain, now: start.addingTimeInterval(ImageChainWinnerStore.ttl + 1)
+        )
+        XCTAssertNil(expired)
+        // Dropped, not just ignored: an earlier clock does not revive it.
+        XCTAssertNil(store.winner(for: chain, now: start))
+    }
+
+    func test_winnerStoreSameWinnerDoesNotRefreshTTL() throws {
+        let store = ImageChainWinnerStore(defaults: defaults)
+        let chain = [try url("it.png"), try url("en.png")]
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        store.remember(chain[1], for: chain, now: start)
+        store.remember(
+            chain[1], for: chain,
+            now: start.addingTimeInterval(ImageChainWinnerStore.ttl - 60)
+        )
+        let winner = store.winner(
+            for: chain, now: start.addingTimeInterval(ImageChainWinnerStore.ttl + 1)
+        )
+        XCTAssertNil(winner)
+    }
+
+    func test_winnerStoreChainIdentityIsExactAndOrdered() throws {
+        let store = ImageChainWinnerStore(defaults: defaults)
+        let italian = try url("it.png")
+        let english = try url("en.png")
+        let symbol = try url("symbol.png")
+        store.remember(english, for: [italian, english, symbol])
+        XCTAssertEqual(store.winner(for: [italian, english, symbol]), english)
+        // Changed or reordered chain (new metadata, language switch)
+        // is a different chain and starts unremembered.
+        XCTAssertNil(store.winner(for: [italian, english]))
+        XCTAssertNil(store.winner(for: [english, italian, symbol]))
+    }
+
+    // MARK: - Branding prefetch
+
+    /// One work unit per set: prefetch stops at the first reachable
+    /// candidate, counts the chain once, does not report the dead
+    /// localised logo as a failure, and the next pass (cache evicted,
+    /// winner remembered) retries only the winner.
+    func test_brandingPrefetchWalksChainOnceAndRemembersWinner() async throws {
+        let stub = ChainPrefetchStub(failing: [try url("it-logo.png")])
+        let useCase = ImagePrefetchUseCase(cardRepository: EmptyCardRepository(), pipeline: stub)
+        let set = CardSet(
+            id: "one", code: "one", name: "One", abbreviation: "ONE", language: .english,
+            recordsCount: 1, logoURL: "https://example.com/it-logo.png",
+            symbolURL: "https://example.com/symbol.png", seriesID: "test", sortOrder: 0
+        )
+        // Non-TCGDex URLs: the chain is exactly [logo, symbol].
+        let request = ImagePrefetchRequest(sets: [set], kind: .setBranding, maxConcurrent: 2)
+
+        let first = await useCase.execute(request: request, language: .english)
+        XCTAssertEqual(first.total, 1)
+        XCTAssertEqual(first.completed, 1)
+        XCTAssertEqual(first.failed, 0)
+        var attempts = await stub.prefetchAttempts
+        XCTAssertEqual(
+            attempts.map(\.absoluteString),
+            ["https://example.com/it-logo.png", "https://example.com/symbol.png"]
+        )
+
+        // Already satisfied: a chain with a cached candidate is skipped.
+        let second = await useCase.execute(request: request, language: .english)
+        XCTAssertEqual(second.total, 0)
+        XCTAssertEqual(second.failed, 0)
+
+        // Cache evicted but winner remembered: only the winner is retried.
+        await stub.evictCachedKeepingWinners()
+        let third = await useCase.execute(request: request, language: .english)
+        XCTAssertEqual(third.total, 1)
+        XCTAssertEqual(third.failed, 0)
+        attempts = await stub.prefetchAttempts
+        XCTAssertEqual(attempts.count, 3)
+        XCTAssertEqual(attempts.last?.absoluteString, "https://example.com/symbol.png")
+    }
+
+    /// More concurrent downloads than the shared gate allows: the
+    /// excess queues in the gate (visible and prefetch mixed) and
+    /// every download still lands exactly once — no lost grant, no
+    /// duplicate fetch. The limit itself is asserted in
+    /// `DownloadConcurrencyGateTests`.
+    func test_concurrentDownloadsQueueThroughGlobalGate() async throws {
+        let gated = ImagePipeline(
+            directory: directory,
+            winnerStore: ImageChainWinnerStore(defaults: defaults),
+            gate: DownloadConcurrencyGate(limit: 2),
+            session: session
+        )
+        let urls = try (0 ..< 8).map { try url("card-\($0).png") }
+        let warmed = await withTaskGroup(of: Bool.self) { group in
+            for candidate in urls {
+                group.addTask { await gated.prefetch(.prefetch(url: candidate)) }
+            }
+            var results: [Bool] = []
+            for await result in group { results.append(result) }
+            return results
+        }
+        XCTAssertEqual(warmed.count, urls.count)
+        XCTAssertTrue(warmed.allSatisfy { $0 })
+        let cached = await gated.cachedURLs(among: urls)
+        XCTAssertEqual(cached, Set(urls))
+        for candidate in urls {
+            XCTAssertEqual(ImageFixtureProtocol.count(forPath: candidate.path), 1)
+        }
+    }
+
     func test_clearCacheEmptiesDiskAndUsage() async throws {
         let card = try url("card.png")
         _ = await pipeline.prefetch(.prefetch(url: card))
@@ -124,7 +286,7 @@ private final class ImageFixtureProtocol: URLProtocol, @unchecked Sendable {
 
         let status: Int
         let body: Data
-        if url.path == "/card.png" {
+        if url.path == "/card.png" || url.path.hasPrefix("/card-") {
             status = 200
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64))
             body = renderer.image { context in
@@ -141,5 +303,79 @@ private final class ImageFixtureProtocol: URLProtocol, @unchecked Sendable {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+/// Candidate-level pipeline stub for branding prefetch: configured
+/// URLs fail, the rest land in `cached`, winners are remembered.
+private actor ChainPrefetchStub: PTLImagePipeline {
+    private let failing: Set<URL>
+    private var cached: Set<URL> = []
+    private var winners: [[URL]: URL] = [:]
+    private(set) var prefetchAttempts: [URL] = []
+
+    init(failing: Set<URL>) {
+        self.failing = failing
+    }
+
+    func evictCachedKeepingWinners() {
+        cached.removeAll()
+    }
+
+    func image(
+        forCandidate _: URL,
+        bucket _: PTLImageDisplayBucket,
+        priority _: PTLImagePriority
+    ) async throws -> UIImage {
+        throw PTLImagePipelineError.invalidResponse
+    }
+
+    func prefetchCandidate(_ url: URL, priority _: PTLImagePriority) async -> Bool {
+        prefetchAttempts.append(url)
+        guard !failing.contains(url) else { return false }
+        cached.insert(url)
+        return true
+    }
+
+    func isCached(url: URL) async -> Bool { cached.contains(url) }
+
+    func cachedURLs(among urls: [URL]) async -> Set<URL> { cached.intersection(urls) }
+
+    func usage() async -> PTLImageCacheUsage { .zero }
+
+    func usageBytes(for _: [URL]) async -> Int64 { 0 }
+
+    func clearCache() async throws {
+        cached.removeAll()
+        winners.removeAll()
+    }
+
+    func enforceDiskCap() async {}
+
+    func rememberedWinner(for candidates: [URL]) async -> URL? { winners[candidates] }
+
+    func rememberWinner(_ winner: URL, for candidates: [URL]) async {
+        winners[candidates] = winner
+    }
+
+    func forgetWinner(for candidates: [URL]) async {
+        winners.removeValue(forKey: candidates)
+    }
+}
+
+/// Branding prefetch never reads cards; the repository is only an
+/// init requirement of the use case.
+private struct EmptyCardRepository: CardRepository {
+    func cards() async throws -> [PokemonCard] { [] }
+    func cards(set _: CardSet) async throws -> [PokemonCard] { [] }
+
+    func card(id _: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard {
+        throw URLError(.fileDoesNotExist)
+    }
+
+    func cards(matchingDeckLimitID _: String, language _: CardLanguage) async throws -> [PokemonCard] { [] }
+    func cards(matchingName _: String, language _: CardLanguage) async throws -> [PokemonCard] { [] }
+    func cards(setAbbreviation _: String, collectorNumber _: String, language _: CardLanguage) async throws -> [PokemonCard] {
+        []
     }
 }

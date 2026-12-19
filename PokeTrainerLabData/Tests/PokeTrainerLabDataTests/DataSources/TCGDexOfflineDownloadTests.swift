@@ -90,6 +90,91 @@ final class TCGDexOfflineDownloadTests: XCTestCase {
         } catch { XCTAssertTrue(error is CardDataSourceError) }
     }
 
+    /// Sliding window, not closed chunks: with a window of 2 and the
+    /// first card slow, the third request must start when the second
+    /// lands — a chunked fetcher would wait for the straggler.
+    func test_slidingWindowDoesNotWaitForStraggler() async throws {
+        let client = try ConcurrencyHTTPStub(
+            sets: ["sv01": ["sv01-001", "sv01-002", "sv01-003"]],
+            slowCardIDs: ["sv01-001"],
+            delay: .milliseconds(400)
+        )
+        let recorder = LockedDownloadProgress()
+        let source = TCGDexCardDataSource(httpClient: client, maxConcurrentFetches: 2)
+        let outcome = try await source.fetchCards(setCode: "sv01", language: .english) { done, total in
+            recorder.record(done: done, total: total)
+        }
+        XCTAssertEqual(outcome.value.count, 3)
+        XCTAssertTrue(outcome.isComplete)
+        XCTAssertEqual(recorder.values.map(\.0), [1, 2, 3], "progress counts landed results as before")
+        let events = await client.events
+        let thirdStart = try XCTUnwrap(events.firstIndex(of: "start:sv01-003"))
+        let firstFinish = try XCTUnwrap(events.firstIndex(of: "finish:sv01-001"))
+        XCTAssertLessThan(thirdStart, firstFinish, "window slides instead of waiting for the chunk")
+    }
+
+    /// Two concurrent set syncs share the gate: their windows must not
+    /// sum past the global limit.
+    func test_concurrentBatchesShareGlobalGateLimit() async throws {
+        let client = try ConcurrencyHTTPStub(
+            sets: [
+                "sv01": ["sv01-001", "sv01-002", "sv01-003", "sv01-004"],
+                "sv02": ["sv02-001", "sv02-002", "sv02-003", "sv02-004"]
+            ],
+            slowCardIDs: [],
+            delay: .milliseconds(80)
+        )
+        let source = TCGDexCardDataSource(
+            httpClient: client,
+            maxConcurrentFetches: 6,
+            gate: DownloadConcurrencyGate(limit: 2)
+        )
+        async let first = source.fetchCards(setCode: "sv01", language: .english)
+        async let second = source.fetchCards(setCode: "sv02", language: .english)
+        let outcomes = try await (first, second)
+        XCTAssertEqual(outcomes.0.value.count, 4)
+        XCTAssertEqual(outcomes.1.value.count, 4)
+        let peak = await client.peakCardRequests
+        XCTAssertLessThanOrEqual(peak, 2, "windows of concurrent batches must not sum")
+    }
+
+    /// Cancelling a batch whose second request is still queued in the
+    /// gate: the queued request never reaches the client and the gate
+    /// stays usable (no leaked permit).
+    func test_cancellationRemovesQueuedGateWaiter() async throws {
+        let client = try ConcurrencyHTTPStub(
+            sets: ["sv01": ["sv01-001", "sv01-002"]],
+            slowCardIDs: ["sv01-001", "sv01-002"],
+            delay: .milliseconds(400)
+        )
+        let source = TCGDexCardDataSource(
+            httpClient: client,
+            maxConcurrentFetches: 2,
+            gate: DownloadConcurrencyGate(limit: 1)
+        )
+        let fetch = Task { try await source.fetchCards(setCode: "sv01", language: .english) }
+        await waitUntil { await client.events.contains("start:sv01-001") }
+        fetch.cancel()
+        do {
+            _ = try await fetch.value
+            XCTFail("Cancellation must propagate")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+        let events = await client.events
+        XCTAssertFalse(events.contains("start:sv01-002"), "queued waiter never reaches the client")
+        let retry = try await source.fetchCards(setCode: "sv01", language: .english)
+        XCTAssertEqual(retry.value.count, 2, "gate permit was not leaked by cancellation")
+    }
+
+    private func waitUntil(_ condition: @Sendable () async -> Bool) async {
+        for _ in 0 ..< 400 {
+            if await condition() { return }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        XCTFail("condition not met within deadline")
+    }
+
     private func setPayload(ids: [String]) -> Data {
         let cards = ids.map { ["id": $0] }
         return (try? JSONSerialization.data(withJSONObject: ["id": "sv01", "name": "Test", "cards": cards])) ?? Data()
@@ -123,5 +208,54 @@ private final class LockedDownloadProgress: @unchecked Sendable {
 
     func record(done: Int, total: Int) {
         lock.withLock { storage.append((done, total)) }
+    }
+}
+
+/// Detail stub for concurrency tests: serves the card fixture with the
+/// requested id substituted, optionally delaying card responses, and
+/// records start/finish events plus the peak of simultaneous card
+/// requests. Actor reentrancy at the delay is what lets requests
+/// overlap exactly like the real client.
+private actor ConcurrencyHTTPStub: HTTPDataClient {
+    private let sets: [String: [String]]
+    private let slowCardIDs: Set<String>
+    private let delay: Duration
+    private let detailTemplate: String
+    private(set) var events: [String] = []
+    private(set) var peakCardRequests = 0
+    private var activeCardRequests = 0
+
+    init(sets: [String: [String]], slowCardIDs: Set<String>, delay: Duration) throws {
+        self.sets = sets
+        self.slowCardIDs = slowCardIDs
+        self.delay = delay
+        detailTemplate = try String(decoding: FixtureLoader.data("tcgdex_card_sv01-001_en"), as: UTF8.self)
+    }
+
+    func data(from url: URL) async throws -> Data {
+        if url.path.contains("/sets/") {
+            let setCode = url.lastPathComponent
+            let cards = (sets[setCode] ?? []).map { ["id": $0] }
+            let payload: [String: Any] = ["id": setCode, "name": "Test", "cards": cards]
+            return (try? JSONSerialization.data(withJSONObject: payload)) ?? Data()
+        }
+        let cardID = url.lastPathComponent
+        activeCardRequests += 1
+        peakCardRequests = max(peakCardRequests, activeCardRequests)
+        events.append("start:\(cardID)")
+        if slowCardIDs.isEmpty || slowCardIDs.contains(cardID) {
+            do {
+                try await Task.sleep(for: delay)
+            } catch {
+                activeCardRequests -= 1
+                throw error
+            }
+        }
+        activeCardRequests -= 1
+        events.append("finish:\(cardID)")
+        let detail = detailTemplate.replacingOccurrences(
+            of: "\"id\":\"sv01-001\"", with: "\"id\":\"\(cardID)\""
+        )
+        return Data(detail.utf8)
     }
 }

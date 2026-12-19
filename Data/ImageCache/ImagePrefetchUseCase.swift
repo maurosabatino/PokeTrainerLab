@@ -70,22 +70,22 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
     ) async -> ImagePrefetchResult {
         let state = PerformanceSignpost.begin("ImagePrefetch")
         defer { PerformanceSignpost.end("ImagePrefetch", state) }
-        guard let collected = await collectURLs(request: request) else {
+        guard let collected = await collectWork(request: request) else {
             return .init(total: 0, completed: 0, failed: 1)
         }
-        let allURLs = collected.urls
+        let work = collected.work
         let readFailures = collected.readFailures
         guard !Task.isCancelled else {
             return .init(total: 0, completed: 0, failed: 1)
         }
-        let pending = await pendingURLs(from: allURLs)
+        let pending = await pendingWork(from: work)
         let total = pending.count
         guard total > 0 else {
-            logger?.info("Image prefetch: all \(allURLs.count) images already cached")
+            logger?.info("Image prefetch: all \(work.count) images already cached")
             return .init(total: 0, completed: 0, failed: readFailures)
         }
 
-        logger?.info("Image prefetch: downloading \(total) images (\(allURLs.count - total) already cached)")
+        logger?.info("Image prefetch: downloading \(total) images (\(work.count - total) already cached)")
 
         var completed = 0
         var failed = readFailures
@@ -95,10 +95,10 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
             var nextIndex = 0
 
             while nextIndex < min(maxConcurrent, total) {
-                let url = pending[nextIndex]
+                let item = pending[nextIndex]
                 nextIndex += 1
                 group.addTask(priority: .background) {
-                    await pipeline.prefetch(.prefetch(url: url))
+                    await pipeline.prefetch(.prefetch(candidates: item.candidates))
                 }
             }
 
@@ -114,10 +114,10 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
                 onProgress?(ImagePrefetchProgress(total: total, completed: completed))
 
                 if nextIndex < total {
-                    let url = pending[nextIndex]
+                    let item = pending[nextIndex]
                     nextIndex += 1
                     group.addTask(priority: .background) {
-                        await pipeline.prefetch(.prefetch(url: url))
+                        await pipeline.prefetch(.prefetch(candidates: item.candidates))
                     }
                 }
             }
@@ -127,43 +127,68 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
         return .init(total: total, completed: completed, failed: failed)
     }
 
-    private struct CollectedURLs {
-        let urls: [URL]
+    /// One unit of prefetch work: the candidate chain that satisfies
+    /// it. Card artwork is a single-candidate chain; set branding is
+    /// the set's whole fallback chain (localised logo -> English
+    /// logo -> symbol -> parent set) as one unit, so prefetch stops
+    /// at the first reachable candidate exactly like the UI does and
+    /// the pipeline remembers that winner, instead of downloading
+    /// (and 404-ing) up to a dozen candidates per set on every pass
+    /// (performance audit 2026-12-19). A chain therefore counts once
+    /// in progress/results, and fails only when no candidate loads —
+    /// a dead localised logo is no longer a reported failure when
+    /// the English one is on disk.
+    private struct PrefetchWork: Sendable {
+        let candidates: [URL]
+    }
+
+    private struct CollectedWork {
+        let work: [PrefetchWork]
         let readFailures: Int
     }
 
-    /// `nil` when cancelled mid-collection. Branding URLs come from the
-    /// set model itself; card artwork requires reading persisted cards.
-    private func collectURLs(request: ImagePrefetchRequest) async -> CollectedURLs? {
-        var allURLs: [URL] = []
+    /// `nil` when cancelled mid-collection. Branding chains come from
+    /// the set model itself; card artwork requires reading persisted
+    /// cards. Sets with no branding candidates contribute no work.
+    private func collectWork(request: ImagePrefetchRequest) async -> CollectedWork? {
+        var work: [PrefetchWork] = []
         var readFailures = 0
         for set in request.sets {
             if request.kind == .setBranding {
-                allURLs.append(contentsOf: ImageDownloadPolicy.brandingURLs(for: set))
+                let candidates = ImageDownloadPolicy.brandingURLs(for: set)
+                if !candidates.isEmpty {
+                    work.append(PrefetchWork(candidates: candidates))
+                }
                 continue
             }
             guard !Task.isCancelled else { return nil }
             do {
                 let cards = try await cardRepository.cards(set: set)
-                allURLs.append(contentsOf: cards.compactMap(\.images.front))
+                work.append(contentsOf: cards.compactMap(\.images.front).map {
+                    PrefetchWork(candidates: [$0])
+                })
             } catch {
                 readFailures += 1
                 logger?.warning("Image prefetch could not read \(set.code): \(error)")
             }
         }
-        return CollectedURLs(urls: allURLs, readFailures: readFailures)
+        return CollectedWork(work: work, readFailures: readFailures)
     }
 
-    /// Deduplicated in first-seen order (set order is nondeterministic, so
-    /// a resumed prefetch used to restart from a random point in the
-    /// catalog), probed against the pipeline in one batch hop. Each URL
-    /// is then prefetched as its own single-candidate request, so a
-    /// branding chain is warmed in full, not just its first reachable
-    /// candidate.
-    private func pendingURLs(from allURLs: [URL]) async -> [URL] {
-        var seen: Set<URL> = []
-        let unique = allURLs.filter { seen.insert($0).inserted }
-        let cached = await pipeline.cachedURLs(among: unique)
-        return unique.filter { !cached.contains($0) }
+    /// Deduplicated by exact chain in first-seen order (set order is
+    /// nondeterministic, so a resumed prefetch used to restart from a
+    /// random point in the catalog), then probed against the pipeline
+    /// in one batch hop. A chain with any candidate already on disk
+    /// is satisfied — the displayable asset exists, and the
+    /// remembered winner (when there is one) points the UI at it —
+    /// so only chains with nothing cached are pending.
+    private func pendingWork(from work: [PrefetchWork]) async -> [PrefetchWork] {
+        var seen: Set<[URL]> = []
+        let unique = work.filter { seen.insert($0.candidates).inserted }
+        let allCandidates = unique.flatMap(\.candidates)
+        let cached = await pipeline.cachedURLs(among: allCandidates)
+        return unique.filter { item in
+            item.candidates.allSatisfy { !cached.contains($0) }
+        }
     }
 }

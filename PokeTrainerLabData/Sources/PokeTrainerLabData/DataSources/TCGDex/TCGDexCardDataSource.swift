@@ -32,6 +32,7 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         httpClient: HTTPDataClient = URLSessionHTTPDataClient(),
         baseURL: URL? = nil,
         maxConcurrentFetches: Int = 6,
+        gate: DownloadConcurrencyGate = DownloadConcurrencyGate(),
         logger: AppLogger? = nil
     ) {
         self.httpClient = httpClient
@@ -39,7 +40,8 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         detailFetcher = TCGDexDetailFetcher(
             httpClient: httpClient,
             endpointBuilder: endpointBuilder,
-            maxConcurrentFetches: max(1, maxConcurrentFetches)
+            maxConcurrentFetches: max(1, maxConcurrentFetches),
+            gate: gate
         )
         self.logger = logger
         decoder = JSONDecoder()

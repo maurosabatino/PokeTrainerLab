@@ -115,6 +115,95 @@ final class PTLImagePipelineTests: XCTestCase {
         XCTAssertFalse(warmed)
     }
 
+    // MARK: - Chain-winner memory
+
+    func test_imageRemembersWinnerAndSkipsDeadPrefixNextTime() async throws {
+        let missing = try url("missing.png")
+        let present = try url("present.png")
+        let stub = StubPipeline(failing: [missing])
+        let request = PTLImageRequest(candidates: [missing, present])
+        _ = try await stub.image(for: request)
+        _ = try await stub.image(for: request)
+        let attempts = await stub.imageAttempts
+        XCTAssertEqual(attempts, [missing, present, present])
+        let winner = await stub.rememberedWinner(for: [missing, present])
+        XCTAssertEqual(winner, present)
+    }
+
+    func test_imageFirstCandidateWinnerIsNotRemembered() async throws {
+        let present = try url("present.png")
+        let other = try url("other.png")
+        let stub = StubPipeline(failing: [])
+        _ = try await stub.image(for: PTLImageRequest(candidates: [present, other]))
+        let winner = await stub.rememberedWinner(for: [present, other])
+        XCTAssertNil(winner)
+    }
+
+    func test_imageWinnerFailsDefinitivelyWalksChainAndReplacesWinner() async throws {
+        let missing = try url("missing.png")
+        let firstWinner = try url("en.png")
+        let fallback = try url("symbol.png")
+        let stub = StubPipeline(failing: [missing])
+        let request = PTLImageRequest(candidates: [missing, firstWinner, fallback])
+        _ = try await stub.image(for: request)
+
+        // The remembered winner disappears upstream: the same request
+        // walks the remaining chain and remembers the new winner.
+        await stub.setFailing([missing, firstWinner])
+        _ = try await stub.image(for: request)
+        let attempts = await stub.imageAttempts
+        XCTAssertEqual(attempts, [missing, firstWinner, firstWinner, missing, fallback])
+        let winner = await stub.rememberedWinner(for: request.candidates)
+        XCTAssertEqual(winner, fallback)
+    }
+
+    func test_imageWinnerAndChainFailDefinitivelyForgetsWinner() async throws {
+        let missing = try url("missing.png")
+        let present = try url("present.png")
+        let stub = StubPipeline(failing: [missing])
+        let request = PTLImageRequest(candidates: [missing, present])
+        _ = try await stub.image(for: request)
+
+        await stub.setFailing([missing, present])
+        do {
+            _ = try await stub.image(for: request)
+            XCTFail("Expected the chain to throw")
+        } catch let error as PTLImagePipelineError {
+            XCTAssertEqual(error, .invalidResponse)
+        }
+        let winner = await stub.rememberedWinner(for: request.candidates)
+        XCTAssertNil(winner)
+    }
+
+    func test_prefetchRemembersWinnerAndSkipsDeadPrefixNextTime() async throws {
+        let missing = try url("missing.png")
+        let present = try url("present.png")
+        let stub = StubPipeline(failing: [missing])
+        let request = PTLImageRequest.prefetch(candidates: [missing, present])
+        let firstWarmed = await stub.prefetch(request)
+        let secondWarmed = await stub.prefetch(request)
+        XCTAssertTrue(firstWarmed)
+        XCTAssertTrue(secondWarmed)
+        let attempts = await stub.prefetchAttempts
+        XCTAssertEqual(attempts, [missing, present, present])
+    }
+
+    func test_prefetchFailureKeepsRememberedWinner() async throws {
+        let missing = try url("missing.png")
+        let present = try url("present.png")
+        let stub = StubPipeline(failing: [missing])
+        let request = PTLImageRequest.prefetch(candidates: [missing, present])
+        _ = await stub.prefetch(request)
+
+        // Everything fails (e.g. offline): prefetch has no error
+        // kind, so the winner survives for the next pass.
+        await stub.setFailing([missing, present])
+        let warmed = await stub.prefetch(request)
+        XCTAssertFalse(warmed)
+        let winner = await stub.rememberedWinner(for: request.candidates)
+        XCTAssertEqual(winner, present)
+    }
+
     func test_isCachedRequestChecksAnyCandidate() async throws {
         let missing = try url("missing.png")
         let present = try url("present.png")
@@ -158,11 +247,13 @@ final class PTLImagePipelineTests: XCTestCase {
 }
 
 /// Candidate-level stub: records chain attempts, fails/cancels the
-/// configured URLs, serves a 4x4 image for the rest.
+/// configured URLs, serves a 4x4 image for the rest, and keeps the
+/// chain-winner memory in a dictionary keyed by the exact chain.
 private actor StubPipeline: PTLImagePipeline {
-    private let failing: Set<URL>
+    private var failing: Set<URL>
     private let cancelling: Set<URL>
     private let cached: Set<URL>
+    private var winners: [[URL]: URL] = [:]
     private(set) var imageAttempts: [URL] = []
     private(set) var prefetchAttempts: [URL] = []
     private(set) var requestedBuckets: [PTLImageDisplayBucket] = []
@@ -171,6 +262,22 @@ private actor StubPipeline: PTLImagePipeline {
         self.failing = failing
         self.cancelling = cancelling
         self.cached = cached
+    }
+
+    func setFailing(_ failing: Set<URL>) {
+        self.failing = failing
+    }
+
+    func rememberedWinner(for candidates: [URL]) async -> URL? {
+        winners[candidates]
+    }
+
+    func rememberWinner(_ winner: URL, for candidates: [URL]) async {
+        winners[candidates] = winner
+    }
+
+    func forgetWinner(for candidates: [URL]) async {
+        winners.removeValue(forKey: candidates)
     }
 
     func image(

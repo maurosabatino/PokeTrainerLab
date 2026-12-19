@@ -138,13 +138,19 @@ struct SearchView: View {
             idleState
         } else if viewModel.results.isEmpty, viewModel.expansionResults.isEmpty,
                   viewModel.globalResults.isEmpty {
-            PTLStateView(
-                PTLStateContent(
-                    kind: .noResults,
-                    title: L10n.Common.noResultsTitle,
-                    message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+            // While the debounce/computation runs, empty means "not yet",
+            // not "no match": never flash the no-results state per key.
+            if viewModel.isSearching {
+                PTLStateView(PTLStateContent(kind: .loading, title: L10n.Search.loadingCards))
+            } else {
+                PTLStateView(
+                    PTLStateContent(
+                        kind: .noResults,
+                        title: L10n.Common.noResultsTitle,
+                        message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+                    )
                 )
-            )
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(appTheme.palette.background)
         } else {
@@ -240,9 +246,19 @@ struct SearchView: View {
 
     private var expansionResultsList: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            Text(L10n.Search.expansionsTitle)
-                .font(.headline)
-                .padding(.horizontal, PTLSpacing.md)
+            HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) {
+                Text(L10n.Search.expansionsTitle)
+                    .font(.headline)
+                if viewModel.isExpansionResultsTruncated {
+                    Text(L10n.Search.resultsTruncated(
+                        shown: viewModel.expansionResults.count,
+                        total: viewModel.totalExpansionResults
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+                }
+            }
+            .padding(.horizontal, PTLSpacing.md)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: PTLSpacing.sm) {
                     ForEach(viewModel.expansionResults) { set in
@@ -372,7 +388,13 @@ struct SearchView: View {
     }
 
     private var resultsCountBanner: some View {
-        Text(L10n.Search.resultsCount(viewModel.results.count))
+        Text(
+            viewModel.isCardResultsTruncated
+                ? L10n.Search.resultsTruncated(
+                    shown: viewModel.results.count, total: viewModel.totalCardResults
+                )
+                : L10n.Search.resultsCount(viewModel.totalCardResults)
+        )
             .font(.caption.weight(.medium))
             .foregroundStyle(PTLColors.secondaryText)
             .frame(maxWidth: .infinity)

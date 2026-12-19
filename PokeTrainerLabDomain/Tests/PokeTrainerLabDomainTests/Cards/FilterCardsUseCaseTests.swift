@@ -152,4 +152,27 @@ final class FilterCardsUseCaseTests: XCTestCase {
         let filter = CardFilter(query: "Card", cardTypes: [.pokemon], formatFilter: .standard)
         XCTAssertEqual(ids(filterUseCase.execute(cards: cards, index: index, filter: filter)), ["std"])
     }
+
+    func test_cappedExecute_materializesLimitButCountsEveryMatch() {
+        let cards = (0..<5).map { TestCardFactory.make(.init(id: "p\($0)", name: "Pineco \($0)")) }
+        let index = indexUseCase.execute(cards: cards)
+        let capped = filterUseCase.execute(
+            cards: cards, index: index, filter: CardFilter(query: "pineco"), limit: 2
+        )
+        XCTAssertEqual(capped.map { ids($0.cards) }, ["p0", "p1"])
+        XCTAssertEqual(capped?.totalCount, 5)
+        XCTAssertEqual(capped?.isTruncated, true)
+
+        let zero = filterUseCase.execute(
+            cards: cards, index: index, filter: CardFilter(query: "pineco"), limit: 0
+        )
+        XCTAssertEqual(zero?.cards.count, 0)
+        XCTAssertEqual(zero?.totalCount, 5)
+
+        let uncapped = filterUseCase.execute(
+            cards: cards, index: index, filter: CardFilter(query: "pineco"), limit: 50
+        )
+        XCTAssertEqual(uncapped?.cards.count, 5)
+        XCTAssertEqual(uncapped?.isTruncated, false)
+    }
 }

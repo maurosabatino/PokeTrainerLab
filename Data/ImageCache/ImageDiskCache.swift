@@ -7,7 +7,11 @@ import UIKit
 /// It owns the memory cache (decoded bitmaps per display bucket), the
 /// disk cache (original bytes, LRU-capped), downsampling, download
 /// coalescing with refcounted cancellation, disk-only prefetch and
-/// cache accounting. The candidate fallback chain lives in the
+/// cache accounting. Network downloads additionally pass through the
+/// shared `DownloadConcurrencyGate`, so the prefetch (4), offline
+/// artwork (6), branding (2) and visible-cell windows no longer sum:
+/// the gate caps the total and grants visible work ahead of queued
+/// background warming. The candidate fallback chain lives in the
 /// protocol extension; this actor implements the per-candidate
 /// surface. Exactly one instance exists, owned by
 /// `AppDependencyContainer` and injected through the SwiftUI
@@ -56,15 +60,29 @@ actor ImagePipeline: PTLImagePipeline {
     /// moves bytes only; each waiter decodes its own bucket.
     private struct InFlightDownload {
         let id: UUID
+        let ticket: DownloadConcurrencyGate.Ticket
         let task: Task<Data, Error>
         var waiters: Int
     }
 
     private var inFlight: [URL: InFlightDownload] = [:]
 
+    /// Shared with the sync data source by the composition root; a
+    /// private default keeps previews/tests self-contained.
+    private let gate: DownloadConcurrencyGate
+
+    /// Which candidate won each fallback chain last time (set
+    /// branding above all), persisted across launches so the dead
+    /// prefix of a chain is not re-requested by every cell and
+    /// prefetch pass. Injected for tests; production uses the
+    /// standard-defaults store.
+    private let winnerStore: ImageChainWinnerStore
+
     init(
         directory: URL,
         maxDiskBytes: Int64 = ImagePipeline.defaultMaxDiskBytes,
+        winnerStore: ImageChainWinnerStore = ImageChainWinnerStore(),
+        gate: DownloadConcurrencyGate = DownloadConcurrencyGate(),
         session: URLSession = {
             let config = URLSessionConfiguration.default
             config.timeoutIntervalForRequest = 15
@@ -75,6 +93,8 @@ actor ImagePipeline: PTLImagePipeline {
     ) {
         self.directory = directory
         self.maxDiskBytes = maxDiskBytes
+        self.winnerStore = winnerStore
+        self.gate = gate
         self.session = session
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
@@ -118,9 +138,18 @@ actor ImagePipeline: PTLImagePipeline {
             running.waiters += 1
             inFlight[url] = running
             entry = running
+            // A visible cell joining a download a prefetcher queued
+            // behind background work promotes it in the gate queue;
+            // the shared bytes then arrive at visible priority.
+            if priority == .visible {
+                await gate.promote(ticket: entry.ticket, to: .interactive)
+            }
         } else {
-            let task = Task(priority: priority.taskPriority) { try await downloadAndStore(url: url, file: file) }
-            entry = InFlightDownload(id: UUID(), task: task, waiters: 1)
+            let ticket = DownloadConcurrencyGate.Ticket()
+            let task = Task(priority: priority.taskPriority) {
+                try await downloadAndStore(url: url, file: file, priority: priority, ticket: ticket)
+            }
+            entry = InFlightDownload(id: UUID(), ticket: ticket, task: task, waiters: 1)
             inFlight[url] = entry
         }
         // Exactly one of the cancellation handler and the completion
@@ -163,17 +192,37 @@ actor ImagePipeline: PTLImagePipeline {
         }
     }
 
-    private func downloadAndStore(url: URL, file: URL) async throws -> Data {
+    /// One coalesced download under the global gate: the permit covers
+    /// fetch + validation + disk write, and is returned before the
+    /// (potentially scanning) disk-cap accounting so a prune never
+    /// holds a download slot. Cancelling the last waiter cancels this
+    /// task; a still-queued waiter is removed from the gate and never
+    /// reaches the session.
+    private func downloadAndStore(
+        url: URL,
+        file: URL,
+        priority: PTLImagePriority,
+        ticket: DownloadConcurrencyGate.Ticket
+    ) async throws -> Data {
         let state = PerformanceSignpost.begin("ImageDownload")
         defer { PerformanceSignpost.end("ImageDownload", state) }
-        let (data, response) = try await session.data(from: url)
-        if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
-            throw PTLImagePipelineError.invalidResponse
+        try await gate.acquire(ticket: ticket, priority: priority.gatePriority)
+        let data: Data
+        do {
+            let (bytes, response) = try await session.data(from: url)
+            if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
+                throw PTLImagePipelineError.invalidResponse
+            }
+            guard PTLImageDecoder.isDecodableImage(bytes) else {
+                throw PTLImagePipelineError.invalidImageData
+            }
+            try bytes.write(to: file, options: .atomic)
+            data = bytes
+        } catch {
+            await gate.release()
+            throw error
         }
-        guard PTLImageDecoder.isDecodableImage(data) else {
-            throw PTLImagePipelineError.invalidImageData
-        }
-        try data.write(to: file, options: .atomic)
+        await gate.release()
         noteWrite(bytes: Int64(data.count), protecting: file)
         return data
     }
@@ -238,10 +287,28 @@ actor ImagePipeline: PTLImagePipeline {
         pruneToCap(protecting: nil)
     }
 
+    // MARK: - Chain-winner memory
+
+    func rememberedWinner(for candidates: [URL]) -> URL? {
+        winnerStore.winner(for: candidates)
+    }
+
+    func rememberWinner(_ winner: URL, for candidates: [URL]) {
+        winnerStore.remember(winner, for: candidates)
+    }
+
+    func forgetWinner(for candidates: [URL]) {
+        winnerStore.forget(for: candidates)
+    }
+
     func clearCache() throws {
         for entry in inFlight.values { entry.task.cancel() }
         inFlight.removeAll()
         memoryCache.removeAllObjects()
+        // Winners describe bytes that may no longer be on disk and
+        // assets that may have appeared since: a cleared cache
+        // re-walks every chain in declared order.
+        winnerStore.clearAll()
         let files = try FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
         )
@@ -354,6 +421,17 @@ actor ImagePipeline: PTLImagePipeline {
         let hash = SHA256.hash(data: Data(url.absoluteString.utf8))
         let name = hash.compactMap { String(format: "%02x", $0) }.joined()
         return directory.appendingPathComponent(name)
+    }
+}
+
+private extension PTLImagePriority {
+    /// Visible work is granted ahead of sync details, which run ahead
+    /// of background warming (prefetch / offline / branding).
+    var gatePriority: DownloadConcurrencyGate.Priority {
+        switch self {
+        case .visible: .interactive
+        case .prefetch: .background
+        }
     }
 }
 

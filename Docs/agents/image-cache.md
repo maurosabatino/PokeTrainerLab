@@ -40,17 +40,19 @@ public protocol PTLImagePipeline: Sendable {
 ```
 
 - Chain semantics: first candidate that loads wins; failures are
-  never cached, so a candidate that appears upstream later is picked
-  up next time; cancellation stops the chain. Empty candidates throw
+  never cached. Multi-candidate chains remember their winner
+  (`ImageChainWinnerStore`, keyed by the exact ordered candidate list,
+  TTL 30 days): the winner is tried first, forgotten only on a
+  definitive failure, so dead prefixes are not re-requested every
+  pass and a localized logo published later is rediscovered at TTL
+  expiry. Cancellation stops the chain. Empty candidates throw
   `PTLImagePipelineError.noCandidates` (`prefetch` returns `false`).
-- `prefetch(_:)` warms the first reachable candidate only. Bulk
-  callers that want a whole chain on disk (set branding) issue one
-  single-candidate `.prefetch(url:)` request per URL — that is what
-  `ImagePrefetchUseCase` does.
-- Priority maps to download/decode task priority (`.visible` →
-  `.userInitiated`, `.prefetch` → `.background`). When a visible
-  request joins a download a prefetch already started (or vice
-  versa) the first waiter's priority stands; the bytes are shared.
+- `prefetch(_:)` warms the first reachable candidate only; branding
+  prefetch treats each set chain as one work unit (stop at first
+  success, satisfied when any candidate is already on disk).
+- Downloads pass through the shared `DownloadConcurrencyGate`
+  (limit 6, interactive > standard > background); a visible request
+  joining a queued prefetch download promotes it.
 - `PTLImageDecoder` is the shared downsampling step (bucket cap
   while decoding) plus the header check for stored-but-not-decoded
   bytes.

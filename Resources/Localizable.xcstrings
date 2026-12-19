@@ -9796,6 +9796,47 @@
         }
       }
     },
+    "search.results_truncated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erste %lld von %lld — Suche verfeinern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First %lld of %lld — refine your search"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeros %lld de %lld — afina la búsqueda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premiers %lld sur %lld — affinez la recherche"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primi %lld di %lld — affina la ricerca"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeiros %lld de %lld — refine a pesquisa"
+          }
+        }
+      }
+    },
     "settings.backup.backup_exported" : {
       "extractionState" : "manual",
       "localizations" : {
