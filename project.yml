@@ -11,7 +11,7 @@ packages:
 options:
   bundleIdPrefix: com.maurosabatino
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "27.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
   groupSortPosition: top
@@ -20,7 +20,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: 5.10
-    IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    IPHONEOS_DEPLOYMENT_TARGET: 27.0
     # Release 1.0.0 build 1: first TestFlight/App Store candidate.
     # Increment CURRENT_PROJECT_VERSION on every upload; bump
     # MARKETING_VERSION per user-visible release. Base settings apply to
@@ -33,7 +33,7 @@ targets:
   PokeTrainerLab:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "27.0"
     dependencies:
       - target: PokeTrainerLabWidget
         embed: true
@@ -98,7 +98,7 @@ targets:
   PokeTrainerLabWidget:
     type: app-extension
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "27.0"
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: ActivityKit.framework
@@ -116,7 +116,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.widget
         PRODUCT_NAME: PokeTrainerLabWidget
         INFOPLIST_FILE: Widget/Info.plist
-        GENERATE_INFOPLIST_FILE: YES
         DEVELOPMENT_TEAM: 8CA7MUH5E9
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Development
@@ -126,7 +125,7 @@ targets:
   PokeTrainerLabTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "27.0"
     sources:
       - path: Tests/PokeTrainerLabTests
     dependencies:

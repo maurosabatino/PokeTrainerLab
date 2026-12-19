@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "PokeTrainerLabDomain",
     platforms: [
-        .iOS(.v17),
+        .iOS("27.0"),
         .macOS(.v14)
     ],
     products: [

@@ -148,5 +148,5 @@ navigation title with plain-symbol `topBarTrailing` items (search,
 profile avatar) and an overflow menu for secondary actions, per Apple
 HIG. Floating overlays use `ptlGlassSurface()` and
 `ptlProminentButtonStyle()` (DesignSystem): Liquid Glass on iOS 26+,
-material / bordered-prominent fallback on iOS 17-25, the deployment
-target. Content cards keep Studio pulito surfaces.
+Latest-iOS-only personal app: deployment target tracks the newest iOS
+(currently 27.0, SDK 27.3); no availability fallbacks. Content cards keep Studio pulito surfaces.

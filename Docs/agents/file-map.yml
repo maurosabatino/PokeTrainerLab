@@ -450,7 +450,7 @@ Features:
     InitialSyncViewModel.swift: drives SyncOrchestrator.syncMetadata
 
 DesignSystem:
-  Tokens: PTLColors (Studio pulito semantic theme palettes, AA-tested hex specs), AppTheme (theme modes, injected AppAppearance persistence and environment), PTLTypography, PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow, View+PTLGlass (Liquid Glass iOS 26+, material fallback iOS 17)
+  Tokens: PTLColors (Studio pulito semantic theme palettes, AA-tested hex specs), AppTheme (theme modes, injected AppAppearance persistence and environment), PTLTypography, PTLSpacing, PTLCornerRadius, PTLShadow, View+PTLShadow, View+PTLGlass (native Liquid Glass, latest iOS only)
   Components/Core: CachedAsyncImage, PTLBadge, PTLCardContainer, PTLOwnershipBadge, PTLSelectionCheckmark, PTLVariantBadge
   Components/Cards: PTLExpansionHeaderCard, PTLSettingsSectionCard
   Components/Chips: PTLChip, PTLResetButton

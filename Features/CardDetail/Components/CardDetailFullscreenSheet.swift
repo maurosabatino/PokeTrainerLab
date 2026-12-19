@@ -132,21 +132,7 @@ struct CardDetailFullscreenSheet: View {
 
     // MARK: - Gradient
 
-    @ViewBuilder
     private func iridescenceGradient(phase: Double) -> some View {
-        if #available(iOS 18.0, *) {
-            meshGradient(phase: phase)
-        } else {
-            AngularGradient(
-                colors: PTLColors.holoIridescence,
-                center: .center
-            )
-            .hueRotation(.degrees(phase))
-        }
-    }
-
-    @available(iOS 18.0, *)
-    private func meshGradient(phase: Double) -> some View {
         let hue = phase.truncatingRemainder(dividingBy: 360) / 360
         let normalized = hue < 0 ? hue + 1 : hue
         // 2/3 of the spectrum: skips the yellow-green band for a more pearl/prismatic look

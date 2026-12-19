@@ -49,13 +49,7 @@ struct RootView: View {
     let onLanguageChanged: () -> Void
 
     var body: some View {
-        Group {
-            if #available(iOS 18.0, *) {
-                modernTabs
-            } else {
-                legacyTabs
-            }
-        }
+        tabs
         .tint(dependencyContainer.appearance.theme.palette.accent)
         .environment(\.appTopBarActions, AppTopBarActions(
             openSearch: { isSearchPresented = true },
@@ -165,8 +159,7 @@ struct RootView: View {
         }
     }
 
-    @available(iOS 18.0, *)
-    private var modernTabs: some View {
+    private var tabs: some View {
         TabView(selection: $selectedTab) {
             Tab(L10n.Common.Tab.home, systemImage: "house", value: AppTab.home) {
                 homeScreen.id(collectionRevision)
@@ -182,23 +175,6 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-    }
-
-    private var legacyTabs: some View {
-        TabView(selection: $selectedTab) {
-            homeScreen.id(collectionRevision)
-                .tabItem { Label(L10n.Common.Tab.home, systemImage: "house") }
-                .tag(AppTab.home)
-            collectionScreen.id(collectionRevision)
-                .tabItem { Label(L10n.Common.Tab.collection, systemImage: "rectangle.stack") }
-                .tag(AppTab.collection)
-            decksScreen.id(collectionRevision)
-                .tabItem { Label(L10n.Common.Tab.decks, systemImage: "square.stack.3d.up") }
-                .tag(AppTab.decks)
-            pokedexScreen.id(collectionRevision)
-                .tabItem { Label(L10n.Common.Tab.pokedex, systemImage: "book.closed") }
-                .tag(AppTab.pokedex)
-        }
     }
 
     /// Siri/Shortcuts hand-off: open the named deck (or first deck) and,

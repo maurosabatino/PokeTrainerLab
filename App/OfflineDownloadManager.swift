@@ -83,7 +83,7 @@ final class OfflineDownloadManager {
         isRequested = true
         errorMessage = nil
         didComplete = false
-        if #available(iOS 26.0, *), systemTask == nil {
+        if systemTask == nil {
             let request = BGContinuedProcessingTaskRequest(
                 identifier: Self.continuedIdentifier,
                 title: L10n.Offline.title, subtitle: L10n.Offline.preparing
@@ -131,9 +131,7 @@ final class OfflineDownloadManager {
         coordinator.stop()
         imageProgress.update(nil)
         scheduler.cancel(taskRequestWithIdentifier: Self.resumeIdentifier)
-        if #available(iOS 26.0, *) {
-            scheduler.cancel(taskRequestWithIdentifier: Self.continuedIdentifier)
-        }
+        scheduler.cancel(taskRequestWithIdentifier: Self.continuedIdentifier)
         finishSystemTask(success: false)
         endLease()
     }
@@ -182,7 +180,7 @@ final class OfflineDownloadManager {
             Task { @MainActor in
                 guard let self, self.systemRunID == id else { return }
                 // Continued-task expiration also represents a person's Stop action. Never silently restart it.
-                if #available(iOS 26.0, *), self.systemTask is BGContinuedProcessingTask {
+                if self.systemTask is BGContinuedProcessingTask {
                     self.pause()
                 } else {
                     self.coordinator.stop()
@@ -192,7 +190,7 @@ final class OfflineDownloadManager {
                 }
             }
         }
-        if #available(iOS 26.0, *), let continued = task as? BGContinuedProcessingTask {
+        if let continued = task as? BGContinuedProcessingTask {
             continued.progress.totalUnitCount = 10_000
             continued.progress.completedUnitCount = 0
         }
@@ -264,9 +262,7 @@ final class OfflineDownloadManager {
             didComplete = true
             isWaitingForSystem = false
             scheduler.cancel(taskRequestWithIdentifier: Self.resumeIdentifier)
-            if #available(iOS 26.0, *) {
-                scheduler.cancel(taskRequestWithIdentifier: Self.continuedIdentifier)
-            }
+            scheduler.cancel(taskRequestWithIdentifier: Self.continuedIdentifier)
         } else if isRequested, !coordinator.isRunning {
             errorMessage = L10n.Offline.retryMessage
         }
@@ -280,7 +276,7 @@ final class OfflineDownloadManager {
     }
 
     private func report(_ value: BackgroundCardSyncCoordinator.Progress) {
-        if #available(iOS 26.0, *), let task = systemTask as? BGContinuedProcessingTask {
+        if let task = systemTask as? BGContinuedProcessingTask {
             let units = Int64(value.fraction * 10_000)
             task.progress.completedUnitCount = max(task.progress.completedUnitCount, units)
             task.updateTitle(L10n.Offline.title, subtitle: value.currentSetName)
@@ -305,11 +301,7 @@ final class OfflineDownloadManager {
     }
 
     private func submit(_ request: BGTaskRequest) async throws {
-        if #available(iOS 27.0, *) {
-            try await scheduler.submitTaskRequest(request)
-        } else {
-            try scheduler.submit(request)
-        }
+        try await scheduler.submitTaskRequest(request)
     }
 
     private func endLease() {

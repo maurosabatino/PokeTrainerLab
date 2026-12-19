@@ -54,7 +54,7 @@ on main tabs, search and profile as plain symbols in
 `.topBarTrailing`, secondary actions in an overflow `Menu`. Floating
 overlays use `ptlGlassSurface()` / `ptlProminentButtonStyle()` from the
 DesignSystem: Liquid Glass on iOS 26+, material / bordered-prominent
-fallback on the iOS 17 deployment target. Studio pulito tokens still
+Latest-iOS-only personal app: deployment target tracks the newest iOS (currently 27.0, SDK 27.3); no minimum-version or availability fallbacks. Studio pulito tokens still
 govern content cards, colors and typography.
 
 ## Commands

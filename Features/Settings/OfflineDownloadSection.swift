@@ -52,11 +52,7 @@ struct OfflineDownloadSection: View {
         } header: {
             Text(L10n.Offline.title)
         } footer: {
-            if #available(iOS 26.0, *) {
-                Text(L10n.Offline.description)
-            } else {
-                Text(L10n.Offline.legacyDescription)
-            }
+            Text(L10n.Offline.description)
         }
         .task { await manager.refreshCacheStats() }
         .confirmationDialog(
