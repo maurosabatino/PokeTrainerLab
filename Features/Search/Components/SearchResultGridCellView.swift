@@ -24,7 +24,7 @@ struct SearchResultGridCellView: View {
         }
         .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.gridCardRadius)
+        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.gridCardRadius, shadow: .gridCell)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
     }

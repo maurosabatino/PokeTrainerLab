@@ -17,7 +17,7 @@ Load these only when the task touches the domain. Each file is intended to be se
 - `Docs/agents/architecture.md` - SPM package layout, DI container, `AppEnvironment`, `UserProfile`.
 - `Docs/agents/grdb-schema.md` - tables, columns, indexes, migration rule.
 - `Docs/agents/sync-pipeline.md` - `SyncOrchestrator`, `CardDataSource`, language switch.
-- `Docs/agents/image-cache.md` - `ImageDiskCache`, `CachedAsyncImage`, prefetch.
+- `Docs/agents/image-cache.md` - `ImagePipeline`, `CachedAsyncImage`, prefetch.
 - `Docs/agents/card-identity.md` - `variantID`, `functionalCardID`, `deckLimitID`, `localizedNameKey`, `archetypeID`, energy handling.
 - `Docs/agents/swiftui-patterns.md` - `@Observable` ViewModel, concurrency, L10n, colors, images.
 - `Docs/agents/error-logging.md` - typed errors, ViewModel `errorMessage`, `AppLogger`.

@@ -233,7 +233,7 @@ struct ExpansionView: View {
                 title: viewModel.set.name,
                 abbreviation: viewModel.set.abbreviation,
                 recordsCount: viewModel.set.expectedCardCount,
-                logoURL: viewModel.set.brandingURLCandidates.first,
+                logoURLs: viewModel.set.brandingURLCandidates,
                 symbolURL: viewModel.set.symbolURL.flatMap { URL(string: $0) }
             )
 
@@ -345,23 +345,22 @@ struct ExpansionView: View {
     }
 
     /// Mosaic (default) is the fixed 3-column grid; list is one row
-    /// per slot. Selection and navigation wrap both presentations
+    /// per slot. One lazy grid for both presentations, the
+    /// Collection/Decks pattern: toggling only changes the columns and
+    /// the cell content, so scroll position and cell identity survive
+    /// instead of the branch swap destroying both (performance audit
+    /// 2026-12-19). Selection and navigation wrap both presentations
     /// through `slotCell`, so they behave identically (no price is
     /// available on the slot cell in either layout).
-    @ViewBuilder
     private var cardsContent: some View {
-        switch layout {
-        case .grid:
-            LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.md) {
-                ForEach(viewModel.filteredSlots) { slot in
-                    slotCell(slot)
-                }
-            }
-        case .list:
-            LazyVStack(spacing: PTLSpacing.sm) {
-                ForEach(viewModel.filteredSlots) { slot in
-                    slotCell(slot)
-                }
+        LazyVGrid(
+            columns: layout == .grid
+                ? PTLCollectionLayout.gridColumns
+                : [GridItem(.flexible())],
+            spacing: layout == .grid ? PTLSpacing.md : PTLSpacing.sm
+        ) {
+            ForEach(viewModel.filteredSlots) { slot in
+                slotCell(slot)
             }
         }
     }

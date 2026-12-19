@@ -55,7 +55,7 @@ struct PokeTrainerLabApp: App {
                     )
                 }
             }
-            .environment(\.ptlImageLoader, dependencyContainer.imageDiskCache)
+            .environment(\.ptlImagePipeline, dependencyContainer.imagePipelineForDisplay)
             .environment(\.appTheme, dependencyContainer.appearance.theme)
             .tint(dependencyContainer.appearance.theme.palette.accent)
             .task(id: "\(isSyncComplete)-\(languageEpoch.uuidString)", priority: .background) {

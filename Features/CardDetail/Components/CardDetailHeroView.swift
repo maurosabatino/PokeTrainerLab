@@ -55,7 +55,7 @@ struct CardDetailHeroView: View {
 
     private func thumbnail(width: CGFloat) -> some View {
         Button(action: onThumbnailTapped) {
-            CardThumbnailImageView(card: card)
+            CardThumbnailImageView(card: card, bucket: .detail)
                 .frame(width: width, height: width * 1.4)
                 .clipShape(RoundedRectangle(cornerRadius: theme.gridCardRadius))
                 .ptlShadow(.card)

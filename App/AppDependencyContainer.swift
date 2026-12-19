@@ -79,7 +79,22 @@ struct AppDependencyContainer {
     let personalEventReminderScheduler: any EventReminderScheduler =
         PersonalEventNotificationService()
     let logger: AppLogger
-    let imageDiskCache: ImageDiskCache?
+    /// The single disk-backed image pipeline; `nil` in `.bundled`
+    /// (previews/UI tests) or if the caches directory cannot be
+    /// resolved. Bulk work (prefetch, Offline, Settings accounting)
+    /// is skipped then; display falls back to
+    /// `imagePipelineForDisplay`.
+    let imagePipeline: ImagePipeline?
+
+    /// What `CachedAsyncImage` loads through: the disk-backed
+    /// pipeline when there is one, otherwise the transient no-cache
+    /// pipeline so previews still render real artwork.
+    var imagePipelineForDisplay: any PTLImagePipeline {
+        if let imagePipeline {
+            return imagePipeline
+        }
+        return PTLTransientImagePipeline()
+    }
 
     let database: AppDatabase
     let cardDataSource: CardDataSource
@@ -130,7 +145,7 @@ struct AppDependencyContainer {
             } catch {
                 preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
             }
-            imageDiskCache = nil
+            imagePipeline = nil
             cardDataSource = TCGDexCardDataSource(logger: logger)
 
         case .remoteCached:
@@ -152,10 +167,10 @@ struct AppDependencyContainer {
                 preconditionFailure("Cannot create AppDatabase at \(dbURL.path): \(error)")
             }
             if let imageDir = cachesURL?.appendingPathComponent("ImageCache", isDirectory: true) {
-                imageDiskCache = ImageDiskCache(directory: imageDir)
+                imagePipeline = ImagePipeline(directory: imageDir)
             } else {
-                imageDiskCache = nil
-                logger.warning("ImageDiskCache: cannot resolve caches directory")
+                imagePipeline = nil
+                logger.warning("ImagePipeline: cannot resolve caches directory")
             }
             cardDataSource = TCGDexCardDataSource(logger: logger)
         }
@@ -220,8 +235,8 @@ struct AppDependencyContainer {
     }
 
     func makeImagePrefetchUseCase() -> ImagePrefetchUseCase? {
-        guard let imageDiskCache else { return nil }
-        return ImagePrefetchUseCase(cardRepository: cardRepository, imageCache: imageDiskCache, logger: logger)
+        guard let imagePipeline else { return nil }
+        return ImagePrefetchUseCase(cardRepository: cardRepository, pipeline: imagePipeline, logger: logger)
     }
 
     /// Wipes every row in the local database (catalog + cards + ownership).

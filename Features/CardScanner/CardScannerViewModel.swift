@@ -39,7 +39,21 @@ final class CardScannerViewModel {
         matches.first { $0.id == selectedMatchID } ?? matches.first
     }
 
-    private var catalog: [PokemonCard] = []
+    /// Catalog plus its precomputed scanner index, built once off the
+    /// main actor on first use and reused for every recognition frame.
+    /// Neither feeds the view directly, so assignments must not
+    /// invalidate it.
+    @ObservationIgnored private var catalog: [PokemonCard] = []
+    @ObservationIgnored private var matchIndex: ScannedCardIndex?
+    @ObservationIgnored private var catalogLoadTask: Task<Bool, Never>?
+    /// Monotonic recognition counter: matching now runs off the main
+    /// actor, so a slower earlier frame must never overwrite the
+    /// candidate (or the stable-sighting count) of a newer one.
+    @ObservationIgnored private var recognitionGeneration = 0
+    /// Generation of a tap-forced recognition still in flight: plain
+    /// frames arriving meanwhile do not invalidate the user's tap.
+    @ObservationIgnored private var forcedRecognitionGeneration: Int?
+    @ObservationIgnored private var manualSearchGeneration = 0
     private var pendingTopMatchID: String?
     private var pendingSightings = 0
 
@@ -107,13 +121,31 @@ final class CardScannerViewModel {
     /// text lines. `force` is set when the user taps recognized text.
     func handleRecognizedLines(_ lines: [String], force: Bool = false) async {
         guard phase == .scanning else { return }
+        if !force, forcedRecognitionGeneration != nil { return }
+        recognitionGeneration += 1
+        let generation = recognitionGeneration
+        if force { forcedRecognitionGeneration = generation }
+        defer {
+            if forcedRecognitionGeneration == generation {
+                forcedRecognitionGeneration = nil
+            }
+        }
         let reference = parseUseCase.execute(lines: lines)
-        guard !reference.isEmpty, await loadCatalogIfNeeded() else { return }
-        let found = matchUseCase.execute(
-            request: ScannedCardMatchRequest(reference: reference, preferredLanguage: preferredLanguage),
-            catalog: catalog
+        guard !reference.isEmpty, await loadCatalogIfNeeded(), let matchIndex else { return }
+        guard generation == recognitionGeneration, phase == .scanning else { return }
+        let request = ScannedCardMatchRequest(
+            reference: reference, preferredLanguage: preferredLanguage
         )
-        guard phase == .scanning else { return }
+        let matcher = matchUseCase
+        // Must escape @MainActor: matching used to scan (and re-fold) the
+        // whole catalog on the main thread for every OCR frame. The index
+        // is precomputed, so this is a bucket lookup plus scoring.
+        let matchState = PerformanceSignpost.begin("ScannerMatch")
+        let found = await Task.detached(priority: .userInitiated) {
+            matcher.execute(request: request, index: matchIndex)
+        }.value
+        PerformanceSignpost.end("ScannerMatch", matchState)
+        guard generation == recognitionGeneration, phase == .scanning else { return }
         guard let top = found.first else {
             candidateMatches = []
             pendingTopMatchID = nil
@@ -145,6 +177,9 @@ final class CardScannerViewModel {
 
     /// Back to the camera (or to the fallback) to scan another card.
     func resumeScanning() {
+        // Invalidate any match still running for the previous card.
+        recognitionGeneration += 1
+        forcedRecognitionGeneration = nil
         matches = []
         selectedMatchID = nil
         candidateMatches = []
@@ -217,8 +252,11 @@ final class CardScannerViewModel {
     /// Manual search accepts a name, a collector number, or a full printed
     /// code (`OBF 125/197`), reusing the same parser and matcher as OCR.
     func searchManually() async {
+        manualSearchGeneration += 1
+        let generation = manualSearchGeneration
         let text = manualText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, await loadCatalogIfNeeded() else {
+        guard !text.isEmpty, await loadCatalogIfNeeded(), let matchIndex else {
+            guard generation == manualSearchGeneration else { return }
             manualMatches = []
             hasSearchedManually = !text.isEmpty
             return
@@ -227,29 +265,24 @@ final class CardScannerViewModel {
         let reference = parsed.collectorNumerator == nil && parsed.setAbbreviation == nil
             ? ScannedCardReference(nameCandidates: [text], rawLines: [text])
             : parsed
-        var found = matchUseCase.execute(
-            request: ScannedCardMatchRequest(reference: reference, preferredLanguage: preferredLanguage),
-            catalog: catalog
+        let request = ScannedCardMatchRequest(
+            reference: reference, preferredLanguage: preferredLanguage
         )
-        if found.isEmpty, reference.collectorNumerator == nil {
-            found = substringMatches(for: text)
-        }
+        let matcher = matchUseCase
+        let found = await Task.detached(priority: .userInitiated) {
+            let matches = matcher.execute(request: request, index: matchIndex)
+            if matches.isEmpty, reference.collectorNumerator == nil {
+                return matcher.substringMatches(for: text, index: matchIndex)
+            }
+            return matches
+        }.value
+        guard generation == manualSearchGeneration else { return }
         manualMatches = found
         hasSearchedManually = true
     }
 
     func selectManualMatch(_ match: ScannedCardMatch) async {
         await presentConfirmation(matches: manualMatches, selectedID: match.id)
-    }
-
-    private func substringMatches(for text: String) -> [ScannedCardMatch] {
-        let needle = text.normalizedForSearch
-        guard needle.count >= 2 else { return [] }
-        return catalog
-            .filter { $0.name.normalizedForSearch.contains(needle) }
-            .sorted { $0.name < $1.name }
-            .prefix(12)
-            .map { ScannedCardMatch(card: $0, confidence: .nameOnly) }
     }
 
     // MARK: - Loading
@@ -266,16 +299,34 @@ final class CardScannerViewModel {
         await loadDecks()
     }
 
+    /// Loads the catalog and builds its scanner index exactly once;
+    /// concurrent recognition frames share the in-flight load instead of
+    /// each fetching and indexing the whole catalog. An empty catalog is
+    /// not cached, so a scan after the first sync still picks cards up.
     private func loadCatalogIfNeeded() async -> Bool {
-        guard catalog.isEmpty else { return true }
-        do {
-            catalog = try await cardRepository.cards()
-            return true
-        } catch {
-            logger?.error("Scanner catalog load failed: \(error)")
-            errorMessage = L10n.CardScanner.loadError
-            return false
+        if matchIndex != nil, !catalog.isEmpty { return true }
+        if let catalogLoadTask { return await catalogLoadTask.value }
+        let task = Task { [weak self] () -> Bool in
+            guard let self else { return false }
+            defer { catalogLoadTask = nil }
+            do {
+                let cards = try await cardRepository.cards()
+                let indexState = PerformanceSignpost.begin("ScannerIndexBuild")
+                let index = await Task.detached(priority: .utility) {
+                    ScannedCardIndex(catalog: cards)
+                }.value
+                PerformanceSignpost.end("ScannerIndexBuild", indexState)
+                catalog = cards
+                matchIndex = index
+                return true
+            } catch {
+                logger?.error("Scanner catalog load failed: \(error)")
+                errorMessage = L10n.CardScanner.loadError
+                return false
+            }
         }
+        catalogLoadTask = task
+        return await task.value
     }
 
     private func loadDecks() async {

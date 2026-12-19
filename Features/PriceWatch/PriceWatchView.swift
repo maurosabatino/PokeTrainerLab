@@ -3,6 +3,7 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct PriceWatchView: View {
+    @Environment(\.appTheme) private var appTheme
     @PTLStoredLayout("priceWatch") private var layout
     @State private var viewModel: PriceWatchViewModel
     @State private var openedItem: PriceWatchItem?
@@ -20,75 +21,44 @@ struct PriceWatchView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                Toggle(L10n.PriceWatch.notifications, isOn: notificationsBinding)
-                Text(L10n.PriceWatch.notificationsHint)
-                    .font(.footnote)
-                    .foregroundStyle(PTLColors.secondaryText)
-                Button {
-                    Task { await viewModel.refreshPrices() }
-                } label: {
-                    if viewModel.isRefreshing {
-                        ProgressView()
-                    } else {
-                        Label(L10n.PriceWatch.refresh, systemImage: "arrow.clockwise")
-                    }
+        // One scroll view and one lazy grid for both presentations, the
+        // Collection/Decks pattern. The mosaic used to be a LazyVGrid
+        // inside a single List row, so every cell was created up front
+        // (no laziness) and toggling destroyed scroll position and
+        // cells; now toggling only changes the columns and the cell
+        // content (performance audit 2026-12-19). Swipe-to-delete went
+        // with the List: removal stays on the row button and in the
+        // context menu of both presentations.
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
+                controlsCard
+                if let cardTraderError = viewModel.cardTraderErrorMessage {
+                    errorBanner(cardTraderError, systemImage: "storefront")
                 }
-                .disabled(viewModel.isRefreshing || viewModel.items.isEmpty)
-            } footer: {
-                Text(L10n.PriceWatch.scope)
-            }
-            if let cardTraderError = viewModel.cardTraderErrorMessage {
-                Section {
-                    Label(cardTraderError, systemImage: "storefront")
-                        .foregroundStyle(PTLColors.warning)
+                if let errorMessage = viewModel.errorMessage {
+                    errorBanner(errorMessage, systemImage: "exclamationmark.triangle")
                 }
-            }
-            if let errorMessage = viewModel.errorMessage {
-                Section {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(PTLColors.warning)
-                }
-            }
-            if viewModel.items.isEmpty {
-                Section {
+                if viewModel.items.isEmpty {
                     PTLStateView(PTLStateContent(
                         kind: .empty, title: L10n.PriceWatch.title,
                         message: L10n.PriceWatch.empty, systemImage: "tag"
                     ))
+                    .frame(maxWidth: .infinity)
                 }
-            }
-            if layout == .grid, !viewModel.items.isEmpty {
-                Section {
-                    LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.sm) {
-                        ForEach(viewModel.items) { item in
-                            PriceWatchGridCell(
-                                item: item,
-                                cachedPriceEUR: viewModel.cachedPriceEUR(for: item),
-                                cardTraderPriceEUR: viewModel.cardTraderQuote(for: item)?
-                                    .minimumZeroPriceEUR,
-                                isBelowThreshold: viewModel.isBelowThreshold(item)
-                                    || viewModel.isCardTraderBelowThreshold(item),
-                                onOpen: { openedItem = item },
-                                onRemove: { Task { await viewModel.remove(item) } }
-                            )
-                        }
+                LazyVGrid(
+                    columns: layout == .grid
+                        ? PTLCollectionLayout.gridColumns
+                        : [GridItem(.flexible())],
+                    spacing: layout == .grid ? PTLSpacing.sm : PTLSpacing.md
+                ) {
+                    ForEach(viewModel.items) { item in
+                        itemCell(item)
                     }
-                    .padding(PTLSpacing.sm)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                }
-            } else {
-                ForEach(viewModel.items) { item in
-                    PriceWatchRowView(viewModel: viewModel, item: item)
-                }
-                .onDelete { offsets in
-                    let removed = offsets.map { viewModel.items[$0] }
-                    Task { for item in removed { await viewModel.remove(item) } }
                 }
             }
+            .padding(PTLSpacing.md)
         }
+        .background(appTheme.palette.background)
         .navigationTitle(L10n.PriceWatch.title)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -120,6 +90,79 @@ struct PriceWatchView: View {
             }
         }
         .task { await viewModel.load() }
+    }
+
+    /// The former first List section, as a card: notification toggle,
+    /// refresh and the scope note that was the section footer.
+    private var controlsCard: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            Toggle(L10n.PriceWatch.notifications, isOn: notificationsBinding)
+            Text(L10n.PriceWatch.notificationsHint)
+                .font(.footnote)
+                .foregroundStyle(PTLColors.secondaryText)
+            Divider()
+            Button {
+                Task { await viewModel.refreshPrices() }
+            } label: {
+                if viewModel.isRefreshing {
+                    ProgressView()
+                } else {
+                    Label(L10n.PriceWatch.refresh, systemImage: "arrow.clockwise")
+                }
+            }
+            .disabled(viewModel.isRefreshing || viewModel.items.isEmpty)
+            Text(L10n.PriceWatch.scope)
+                .font(.footnote)
+                .foregroundStyle(PTLColors.secondaryText)
+        }
+        .padding(PTLSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            appTheme.palette.surface,
+            in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+        )
+    }
+
+    private func errorBanner(_ message: String, systemImage: String) -> some View {
+        Label(message, systemImage: systemImage)
+            .foregroundStyle(PTLColors.warning)
+            .padding(PTLSpacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                appTheme.palette.surface,
+                in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+            )
+    }
+
+    @ViewBuilder
+    private func itemCell(_ item: PriceWatchItem) -> some View {
+        if layout == .grid {
+            PriceWatchGridCell(
+                item: item,
+                cachedPriceEUR: viewModel.cachedPriceEUR(for: item),
+                cardTraderPriceEUR: viewModel.cardTraderQuote(for: item)?
+                    .minimumZeroPriceEUR,
+                isBelowThreshold: viewModel.isBelowThreshold(item)
+                    || viewModel.isCardTraderBelowThreshold(item),
+                onOpen: { openedItem = item },
+                onRemove: { Task { await viewModel.remove(item) } }
+            )
+        } else {
+            PriceWatchRowView(viewModel: viewModel, item: item)
+                .padding(PTLSpacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    appTheme.palette.surface,
+                    in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+                )
+                .contextMenu {
+                    Button(role: .destructive) {
+                        Task { await viewModel.remove(item) }
+                    } label: {
+                        Label(L10n.PriceWatch.remove, systemImage: "trash")
+                    }
+                }
+        }
     }
 
     private var notificationsBinding: Binding<Bool> {

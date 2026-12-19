@@ -26,8 +26,6 @@ final class ShoppingListViewModel {
     private let buildShoppingListUseCase: BuildShoppingListUseCase
     private let exportShoppingListUseCase: ExportShoppingListUseCase
     private let pricingProvider: (any CardPricingProvider)?
-    private var cardTraderReferences: [String: CardTraderCardReference] = [:]
-    private let cardSetRepository: (any CardSetRepository)?
     private let cardTraderWorkspace: CardTraderWorkspace?
     private let userDefaults: UserDefaults
     private let logger: AppLogger?
@@ -42,7 +40,6 @@ final class ShoppingListViewModel {
         exportShoppingListUseCase: ExportShoppingListUseCase = ExportShoppingListUseCase(),
         pricingProvider: (any CardPricingProvider)? = nil,
         cardTraderWorkspace: CardTraderWorkspace? = nil,
-        cardSetRepository: (any CardSetRepository)? = nil,
         userDefaults: UserDefaults = .standard,
         logger: AppLogger? = nil
     ) {
@@ -52,7 +49,6 @@ final class ShoppingListViewModel {
         self.buildShoppingListUseCase = buildShoppingListUseCase
         self.exportShoppingListUseCase = exportShoppingListUseCase
         self.pricingProvider = pricingProvider
-        self.cardSetRepository = cardSetRepository
         self.cardTraderWorkspace = cardTraderWorkspace
         self.userDefaults = userDefaults
         self.logger = logger
@@ -84,28 +80,34 @@ final class ShoppingListViewModel {
 
         do {
             async let decksTask = deckRepository.decks()
-            async let catalogTask = cardRepository.cards()
             async let ownershipsTask = cardOwnershipRepository?.ownerships() ?? []
 
             let decks = try await decksTask
-            let catalog = try await catalogTask
             let ownerships = try await ownershipsTask
 
-            let cardsByVariantID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            // Gap analysis only needs identity + name for the
+            // printings decks reference or the user owns: targeted
+            // summaries instead of the whole catalog with its JSON
+            // blobs (performance audit 2026-12-19).
+            let wantedVariantIDs = Array(Set(
+                decks.flatMap { $0.cards.map(\.variantID) } + ownerships.map(\.variantID)
+            ))
+            let summaries = try await cardRepository.cardSummaries(variantIDs: wantedVariantIDs)
+            let summariesByVariantID = Dictionary(
+                summaries.map { ($0.id, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
             deckCount = decks.count
             shoppingList = buildShoppingListUseCase.execute(
                 decks: decks,
                 ownerships: ownerships,
-                cardsByVariantID: cardsByVariantID
+                summariesByVariantID: summariesByVariantID
             )
-            representativeCardsByDeckLimitID = Self.representativeCards(
+            representativeCardsByDeckLimitID = try await representativeCards(
                 decks: decks,
-                cardsByVariantID: cardsByVariantID
+                summariesByVariantID: summariesByVariantID
             )
             pricingByDeckLimitID = await loadCachedPricing()
-            if cardTraderWorkspace != nil {
-                await buildCardTraderReferences(catalog: catalog)
-            }
         } catch {
             logger?.error("Failed loading shopping list: \(error)")
             errorMessage = L10n.Decks.Shopping.loadError
@@ -133,7 +135,8 @@ final class ShoppingListViewModel {
             CardTraderDeckCostRequestLine(
                 deckLimitID: item.deckLimitID, name: item.name,
                 missingCopies: item.missing,
-                reference: cardTraderReferences[item.deckLimitID]
+                reference: representativeCardsByDeckLimitID[item.deckLimitID]
+                    .map { CardTraderCardReference(card: $0) }
             )
         }
         cardTraderCostOutcome = await service.deckCost(lines: lines)
@@ -148,28 +151,6 @@ final class ShoppingListViewModel {
 
     func representativeCard(for item: ShoppingListItem) -> PokemonCard? {
         representativeCardsByDeckLimitID[item.deckLimitID]
-    }
-
-    private func buildCardTraderReferences(catalog: [PokemonCard]) async {
-        let englishBySet = Dictionary(grouping: catalog.filter { $0.language == .english }, by: \.setCode)
-        var englishSets: [String: String] = [:]
-        do {
-            let sets = try await cardSetRepository?.sets(language: .english) ?? []
-            englishSets = Dictionary(sets.map { ($0.code, $0.name) }, uniquingKeysWith: { first, _ in first })
-        } catch {
-            logger?.warning("English set names unavailable for CardTrader matching")
-        }
-
-        cardTraderReferences = representativeCardsByDeckLimitID.mapValues { card in
-            let english = englishBySet[card.setCode]?.first {
-                $0.collectorNumber.numerator == card.collectorNumber.numerator
-            }
-            return CardTraderCardReference(
-                variantID: card.id, name: english?.name ?? card.name, setCode: card.setCode,
-                setAbbreviation: card.setAbbreviation, setName: englishSets[card.setCode],
-                collectorNumber: card.collectorNumber.numerator
-            )
-        }
     }
 
     /// Cached pricing for each missing card's representative printing.
@@ -197,17 +178,26 @@ final class ShoppingListViewModel {
 
     /// Picks, per `deckLimitID`, a printing actually referenced by a deck so
     /// artwork and set info match what the player put in their lists.
-    private static func representativeCards(
+    /// Selection runs on summaries; only the chosen representatives
+    /// (at most one per deck card) are loaded as full cards, which
+    /// the view, pricing and CardTrader reference still consume.
+    private func representativeCards(
         decks: [Deck],
-        cardsByVariantID: [String: PokemonCard]
-    ) -> [String: PokemonCard] {
-        var result: [String: PokemonCard] = [:]
+        summariesByVariantID: [String: CardSummary]
+    ) async throws -> [String: PokemonCard] {
+        var chosen: [String: CardSummary] = [:]
         for deck in decks {
-            for deckCard in deck.cards where result[deckCard.deckLimitID] == nil {
-                if let card = cardsByVariantID[deckCard.variantID] {
-                    result[deckCard.deckLimitID] = card
+            for deckCard in deck.cards where chosen[deckCard.deckLimitID] == nil {
+                if let summary = summariesByVariantID[deckCard.variantID] {
+                    chosen[deckCard.deckLimitID] = summary
                 }
             }
+        }
+        var result: [String: PokemonCard] = [:]
+        for (deckLimitID, summary) in chosen {
+            result[deckLimitID] = try await cardRepository.card(
+                id: summary.id, language: summary.language
+            )
         }
         return result
     }

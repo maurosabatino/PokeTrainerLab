@@ -35,7 +35,7 @@ struct CardDetailFullscreenSheet: View {
             PTLColors.fullscreenBackground
 
             if let url = card.images.front {
-                CachedAsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
                     if case let .success(img) = phase {
                         img
                             .resizable()
@@ -73,7 +73,7 @@ struct CardDetailFullscreenSheet: View {
 
     private var foilCardStack: some View {
         ZStack {
-            CachedAsyncImage(url: card.images.front) { phase in
+            CachedAsyncImage(url: card.images.front, bucket: .fullscreen) { phase in
                 switch phase {
                 case let .success(img):
                     img.resizable().scaledToFit()
@@ -102,7 +102,7 @@ struct CardDetailFullscreenSheet: View {
                 iridescenceGradient(phase: autoAngle + tiltY * 4)
             }
             .mask {
-                CachedAsyncImage(url: foilURL) { phase in
+                CachedAsyncImage(url: foilURL, bucket: .fullscreen) { phase in
                     if case let .success(img) = phase {
                         img.resizable().scaledToFit().luminanceToAlpha()
                     } else {
@@ -119,7 +119,7 @@ struct CardDetailFullscreenSheet: View {
     @ViewBuilder
     private var etchLayer: some View {
         if let etchURL = card.images.etch {
-            CachedAsyncImage(url: etchURL) { phase in
+            CachedAsyncImage(url: etchURL, bucket: .fullscreen) { phase in
                 if case let .success(img) = phase {
                     img.resizable().scaledToFit()
                 }

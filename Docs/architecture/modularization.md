@@ -64,7 +64,7 @@ Run it before closing a slice, alongside `make lint` on the Mac.
    Decouplings: `AppTheme.description` (L10n) is now an app extension,
    `TestPreviewFactory` moved to `App/PreviewSupport/`, and
    `CachedAsyncImage` depends on the `PTLImageLoading` protocol injected
-   via environment (app `ImageDiskCache` conforms). Old `DesignSystem/`
+   via environment (app `ImagePipeline` conforms). Old `DesignSystem/`
    files cannot be deleted through the GitHub connector: they are out of
    every target/lint path and must be removed with one `git rm -r
    DesignSystem` on the Mac before merge.

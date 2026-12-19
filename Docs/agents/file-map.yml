@@ -27,7 +27,7 @@ concepts:
   card filter logic: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Cards/FilterCardsUseCase.swift
   card search index: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Cards/BuildCardSearchIndexUseCase.swift
   ownership counts: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Collection/UpdateCardOwnershipUseCase.swift
-  image disk cache: Data/ImageCache/ImageDiskCache.swift
+  image disk cache: Data/ImageCache/ImageDiskCache.swift (ImagePipeline)
   image prefetch use case: Data/ImageCache/ImagePrefetchUseCase.swift
   image download policy: Data/ImageCache/ImageDownloadPolicy.swift
   image prefetch progress: Data/ImageCache/ImagePrefetchCoordinator.swift
@@ -311,7 +311,7 @@ App:
 
 Data (app-only — NOT in the SPM package):
   Sync/OfflineDownloadState.swift: persisted request/pause, per-language set checkpoints, per-set card-image opt-in
-  ImageCache/ImageDiskCache.swift: actor — SHA-256 keyed disk cache + URLSession
+  ImageCache/ImageDiskCache.swift: ImagePipeline actor — SHA-256 keyed disk cache + URLSession
   ImageCache/ImagePrefetchUseCase.swift: typed scope (set branding or card images), skip cached, bounded concurrency
   ImageCache/ImageDownloadPolicy.swift: data+branding default, per-set card-image opt-in, branding URLs, size estimate
   ImageCache/ImagePrefetchCoordinator.swift: '@Observable bridge for prefetch progress'

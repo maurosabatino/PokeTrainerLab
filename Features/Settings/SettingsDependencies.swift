@@ -23,7 +23,10 @@ struct SettingsDependencies {
     let aiCoachingWorkspace: AICoachingWorkspace
     let cardTraderWorkspace: CardTraderWorkspace
     let syncStateRepository: SyncStateRepository
-    let imageCache: ImageDiskCache?
+    /// The shared image pipeline (usage/clear accounting), typed by
+    /// its DesignSystem protocol — never the concrete disk cache.
+    /// `nil` when there is no disk-backed pipeline (bundled).
+    let imagePipeline: (any PTLImagePipeline)?
     let deckNoteRepository: DeckNoteRepository?
     let competitionBackupRepository: CompetitionBackupRepository?
 }

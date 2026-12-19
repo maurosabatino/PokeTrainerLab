@@ -69,12 +69,7 @@ struct CollectionSlotThumbnailView: View {
                     RoundedRectangle(cornerRadius: PTLCornerRadius.md)
                         .strokeBorder(borderColor, lineWidth: isSelected ? 2 : 1)
                 }
-                .shadow(
-                    color: PTLColors.cardThumbnailShadow,
-                    radius: 8,
-                    x: 0,
-                    y: 5
-                )
+                .ptlShadow(.gridCell)
 
             if isSelectionModeEnabled {
                 RoundedRectangle(cornerRadius: PTLCornerRadius.md)
@@ -145,11 +140,14 @@ struct CollectionSlotThumbnailView: View {
 
 struct CardThumbnailImageView: View {
     let card: PokemonCard
+    /// Decode bucket: grid/row cells keep the thumbnail default; the
+    /// card-detail hero opts into `.detail`.
+    var bucket: PTLImageDisplayBucket = .thumbnail
 
     var body: some View {
         Group {
             if let url = card.images.front {
-                CachedAsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url, bucket: bucket) { phase in
                     switch phase {
                     case .empty:
                         placeholder

@@ -88,18 +88,26 @@ struct ShoppingListView: View {
                     in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
                 )
             }
-            if layout == .grid {
-                LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.sm) {
-                    ForEach(plan.lines) { line in
+            // One lazy grid for both presentations, the
+            // Collection/Decks pattern: toggling only changes the
+            // columns and the cell content, so scroll position and
+            // cell identity survive instead of the branch swap
+            // destroying both (performance audit 2026-12-19).
+            LazyVGrid(
+                columns: layout == .grid
+                    ? PTLCollectionLayout.gridColumns
+                    : [GridItem(.flexible())],
+                spacing: layout == .grid ? PTLSpacing.sm : PTLSpacing.md
+            ) {
+                ForEach(plan.lines) { line in
+                    if layout == .grid {
                         ShoppingListGridCell(
                             line: line,
                             card: viewModel.representativeCard(for: line.item)
                         )
+                    } else {
+                        itemRow(line)
                     }
-                }
-            } else {
-                ForEach(plan.lines) { line in
-                    itemRow(line)
                 }
             }
         }
@@ -259,7 +267,7 @@ struct ShoppingListView: View {
     @ViewBuilder
     private func cardArtwork(for item: ShoppingListItem) -> some View {
         let url = viewModel.representativeCard(for: item)?.images.front
-        CachedAsyncImage(url: url) { phase in
+        CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
             switch phase {
             case let .success(image):
                 image

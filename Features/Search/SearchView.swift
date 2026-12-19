@@ -279,59 +279,74 @@ struct SearchView: View {
         .background(appTheme.palette.background)
     }
 
+    /// One scroll view and one lazy grid for every presentation, the
+    /// Collection/Decks pattern: toggling list/mosaic only changes the
+    /// columns and the cell content, so scroll position and cell
+    /// identity survive instead of the branch swap destroying both
+    /// (performance audit 2026-12-19). The album theme keeps its
+    /// adaptive tiles as the list presentation.
     private var cardResults: some View {
-        Group {
-            if layout == .grid {
-                cardResultsGrid
-            } else if appTheme == .album {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 135))], spacing: PTLSpacing.md) {
-                        ForEach(viewModel.results) { card in
-                            NavigationLink { cardDetail(card) } label: {
-                                VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                                    CardThumbnailImageView(card: card)
-                                        .aspectRatio(0.716, contentMode: .fit)
-                                        .ptlHoloShine()
-                                    Text(card.name).font(.subheadline.weight(.semibold)).foregroundStyle(PTLColors.primaryText)
-                                    Text(verbatim: "\(card.setCode) · \(card.collectorNumber.full)")
-                                        .font(.caption).foregroundStyle(PTLColors.secondaryText)
-                                }
-                                .padding(PTLSpacing.sm)
-                                .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: 18))
-                            }
-                            .buttonStyle(.plain)
-                        }
+        ScrollView {
+            LazyVGrid(columns: cardColumns, spacing: PTLSpacing.md) {
+                ForEach(viewModel.results) { card in
+                    NavigationLink { cardDetail(card) } label: {
+                        cardCell(card)
                     }
-                    .padding(PTLSpacing.md)
+                    .buttonStyle(.plain)
                 }
-            } else {
-                List(viewModel.results) { card in
-                    NavigationLink { cardDetail(card) } label: { SearchResultRowView(card: card) }
-                        .listRowBackground(appTheme.palette.surface)
-                }
-                .listStyle(.insetGrouped)
-                .scrollContentBackground(.hidden)
             }
+            .padding(PTLSpacing.md)
         }
         .background(appTheme.palette.background)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { resultsCountBanner }
     }
 
-    private var cardResultsGrid: some View {
-        ScrollView {
-            LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.md) {
-                ForEach(viewModel.results) { card in
-                    NavigationLink { cardDetail(card) } label: {
-                        SearchResultGridCellView(
-                            card: card,
-                            ownedCopies: ownedCopiesByVariantID[card.id] ?? 0
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
+    private var cardColumns: [GridItem] {
+        switch layout {
+        case .grid:
+            PTLCollectionLayout.gridColumns
+        case .list:
+            appTheme == .album
+                ? [GridItem(.adaptive(minimum: 135), spacing: PTLSpacing.md)]
+                : [GridItem(.flexible())]
+        }
+    }
+
+    @ViewBuilder
+    private func cardCell(_ card: PokemonCard) -> some View {
+        if layout == .grid {
+            SearchResultGridCellView(
+                card: card,
+                ownedCopies: ownedCopiesByVariantID[card.id] ?? 0
+            )
+        } else if appTheme == .album {
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                CardThumbnailImageView(card: card)
+                    .aspectRatio(0.716, contentMode: .fit)
+                    .ptlHoloShine()
+                Text(card.name).font(.subheadline.weight(.semibold)).foregroundStyle(PTLColors.primaryText)
+                Text(verbatim: "\(card.setCode) · \(card.collectorNumber.full)")
+                    .font(.caption).foregroundStyle(PTLColors.secondaryText)
             }
-            .padding(PTLSpacing.md)
+            .padding(PTLSpacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: 18))
+        } else {
+            HStack(spacing: PTLSpacing.sm) {
+                SearchResultRowView(card: card)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PTLColors.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, PTLSpacing.md)
+            .padding(.vertical, PTLSpacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                appTheme.palette.surface,
+                in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+            )
         }
     }
 

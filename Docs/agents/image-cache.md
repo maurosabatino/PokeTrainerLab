@@ -1,58 +1,120 @@
-# Image Cache
+# Image Pipeline
 
-Read this when working on: image loading, prefetch, `CachedAsyncImage`, `ImageDiskCache`.
+Read this when working on: image loading, prefetch, `CachedAsyncImage`, `PTLImagePipeline`, `ImagePipeline`.
 
-## ImageDiskCache
+All image work goes through one typed service. Call sites declare
+intent only — candidate URLs in fallback order, a display bucket (or
+target size), a priority — and the pipeline owns the fallback chain,
+memory/disk caching, downsampling, download coalescing with
+refcounted cancellation, prefetch and cache accounting. No view,
+use case or settings screen touches cache internals.
+
+## The boundary (DesignSystem, dependency-free)
+
+`PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Components/Core/PTLImagePipeline.swift`
 
 ```swift
-actor ImageDiskCache {
-    init(directory: URL, maxDiskBytes: Int64 = 512 MiB, session: URLSession = ...)
-    // default session: 15 s request / 30 s resource timeouts (see below)
+public struct PTLImageRequest {          // the one typed request
+    let candidates: [URL]                // fallback order, deduplicated
+    let bucket: PTLImageDisplayBucket    // thumbnail 512 / detail 1024 / fullscreen 1600
+    let priority: PTLImagePriority       // .visible / .prefetch
+    // inits: (candidates:|url:, bucket:|targetSize:scale:, priority:)
+    static func prefetch(url:) -> PTLImageRequest  // disk-only intent
+}
 
-    func image(for url: URL) async throws -> UIImage  // fetch or download
-    func prefetch(url: URL) async -> Bool              // download-only, returns success
-    func isCached(url: URL) -> Bool                   // sync, safe to call from any actor
-    func cachedURLs(among urls: [URL]) -> Set<URL>    // batch probe, one actor hop
-    var cachedCount: Int { get }                       // number of cached files
-    var diskUsageBytes: Int64 { get }                  // bytes on disk (directory scan)
-    func enforceDiskCap()                              // evict LRU until within cap
-    func clearCache() throws                           // deletes all cached files
+public protocol PTLImagePipeline: Sendable {
+    // Request-level API (extension — owns the candidate chain):
+    func image(for request: PTLImageRequest) async throws -> UIImage
+    func prefetch(_ request: PTLImageRequest) async -> Bool   // first reachable candidate
+    func isCached(_ request: PTLImageRequest) async -> Bool   // any candidate
+    // Candidate-level conformer surface (one URL, chain already chose it):
+    func image(forCandidate:bucket:priority:) async throws -> UIImage
+    func prefetchCandidate(_:priority:) async -> Bool         // disk-only, no decode
+    func isCached(url:) async -> Bool
+    func cachedURLs(among:) async -> Set<URL>                 // batch probe, one hop
+    func usage() async -> PTLImageCacheUsage                  // totalBytes + fileCount
+    func usageBytes(for urls: [URL]) async -> Int64
+    func clearCache() async throws
+    func enforceDiskCap() async
 }
 ```
 
-Storage path: `~/Library/Caches/<app>/ImageCache/` (built in `AppDependencyContainer` from `FileManager`'s caches directory).
-Source: `Data/ImageCache/ImageDiskCache.swift` (kept outside the SPM packages because it depends on UIKit).
-Cache key: SHA-256 of the URL string → hex filename (no extension).
-The `session` param uses a 15 s request timeout / 30 s resource timeout by default.
+- Chain semantics: first candidate that loads wins; failures are
+  never cached, so a candidate that appears upstream later is picked
+  up next time; cancellation stops the chain. Empty candidates throw
+  `PTLImagePipelineError.noCandidates` (`prefetch` returns `false`).
+- `prefetch(_:)` warms the first reachable candidate only. Bulk
+  callers that want a whole chain on disk (set branding) issue one
+  single-candidate `.prefetch(url:)` request per URL — that is what
+  `ImagePrefetchUseCase` does.
+- Priority maps to download/decode task priority (`.visible` →
+  `.userInitiated`, `.prefetch` → `.background`). When a visible
+  request joins a download a prefetch already started (or vice
+  versa) the first waiter's priority stands; the bytes are shared.
+- `PTLImageDecoder` is the shared downsampling step (bucket cap
+  while decoding) plus the header check for stored-but-not-decoded
+  bytes.
+- `PTLTransientImagePipeline` is the no-cache conformer
+  (download + downsample, retains nothing, prefetch reports
+  `false`). It is the SwiftUI environment default, so previews and
+  the bundled environment render real artwork; the app injects the
+  disk-backed pipeline at the root (`\.ptlImagePipeline`).
 
-**Disk cap / LRU (2026-12-15):** on-disk size is capped at `maxDiskBytes`
-(default 512 MiB). After a write that crosses the cap, least-recently-used
-files are evicted oldest-first; recency is the file modification date,
-refreshed on every disk read (memory hits do not touch the file). The
-just-written file is never evicted by its own write, so a single image
-larger than the cap is kept. A pre-existing over-cap cache shrinks at the
-first write, or immediately via `enforceDiskCap()`. Reading file size /
-timestamps inside the app container is declared in
-`Resources/PrivacyInfo.xcprivacy` (reason `C617.1`). `diskUsageBytes`
-scans the directory: call it when displaying the value, not per image.
+## The implementation (app target)
 
-**In-flight coalescing:** concurrent `image(for:)` calls for the same URL
-share one download. The shared task is unstructured, so one caller
-cancelling (cell scrolled away, prefetch Stop) does not cancel it for the
-others; a stopped prefetch therefore finishes its current window (max 6)
-and warms the cache instead of aborting mid-download.
+`Data/ImageCache/ImagePipeline.swift` — `actor ImagePipeline: PTLImagePipeline`
+(kept outside the SPM packages because it depends on UIKit and the
+Domain signpost). Exactly one instance, owned by
+`AppDependencyContainer.imagePipeline`; `nil` in `.bundled` or if
+the caches directory cannot be resolved — bulk work is skipped then
+and display uses `imagePipelineForDisplay` (transient fallback).
+Never create a second instance: it would split the memory cache and
+the in-flight download table while writing the same directory.
 
-**Rules:**
-- Always access via `@Environment(\.imageDiskCache)` — it is injected into the SwiftUI environment in `PokeTrainerLabApp`.
-- Never create a second `ImageDiskCache` instance; there is exactly one, owned by `AppDependencyContainer`.
-- `imageDiskCache` is `nil` in the `.bundled` environment — guard before use.
+Storage path: `~/Library/Caches/<app>/ImageCache/` (built in
+`AppDependencyContainer` from `FileManager`'s caches directory).
+Cache key: SHA-256 of the URL string → hex filename (no extension),
+original bytes shared by every bucket. The session uses a 15 s
+request timeout / 30 s resource timeout by default.
+
+**Memory cache:** decoded bitmaps keyed by bucket + URL
+(`PTLImageDisplayBucket.cacheKey(for:)`), 48 MiB / 240 entries, so a
+grid cell never evicts or is served the fullscreen bitmap.
+
+**Disk cap / LRU (2026-12-15):** on-disk size is capped at
+`maxDiskBytes` (default 512 MiB). After a write that crosses the
+cap, least-recently-used files are evicted oldest-first; recency is
+the file modification date, refreshed on every disk read (memory
+hits do not touch the file). The just-written file is never evicted
+by its own write, so a single image larger than the cap is kept. A
+pre-existing over-cap cache shrinks at the first write, or
+immediately via `enforceDiskCap()`. Reading file size / timestamps
+inside the app container is declared in
+`Resources/PrivacyInfo.xcprivacy` (reason `C617.1`). `usage()` scans
+the directory: call it when displaying the value, not per image.
+
+**In-flight coalescing + refcounted cancellation:** concurrent
+requests for the same URL share one download of the original bytes;
+each waiter then decodes its own bucket. Waiters are refcounted:
+one caller cancelling (cell scrolled away, prefetch Stop) only
+drops its reference, and the download itself is cancelled when the
+last waiter leaves, so fast scrolling no longer downloads every
+cell it touches in competition with the visible ones.
+
+**Prefetch is disk-only:** download, validate the image header,
+write. No full decode and no memory-cache insertion, so background
+prefetch never evicts visible cells or burns CPU on pixels nobody
+is looking at yet. It joins the refcounted download, so it
+coalesces with a visible cell asking for the same URL.
 
 ## CachedAsyncImage
 
-`DesignSystem/Components/Core/CachedAsyncImage.swift`
+`PokeTrainerLabDesignSystem/.../Components/Core/CachedAsyncImage.swift`
+— a thin view: it builds one `PTLImageRequest` from the call site's
+intent and maps the pipeline result onto `AsyncImagePhase`.
 
 ```swift
-CachedAsyncImage(url: card.images.front) { phase in
+CachedAsyncImage(url: card.images.front, bucket: .detail) { phase in
     switch phase {
     case .success(let image): image.resizable()
     case .failure: Image("card_placeholder")
@@ -60,15 +122,40 @@ CachedAsyncImage(url: card.images.front) { phase in
     @unknown default: EmptyView()
     }
 }
+CachedAsyncImage(urls: cardSet.brandingURLCandidates, bucket: .thumbnail) { ... }
+CachedAsyncImage(url: url, targetSize: size) { ... }  // bucket derived
 ```
 
-Reads `@Environment(\.imageDiskCache)`. If the cache exists and the image is on disk, it loads synchronously inside a `.task(id: url)`. Falls back to `URLSession.shared` if the cache is absent. **Never use `AsyncImage` directly** — it bypasses the disk cache.
+Bucket defaults to `.thumbnail`; detail/fullscreen surfaces opt in
+explicitly. **Never use `AsyncImage` directly** — it bypasses the
+disk cache. No fallback logic in views: pass the whole candidate
+chain (set branding, Pokédex artwork + representative card) as
+`urls:` and let the pipeline walk it.
 
 ## ImagePrefetchUseCase / ImagePrefetchCoordinator
 
-`ImagePrefetchUseCase` is created via `AppDependencyContainer.makeImagePrefetchUseCase()` (returns `nil` when no cache). Callers pass a typed `ImagePrefetchRequest` with a scope: `.setBranding` (logo/symbol from the set model, bulk-safe) or `.cardImages` (front-image URLs of persisted cards). It deduplicates in first-seen order (deterministic resume), skips already-cached ones via one batch `cachedURLs(among:)` probe, then downloads in parallel (request concurrency, clamped 1...8, `.background` priority).
+`ImagePrefetchUseCase` is created via
+`AppDependencyContainer.makeImagePrefetchUseCase()` (returns `nil`
+when there is no disk-backed pipeline) and talks to the pipeline
+only through `PTLImagePipeline`. Callers pass a typed
+`ImagePrefetchRequest` with a scope: `.setBranding` (logo/symbol
+from the set model, bulk-safe) or `.cardImages` (front-image URLs
+of persisted cards). It deduplicates in first-seen order
+(deterministic resume), skips already-cached ones via one batch
+`cachedURLs(among:)` probe, then prefetches in parallel (request
+concurrency, clamped 1...8, `.background` priority via
+`.prefetch(url:)` requests).
 
-`ImagePrefetchCoordinator` is `@Observable` and bridges progress updates from the use case to the UI. It is passed by reference to `CollectionView` and exposed via `imagePrefetchCoordinator.progress: ImagePrefetchProgress?`.
+`ImagePrefetchCoordinator` is `@Observable` and bridges progress
+updates from the use case to the UI. It is passed by reference to
+`CollectionView` and exposed via
+`imagePrefetchCoordinator.progress: ImagePrefetchProgress?`.
+
+Offline/Settings accounting goes through the same API:
+`OfflineDownloadManager.refreshCacheStats()` reads `usage()` +
+`usageBytes(for:)` (branding split) and `clearImageCache()` calls
+`clearCache()`; `SettingsDependencies.imagePipeline` carries the
+protocol, never the concrete cache.
 
 **Policy (`Data/ImageCache/ImageDownloadPolicy.swift`, 2026-12-19):** card artwork is never bulk-downloaded by
 default. The offline pipeline fetches card data + set logo/symbol; artwork loads on demand for visible cards,

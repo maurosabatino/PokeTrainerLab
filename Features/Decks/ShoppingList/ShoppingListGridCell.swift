@@ -52,7 +52,7 @@ struct ShoppingListGridCell: View {
     }
 
     private var artwork: some View {
-        CachedAsyncImage(url: card?.images.front) { phase in
+        CachedAsyncImage(url: card?.images.front, bucket: .thumbnail) { phase in
             switch phase {
             case let .success(image):
                 image

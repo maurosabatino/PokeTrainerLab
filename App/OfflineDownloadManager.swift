@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Observation
+import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 import UIKit
@@ -223,27 +224,28 @@ final class OfflineDownloadManager {
     }
 
     func refreshCacheStats() async {
-        guard let cache = container.imageDiskCache else {
+        guard let pipeline = container.imagePipeline else {
             cacheStats = nil
             return
         }
         let language = container.userProfileRepository.load().cardLanguage
         let sets = (try? await container.cardSetRepository.sets(language: language)) ?? []
         let brandingURLs = sets.flatMap { ImageDownloadPolicy.brandingURLs(for: $0) }
+        let usage = await pipeline.usage()
         cacheStats = ImageCacheStats(
-            totalBytes: await cache.diskUsageBytes,
-            brandingBytes: await cache.usageBytes(for: brandingURLs),
-            fileCount: await cache.cachedCount
+            totalBytes: usage.totalBytes,
+            brandingBytes: await pipeline.usageBytes(for: brandingURLs),
+            fileCount: usage.fileCount
         )
     }
 
     func clearImageCache() async throws {
-        try await container.imageDiskCache?.clearCache()
+        try await container.imagePipeline?.clearCache()
         await refreshCacheStats()
     }
 
     private func startWorker(language: CardLanguage) -> Task<Bool, Never> {
-        // No image cache (e.g. bundled previews) must not block the data
+        // No image pipeline (e.g. bundled previews) must not block the data
         // payload: branding/artwork phases simply skip.
         coordinator.start(BackgroundDownloadConfiguration(
             orchestrator: container.makeSyncOrchestrator(), cardSetRepository: container.cardSetRepository,

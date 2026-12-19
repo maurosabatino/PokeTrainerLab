@@ -47,13 +47,13 @@ struct CollectionSetGridCellView: View {
         }
         .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(background: theme.palette.surface, cornerRadius: theme.cornerRadius)
+        .ptlCardSurface(background: theme.palette.surface, cornerRadius: theme.cornerRadius, shadow: .gridCell)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(summary.cardSet.name), \(owned) / \(total)")
     }
 
     private var logo: some View {
-        CachedAsyncImage(urls: summary.cardSet.brandingURLCandidates) { phase in
+        CachedAsyncImage(urls: summary.cardSet.brandingURLCandidates, bucket: .thumbnail) { phase in
             if case let .success(image) = phase {
                 image.resizable().scaledToFit()
             } else {

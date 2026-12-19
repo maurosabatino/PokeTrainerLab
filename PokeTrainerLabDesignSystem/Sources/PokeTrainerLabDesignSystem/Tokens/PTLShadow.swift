@@ -8,13 +8,6 @@ public struct PTLShadow {
     public let x: CGFloat
     public let y: CGFloat
 
-    public init(color: Color, radius: CGFloat, x: CGFloat, y: CGFloat) {
-        self.color = color
-        self.radius = radius
-        self.x = x
-        self.y = y
-    }
-
     public static let card = PTLShadow(
         color: PTLColors.shadowInk.opacity(0.08),
         radius: 20,
@@ -27,6 +20,17 @@ public struct PTLShadow {
         radius: 16,
         x: 0,
         y: 6
+    )
+
+    /// Per-cell shadow for scrolling grids: a wide blur radius forces
+    /// an offscreen pass per cell, so grid cells keep a tight radius
+    /// and rely on their border/background for separation (performance
+    /// audit 2026-12-19). Single surfaces keep `.subtle`/`.card`.
+    public static let gridCell = PTLShadow(
+        color: PTLColors.shadowInk.opacity(0.05),
+        radius: 4,
+        x: 0,
+        y: 2
     )
 
     /// Pressed/raised interactive surfaces.
@@ -44,4 +48,13 @@ public struct PTLShadow {
         x: 0,
         y: 10
     )
+}
+
+public extension PTLShadow {
+    init(color: Color, radius: CGFloat, x: CGFloat, y: CGFloat) {
+        self.color = color
+        self.radius = radius
+        self.x = x
+        self.y = y
+    }
 }

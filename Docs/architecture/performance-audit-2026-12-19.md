@@ -110,6 +110,28 @@ mai stimati come tempi. La conferma richiede Instruments sul device
   `diagnosticSetRows`; `cards(matchingName:)` LIKE senza LIMIT.
 - Foto OCR a piena risoluzione prima del riconoscimento.
 
+
+## Corretto nel giro successivo (stesso giorno)
+
+- **Downsampling per bucket** thumbnail 512 / detail 1024 / fullscreen
+  1600, cache memoria chiave URL+bucket, disco condiviso per URL.
+- **Pipeline immagini centralizzata**: `PTLImagePipeline` unico servizio
+  tipizzato (richiesta con candidati/intento/priorità, fallback, cache,
+  downsampling, coalescing con refcount e cancellazione allo scroll,
+  prefetch disk-only, usage/clear); `CachedAsyncImage` sottile, call site
+  dichiarano solo intento/dimensione. Shadow griglia alleggerite.
+- **Proiezione leggera catalogo** `CardSummary`/`cardSummaries()` senza
+  blob JSON, adottata nei percorsi liste/gap/shopping.
+- **Restore/iCloud batch**: `saveAll` una riscrittura/transazione per
+  archivio (mazzi, varianti, note, partite, matchup, ownership).
+- **Scanner fuori MainActor** con indice normalizzato precalcolato.
+- **Toggle lista/mosaico** a griglia unica (colonne variabili) in
+  Search/Pokédex/dettaglio specie/Shopping/Expansion/PriceWatch.
+
+Restano da misurare su device con Instruments (checklist sotto) e i punti
+minori non toccati: branding prefetch intera catena, Search pre-debounce,
+DeckCompetition snapshot, sync sliding window, flicker/peek sincrono.
+
 ## Da verificare su device (Instruments)
 
 1. Scroll Collezione durante preload metadata/ownership: frame drop

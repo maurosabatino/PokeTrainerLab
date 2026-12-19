@@ -332,88 +332,72 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         let upserts = envelopes.filter { !$0.isTombstone }
         let tombstones = envelopes.filter(\.isTombstone)
 
-        try await applyUpserts(upserts)
-        try await applyTombstones(tombstones)
-    }
-
-    private func applyUpserts(_ upserts: [SyncRecordEnvelope]) async throws {
         // Upserts in dependency order: decks before notes/assessments,
         // non-current variants before the current one (saving a current
-        // variant demotes the others for that deck).
-        for envelope in upserts where envelope.kind == .deck {
-            try await repositories.deck.save(SyncEnvelopeMapper.deck(from: envelope))
-        }
+        // variant demotes the others for that deck). Each kind applies
+        // as one batch — one archive rewrite / one transaction —
+        // instead of one save per envelope (O(n²) over the archive,
+        // performance audit 2026-12-19). Batch order within a kind is
+        // the envelope order, so last-wins and current-variant
+        // outcomes match sequential saves.
+        try await repositories.deck.saveAll(
+            upserts.filter { $0.kind == .deck }.map(SyncEnvelopeMapper.deck(from:))
+        )
         if let variant = repositories.variant {
             let variants = try upserts.filter { $0.kind == .deckVariant }
                 .map(SyncEnvelopeMapper.variant(from:))
                 .sorted { !$0.isCurrent && $1.isCurrent }
-            for deckVariant in variants {
-                try await variant.save(deckVariant)
-            }
+            try await variant.saveAll(variants)
         }
         if let deckNote = repositories.deckNote {
-            for envelope in upserts where envelope.kind == .deckNote {
-                try await deckNote.save(SyncEnvelopeMapper.note(from: envelope))
-            }
+            try await deckNote.saveAll(
+                upserts.filter { $0.kind == .deckNote }.map(SyncEnvelopeMapper.note(from:))
+            )
         }
         if let match = repositories.match {
-            for envelope in upserts where envelope.kind == .match {
-                try await match.save(SyncEnvelopeMapper.match(from: envelope))
-            }
+            try await match.saveAll(
+                upserts.filter { $0.kind == .match }.map(SyncEnvelopeMapper.match(from:))
+            )
         }
         if let matchup = repositories.matchup {
-            for envelope in upserts where envelope.kind == .matchupAssessment {
-                try await matchup.save(SyncEnvelopeMapper.assessment(from: envelope))
-            }
+            try await matchup.saveAll(
+                upserts.filter { $0.kind == .matchupAssessment }
+                    .map(SyncEnvelopeMapper.assessment(from:))
+            )
         }
-        for envelope in upserts where envelope.kind == .ownership {
-            try await repositories.ownership.save(SyncEnvelopeMapper.ownership(from: envelope))
-        }
+        try await repositories.ownership.saveAll(
+            upserts.filter { $0.kind == .ownership }.map(SyncEnvelopeMapper.ownership(from:))
+        )
         if let profile = repositories.profile {
             for envelope in upserts where envelope.kind == .profile {
                 profile.save(try SyncEnvelopeMapper.profile(from: envelope))
             }
         }
-    }
 
-    private func applyTombstones(_ tombstones: [SyncRecordEnvelope]) async throws {
-        // Tombstones last, children before decks. A profile tombstone is
-        // ignored: a profile always exists locally and is never deleted.
+        // Tombstones last, children before decks, batched per kind.
+        // A profile tombstone is ignored: a profile always exists
+        // locally and is never deleted.
         if let matchup = repositories.matchup {
-            for envelope in tombstones where envelope.kind == .matchupAssessment {
-                if let id = UUID(uuidString: envelope.recordID) {
-                    try await matchup.deleteEntry(id: id)
-                }
-            }
+            try await matchup.deleteEntries(ids: tombstoneIDs(in: tombstones, kind: .matchupAssessment))
         }
         if let match = repositories.match {
-            for envelope in tombstones where envelope.kind == .match {
-                if let id = UUID(uuidString: envelope.recordID) {
-                    try await match.delete(id: id)
-                }
-            }
+            try await match.deleteAll(ids: tombstoneIDs(in: tombstones, kind: .match))
         }
         if let deckNote = repositories.deckNote {
-            for envelope in tombstones where envelope.kind == .deckNote {
-                if let id = UUID(uuidString: envelope.recordID) {
-                    try await deckNote.delete(for: id)
-                }
-            }
+            try await deckNote.deleteAll(for: tombstoneIDs(in: tombstones, kind: .deckNote))
         }
         if let variant = repositories.variant {
-            for envelope in tombstones where envelope.kind == .deckVariant {
-                if let id = UUID(uuidString: envelope.recordID) {
-                    try await variant.deleteVariant(id: id)
-                }
-            }
+            try await variant.deleteVariants(ids: tombstoneIDs(in: tombstones, kind: .deckVariant))
         }
-        for envelope in tombstones where envelope.kind == .ownership {
-            try await repositories.ownership.deleteOwnership(for: envelope.recordID)
-        }
-        for envelope in tombstones where envelope.kind == .deck {
-            if let id = UUID(uuidString: envelope.recordID) {
-                try await repositories.deck.delete(id: id)
-            }
-        }
+        try await repositories.ownership.deleteOwnerships(
+            for: tombstones.filter { $0.kind == .ownership }.map(\.recordID)
+        )
+        try await repositories.deck.deleteAll(ids: tombstoneIDs(in: tombstones, kind: .deck))
+    }
+
+    /// UUID record IDs of one tombstone kind; non-UUID IDs are
+    /// skipped, exactly as the per-envelope apply skipped them.
+    private func tombstoneIDs(in tombstones: [SyncRecordEnvelope], kind: SyncRecordKind) -> [UUID] {
+        tombstones.filter { $0.kind == kind }.compactMap { UUID(uuidString: $0.recordID) }
     }
 }

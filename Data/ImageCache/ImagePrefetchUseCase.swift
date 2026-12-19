@@ -1,4 +1,5 @@
 import Foundation
+import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 
 struct ImagePrefetchProgress: Sendable {
@@ -48,12 +49,16 @@ protocol BackgroundImagePrefetching: Sendable {
 
 struct ImagePrefetchUseCase: BackgroundImagePrefetching {
     private let cardRepository: CardRepository
-    private let imageCache: ImageDiskCache
+    /// The shared image pipeline; this use case only decides *which*
+    /// URLs bulk work may warm (`ImageDownloadPolicy`) and in what
+    /// order — downloading, coalescing and disk accounting are the
+    /// pipeline's.
+    private let pipeline: any PTLImagePipeline
     private let logger: AppLogger?
 
-    init(cardRepository: CardRepository, imageCache: ImageDiskCache, logger: AppLogger? = nil) {
+    init(cardRepository: CardRepository, pipeline: any PTLImagePipeline, logger: AppLogger? = nil) {
         self.cardRepository = cardRepository
-        self.imageCache = imageCache
+        self.pipeline = pipeline
         self.logger = logger
     }
 
@@ -93,7 +98,7 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
                 let url = pending[nextIndex]
                 nextIndex += 1
                 group.addTask(priority: .background) {
-                    await imageCache.prefetch(url: url)
+                    await pipeline.prefetch(.prefetch(url: url))
                 }
             }
 
@@ -112,7 +117,7 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
                     let url = pending[nextIndex]
                     nextIndex += 1
                     group.addTask(priority: .background) {
-                        await imageCache.prefetch(url: url)
+                        await pipeline.prefetch(.prefetch(url: url))
                     }
                 }
             }
@@ -151,11 +156,14 @@ struct ImagePrefetchUseCase: BackgroundImagePrefetching {
 
     /// Deduplicated in first-seen order (set order is nondeterministic, so
     /// a resumed prefetch used to restart from a random point in the
-    /// catalog), probed against the cache in one batch actor hop.
+    /// catalog), probed against the pipeline in one batch hop. Each URL
+    /// is then prefetched as its own single-candidate request, so a
+    /// branding chain is warmed in full, not just its first reachable
+    /// candidate.
     private func pendingURLs(from allURLs: [URL]) async -> [URL] {
         var seen: Set<URL> = []
         let unique = allURLs.filter { seen.insert($0).inserted }
-        let cached = await imageCache.cachedURLs(among: unique)
+        let cached = await pipeline.cachedURLs(among: unique)
         return unique.filter { !cached.contains($0) }
     }
 }

@@ -72,7 +72,7 @@ struct CollectionSetCardView: View {
     }
 
     private var logoIcon: some View {
-        CachedAsyncImage(urls: cardSet.brandingURLCandidates) { phase in
+        CachedAsyncImage(urls: cardSet.brandingURLCandidates, bucket: .thumbnail) { phase in
             if case let .success(image) = phase {
                 image.resizable().scaledToFit()
             } else {

@@ -29,8 +29,17 @@ struct UserDataBackup: Codable, Sendable {
 
 enum BackupSerializer {
     static func collectionCSV(cards: [PokemonCard], ownerships: [CardOwnership]) -> (csv: String, skipped: Int) {
+        collectionCSV(summaries: cards.map(CardSummary.init(card:)), ownerships: ownerships)
+    }
+
+    /// Summary variant: the CSV needs language, set, number, name
+    /// and foil only, never the card payloads.
+    static func collectionCSV(
+        summaries: [CardSummary],
+        ownerships: [CardOwnership]
+    ) -> (csv: String, skipped: Int) {
         let cardsByID = Dictionary(
-            cards.sorted { $0.language.identifier < $1.language.identifier }.map { ($0.id, $0) },
+            summaries.sorted { $0.language.identifier < $1.language.identifier }.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         var lines = ["Type,Locale,Id,Number,Name,Variant,Quantity"]
@@ -194,11 +203,14 @@ final class BackupExportViewModel {
 
     func prepareCollectionExport() async {
         await run {
-            // User-initiated export: resolving owned printings needs the
-            // catalog rows for owned variant IDs.
-            let cards = try await cardRepository.cards()
+            // User-initiated export: resolving owned printings needs
+            // only the owned rows, as summaries — not the whole
+            // catalog with its JSON blobs.
             let ownerships = try await cardOwnershipRepository.ownerships()
-            let result = BackupSerializer.collectionCSV(cards: cards, ownerships: ownerships)
+            let summaries = try await cardRepository.cardSummaries(
+                variantIDs: ownerships.filter { $0.copiesCount > 0 }.map(\.variantID)
+            )
+            let result = BackupSerializer.collectionCSV(summaries: summaries, ownerships: ownerships)
             collectionExportURL = try writeTemporaryFile(
                 named: "poketrainerlab-collezione.csv", contents: Data(result.csv.utf8)
             )
@@ -256,20 +268,25 @@ final class BackupExportViewModel {
             if backup.competition != nil, competitionRepository == nil {
                 throw BackupSerializer.BackupError.competitionUnavailable
             }
-            for deck in backup.decks {
-                try await deckRepository.save(deck)
-            }
+            // Batched restore: one archive rewrite per kind and one
+            // ownership transaction, instead of a full archive
+            // reload/rewrite (plus `.bak`) per deck/note and a
+            // transaction per ownership row (O(n²), audit
+            // 2026-12-19). Empty notes still delete, as
+            // `UpdateDeckNoteUseCase` did per note; note deck IDs are
+            // unique in a validated backup, so partitioning the
+            // batch preserves the final state.
+            try await deckRepository.saveAll(backup.decks)
             if let deckNoteRepository {
-                for note in notes {
-                    try await UpdateDeckNoteUseCase().execute(note, repository: deckNoteRepository)
-                }
+                try await deckNoteRepository.saveAll(notes.filter { !$0.isEmpty })
+                try await deckNoteRepository.deleteAll(
+                    for: notes.filter(\.isEmpty).map(\.deckID)
+                )
             }
             if let competition = backup.competition {
                 try await competitionRepository?.mergeCompetitionBackup(competition)
             }
-            for ownership in backup.ownership ?? [] {
-                try await cardOwnershipRepository.save(ownership)
-            }
+            try await cardOwnershipRepository.saveAll(backup.ownership ?? [])
             userProfileRepository.save(backup.profile)
             statusMessage = L10n.Settings.Backup.restoreCompleted(backup.decks.count)
         }

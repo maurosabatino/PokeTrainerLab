@@ -104,18 +104,78 @@ struct PokedexView: View {
         }
     }
 
+    /// One scroll view and one lazy grid for both presentations, the
+    /// Collection/Decks pattern: toggling list/mosaic only changes the
+    /// columns and the cell content, so scroll position and cell
+    /// identity survive instead of the branch swap destroying both
+    /// (performance audit 2026-12-19).
     private var speciesList: some View {
         VStack(spacing: 0) {
             if viewModel.availableGenerations.count > 1 {
                 generationFilterBar
             }
-            if layout == .grid {
-                speciesGrid
-            } else {
-                speciesRows
+            ScrollView {
+                LazyVGrid(
+                    columns: layout == .grid
+                        ? PTLCollectionLayout.gridColumns
+                        : [GridItem(.flexible())],
+                    spacing: PTLSpacing.md
+                ) {
+                    ForEach(viewModel.visibleSpecies) { species in
+                        NavigationLink {
+                            speciesDetail(species)
+                        } label: {
+                            speciesCell(species)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(PTLSpacing.md)
+                if let catalog = viewModel.catalog, catalog.pokemonCardsWithoutDexID > 0 {
+                    Text(L10n.Pokedex.missingDexNote(catalog.pokemonCardsWithoutDexID))
+                        .font(.caption)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, PTLSpacing.md)
+                        .padding(.bottom, PTLSpacing.md)
+                }
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .background(appTheme.palette.background)
+    }
+
+    private func speciesDetail(_ species: PokedexSpecies) -> some View {
+        PokedexSpeciesDetailView(
+            species: species,
+            catalogSpecies: viewModel.catalog?.species ?? [],
+            cardRepository: cardRepository,
+            cardOwnershipRepository: cardOwnershipRepository,
+            deckRepository: deckRepository,
+            logger: logger
+        )
+    }
+
+    @ViewBuilder
+    private func speciesCell(_ species: PokedexSpecies) -> some View {
+        if layout == .grid {
+            PokedexGridCellView(species: species)
+        } else {
+            HStack(spacing: PTLSpacing.sm) {
+                speciesRow(species)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, PTLSpacing.md)
+            .padding(.vertical, PTLSpacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                appTheme.palette.surface,
+                in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+            )
+        }
     }
 
     /// Native filter chips (not a second toolbar): All + the
@@ -158,68 +218,6 @@ struct PokedexView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var speciesGrid: some View {
-        ScrollView {
-            LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.md) {
-                ForEach(viewModel.visibleSpecies) { species in
-                    NavigationLink {
-                        PokedexSpeciesDetailView(
-                            species: species,
-                            catalogSpecies: viewModel.catalog?.species ?? [],
-                            cardRepository: cardRepository,
-                            cardOwnershipRepository: cardOwnershipRepository,
-                            deckRepository: deckRepository,
-                            logger: logger
-                        )
-                    } label: {
-                        PokedexGridCellView(species: species)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(PTLSpacing.md)
-            if let catalog = viewModel.catalog, catalog.pokemonCardsWithoutDexID > 0 {
-                Text(L10n.Pokedex.missingDexNote(catalog.pokemonCardsWithoutDexID))
-                    .font(.caption)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, PTLSpacing.md)
-                    .padding(.bottom, PTLSpacing.md)
-            }
-        }
-        .scrollDismissesKeyboard(.interactively)
-    }
-
-    private var speciesRows: some View {
-        List {
-            ForEach(viewModel.visibleSpecies) { species in
-                NavigationLink {
-                    PokedexSpeciesDetailView(
-                        species: species,
-                        catalogSpecies: viewModel.catalog?.species ?? [],
-                        cardRepository: cardRepository,
-                        cardOwnershipRepository: cardOwnershipRepository,
-                        deckRepository: deckRepository,
-                        logger: logger
-                    )
-                } label: {
-                    speciesRow(species)
-                }
-                .listRowBackground(appTheme.palette.surface)
-            }
-            if let catalog = viewModel.catalog, catalog.pokemonCardsWithoutDexID > 0 {
-                Text(L10n.Pokedex.missingDexNote(catalog.pokemonCardsWithoutDexID))
-                    .font(.caption)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    .listRowBackground(appTheme.palette.background)
-            }
-        }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(appTheme.palette.background)
-        .scrollDismissesKeyboard(.interactively)
     }
 
     private func speciesRow(_ species: PokedexSpecies) -> some View {

@@ -12,12 +12,15 @@ public extension View {
 
     /// Studio pulito card surface: rounded shape, soft cold shadow,
     /// no hard border. Background defaults to the theme surface.
+    /// Scrolling grid cells pass `.gridCell` for the tight-radius
+    /// shadow; single surfaces keep the default `.subtle`.
     func ptlCardSurface(
         background: Color,
-        cornerRadius: CGFloat = PTLCornerRadius.card
+        cornerRadius: CGFloat = PTLCornerRadius.card,
+        shadow: PTLShadow = .subtle
     ) -> some View {
         self
             .background(background, in: RoundedRectangle(cornerRadius: cornerRadius))
-            .ptlShadow(.subtle)
+            .ptlShadow(shadow)
     }
 }

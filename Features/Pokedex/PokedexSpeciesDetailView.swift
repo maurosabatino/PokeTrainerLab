@@ -76,27 +76,28 @@ struct PokedexSpeciesDetailView: View {
                         gridLabel: L10n.Common.layoutGrid
                     )
                 }
-                if layout == .grid {
-                    LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.sm) {
-                        ForEach(species.printings) { printing in
-                            NavigationLink {
-                                cardDetail(printing)
-                            } label: {
+                // One lazy grid for both presentations, the
+                // Collection/Decks pattern: toggling only changes the
+                // columns and the cell content, so the enclosing scroll
+                // position and cell identity survive the toggle
+                // (performance audit 2026-12-19).
+                LazyVGrid(
+                    columns: layout == .grid
+                        ? PTLCollectionLayout.gridColumns
+                        : [GridItem(.flexible())],
+                    spacing: PTLSpacing.sm
+                ) {
+                    ForEach(species.printings) { printing in
+                        NavigationLink {
+                            cardDetail(printing)
+                        } label: {
+                            if layout == .grid {
                                 printingCell(printing)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                } else {
-                    LazyVStack(spacing: PTLSpacing.sm) {
-                        ForEach(species.printings) { printing in
-                            NavigationLink {
-                                cardDetail(printing)
-                            } label: {
+                            } else {
                                 printingRow(printing)
                             }
-                            .buttonStyle(.plain)
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }

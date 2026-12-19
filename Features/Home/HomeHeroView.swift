@@ -138,7 +138,7 @@ struct HomeActiveDeckHeroView: View {
     @ViewBuilder
     private var artwork: some View {
         if deck != nil, let url = mainCard?.images.front {
-            CachedAsyncImage(url: url) { phase in
+            CachedAsyncImage(url: url, bucket: .detail) { phase in
                 switch phase {
                 case let .success(image):
                     image

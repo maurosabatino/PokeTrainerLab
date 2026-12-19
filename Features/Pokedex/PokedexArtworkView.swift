@@ -7,11 +7,10 @@ import SwiftUI
 /// front sprite first, detailed surfaces (hero, forms) the official
 /// artwork first; then the other image, then the TCGDex card image
 /// from the local catalog, then a neutral placeholder (offline with
-/// nothing cached). Each step loads through `CachedAsyncImage`, so
-/// only cells SwiftUI actually renders fetch an image, and the disk
-/// cache serves repeats. Later steps mount only if the previous image
-/// actually fails, never speculatively — list cells never download
-/// the heavy official artwork unless the sprite is missing.
+/// nothing cached). The whole chain is one `PTLImageRequest`: the
+/// pipeline tries candidates in order, never speculatively — list
+/// cells never download the heavy official artwork unless the sprite
+/// is missing — and only cells SwiftUI actually renders fetch.
 struct PokedexArtworkView: View {
     @Environment(\.appTheme) private var appTheme
 
@@ -23,57 +22,32 @@ struct PokedexArtworkView: View {
     /// image when the surrounding row already names the species.
     var accessibilityLabel: String?
 
-    private var urlChain: [URL] { artwork.urlChain(for: presentation) }
+    /// Lightweight surfaces (grid, list, evolution) decode thumbnails;
+    /// detailed surfaces (hero, forms) decode the detail bucket.
+    private var bucket: PTLImageDisplayBucket {
+        presentation == .lightweight ? .thumbnail : .detail
+    }
+
+    private var candidates: [URL] {
+        artwork.urlChain(for: presentation) + [fallbackCard?.images.front].compactMap { $0 }
+    }
 
     var body: some View {
-        Group {
-            if let url = urlChain.first {
-                remoteImage(url: url) { secondOrCard }
-            } else {
-                cardOrPlaceholder
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel ?? "")
-        .accessibilityHidden(accessibilityLabel == nil)
-    }
-
-    @ViewBuilder
-    private var secondOrCard: some View {
-        if urlChain.count > 1 {
-            remoteImage(url: urlChain[1]) { cardOrPlaceholder }
-        } else {
-            cardOrPlaceholder
-        }
-    }
-
-    @ViewBuilder
-    private var cardOrPlaceholder: some View {
-        if let fallbackCard {
-            CardThumbnailImageView(card: fallbackCard)
-        } else {
-            placeholder
-        }
-    }
-
-    private func remoteImage<Fallback: View>(
-        url: URL,
-        @ViewBuilder fallback: @escaping () -> Fallback
-    ) -> some View {
-        CachedAsyncImage(url: url) { phase in
+        CachedAsyncImage(urls: candidates, bucket: bucket) { phase in
             switch phase {
-            case .empty:
+            case .empty, .failure:
                 placeholder
             case let .success(image):
                 image
                     .resizable()
                     .scaledToFit()
-            case .failure:
-                fallback()
             @unknown default:
                 placeholder
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel ?? "")
+        .accessibilityHidden(accessibilityLabel == nil)
     }
 
     private var placeholder: some View {

@@ -394,7 +394,7 @@ struct RootView: View {
                 ),
                 cardTraderWorkspace: dependencyContainer.cardTraderWorkspace,
                 syncStateRepository: dependencyContainer.syncStateRepository,
-                imageCache: dependencyContainer.imageDiskCache,
+                imagePipeline: dependencyContainer.imagePipeline,
                 deckNoteRepository: dependencyContainer.deckNoteRepository,
                 competitionBackupRepository: dependencyContainer.competitionBackupRepository
             ),

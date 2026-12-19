@@ -4,24 +4,18 @@ public struct PTLExpansionHeaderCard: View {
     public let title: String
     public let abbreviation: String
     public let recordsCount: Int
-    public var logoURL: URL?
+    /// Logo candidates in fallback order (localised, English,
+    /// symbol, …); the pipeline tries them in order.
+    public var logoURLs: [URL]
     public var symbolURL: URL?
-
-    public init(title: String, abbreviation: String, recordsCount: Int, logoURL: URL? = nil, symbolURL: URL? = nil) {
-        self.title = title
-        self.abbreviation = abbreviation
-        self.recordsCount = recordsCount
-        self.logoURL = logoURL
-        self.symbolURL = symbolURL
-    }
 
     public var body: some View {
         HStack(alignment: .center, spacing: PTLSpacing.md) {
             leadingIcon
 
             VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                if let logoURL {
-                    CachedAsyncImage(url: logoURL) { phase in
+                if !logoURLs.isEmpty {
+                    CachedAsyncImage(urls: logoURLs, bucket: .thumbnail) { phase in
                         if case let .success(image) = phase {
                             image.resizable().scaledToFit()
                         } else {
@@ -76,7 +70,7 @@ public struct PTLExpansionHeaderCard: View {
                 .fill(PTLColors.iconTileBackground)
 
             if let symbolURL {
-                CachedAsyncImage(url: symbolURL) { phase in
+                CachedAsyncImage(url: symbolURL, bucket: .thumbnail) { phase in
                     if case let .success(image) = phase {
                         image.resizable().scaledToFit().padding(PTLSpacing.xs)
                     } else {
@@ -104,4 +98,14 @@ public struct PTLExpansionHeaderCard: View {
         recordsCount: 122
     )
     .padding()
+}
+
+public extension PTLExpansionHeaderCard {
+    init(title: String, abbreviation: String, recordsCount: Int, logoURLs: [URL] = [], symbolURL: URL? = nil) {
+        self.title = title
+        self.abbreviation = abbreviation
+        self.recordsCount = recordsCount
+        self.logoURLs = logoURLs
+        self.symbolURL = symbolURL
+    }
 }

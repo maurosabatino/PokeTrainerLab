@@ -22,6 +22,60 @@ public enum JSONArchiveError: Error, Equatable {
     case unrecoverableArchive(quarantined: [URL])
 }
 
+/// In-memory copy of the last envelope an actor loaded or wrote,
+/// validated against the primary file's stamp (modification date +
+/// size) on every read. A hit skips reading and decoding the whole
+/// archive (performance audit 2026-12-19: decode on every read, even
+/// twice in parallel); a stamp mismatch — another repository
+/// instance or an external edit rewrote the file — falls back to a
+/// full `ResilientJSONArchive.load`, recovery included. Only a
+/// present primary file can hit: an absent primary always goes
+/// through recovery, so a `.bak` appearing beside it is honoured.
+/// Residual risk, accepted: an external rewrite preserving both
+/// size and modification date to the filesystem's resolution would
+/// serve the cached envelope until the next write through this
+/// actor; archives are app-private, so no such writer is expected.
+struct EnvelopeCache<Envelope> {
+    private struct Stamp: Equatable {
+        let modificationDate: Date
+        let fileSize: Int
+    }
+
+    private var cached: (stamp: Stamp, envelope: Envelope)?
+
+    mutating func envelope(fileURL: URL, fileManager: FileManager) -> Envelope? {
+        guard let cached, let stamp = Self.stamp(of: fileURL, fileManager: fileManager),
+              stamp == cached.stamp else {
+            return nil
+        }
+        return cached.envelope
+    }
+
+    /// Records `envelope` as the file's current content. Call after
+    /// a successful load or save; when the primary is absent (empty
+    /// archive) nothing is cached, so recovery runs again next read.
+    mutating func store(_ envelope: Envelope, fileURL: URL, fileManager: FileManager) {
+        if let stamp = Self.stamp(of: fileURL, fileManager: fileManager) {
+            cached = (stamp, envelope)
+        } else {
+            cached = nil
+        }
+    }
+
+    mutating func invalidate() {
+        cached = nil
+    }
+
+    private static func stamp(of fileURL: URL, fileManager: FileManager) -> Stamp? {
+        guard let attributes = try? fileManager.attributesOfItem(atPath: fileURL.path),
+              let modificationDate = attributes[.modificationDate] as? Date,
+              let fileSize = attributes[.size] as? Int else {
+            return nil
+        }
+        return Stamp(modificationDate: modificationDate, fileSize: fileSize)
+    }
+}
+
 /// File storage for one `VersionedJSONEnvelope` with corruption recovery.
 ///
 /// Layout beside the primary file (`decks.json`):
@@ -94,17 +148,21 @@ struct ResilientJSONArchive {
         guard let backup = try readIfPresent(backupURL) else {
             throw JSONArchiveError.unrecoverableArchive(quarantined: quarantined)
         }
-        let envelope: Envelope
         do {
-            envelope = try decode(backup, as: type, decoder: decoder)
-        } catch is DecodingError {
+            let envelope = try decode(backup, as: type, decoder: decoder)
+            // Restore the backup as the primary so the next load is a
+            // normal one and the recovered state is what later saves
+            // build on.
+            try backup.write(to: fileURL, options: .atomic)
+            return envelope
+        } catch let error as JSONArchiveError {
+            throw error
+        } catch {
             let quarantinedBackup = try quarantine(backupURL)
             throw JSONArchiveError.unrecoverableArchive(
                 quarantined: quarantined + [quarantinedBackup]
             )
         }
-        try backup.write(to: fileURL, options: .atomic)
-        return envelope
     }
 
     private func decode<Envelope: VersionedJSONEnvelope>(
