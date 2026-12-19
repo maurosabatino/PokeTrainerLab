@@ -99,6 +99,6 @@ final class OfflineDownloadState {
     }
 
     private func signature(_ set: CardSet) -> String {
-        "\(set.hash)|\(set.recordsCount)|\(set.totalCount)"
+        "\(set.hash)|\(set.recordsCount)|\(set.totalCount)|variants2"
     }
 }

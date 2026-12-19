@@ -218,7 +218,7 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
             language: language,
             setCode: setCode,
             expectedCount: cardIDs.count,
-            obtainedCount: cards.count,
+            obtainedCount: mapped.obtainedCount,
             failures: (englishBatch.failures + mappingFailures).sorted { $0.itemID < $1.itemID }
         )
         logPartial(cardsCoverage)
@@ -339,28 +339,33 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
 
     private func mappedCards(
         _ batch: CardMappingBatch
-    ) -> (cards: [PokemonCard], failures: [SyncDetailFailure]) {
+    ) -> (cards: [PokemonCard], failures: [SyncDetailFailure], obtainedCount: Int) {
         var cards: [PokemonCard] = []
+        var obtainedCount = 0
         var failures: [SyncDetailFailure] = []
         for cardID in batch.cardIDs {
             guard let english = batch.englishDetails[cardID] else { continue }
             let localized = batch.localizedDetails[cardID] ?? english
-            guard let card = TCGDexMapper.mapCard(
+            let variants = TCGDexMapper.mapCards(
                 englishDetail: english,
                 localizedDetail: localized,
                 language: batch.language,
                 fallbackSetCode: batch.setCode,
                 fallbackSetAbbreviation: batch.setAbbreviation
-            ) else {
+            )
+            guard !variants.isEmpty else {
                 failures.append(SyncDetailFailure(
                     scope: .cards, language: batch.language, setCode: batch.setCode, itemID: cardID,
                     kind: .malformed, message: "Card detail could not be mapped for \(cardID)"
                 ))
                 continue
             }
-            cards.append(card)
+            // Coverage counts base cards, not variant rows: exploded
+            // variants must not mask a missing card.
+            obtainedCount += 1
+            cards.append(contentsOf: variants)
         }
-        return (cards, failures)
+        return (cards, failures, obtainedCount)
     }
 
     private func pricingCacheKey(setCode: String, language: CardLanguage) -> String {

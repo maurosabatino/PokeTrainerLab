@@ -177,7 +177,7 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(card.collectorNumber.denominator, "")
         XCTAssertEqual(card.collectorNumber.numeric, 4)
         XCTAssertEqual(card.rarity?.designation, "Rare")
-        XCTAssertNil(card.foil)
+        XCTAssertEqual(card.foil?.type, "holo")
         XCTAssertTrue(card.ruleIdentity.marks.isEmpty)
         XCTAssertEqual(card.sourceMetadata.provider, .tcgDex)
         XCTAssertTrue(card.sourceMetadata.rawTags.isEmpty)
@@ -379,7 +379,7 @@ final class TCGDexMapperTests: XCTestCase {
             retreat: nil, description: nil, effect: nil, dexId: nil, types: nil,
             regulationMark: nil, suffix: nil, trainerType: nil, energyType: nil,
             abilities: nil, attacks: nil, weaknesses: nil, resistances: nil,
-            legal: nil, variants: nil, set: nil, pricing: nil
+            legal: nil, variants: nil, variantsDetailed: nil, set: nil, pricing: nil
         )
         XCTAssertNil(TCGDexMapper.mapCard(
             englishDetail: dto, localizedDetail: dto,
@@ -396,6 +396,49 @@ final class TCGDexMapperTests: XCTestCase {
             language: english, fallbackSetCode: "sv01", fallbackSetAbbreviation: "SVI"
         ))
         XCTAssertEqual(card.regulationMark, "G")
+    }
+
+    // Regression 2026-12-19 screenshot: Bulbasaur MEG 001 showed only
+    // Regular; TCGDex declares normal + reverse (+ stamped league).
+    func test_mapCards_expandsDetailedVariantsKeepingLegacyPrimaryID() throws {
+        let json = """
+        {"id":"me01-001","localId":"001","name":"Bulbasaur","category":"Pokemon",
+         "variants":{"firstEdition":false,"holo":false,"normal":true,"reverse":true,"wPromo":false},
+         "variants_detailed":[
+          {"type":"normal","size":"standard","variantId":"a"},
+          {"type":"reverse","size":"standard","variantId":"b"},
+          {"type":"reverse","size":"standard","stamp":["30th-pokeday"],
+           "foil":"league","variantId":"c"}],
+         "set":{"id":"me01","name":"Mega Evolution"}}
+        """
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: Data(json.utf8))
+        let cards = TCGDexMapper.mapCards(
+            englishDetail: dto, localizedDetail: dto,
+            language: italian, fallbackSetCode: "me01", fallbackSetAbbreviation: "MEG"
+        )
+        XCTAssertEqual(cards.map(\.id), [
+            "me01-001_it-IT",
+            "me01-001_it-IT__reverse",
+            "me01-001_it-IT__reverse+stamp-30th-pokeday+foil-league"
+        ])
+        XCTAssertNil(cards[0].foil)
+        XCTAssertEqual(cards[1].foil?.isReverse, true)
+        XCTAssertEqual(Set(cards.map(\.identity.deckLimitID)).count, 1)
+    }
+
+    func test_mapCards_booleanReverseWithoutDetailedStillExpands() throws {
+        let json = """
+        {"id":"sv01-001","localId":"001","name":"Sprigatito","category":"Pokemon",
+         "variants":{"normal":true,"reverse":true},
+         "set":{"id":"sv01","name":"Scarlet & Violet"}}
+        """
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: Data(json.utf8))
+        let cards = TCGDexMapper.mapCards(
+            englishDetail: dto, localizedDetail: dto,
+            language: english, fallbackSetCode: "sv01", fallbackSetAbbreviation: "SVI"
+        )
+        XCTAssertEqual(cards.count, 2)
+        XCTAssertEqual(cards.last?.foil?.isReverse, true)
     }
 
     func test_resolveCardType_fallsBackToUnknown() {

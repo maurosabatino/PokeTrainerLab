@@ -74,7 +74,9 @@ final class CardDetailViewModel {
 
             card = loadedCard
             variants = sortedVariants(
-                knownVariants.isEmpty ? [loadedCard] : knownVariants
+                knownVariants.isEmpty
+                    ? await siblingVariants(of: loadedCard)
+                    : knownVariants
             )
 
             await loadDeckUsages(for: loadedCard)
@@ -211,15 +213,32 @@ final class CardDetailViewModel {
     }
 
     func variantTitle(for variant: PokemonCard) -> String {
-        guard variants.count > 1 else {
-            return variant.foil?.type ?? "Regular"
-        }
+        guard let foil = variant.foil else { return "Regular" }
+        // Foil type carries the canonical descriptor slug, e.g.
+        // "reverse+stamp-30th-pokeday+foil-league".
+        return foil.type
+            .split(separator: "+")
+            .map { part in
+                part.split(separator: "-")
+                    .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+                    .joined(separator: " ")
+            }
+            .joined(separator: " · ")
+    }
 
-        if variant.foil?.isReverse == true {
-            return "Reverse"
+    /// Sibling printings from the catalog when the caller did not pass
+    /// them (e.g. Search): same set abbreviation + collector number.
+    private func siblingVariants(of card: PokemonCard) async -> [PokemonCard] {
+        let siblings = try? await cardRepository.cards(
+            setAbbreviation: card.setAbbreviation,
+            collectorNumber: card.collectorNumber.numerator,
+            language: cardLanguage
+        )
+        let matching = (siblings ?? []).filter {
+            $0.setCode == card.setCode
+                && $0.collectorNumber.numerator == card.collectorNumber.numerator
         }
-
-        return variant.foil?.type ?? "Regular"
+        return matching.isEmpty ? [card] : matching
     }
 
     /// Optimistic stepper: the count (and its badge) move on tap,

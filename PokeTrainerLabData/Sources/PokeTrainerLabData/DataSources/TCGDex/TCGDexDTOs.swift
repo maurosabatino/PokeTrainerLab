@@ -98,8 +98,17 @@ struct TCGDexCardDetailDTO: Decodable {
     let resistances: [TCGDexWeaknessDTO]?
     let legal: TCGDexLegalDTO?
     let variants: TCGDexVariantsDTO?
+    let variantsDetailed: [TCGDexVariantDetailDTO]?
     let set: TCGDexSetRefDTO?
     let pricing: TCGDexPricingDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case id, localId, name, image, category, illustrator, rarity, hp
+        case evolveFrom, stage, retreat, description, effect, dexId, types
+        case regulationMark, suffix, trainerType, energyType, abilities
+        case attacks, weaknesses, resistances, legal, variants, set, pricing
+        case variantsDetailed = "variants_detailed"
+    }
 }
 
 struct TCGDexAbilityDTO: Decodable {
@@ -149,6 +158,15 @@ struct TCGDexVariantsDTO: Decodable {
     let normal: Bool?
     let reverse: Bool?
     let wPromo: Bool?
+}
+
+struct TCGDexVariantDetailDTO: Decodable {
+    let type: String?
+    let subtype: String?
+    let size: String?
+    let stamp: [String]?
+    let foil: String?
+    let variantId: String?
 }
 
 struct TCGDexSetRefDTO: Decodable {

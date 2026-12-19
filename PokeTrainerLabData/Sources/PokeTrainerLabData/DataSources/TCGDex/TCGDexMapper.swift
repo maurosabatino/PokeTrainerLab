@@ -140,16 +140,148 @@ enum TCGDexMapper {
         fallbackSetCode: String,
         fallbackSetAbbreviation: String
     ) -> PokemonCard? {
+        mapCards(
+            englishDetail: englishDetail, localizedDetail: localizedDetail,
+            language: language, fallbackSetCode: fallbackSetCode,
+            fallbackSetAbbreviation: fallbackSetAbbreviation
+        ).first
+    }
+
+    /// One row per physical variant. Descriptors come from the English
+    /// detail only (detailed types are localised upstream); the primary
+    /// variant keeps the legacy variantID so existing ownership, decks
+    /// and pricing stay attached without a migration.
+    static func mapCards(
+        englishDetail: TCGDexCardDetailDTO,
+        localizedDetail: TCGDexCardDetailDTO,
+        language: CardLanguage,
+        fallbackSetCode: String,
+        fallbackSetAbbreviation: String
+    ) -> [PokemonCard] {
+        guard let baseID = englishDetail.id?.nonEmpty else { return [] }
+        let englishName = englishDetail.name?.nonEmpty ?? baseID
+        let cardType = resolveCardType(englishDetail.category)
+        let baseIdentity = buildIdentity(
+            baseID: baseID, englishName: englishName,
+            language: language, cardType: cardType
+        )
+        let descriptors = variantDescriptors(englishDetail)
+        return descriptors.enumerated().compactMap { index, descriptor in
+            let identity = index == 0 ? baseIdentity : CardIdentity(
+                variantID: "\(baseIdentity.variantID)__\(descriptor.slug)",
+                functionalCardID: baseIdentity.functionalCardID,
+                deckLimitID: baseIdentity.deckLimitID,
+                localizedNameKey: baseIdentity.localizedNameKey
+            )
+            return makeCard(
+                englishDetail: englishDetail, localizedDetail: localizedDetail,
+                language: language, fallbackSetCode: fallbackSetCode,
+                fallbackSetAbbreviation: fallbackSetAbbreviation,
+                identity: identity, foil: descriptor.foil
+            )
+        }
+    }
+
+    private struct VariantDescriptor {
+        let slug: String
+        let foil: CardFoil?
+        let specialness: Int
+    }
+
+    private static func variantDescriptors(
+        _ detail: TCGDexCardDetailDTO
+    ) -> [VariantDescriptor] {
+        var descriptors: [VariantDescriptor] = []
+        var seen: Set<String> = []
+        func append(_ descriptor: VariantDescriptor) {
+            guard seen.insert(descriptor.slug).inserted else { return }
+            descriptors.append(descriptor)
+        }
+        for entry in detail.variantsDetailed ?? [] {
+            guard let rawType = entry.type?.nonEmpty else { continue }
+            let type = slugComponent(rawType)
+            var parts = [type]
+            if let subtype = entry.subtype?.nonEmpty {
+                parts.append("subtype-\(slugComponent(subtype))")
+            }
+            for stamp in (entry.stamp ?? []).sorted() where !stamp.isEmpty {
+                parts.append("stamp-\(slugComponent(stamp))")
+            }
+            if let foilPattern = entry.foil?.nonEmpty {
+                parts.append("foil-\(slugComponent(foilPattern))")
+            }
+            if let size = entry.size?.nonEmpty, slugComponent(size) != "standard" {
+                parts.append("size-\(slugComponent(size))")
+            }
+            let slug = parts.joined(separator: "+")
+            append(VariantDescriptor(
+                slug: slug,
+                foil: foil(type: type, slug: slug),
+                specialness: parts.count - 1 + (type == "normal" ? 0 : 1)
+            ))
+        }
+        // Boolean flags fill gaps when detailed entries are absent or
+        // incomplete (e.g. reverse:true with only a normal detailed row).
+        let flags = detail.variants
+        if flags?.normal == true, !descriptors.contains(where: { $0.slug == "normal" }) {
+            append(VariantDescriptor(slug: "normal", foil: nil, specialness: 0))
+        }
+        if flags?.reverse == true,
+           !descriptors.contains(where: { $0.slug == "reverse" }) {
+            append(VariantDescriptor(
+                slug: "reverse",
+                foil: CardFoil(type: "reverse", mask: "reverse"),
+                specialness: 1
+            ))
+        }
+        if flags?.holo == true, !descriptors.contains(where: { $0.slug.hasPrefix("holo") }) {
+            append(VariantDescriptor(
+                slug: "holo", foil: CardFoil(type: "holo"), specialness: 1
+            ))
+        }
+        if descriptors.isEmpty {
+            var slug = "normal"
+            if flags?.firstEdition == true { slug += "+stamp-1st-edition" }
+            if flags?.wPromo == true { slug += "+stamp-w-promo" }
+            append(VariantDescriptor(
+                slug: slug,
+                foil: slug == "normal" ? nil : CardFoil(type: slug),
+                specialness: slug == "normal" ? 0 : 2
+            ))
+        }
+        // Primary first: least special, stable for equal specialness.
+        return descriptors.enumerated()
+            .sorted { ($0.element.specialness, $0.offset) < ($1.element.specialness, $1.offset) }
+            .map(\.element)
+    }
+
+    private static func foil(type: String, slug: String) -> CardFoil? {
+        switch type {
+        case "normal": return slug == "normal" ? nil : CardFoil(type: slug)
+        case "reverse": return CardFoil(type: slug, mask: "reverse")
+        default: return CardFoil(type: slug)
+        }
+    }
+
+    private static func slugComponent(_ raw: String) -> String {
+        raw.lowercased()
+            .replacingOccurrences(of: " ", with: "-")
+            .replacingOccurrences(of: "_", with: "-")
+    }
+
+    private static func makeCard(
+        englishDetail: TCGDexCardDetailDTO,
+        localizedDetail: TCGDexCardDetailDTO,
+        language: CardLanguage,
+        fallbackSetCode: String,
+        fallbackSetAbbreviation: String,
+        identity: CardIdentity,
+        foil: CardFoil?
+    ) -> PokemonCard? {
         guard let baseID = englishDetail.id?.nonEmpty else { return nil }
         let setCode = englishDetail.set?.id?.nonEmpty ?? fallbackSetCode
         let englishName = englishDetail.name?.nonEmpty ?? baseID
         let cardType = resolveCardType(englishDetail.category)
-        let identity = buildIdentity(
-            baseID: baseID,
-            englishName: englishName,
-            language: language,
-            cardType: cardType
-        )
 
         // Image: prefer the localized URL (language-scoped path, e.g. /it/sv/sv10/001)
         // and fall back to the English URL only when the localized one is absent.
@@ -167,7 +299,7 @@ enum TCGDexMapper {
             regulationMark: englishDetail.regulationMark?.nonEmpty,
             collectorNumber: mapCollectorNumber(localId: englishDetail.localId, fallback: baseID),
             rarity: localizedDetail.rarity?.nonEmpty.map { CardRarity(designation: $0) },
-            foil: nil,
+            foil: foil,
             ruleIdentity: buildRuleIdentity(englishDetail: englishDetail),
             sourceMetadata: CardSourceMetadata(provider: .tcgDex, rawSubtype: englishDetail.trainerType?.nonEmpty),
             images: CardImages(
