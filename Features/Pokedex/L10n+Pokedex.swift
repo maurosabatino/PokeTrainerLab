@@ -14,6 +14,47 @@ extension L10n {
         static let notOwned = String(localized: "pokedex.not_owned")
         static let viewInPokedex = String(localized: "pokedex.view_in_pokedex")
         static let dexNumberUnknown = String(localized: "pokedex.dex_number_unknown")
+        static let enrichmentLoading = String(localized: "pokedex.enrichment.loading")
+        static let enrichmentRetry = String(localized: "pokedex.enrichment.retry")
+        static let enrichmentSource = String(localized: "pokedex.enrichment.source")
+        static let enrichmentUnavailableTitle = String(localized: "pokedex.enrichment.unavailable.title")
+        static let enrichmentUnavailableDescription =
+            String(localized: "pokedex.enrichment.unavailable.description")
+        static let descriptionFallbackNote = String(localized: "pokedex.description_fallback_note")
+        static let evolutionTitle = String(localized: "pokedex.evolution.title")
+        static let evolutionNotInCatalog = String(localized: "pokedex.evolution.not_in_catalog")
+        static let varietiesTitle = String(localized: "pokedex.varieties.title")
+        static let baseForm = String(localized: "pokedex.base_form")
+
+        static func generation(_ romanNumeral: String) -> String {
+            String(format: String(localized: "pokedex.generation"), romanNumeral)
+        }
+
+        /// Localized type name for a PokéAPI type slug; unknown slugs
+        /// (future types) fall back to the capitalized slug.
+        static func typeName(slug: String) -> String {
+            switch slug {
+            case "normal": return String(localized: "pokedex.type.normal")
+            case "fire": return String(localized: "pokedex.type.fire")
+            case "water": return String(localized: "pokedex.type.water")
+            case "electric": return String(localized: "pokedex.type.electric")
+            case "grass": return String(localized: "pokedex.type.grass")
+            case "ice": return String(localized: "pokedex.type.ice")
+            case "fighting": return String(localized: "pokedex.type.fighting")
+            case "poison": return String(localized: "pokedex.type.poison")
+            case "ground": return String(localized: "pokedex.type.ground")
+            case "flying": return String(localized: "pokedex.type.flying")
+            case "psychic": return String(localized: "pokedex.type.psychic")
+            case "bug": return String(localized: "pokedex.type.bug")
+            case "rock": return String(localized: "pokedex.type.rock")
+            case "ghost": return String(localized: "pokedex.type.ghost")
+            case "dragon": return String(localized: "pokedex.type.dragon")
+            case "dark": return String(localized: "pokedex.type.dark")
+            case "steel": return String(localized: "pokedex.type.steel")
+            case "fairy": return String(localized: "pokedex.type.fairy")
+            default: return slug.prefix(1).uppercased() + slug.dropFirst()
+            }
+        }
 
         static func printingsCount(_ count: Int) -> String {
             String(format: String(localized: "pokedex.printings_count"), count)

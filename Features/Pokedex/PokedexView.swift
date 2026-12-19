@@ -92,6 +92,7 @@ struct PokedexView: View {
                 NavigationLink {
                     PokedexSpeciesDetailView(
                         species: species,
+                        catalogSpecies: viewModel.catalog?.species ?? [],
                         cardRepository: cardRepository,
                         cardOwnershipRepository: cardOwnershipRepository,
                         deckRepository: deckRepository,

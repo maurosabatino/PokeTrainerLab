@@ -75,6 +75,7 @@ struct RootView: View {
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
         .environment(\.priceWatchRepository, dependencyContainer.priceWatchRepository)
         .environment(\.cardTraderWorkspace, dependencyContainer.cardTraderWorkspace)
+        .environment(\.pokedexEnrichmentRepository, dependencyContainer.pokedexEnrichmentRepository)
         .environment(\.personalCalendarWorkspace, PersonalCalendarWorkspace(
             repository: dependencyContainer.personalEventRepository,
             reminderScheduler: dependencyContainer.personalEventReminderScheduler,

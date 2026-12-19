@@ -50,13 +50,17 @@ struct AppDependencyContainer {
     /// Building this touches neither Keychain nor network; both wait
     /// for the user's opt-in in Settings.
     let cardTraderPreferencesRepository: any CardTraderPreferencesRepository =
-        UserDefaultsCardTraderPreferences()
+        UserDefaultsCardTraderPreferencesRepository()
     let cardTraderTokenStore: any CardTraderTokenStoring =
         KeychainCardTraderTokenStore()
     let cardTraderMappingStore: any CardTraderMappingStoring =
         UserDefaultsCardTraderMappingStore()
     let cardTraderQuoteCache: any CardTraderQuoteCaching
     let cardTraderProvider: any CardTraderProvider
+    /// PokéAPI species enrichment for the Pokédex detail: free, no key,
+    /// on demand per opened species, responses cached persistently on
+    /// device. Building this touches no network.
+    let pokedexEnrichmentRepository: any PokedexEnrichmentRepository
 
     var cardTraderWorkspace: CardTraderWorkspace {
         CardTraderWorkspace(
@@ -87,6 +91,14 @@ struct AppDependencyContainer {
         cardTraderProvider = CardTraderClient(
             quoteCache: quoteCache, logger: logger
         )
+        let pokeAPICache: any PokeAPIResponseCaching
+        if let fileCache = try? FilePokeAPIResponseCache() {
+            pokeAPICache = fileCache
+        } else {
+            logger.warning("FilePokeAPIResponseCache init failed; PokéAPI enrichment will not be cached")
+            pokeAPICache = InMemoryPokeAPIResponseCache()
+        }
+        pokedexEnrichmentRepository = PokeAPIClient(cache: pokeAPICache, logger: logger)
 
         // Infra: caches + preferences (app-owned, not in packages)
         expansionMetadataCacheStore = (try? FileExpansionMetadataCacheStore())

@@ -9,6 +9,11 @@ struct PokedexSpeciesDetailView: View {
     @Environment(\.appTheme) private var appTheme
 
     let species: PokedexSpecies
+    /// Species present in the local catalog, for evolution-chain
+    /// links. Nil when the entry point does not know the full catalog
+    /// (global search): evolution stages then stay unlinked without
+    /// claiming they are absent from the catalog.
+    private let catalogSpecies: [PokedexSpecies]?
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
@@ -16,12 +21,14 @@ struct PokedexSpeciesDetailView: View {
 
     init(
         species: PokedexSpecies,
+        catalogSpecies: [PokedexSpecies]? = nil,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
         logger: AppLogger? = nil
     ) {
         self.species = species
+        self.catalogSpecies = catalogSpecies
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
@@ -32,6 +39,14 @@ struct PokedexSpeciesDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 header
+                PokedexEnrichmentSection(
+                    species: species,
+                    catalogSpecies: catalogSpecies,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    logger: logger
+                )
                 Text(L10n.Pokedex.printingsTitle)
                     .font(PTLTypography.headline)
                     .foregroundStyle(appTheme.palette.accent)
@@ -192,6 +207,7 @@ struct PokedexSpeciesLoaderView: View {
             if let species = viewModel.species(dexID: dexID) {
                 PokedexSpeciesDetailView(
                     species: species,
+                    catalogSpecies: viewModel.catalog?.species ?? [],
                     cardRepository: cardRepository,
                     cardOwnershipRepository: cardOwnershipRepository,
                     deckRepository: deckRepository,

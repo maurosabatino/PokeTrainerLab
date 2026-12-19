@@ -34,6 +34,12 @@ sotto il tuo controllo.
   identificatori personali né dati della tua collezione.
 - **Limitless** (`play.limitlesstcg.com`): dati pubblici di tornei e meta
   competitivo. Nessun dato personale viene inviato.
+- **PokéAPI** (`pokeapi.co`): dati descrittivi pubblici delle specie
+  (nome, genere, descrizione Pokédex, tipi, catena evolutiva, forme),
+  richiesti solo quando apri la scheda di una specie nel Pokédex e poi
+  conservati in una cache sul dispositivo. Le richieste contengono solo
+  il numero Pokédex della specie che stai guardando: nessun dato
+  personale, nessuna chiave, nessun dato della tua collezione.
 - I link esterni (per esempio RK9) si aprono nel browser e sono soggetti
   alle policy dei rispettivi siti.
 
@@ -123,6 +129,12 @@ them with the backup/sharing features, which create files under your control.
   of your collection data.
 - **Limitless** (`play.limitlesstcg.com`): public tournament and competitive
   meta data. No personal data is sent.
+- **PokéAPI** (`pokeapi.co`): public descriptive species data (name,
+  genus, Pokédex description, types, evolution chain, forms), requested
+  only when you open a species page in the Pokédex and then kept in an
+  on-device cache. Requests contain only the Pokédex number of the
+  species you are viewing: no personal data, no key, none of your
+  collection data.
 - External links (for example RK9) open in your browser and are subject to
   those sites' own policies.
 

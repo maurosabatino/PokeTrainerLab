@@ -50,6 +50,7 @@ concepts:
   preview factory: App/PreviewSupport/TestPreviewFactory.swift
   card scanner (VisionKit, device-only): Features/CardScanner/ + Domain Parse/MatchScannedCardUseCase
   pokédex (species from dexId): Features/Pokedex/ + Domain BuildPokedexUseCase/FilterPokedexSpeciesUseCase
+  pokédex enrichment (PokéAPI, on-demand, cached): Features/Pokedex/PokedexEnrichment* + Domain Models/Cards/PokedexEnrichment.swift + Data Infrastructure/PokeAPI/; doc Docs/architecture/pokeapi.md
   AI coaching BYOK (Gemini free, key in Keychain): Features/Settings/AICoachingSection.swift + Features/Decks/Competition/AICoachingView.swift + Domain Models/AI + Data Infrastructure/AI/GeminiCoachingProvider.swift; doc Docs/architecture/ai-coaching.md
   CardTrader Zero BYOK (own JWT in Keychain, opt-in): Features/CardTrader/ + Features/Settings/CardTraderSection.swift + Domain Models/Prices/CardTrader.swift + UseCases/Prices/CardTrader* + Data Infrastructure/CardTrader/; doc Docs/architecture/cardtrader.md
   ban list (validated manual import, no auto source): Features/Settings/BanListSection.swift + Domain ParseBanListDocumentUseCase/BanListDocument; doc Docs/architecture/ban-list.md
@@ -374,7 +375,9 @@ Features:
     PokedexView.swift: species list, search by name/dex number, missing-dex note
     PokedexSpeciesDetailView.swift: printings grouped with variants/ownership + loader from card detail
     PokedexViewModel.swift: catalog load, preferred language, ownership
-    L10n+Pokedex.swift: localized strings for the Pokédex
+    PokedexEnrichmentSection.swift: PokéAPI species data, evolution chain links, varieties (offline-soft)
+    PokedexEnrichmentViewModel.swift: on-demand enrichment load/retry state
+    L10n+Pokedex.swift: localized strings for the Pokédex (incl. type names)
   Search:
     SearchView.swift: search root
     SearchViewModel.swift: query + filter state
@@ -508,6 +511,8 @@ PokeTrainerLabDomain (completion):
   Models/AI/AICoaching.swift: provider kind, request/response, typed errors, key-store boundary
   Models/AI/CoachingSnapshot.swift: anonymized aggregate input that may leave the device
   Models/Cards/PokedexSpecies.swift: species grouping + printings + ownership summary
+  Models/Cards/PokedexEnrichment.swift: PokéAPI species data, localized-text fallback, evolution stages, varieties
+  Repositories/PokedexEnrichmentRepository.swift: on-demand enrichment protocol + typed errors
   Models/Cards/ScannedCardReference.swift: scanned/manual card reference + match proposals
   Models/Decks/BanListDocument.swift: per-format ban lists as imported by the user
   Models/Decks/ShoppingList.swift: deduplicated cards-to-buy rows by deckLimitID
@@ -524,6 +529,9 @@ PokeTrainerLabDomain (completion):
 
 PokeTrainerLabData (completion):
   Infrastructure/AI/GeminiCoachingProvider.swift: Gemini HTTPS provider, key in header only
+  Infrastructure/PokeAPI/PokeAPIClient.swift: PokéAPI actor client, throttle, 429 backoff, stale-cache offline fallback
+  Infrastructure/PokeAPI/PokeAPIDTOs.swift: defensive DTOs + pure mapper (no sprites/artwork)
+  Infrastructure/PokeAPI/PokeAPIResponseCache.swift: persistent file cache (180d fresh) + in-memory
   Persistence/LocalizedCardResolver.swift: localized card resolution over GRDB records
   Sync/CardMergeStrategy.swift: localized fallback merge (fills dexIDs and other gaps)
 
