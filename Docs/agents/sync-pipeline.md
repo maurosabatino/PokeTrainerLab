@@ -65,8 +65,11 @@ There is no dedicated `ChangeLanguageUseCase` anymore. To add a new language:
 ## Offline/background downloads
 
 `App/OfflineDownloadManager.swift` owns system execution. `BackgroundCardSyncCoordinator` is the shared
-foreground/background pipeline, driven by `BackgroundDownloadConfiguration`. It downloads a set and then
-its images, rather than racing a one-shot image prefetch against a changing card catalog.
+foreground/background pipeline, driven by `BackgroundDownloadConfiguration`. Per set it downloads card data,
+then the set logo/symbol, then card artwork ONLY if that set was explicitly opted in
+(`ImageDownloadPolicy`, 2026-12-19): the default payload is data + branding, artwork is on demand for visible
+cards and prefetched for the open Expansion set. Branding failures are logged and never fail the data
+checkpoint; opted-in artwork failures are reported like before.
 
 - Settings → Offline download is an explicit user action. On iOS 26+ it submits a `BGContinuedProcessingTaskRequest`,
   updates system progress per card response/image, and can continue when the person switches apps or locks the screen.
@@ -76,9 +79,11 @@ its images, rather than racing a one-shot image prefetch against a changing card
 - A Stop action (including continued-task expiration, which cannot be distinguished from system UI cancellation)
   pauses automatic bulk downloads until the person explicitly resumes. Ordinary processing-task expiration retains
   the resume request and cooperatively cancels current network work.
-- `Data/Sync/OfflineDownloadState.swift` stores request/language/pause and set hash/count checkpoints in injected
-  UserDefaults. No database schema change is required. Images are checked on disk on every pass, so cache clearing
-  does not leave a false image-completion marker. Existing imported finish variants do not inflate completeness.
+- `Data/Sync/OfflineDownloadState.swift` stores request/language/pause, set hash/count checkpoints and the
+  per-set card-image opt-in in injected UserDefaults. No database schema change is required. An absent opt-in
+  key (legacy pending request) means data + branding only. Images are checked on disk on every pass, so cache
+  clearing does not leave a false image-completion marker. Existing imported finish variants do not inflate
+  completeness. Settings shows cache bytes split logos/symbols vs card images and clears with confirmation.
 - TCGDex exposes optional `CardDataSourceDownloadProgressReporting`. Missing canonical English cards, transport
   failures and cancellation cannot produce a successful partial set. Genuine missing translations (404) still fall
   back to English. `syncCards` checks cancellation before persistence.

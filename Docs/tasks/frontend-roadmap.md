@@ -172,3 +172,18 @@ functional/device verification, no longer compilation.
   is prudent (name+number+set), ambiguity needs user confirmation, no
   invented mappings. Public API terms not found: confirm with
   CardTrader before App Store. See Docs/architecture/cardtrader.md.
+
+- Image download policy (PR #14, verify on Mac/device, 2026-12-19):
+  before, the offline pipeline downloaded every set's card data and then
+  ALL card artwork (unbounded time, cache churn against the 512 MiB LRU).
+  Now the default offline payload is card data for every set plus each
+  set's logo/symbol (`ImageDownloadPolicy`, branding failure logged, never
+  failing the data checkpoint). Card artwork loads on demand for visible
+  cards (`CachedAsyncImage` in grid/detail/deck/collection), is prefetched
+  only for the set open in Expansion (max 4 concurrent, cancelled on
+  leaving, honest progress), and joins the offline pipeline only for sets
+  explicitly opted in one by one in Expansion (toggle with size estimate;
+  enabling also starts/resumes the pipeline). A legacy pending offline
+  request resumes as data + branding only. Settings shows cache occupancy
+  split logos/symbols vs card images, opted-in set count, and clearing
+  with confirmation (moved out of Debug).

@@ -20,7 +20,6 @@ struct SettingsView: View {
     private let aiCoachingWorkspace: AICoachingWorkspace
     private let cardTraderWorkspace: CardTraderWorkspace
     let syncStateRepository: SyncStateRepository
-    let imageCache: ImageDiskCache?
     let onDatabaseReset: () -> Void
     let onResyncRequested: () -> Void
     let onLanguageChanged: () -> Void
@@ -29,11 +28,8 @@ struct SettingsView: View {
     @State private var backupViewModel: BackupExportViewModel
     @State private var showAlreadyUpdatedAlert = false
     @State private var showDatabaseResetConfirmation = false
-    @State private var showImageCacheClearConfirmation = false
     @State private var showLanguageDownloadAlert = false
     @State private var pendingLanguage: CardLanguage?
-    @State private var cachedImageCount = 0
-    @State private var cachedImageBytes: Int64 = 0
     @State private var errorMessage: String?
 
     init(
@@ -59,7 +55,6 @@ struct SettingsView: View {
         aiCoachingWorkspace = dependencies.aiCoachingWorkspace
         cardTraderWorkspace = dependencies.cardTraderWorkspace
         syncStateRepository = dependencies.syncStateRepository
-        imageCache = dependencies.imageCache
         self.onLanguageChanged = onLanguageChanged
         self.onDatabaseReset = onDatabaseReset
         self.onResyncRequested = onResyncRequested
@@ -150,19 +145,6 @@ struct SettingsView: View {
                 )
 
                 Section(L10n.Settings.Debug.sectionTitle) {
-                    LabeledContent(L10n.Settings.Debug.imageCacheLabel, value: "\(cachedImageCount)")
-                        .foregroundStyle(PTLColors.secondaryText)
-
-                    LabeledContent(
-                        L10n.Settings.Debug.imageCacheSizeLabel,
-                        value: ByteCountFormatter.string(fromByteCount: cachedImageBytes, countStyle: .file)
-                    )
-                    .foregroundStyle(PTLColors.secondaryText)
-
-                    Button(L10n.Settings.Debug.clearImageCacheButton, role: .destructive) {
-                        showImageCacheClearConfirmation = true
-                    }
-
                     Button(L10n.Settings.Debug.resetDatabaseButton, role: .destructive) {
                         showDatabaseResetConfirmation = true
                     }
@@ -171,7 +153,6 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(appTheme.palette.background)
             .navigationTitle(L10n.Settings.title)
-            .task { await refreshImageCacheStats() }
             .task { await userProfileViewModel.loadDownloadedLanguages() }
             .alert(L10n.Settings.Database.alreadyUpdatedTitle, isPresented: $showAlreadyUpdatedAlert) {
                 Button(L10n.Common.ok) {}
@@ -195,23 +176,6 @@ struct SettingsView: View {
                 Button(L10n.Settings.Profile.downloadConfirmButtonCancel, role: .cancel) { pendingLanguage = nil }
             } message: {
                 Text(L10n.Settings.Profile.downloadConfirmMessage(pendingLanguage?.displayName ?? ""))
-            }
-            .confirmationDialog(
-                L10n.Settings.Debug.clearImageCacheDialogTitle,
-                isPresented: $showImageCacheClearConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button(L10n.Settings.Debug.clearImageCacheDialogButton, role: .destructive) {
-                    Task {
-                        do {
-                            try await handleImageCacheClear()
-                        } catch {
-                            errorMessage = L10n.Settings.Debug.clearImageCacheError(error.localizedDescription)
-                        }
-                    }
-                }
-            } message: {
-                Text(L10n.Settings.Debug.clearImageCacheDialogMessage)
             }
             .confirmationDialog(
                 L10n.Settings.Debug.resetDatabaseDialogTitle,
@@ -349,16 +313,6 @@ struct SettingsView: View {
         // Always trigger a fresh resync so new sets fetched from the CDN are picked up.
         syncStateRepository.resetSync()
         onResyncRequested()
-    }
-
-    private func handleImageCacheClear() async throws {
-        try await imageCache?.clearCache()
-        await refreshImageCacheStats()
-    }
-
-    private func refreshImageCacheStats() async {
-        cachedImageCount = await imageCache?.cachedCount ?? 0
-        cachedImageBytes = await imageCache?.diskUsageBytes ?? 0
     }
 
     private func handleDatabaseReset() {

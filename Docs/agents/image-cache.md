@@ -66,11 +66,16 @@ Reads `@Environment(\.imageDiskCache)`. If the cache exists and the image is on 
 
 ## ImagePrefetchUseCase / ImagePrefetchCoordinator
 
-`ImagePrefetchUseCase` is created via `AppDependencyContainer.makeImagePrefetchUseCase()` (returns `nil` when no cache). It loads all cards from each set, collects front-image URLs, deduplicates in first-seen order (deterministic resume), skips already-cached ones via one batch `cachedURLs(among:)` probe, then downloads in parallel (max 6 concurrent tasks, `.background` priority).
+`ImagePrefetchUseCase` is created via `AppDependencyContainer.makeImagePrefetchUseCase()` (returns `nil` when no cache). Callers pass a typed `ImagePrefetchRequest` with a scope: `.setBranding` (logo/symbol from the set model, bulk-safe) or `.cardImages` (front-image URLs of persisted cards). It deduplicates in first-seen order (deterministic resume), skips already-cached ones via one batch `cachedURLs(among:)` probe, then downloads in parallel (request concurrency, clamped 1...8, `.background` priority).
 
 `ImagePrefetchCoordinator` is `@Observable` and bridges progress updates from the use case to the UI. It is passed by reference to `CollectionView` and exposed via `imagePrefetchCoordinator.progress: ImagePrefetchProgress?`.
 
-**Do not call `ImagePrefetchUseCase.execute` from feature ViewModels.** The app-owned offline pipeline invokes it
-per set after card synchronization, including when iOS grants background execution. Coordinate progress display
-through `ImagePrefetchCoordinator`. Its result distinguishes attempted/completed/failed transfers; cancellation
-stops adding work, URL duplicates are eliminated, and cache-write errors remain failures. See `sync-pipeline.md`.
+**Policy (`Data/ImageCache/ImageDownloadPolicy.swift`, 2026-12-19):** card artwork is never bulk-downloaded by
+default. The offline pipeline fetches card data + set logo/symbol; artwork loads on demand for visible cards,
+is prefetched only for the set open in `ExpansionView` (its ViewModel, max 4 concurrent, `.task` cancellation
+on leaving), and joins the offline pipeline only for sets explicitly opted in one by one
+(`OfflineDownloadState` per-set opt-in, absent key = none, so a legacy request never restarts a mass download).
+Coordinate bulk progress display through `ImagePrefetchCoordinator` (opted-in card images only). Its result
+distinguishes attempted/completed/failed transfers; cancellation stops adding work, URL duplicates are
+eliminated, and cache-write errors remain failures. `usageBytes(for:)` splits Settings occupancy into
+logos/symbols (known URLs, current card language) versus card artwork (the remainder). See `sync-pipeline.md`.

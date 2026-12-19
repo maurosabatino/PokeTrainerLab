@@ -23,7 +23,7 @@ struct ImagePrefetchResult: Sendable {
 /// Typed prefetch scope: set branding (logo/symbol, bulk-safe) is never
 /// mixed with card artwork (open set or explicit per-set opt-in only).
 struct ImagePrefetchRequest: Sendable {
-    enum Kind: Sendable {
+    enum Kind: Sendable, Equatable {
         case setBranding
         case cardImages
     }

@@ -29,6 +29,7 @@ concepts:
   ownership counts: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Collection/UpdateCardOwnershipUseCase.swift
   image disk cache: Data/ImageCache/ImageDiskCache.swift
   image prefetch use case: Data/ImageCache/ImagePrefetchUseCase.swift
+  image download policy: Data/ImageCache/ImageDownloadPolicy.swift
   image prefetch progress: Data/ImageCache/ImagePrefetchCoordinator.swift
   cached AsyncImage wrapper: PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Components/Core/CachedAsyncImage.swift
   expansion metadata cache: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/ExpansionMetadata/FileExpansionMetadataCacheStore.swift
@@ -42,7 +43,7 @@ concepts:
   L10n strings catalog: Resources/Localizable.xcstrings
   widget snapshot: Shared/WidgetSnapshot.swift + Shared/WidgetSnapshotStore.swift (App Group)
   widget extension: Widget/PokeTrainerLabWidget.swift
-  iCloud sync (opt-in CloudKit, portal steps): "Docs/03 Architecture/iCloud Sync.md"
+  iCloud sync (opt-in CloudKit, portal steps): Docs/03 Architecture/iCloud Sync.md
   test card factory: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/TestCardFactory.swift
   in-memory domain repos: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/InMemoryRepositories.swift
   data fixture loader: PokeTrainerLabData/Tests/PokeTrainerLabDataTests/FixtureLoader.swift
@@ -62,14 +63,6 @@ concepts:
   personal calendar + reminders: Features/Calendar/ + Domain PersonalEvent/PlanEventRemindersUseCase
   statistics export CSV/PDF: Domain ExportMatchStatisticsUseCase + Features/Decks/Competition/StatisticsFileExporter.swift
   release docs: Docs/release/ (privacy, App Store metadata, screenshot plan, TestFlight checklist)
-  CardTrader Zero quotes and throttled API: PokeTrainerLabData/Sources/PokeTrainerLabData/Infrastructure/CardTrader/CardTraderClient.swift
-  CardTrader quote and deck cost: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Prices/CardTraderQuoteUseCase.swift
-  CardTrader blueprint matching: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Prices/MatchCardTraderBlueprintUseCase.swift
-  CardTrader settings and token verification: Features/Settings/CardTraderSection.swift + Features/CardTrader/L10n+CardTrader.swift
-  CardTrader shopping estimates: Features/Decks/ShoppingList/ShoppingListViewModel.swift + Features/CardTrader/CardTraderQuoteView.swift
-  CardTrader quote resolution: PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/UseCases/Prices/ResolveCardTraderQuoteUseCase.swift
-  CardTrader assembly: App/CardTraderEnvironment.swift
-  CardTrader quote resolution tests: PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Prices/ResolveCardTraderQuoteUseCaseTests.swift
   accessibility audit: Docs/architecture/accessibility.md
   localization QA: tools/verify-l10n.sh + Docs/architecture/localization-glossary.md
 
@@ -316,9 +309,10 @@ App:
   L10n+Common.swift: tab labels + shared error/ok strings
 
 Data (app-only — NOT in the SPM package):
-  Sync/OfflineDownloadState.swift: persisted request/pause state and per-language set checkpoints
+  Sync/OfflineDownloadState.swift: persisted request/pause, per-language set checkpoints, per-set card-image opt-in
   ImageCache/ImageDiskCache.swift: actor — SHA-256 keyed disk cache + URLSession
-  ImageCache/ImagePrefetchUseCase.swift: load all set images, skip cached, max 6 concurrent
+  ImageCache/ImagePrefetchUseCase.swift: typed scope (set branding or card images), skip cached, bounded concurrency
+  ImageCache/ImageDownloadPolicy.swift: data+branding default, per-set card-image opt-in, branding URLs, size estimate
   ImageCache/ImagePrefetchCoordinator.swift: '@Observable bridge for prefetch progress'
   Preferences/UserDefaultsExpansionViewPreferencesStore.swift: per-expansion view prefs
   Notifications/RotationNotificationService.swift: opt-in local rotation reminders (UserNotifications)
@@ -405,6 +399,10 @@ Features:
     Competition/L10n+Competition.swift: competition and rotation localization
     Competition/VariantComparisonView.swift: descriptive A/B variant comparison section
     Competition/StatisticsFileExporter.swift: CSV/PDF statistics files for ShareLink
+  Calendar:
+    PersonalCalendarView.swift: personal league/tournament CRUD + event editor
+    PersonalCalendarViewModel.swift: calendar state, reminder opt-in handling
+    L10n+Calendar.swift: calendar localization
     DeckDetail/DeckExportMenu.swift: PTCGL clipboard export and competitive report sharing
     DeckDetail/DeckCardLegalityBadge.swift: format legality and rotation forecast badges
     DeckDetail/DeckNoteView.swift: local deck playbook editor
@@ -414,10 +412,6 @@ Features:
     DeckDetail/DeckCardSearchSheet.swift: add-card catalog search sheet
     DeckImport/DeckImportView.swift: paste-to-import UI
     DeckImport/DeckImportViewModel.swift: parse + resolve + build
-  Calendar:
-    PersonalCalendarView.swift: personal league/tournament CRUD + event editor
-    PersonalCalendarViewModel.swift: calendar state, reminder opt-in handling
-    L10n+Calendar.swift: calendar localization
   CardDetail:
     CardDetailView.swift: card detail root
     CardDetailViewModel.swift: load card + ownership counts
@@ -577,31 +571,31 @@ Tests (completion):
   Tests/PokeTrainerLabTests/DesignSystem/PTLStateViewTests.swift: shared state surface tests
   Tests/PokeTrainerLabTests/Features/TournamentDeckImportTests.swift: tournament decklist import tests
   Tests/PokeTrainerLabTests/Features/WidgetSnapshotTests.swift: widget snapshot builder tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/AI/CoachingPromptTests.swift: prompt builder + anti-leak tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Cards/BuildPokedexUseCaseTests.swift: species grouping/search tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Cards/ParseBanListDocumentUseCaseTests.swift: strict parser tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Cards/ScannedCardTests.swift: scanned parser/matcher tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Collection/CollectionImportTests.swift: CSV import use case tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Decks/BacklogUseCasesTests.swift: URL extraction, relevance, rotation planner tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Decks/BuildShoppingListUseCaseTests.swift: shopping list aggregation tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Decks/ExportShoppingListUseCaseTests.swift: shopping list export tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Sync/SyncConflictResolverTests.swift: deterministic merge tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Sync/SyncCoverageTests.swift: sync coverage tests
-  PokeTrainerLabDomain/Tests/PokeTrainerLabDomainTests/Tournaments/BuildMetagameUseCaseTests.swift: metagame aggregation tests
+  PokeTrainerLabDomain/Tests/.../AI/CoachingPromptTests.swift: prompt builder + anti-leak tests
+  PokeTrainerLabDomain/Tests/.../Cards/BuildPokedexUseCaseTests.swift: species grouping/search tests
+  PokeTrainerLabDomain/Tests/.../Cards/ParseBanListDocumentUseCaseTests.swift: strict parser tests
+  PokeTrainerLabDomain/Tests/.../Cards/ScannedCardTests.swift: scanned parser/matcher tests
+  PokeTrainerLabDomain/Tests/.../Collection/CollectionImportTests.swift: CSV import use case tests
+  PokeTrainerLabDomain/Tests/.../Decks/BacklogUseCasesTests.swift: URL extraction, relevance, rotation planner tests
+  PokeTrainerLabDomain/Tests/.../Decks/BuildShoppingListUseCaseTests.swift: shopping list aggregation tests
+  PokeTrainerLabDomain/Tests/.../Decks/ExportShoppingListUseCaseTests.swift: shopping list export tests
+  PokeTrainerLabDomain/Tests/.../Sync/SyncConflictResolverTests.swift: deterministic merge tests
+  PokeTrainerLabDomain/Tests/.../Sync/SyncCoverageTests.swift: sync coverage tests
+  PokeTrainerLabDomain/Tests/.../Tournaments/BuildMetagameUseCaseTests.swift: metagame aggregation tests
   PokeTrainerLabData/Tests/PokeTrainerDataCLITests/CLIArgumentsTests.swift: CLI parsing tests
   PokeTrainerLabData/Tests/PokeTrainerDataCLITests/DataQualityValidatorTests.swift: validator tests
   PokeTrainerLabData/Tests/PokeTrainerDataCLITests/LanguageComparisonAnalyzerTests.swift: language comparison tests
   PokeTrainerLabData/Tests/PokeTrainerDataCLITests/MarkdownDataQualityReportRendererTests.swift: report renderer tests
   PokeTrainerLabData/Tests/PokeTrainerDataCLITests/ResolvedDataQualityAnalyzerTests.swift: resolved analyzer tests
   PokeTrainerLabData/Tests/PokeTrainerDataCLITests/SyncCatalogSummaryTests.swift: sync summary tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/AI/GeminiCoachingProviderTests.swift: mock transport, 429/key/model errors
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/Collection/CollectionImportRepositoryTests.swift: GRDB CSV import tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/DataSources/LimitlessTournamentRepositoryTests.swift: Limitless paging/format tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/DataSources/TCGDexCardPricingProviderTests.swift: pricing provider tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/DataSources/TCGDexEndpointBuilderTests.swift: endpoint builder tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/DataSources/TCGDexOfflineDownloadTests.swift: offline download data tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/Persistence/AppDatabaseMigrationTests.swift: v1 populated -> v2 upgrade tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/Persistence/FileDeckNotesTests.swift: deck notes archive tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/Persistence/FileMatchRepositoryTests.swift: match archive tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/Sync/CardMergeStrategyTests.swift: localized merge + dexIDs tests
-  PokeTrainerLabData/Tests/PokeTrainerLabDataTests/Sync/UserDataSyncEngineTests.swift: collect/merge/apply/push + tombstone tests
+  PokeTrainerLabData/Tests/.../AI/GeminiCoachingProviderTests.swift: mock transport, 429/key/model errors
+  PokeTrainerLabData/Tests/.../Collection/CollectionImportRepositoryTests.swift: GRDB CSV import tests
+  PokeTrainerLabData/Tests/.../DataSources/LimitlessTournamentRepositoryTests.swift: Limitless paging/format tests
+  PokeTrainerLabData/Tests/.../DataSources/TCGDexCardPricingProviderTests.swift: pricing provider tests
+  PokeTrainerLabData/Tests/.../DataSources/TCGDexEndpointBuilderTests.swift: endpoint builder tests
+  PokeTrainerLabData/Tests/.../DataSources/TCGDexOfflineDownloadTests.swift: offline download data tests
+  PokeTrainerLabData/Tests/.../Persistence/AppDatabaseMigrationTests.swift: v1 populated -> v2 upgrade tests
+  PokeTrainerLabData/Tests/.../Persistence/FileDeckNotesTests.swift: deck notes archive tests
+  PokeTrainerLabData/Tests/.../Persistence/FileMatchRepositoryTests.swift: match archive tests
+  PokeTrainerLabData/Tests/.../Sync/CardMergeStrategyTests.swift: localized merge + dexIDs tests
+  PokeTrainerLabData/Tests/.../Sync/UserDataSyncEngineTests.swift: collect/merge/apply/push + tombstone tests
