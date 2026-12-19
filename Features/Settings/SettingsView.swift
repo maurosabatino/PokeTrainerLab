@@ -30,6 +30,7 @@ struct SettingsView: View {
     @State private var showDatabaseResetConfirmation = false
     @State private var showLanguageDownloadAlert = false
     @State private var pendingLanguage: CardLanguage?
+    @State private var displayNameDraft: String?
     @State private var errorMessage: String?
 
     init(
@@ -79,8 +80,7 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        List {
                 profiloSection
 
                 if let offlineDownloads {
@@ -153,7 +153,13 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(appTheme.palette.background)
             .navigationTitle(L10n.Settings.title)
-            .task { await userProfileViewModel.loadDownloadedLanguages() }
+            .task {
+                displayNameDraft = userProfileViewModel.profile.displayName
+                await userProfileViewModel.loadDownloadedLanguages()
+            }
+            .onDisappear {
+                if let displayNameDraft { userProfileViewModel.updateDisplayName(displayNameDraft) }
+            }
             .alert(L10n.Settings.Database.alreadyUpdatedTitle, isPresented: $showAlreadyUpdatedAlert) {
                 Button(L10n.Common.ok) {}
             } message: {
@@ -188,13 +194,22 @@ struct SettingsView: View {
             } message: {
                 Text(L10n.Settings.Debug.resetDatabaseDialogMessage)
             }
-        }
     }
 
     // MARK: - Profilo section
 
     private var profiloSection: some View {
         Section(L10n.Settings.Profile.sectionTitle) {
+            LabeledContent(L10n.Settings.Profile.displayNameLabel) {
+                TextField(
+                    L10n.Settings.Profile.displayNamePlaceholder,
+                    text: Binding(get: { displayNameDraft ?? "" }, set: { displayNameDraft = $0 })
+                )
+                .multilineTextAlignment(.trailing)
+                .textInputAutocapitalization(.words)
+                .onSubmit { if let displayNameDraft { userProfileViewModel.updateDisplayName(displayNameDraft) } }
+            }
+
             if userProfileViewModel.isChangingLanguage {
                 languageDownloadProgress
             } else {

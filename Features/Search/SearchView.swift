@@ -17,6 +17,7 @@ struct SearchView: View {
     private let imagePrefetch: (any BackgroundImagePrefetching)?
     private let offlineDownloads: OfflineDownloadManager?
     private let logger: AppLogger?
+    private let onClose: (() -> Void)?
 
     init(
         cardRepository: CardRepository,
@@ -29,7 +30,8 @@ struct SearchView: View {
         personalEventReminderScheduler: (any EventReminderScheduler)? = nil,
         logger: AppLogger? = nil,
         imagePrefetch: (any BackgroundImagePrefetching)? = nil,
-        offlineDownloads: OfflineDownloadManager? = nil
+        offlineDownloads: OfflineDownloadManager? = nil,
+        onClose: (() -> Void)? = nil
     ) {
         _viewModel = State(
             initialValue: SearchViewModel(
@@ -51,6 +53,7 @@ struct SearchView: View {
         self.imagePrefetch = imagePrefetch
         self.offlineDownloads = offlineDownloads
         self.logger = logger
+        self.onClose = onClose
     }
 
     var body: some View {
@@ -63,6 +66,14 @@ struct SearchView: View {
                     prompt: L10n.Search.prompt
                 )
                 .toolbar {
+                    if let onClose {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(action: onClose) {
+                                Image(systemName: "xmark")
+                            }
+                            .accessibilityLabel(L10n.Common.cancel)
+                        }
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             isScannerPresented = true

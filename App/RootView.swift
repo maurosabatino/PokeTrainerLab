@@ -8,6 +8,8 @@ struct RootView: View {
     @State private var tournamentImportRevision = 0
     @State private var selectedTab: AppTab = .home
     @State private var isCollectionImportPresented = false
+    @State private var isSearchPresented = false
+    @State private var isProfilePresented = false
     @State private var isOnboardingPresented = false
     @State private var pendingDeckPresentation: PendingDeckPresentation?
     @Environment(\.scenePhase) private var scenePhase
@@ -22,7 +24,7 @@ struct RootView: View {
     @Environment(\.appTheme) private var appTheme
 
     private enum AppTab: Hashable, CaseIterable {
-        case home, collection, decks, pokedex, search, settings
+        case home, collection, decks, pokedex
 
         var title: String {
             switch self {
@@ -30,8 +32,6 @@ struct RootView: View {
             case .collection: L10n.Common.Tab.collection
             case .decks: L10n.Common.Tab.decks
             case .pokedex: L10n.Common.Tab.pokedex
-            case .search: L10n.Common.Tab.search
-            case .settings: L10n.Common.Tab.settings
             }
         }
 
@@ -41,8 +41,6 @@ struct RootView: View {
             case .collection: "rectangle.stack"
             case .decks: "square.stack.3d.up"
             case .pokedex: "book.closed"
-            case .search: "magnifyingglass"
-            case .settings: "gearshape"
             }
         }
     }
@@ -68,6 +66,11 @@ struct RootView: View {
             }
         }
         .tint(dependencyContainer.appearance.theme.palette.accent)
+        .environment(\.appTopBarActions, AppTopBarActions(
+            openSearch: { isSearchPresented = true },
+            openProfile: { isProfilePresented = true },
+            avatarInitial: avatarInitial
+        ))
         .environment(\.cardPricingProvider, dependencyContainer.cardPricingProvider)
         .environment(\.deckNoteRepository, dependencyContainer.deckNoteRepository)
         .environment(\.banListRepository, dependencyContainer.banListRepository)
@@ -126,6 +129,25 @@ struct RootView: View {
                 }
             }
         }
+        .sheet(isPresented: $isSearchPresented) {
+            searchScreen
+        }
+        .sheet(isPresented: $isProfilePresented) {
+            NavigationStack {
+                profileScreen
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button {
+                                isProfilePresented = false
+                            } label: {
+                                Image(systemName: "xmark")
+                            }
+                            .accessibilityLabel(L10n.Common.cancel)
+                        }
+                    }
+            }
+            .task { await offlineDownloads.refreshCacheStats() }
+        }
         .task {
             await WidgetSnapshotPublisher(
                 deckRepository: dependencyContainer.deckRepository,
@@ -167,12 +189,6 @@ struct RootView: View {
             Tab(L10n.Common.Tab.pokedex, systemImage: "book.closed", value: AppTab.pokedex) {
                 pokedexScreen.id(collectionRevision)
             }
-            Tab(L10n.Common.Tab.search, systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                searchScreen.id(collectionRevision)
-            }
-            Tab(L10n.Common.Tab.settings, systemImage: "gearshape", value: AppTab.settings) {
-                settingsScreen
-            }
         }
         .tabViewStyle(.sidebarAdaptable)
     }
@@ -191,12 +207,6 @@ struct RootView: View {
             pokedexScreen.id(collectionRevision)
                 .tabItem { Label(L10n.Common.Tab.pokedex, systemImage: "book.closed") }
                 .tag(AppTab.pokedex)
-            searchScreen.id(collectionRevision)
-                .tabItem { Label(L10n.Common.Tab.search, systemImage: "magnifyingglass") }
-                .tag(AppTab.search)
-            settingsScreen
-                .tabItem { Label(L10n.Common.Tab.settings, systemImage: "gearshape") }
-                .tag(AppTab.settings)
         }
     }
 
@@ -361,7 +371,8 @@ struct RootView: View {
             personalEventReminderScheduler: dependencyContainer.personalEventReminderScheduler,
             logger: dependencyContainer.logger,
             imagePrefetch: dependencyContainer.makeImagePrefetchUseCase(),
-            offlineDownloads: offlineDownloads
+            offlineDownloads: offlineDownloads,
+            onClose: { isSearchPresented = false }
         )
     }
 
@@ -373,6 +384,77 @@ struct RootView: View {
             userProfileRepository: dependencyContainer.userProfileRepository,
             logger: dependencyContainer.logger
         )
+    }
+
+    private var avatarInitial: String {
+        let name = dependencyContainer.userProfileRepository.load().displayName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.first.map { String($0).uppercased() } ?? ""
+    }
+
+    private var profileScreen: some View {
+        ProfileView(
+            dependencies: ProfileDependencies(
+                userProfileRepository: dependencyContainer.userProfileRepository,
+                dashboardData: dependencyContainer.makeHomeDashboardDataProvider(),
+                deckRepository: dependencyContainer.deckRepository,
+                matchRepository: dependencyContainer.competitionRepository,
+                cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
+                cardPricingRepository: dependencyContainer.cardPricingRepository,
+                priceWatchRepository: dependencyContainer.priceWatchRepository,
+                pricingProvider: dependencyContainer.cardPricingProvider,
+                personalEventRepository: dependencyContainer.personalEventRepository,
+                systemStatus: profileSystemStatus,
+                logger: dependencyContainer.logger
+            ),
+            actions: ProfileNavigationActions(
+                openDecks: {
+                    isProfilePresented = false
+                    selectedTab = .decks
+                },
+                openCollection: {
+                    isProfilePresented = false
+                    selectedTab = .collection
+                },
+                openHome: {
+                    isProfilePresented = false
+                    selectedTab = .home
+                }
+            )
+        ) {
+            settingsScreen
+        }
+    }
+
+    private var profileSystemStatus: ProfileSystemStatus {
+        let aiPreferences = dependencyContainer.aiCoachingPreferencesRepository.load()
+        let aiHasKey = (try? dependencyContainer.aiCoachingKeyStore
+            .loadAPIKey(for: aiPreferences.providerKind)) != nil
+        let cardTraderPreferences =
+            dependencyContainer.cardTraderPreferencesRepository.load()
+        let cardTraderHasToken =
+            (try? dependencyContainer.cardTraderTokenStore.loadToken()) != nil
+        return ProfileSystemStatus(
+            syncCompleted: dependencyContainer.syncStateRepository.isSyncCompleted,
+            backupAvailable: true,
+            cardTrader: integrationState(
+                isEnabled: cardTraderPreferences.isEnabled,
+                hasKey: cardTraderHasToken
+            ),
+            gemini: integrationState(
+                isEnabled: aiPreferences.isEnabled,
+                hasKey: aiHasKey
+            ),
+            imageCacheBytes: offlineDownloads.cacheStats?.totalBytes
+        )
+    }
+
+    private func integrationState(
+        isEnabled: Bool,
+        hasKey: Bool
+    ) -> ProfileIntegrationState {
+        if !isEnabled { return .off }
+        return hasKey ? .connected : .enabledWithoutKey
     }
 
     private var settingsScreen: some View {

@@ -6,6 +6,8 @@ extension L10n {
 
         enum Profile {
             static let sectionTitle = String(localized: "settings.profile.section.title")
+            static let displayNameLabel = String(localized: "settings.profile.display_name.label")
+            static let displayNamePlaceholder = String(localized: "settings.profile.display_name.placeholder")
             static let cardLanguageLabel = String(localized: "settings.profile.card_language.label")
             static let competitiveFormatLabel = String(localized: "settings.profile.competitive_format.label")
             static let appLanguageLabel = String(localized: "settings.profile.app_language.label")

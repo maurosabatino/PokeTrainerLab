@@ -44,6 +44,7 @@ struct PokedexView: View {
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: L10n.Pokedex.searchPrompt
                 )
+                .toolbar { AppTopBarToolbarContent() }
                 .task { await viewModel.load() }
         }
     }

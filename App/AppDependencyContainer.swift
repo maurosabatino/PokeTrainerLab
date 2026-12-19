@@ -24,6 +24,7 @@ struct AppDependencyContainer {
     let competitionRepository: (any MatchRecordRepository & MatchupMatrixRepository)?
     var deckNoteRepository: DeckNoteRepository? { deckRepository as? any DeckNoteRepository }
     var deckVariantRepository: DeckVariantRepository? { competitionRepository as? DeckVariantRepository }
+    var cardPricingRepository: CardPricingRepository { database.cardPricingRepository }
     /// Opt-in iCloud sync. Constructing the engine touches nothing: the
     /// CloudKit provider is only queried after the user enables the toggle
     /// in Settings, so builds without the entitlement/account run normally.

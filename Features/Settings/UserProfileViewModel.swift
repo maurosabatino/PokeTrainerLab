@@ -93,6 +93,13 @@ final class UserProfileViewModel {
         isChangingLanguage = false
     }
 
+    func updateDisplayName(_ name: String) {
+        var updated = profile
+        updated.displayName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        userProfileRepository.save(updated)
+        profile = updated
+    }
+
     func selectCompetitiveFormat(_ format: DeckFormat) {
         var updated = profile
         updated.competitiveFormat = format

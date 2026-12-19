@@ -66,6 +66,7 @@ struct HomeView: View {
             .background(theme.palette.background)
             .navigationTitle(homeTitle)
             .toolbar {
+                AppTopBarToolbarContent()
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { isDiagnosticsPresented = true } label: {
                         Image(systemName: "chart.bar.xaxis")

@@ -378,6 +378,12 @@ Features:
     PokedexEnrichmentSection.swift: PokéAPI species data, evolution chain links, varieties (offline-soft)
     PokedexEnrichmentViewModel.swift: on-demand enrichment load/retry state
     L10n+Pokedex.swift: localized strings for the Pokédex (incl. type names)
+  Profile:
+    ProfileView.swift: profile dashboard from top-bar avatar, Settings CTA submenu
+    ProfileViewModel.swift: dashboard load from existing repositories
+    ProfileDashboard.swift: pure aggregation (record, missing, watchlist, value cache)
+    AppTopBarActions.swift: shared search + avatar top-bar toolbar content
+    L10n+Profile.swift: localized strings for Profile
   Search:
     SearchView.swift: search root
     SearchViewModel.swift: query + filter state

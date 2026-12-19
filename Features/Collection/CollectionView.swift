@@ -70,6 +70,7 @@ struct CollectionView: View {
                 prompt: L10n.Collection.searchPrompt
             )
             .toolbar {
+                AppTopBarToolbarContent()
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         isScannerPresented = true
