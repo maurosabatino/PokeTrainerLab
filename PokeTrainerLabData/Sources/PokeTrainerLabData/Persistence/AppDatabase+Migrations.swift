@@ -188,6 +188,15 @@ extension AppDatabase {
             )
         }
 
+        migrator.registerMigration("v4") { db in
+            // Per-language owned copies (ja/en/...). Legacy rows keep
+            // '{}' = unspecified, attributed to the catalog language.
+            try db.alter(table: "card_ownership") { table in
+                table.add(column: "copies_by_language_json", .text)
+                    .notNull().defaults(to: "{}")
+            }
+        }
+
         return migrator
     }
 }

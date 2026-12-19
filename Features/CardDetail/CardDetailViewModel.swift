@@ -191,17 +191,37 @@ final class CardDetailViewModel {
     }
 
     func incrementOwnership(for variant: PokemonCard) async {
-        await updateOwnership(
-            for: variant,
-            operation: .increment
-        )
+        await incrementOwnership(for: variant, language: cardLanguage)
     }
 
     func decrementOwnership(for variant: PokemonCard) async {
-        await updateOwnership(
-            for: variant,
-            operation: .decrement
-        )
+        await decrementOwnership(for: variant, language: cardLanguage)
+    }
+
+    func incrementOwnership(for variant: PokemonCard, language: CardLanguage) async {
+        await updateOwnership(for: variant, operation: .increment, language: language)
+    }
+
+    func decrementOwnership(for variant: PokemonCard, language: CardLanguage) async {
+        await updateOwnership(for: variant, operation: .decrement, language: language)
+    }
+
+    func copiesCount(for variant: PokemonCard, language: CardLanguage) -> Int {
+        ownershipsByVariantID[variant.identity.variantID]?
+            .copies(in: language, catalogLanguage: cardLanguage) ?? 0
+    }
+
+    /// Languages shown as steppers: catalog + en/ja always, plus any
+    /// language already tracked for this printing.
+    func ownershipLanguages(for variant: PokemonCard) -> [CardLanguage] {
+        var seen: [CardLanguage] = []
+        let tracked = ownershipsByVariantID[variant.identity.variantID]?
+            .copiesByLanguage.keys.map { CardLanguage(identifier: $0) } ?? []
+        for language in [cardLanguage, .english, .japanese] + tracked
+        where !seen.contains(language) {
+            seen.append(language)
+        }
+        return seen
     }
 
     func copiesCount(for variant: PokemonCard) -> Int {
@@ -246,33 +266,30 @@ final class CardDetailViewModel {
     /// the local count back instead of leaving a phantom copy.
     private func updateOwnership(
         for variant: PokemonCard,
-        operation: OwnershipUpdateOperation
+        operation: OwnershipUpdateOperation,
+        language: CardLanguage
     ) async {
         guard let cardOwnershipRepository else {
             return
         }
         let variantID = variant.identity.variantID
         let previous = ownershipsByVariantID[variantID]
-        let current = previous?.copiesCount ?? 0
-        let target = switch operation {
-        case .increment: current + 1
-        case .decrement: max(0, current - 1)
-        }
-        guard target != current else { return }
+        let delta = operation == .increment ? 1 : -1
+        let updated = (previous ?? CardOwnership(variantID: variantID)).applying(
+            delta: delta, language: language, catalogLanguage: cardLanguage
+        )
+        let target = updated.copiesCount
+        guard target != (previous?.copiesCount ?? 0) else { return }
         isUpdatingOwnership = true
         errorMessage = nil
         if target > 0 {
-            ownershipsByVariantID[variantID] = CardOwnership(
-                variantID: variantID, copiesCount: target
-            )
+            ownershipsByVariantID[variantID] = updated
         } else {
             ownershipsByVariantID.removeValue(forKey: variantID)
         }
         do {
             if target > 0 {
-                try await cardOwnershipRepository.save(CardOwnership(
-                    variantID: variantID, copiesCount: target
-                ))
+                try await cardOwnershipRepository.save(updated)
             } else {
                 try await cardOwnershipRepository.deleteOwnership(for: variantID)
             }

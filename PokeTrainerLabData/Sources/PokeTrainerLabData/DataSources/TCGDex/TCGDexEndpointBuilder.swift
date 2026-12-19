@@ -23,6 +23,11 @@ struct TCGDexEndpointBuilder: Sendable {
         case "fr-fr", "fr": return "fr"
         case "es-es", "es": return "es"
         case "pt-br", "pt-pt", "pt": return "pt-br"
+        // Japanese is a separate catalog (own series/sets/numbering),
+        // not a localization of the international one.
+        case "ja-jp", "ja": return "ja"
+        case "ko-kr", "ko": return "ko"
+        case "zh-tw": return "zh-tw"
         default: return nil
         }
     }

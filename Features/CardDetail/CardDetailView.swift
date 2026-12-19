@@ -387,6 +387,7 @@ private extension CardDetailView {
     }
 
     private func variantRow(_ variant: PokemonCard) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
         HStack(spacing: PTLSpacing.md) {
             CardThumbnailImageView(card: variant)
                 .frame(width: 48, height: 67)
@@ -398,6 +399,30 @@ private extension CardDetailView {
                 onDecrement: { Task { [weak viewModel = viewModel] in await viewModel?.decrementOwnership(for: variant) } },
                 onIncrement: { Task { [weak viewModel = viewModel] in await viewModel?.incrementOwnership(for: variant) } }
             )
+        }
+        // Per-language copies (en/ja/... on the same printing);
+        // Japanese-catalog cards live in their own sets instead.
+        ForEach(viewModel.ownershipLanguages(for: variant), id: \.identifier) { language in
+            HStack(spacing: PTLSpacing.sm) {
+                Text(verbatim: language.shortCode)
+                    .font(.caption.weight(.semibold))
+                    .frame(width: 48, alignment: .leading)
+                Text(L10n.CardDetail.ownedLanguage)
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+                Spacer()
+                Button {
+                    Task { await viewModel.decrementOwnership(for: variant, language: language) }
+                } label: { Image(systemName: "minus.circle") }
+                .disabled(viewModel.copiesCount(for: variant, language: language) == 0)
+                Text(verbatim: "\(viewModel.copiesCount(for: variant, language: language))")
+                    .font(.body.weight(.semibold)).monospacedDigit()
+                Button {
+                    Task { await viewModel.incrementOwnership(for: variant, language: language) }
+                } label: { Image(systemName: "plus.circle") }
+            }
+            .padding(.leading, 60)
+        }
         }
         .padding(.vertical, PTLSpacing.xs)
     }

@@ -12,6 +12,9 @@ public struct ResolveCollectionImportUseCase: Sendable {
         case "de", "de-de", "german": CardLanguage(identifier: "de-DE")
         case "es", "es-es", "spanish": CardLanguage(identifier: "es-ES")
         case "pt", "pt-br", "portuguese": CardLanguage(identifier: "pt-BR")
+        case "ja", "ja-jp", "japanese", "japan": .japanese
+        case "ko", "ko-kr", "korean": .korean
+        case "zh", "zh-tw", "zh-cn", "chinese": .chinese
         default: nil
         }
     }
@@ -21,7 +24,8 @@ public struct ResolveCollectionImportUseCase: Sendable {
     /// (`sv03`, `me01`, `sv10.5b`, `30th`). Returns the TCGDex code.
     public func setCode(for row: CollectionImportRow) -> String? {
         guard let split = row.cardID.lastIndex(of: "-") else { return nil }
-        let dexSet = String(row.cardID[..<split]).lowercased()
+        var dexSet = String(row.cardID[..<split]).lowercased()
+        if dexSet.hasPrefix("jpn_") { dexSet = String(dexSet.dropFirst(4)) }
         let number = String(row.cardID[row.cardID.index(after: split)...])
         guard !dexSet.isEmpty, normalizedNumber(number) == normalizedNumber(row.number) else { return nil }
         return Self.tcgDexSetCode(dexSet)
@@ -61,7 +65,7 @@ public struct ResolveCollectionImportUseCase: Sendable {
             key(set: card.setCode, number: card.collectorNumber.numerator, language: card.language)
         }
         var resolved: [String: PokemonCard] = [:]
-        var quantities: [String: Int] = [:]
+        var quantities: [String: [String: Int]] = [:]
         var synthetic: Set<String> = []
         var ledgerByKey: [String: LedgerEntry] = [:]
         var issues = parsed.issues
@@ -73,7 +77,14 @@ public struct ResolveCollectionImportUseCase: Sendable {
                 continue
             }
             guard let set = setCode(for: row),
-                  let matches = index[key(set: set, number: row.number, language: language)],
+                  // Japanese/Korean/Chinese printings are tracked on
+                  // the catalog (international) printing with the copy
+                  // language recorded in ownership, since set codes
+                  // and numbering differ in those markets.
+                  let matches = index[key(set: set, number: row.number, language: language)]
+                      ?? (language == .japanese
+                          ? nil
+                          : index[key(set: set, number: row.number, language: internationalLanguage)]),
                   !matches.isEmpty
             else {
                 issues.append(.init(line: row.line, name: row.name, reason: .cardNotFound, detail: detail))
@@ -90,8 +101,8 @@ public struct ResolveCollectionImportUseCase: Sendable {
                 continue
             }
             resolved[card.id] = card
-            quantities[card.id, default: 0] = Int.saturatedSum(
-                [quantities[card.id, default: 0], row.quantity]
+            quantities[card.id, default: [:]][language.identifier] = Int.saturatedSum(
+                [quantities[card.id, default: [:]][language.identifier] ?? 0, row.quantity]
             )
             let entry = ledgerEntry(for: row, card: card)
             if let existing = ledgerByKey[entry.id.uuidString] {
@@ -108,7 +119,7 @@ public struct ResolveCollectionImportUseCase: Sendable {
         }
         return CollectionImportPlan(
             cards: resolved.values.sorted { $0.id < $1.id },
-            ownerships: quantities.map { CardOwnership(variantID: $0.key, copiesCount: $0.value) }
+            ownerships: quantities.map { CardOwnership(variantID: $0.key, copiesByLanguage: $0.value) }
                 .sorted { $0.id < $1.id },
             issues: issues.sorted { $0.line < $1.line }, skippedRows: parsed.skippedRows,
             totalRows: parsed.totalRows, zeroQuantityRows: parsed.zeroQuantityRows,

@@ -18,7 +18,8 @@ final class UserProfileViewModel {
         CardLanguage(identifier: "de-DE"),
         CardLanguage(identifier: "fr-FR"),
         CardLanguage(identifier: "es-ES"),
-        CardLanguage(identifier: "pt-BR")
+        CardLanguage(identifier: "pt-BR"),
+        .japanese
     ]
 
     private let userProfileRepository: any UserProfileRepository

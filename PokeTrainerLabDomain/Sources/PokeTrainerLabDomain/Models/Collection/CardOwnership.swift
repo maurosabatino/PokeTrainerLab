@@ -10,20 +10,68 @@ import Foundation
 public struct CardOwnership: Sendable, Hashable, Identifiable, Codable {
     public let variantID: String
     public var copiesCount: Int
+    /// Per-language copy counts keyed by `CardLanguage.identifier`.
+    /// Empty means legacy/unspecified: the whole `copiesCount` is
+    /// attributed to the catalog language by readers. When non-empty
+    /// its sum is the total, so deck gap analysis counts any language.
+    public var copiesByLanguage: [String: Int]
     public var updatedAt: Date?
 
     public var id: String { variantID }
     public var isOwned: Bool { copiesCount > 0 }
 
-    public init(variantID: String, copiesCount: Int = 0, updatedAt: Date? = nil) {
+    public init(
+        variantID: String, copiesCount: Int = 0,
+        copiesByLanguage: [String: Int] = [:], updatedAt: Date? = nil
+    ) {
         self.variantID = variantID
-        self.copiesCount = max(0, copiesCount)
+        self.copiesByLanguage = copiesByLanguage.filter { $0.value > 0 }
+        self.copiesCount = self.copiesByLanguage.isEmpty
+            ? max(0, copiesCount)
+            : self.copiesByLanguage.values.reduce(0, +)
         self.updatedAt = updatedAt
+    }
+
+    public func copies(in language: CardLanguage, catalogLanguage: CardLanguage) -> Int {
+        if copiesByLanguage.isEmpty {
+            return language == catalogLanguage ? copiesCount : 0
+        }
+        return copiesByLanguage[language.identifier] ?? 0
+    }
+
+    /// Returns a copy with `delta` applied to one language. Legacy
+    /// unspecified copies are first attributed to the catalog
+    /// language, so existing counts keep their meaning (migration).
+    public func applying(delta: Int, language: CardLanguage, catalogLanguage: CardLanguage) -> CardOwnership {
+        var map = copiesByLanguage
+        if map.isEmpty, copiesCount > 0 {
+            map[catalogLanguage.identifier] = copiesCount
+        }
+        map[language.identifier] = max(0, (map[language.identifier] ?? 0) + delta)
+        return CardOwnership(
+            variantID: variantID, copiesByLanguage: map, updatedAt: updatedAt
+        )
+    }
+
+    /// Idempotent merge (import): per-language maximum, legacy
+    /// unspecified treated as catalog language.
+    public func mergedMax(with other: CardOwnership, catalogLanguage: CardLanguage) -> CardOwnership {
+        func normalized(_ row: CardOwnership) -> [String: Int] {
+            row.copiesByLanguage.isEmpty && row.copiesCount > 0
+                ? [catalogLanguage.identifier: row.copiesCount]
+                : row.copiesByLanguage
+        }
+        var map = normalized(self)
+        for (key, value) in normalized(other) {
+            map[key] = max(map[key] ?? 0, value)
+        }
+        return CardOwnership(variantID: variantID, copiesByLanguage: map, updatedAt: updatedAt)
     }
 
     private enum CodingKeys: String, CodingKey {
         case variantID
         case copiesCount
+        case copiesByLanguage
         case updatedAt
     }
 
@@ -32,6 +80,12 @@ public struct CardOwnership: Sendable, Hashable, Identifiable, Codable {
         variantID = try container.decode(String.self, forKey: .variantID)
         copiesCount = max(0, try container.decode(Int.self, forKey: .copiesCount))
         // Optional so backups written before schema v2 still decode.
+        copiesByLanguage = (try container.decodeIfPresent(
+            [String: Int].self, forKey: .copiesByLanguage
+        ) ?? [:]).filter { $0.value > 0 }
+        if !copiesByLanguage.isEmpty {
+            copiesCount = copiesByLanguage.values.reduce(0, +)
+        }
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
 
@@ -39,6 +93,9 @@ public struct CardOwnership: Sendable, Hashable, Identifiable, Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(variantID, forKey: .variantID)
         try container.encode(copiesCount, forKey: .copiesCount)
+        if !copiesByLanguage.isEmpty {
+            try container.encode(copiesByLanguage, forKey: .copiesByLanguage)
+        }
         try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
     }
 }

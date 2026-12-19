@@ -25,6 +25,7 @@ enum TestCardFactory {
         var hp: Int? = 60
         var dexIDs: [Int] = []
         var trainerSubtype: TrainerSubtype?
+        var language: CardLanguage = .english
         var attacks: [CardAttack] = []
         var abilities: [CardAbility] = []
     }
@@ -45,7 +46,7 @@ enum TestCardFactory {
             identity: identity,
             name: config.name,
             cardType: config.cardType,
-            language: .english,
+            language: config.language,
             setCode: config.setCode,
             setAbbreviation: config.setAbbreviation,
             regulationMark: config.regulationMark,

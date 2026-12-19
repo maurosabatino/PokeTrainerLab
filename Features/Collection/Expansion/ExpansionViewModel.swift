@@ -26,6 +26,12 @@ final class ExpansionViewModel {
     private(set) var bulkStatusMessage: String?
     private(set) var isApplyingBulkOwnership = false
     private(set) var bulkLocations: [StorageLocation] = []
+    /// Language bulk ±1 applies to; defaults to the set catalog.
+    var bulkLanguage: CardLanguage?
+    /// Show only slots owned in this copy language.
+    var ownedLanguageFilter: CardLanguage? {
+        didSet { applyFilters() }
+    }
     /// Open-set artwork prefetch progress; nil when idle or finished.
     private(set) var imagePrefetchProgress: ImagePrefetchProgress?
     private(set) var isCardImageOptedIn: Bool
@@ -330,7 +336,9 @@ final class ExpansionViewModel {
                 )
             })
             let changed = deepUseCase.bulkOwnershipDelta(
-                ownerships: ownerships, variantIDs: variantIDs, delta: delta
+                ownerships: ownerships, variantIDs: variantIDs, delta: delta,
+                language: bulkLanguage ?? set.language,
+                catalogLanguage: set.language
             )
             try await cardOwnershipRepository.saveAll(
                 changed.filter { $0.copiesCount > 0 }
@@ -519,6 +527,14 @@ final class ExpansionViewModel {
             buildCollectionSlotsUseCase.execute(cards: filteredCards),
             mode: sortMode
         )
+        if let ownedLanguageFilter {
+            filteredSlots = filteredSlots.filter { slot in
+                slot.variants.contains { variant in
+                    (ownershipsByVariantID[variant.identity.variantID]?
+                        .copies(in: ownedLanguageFilter, catalogLanguage: set.language) ?? 0) > 0
+                }
+            }
+        }
 
         rebuildSlotOwnershipSummaries()
     }

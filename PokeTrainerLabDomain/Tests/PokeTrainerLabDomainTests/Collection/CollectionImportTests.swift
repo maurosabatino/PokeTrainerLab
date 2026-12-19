@@ -69,7 +69,7 @@ final class CollectionImportTests: XCTestCase {
         """)
         let plan = ResolveCollectionImportUseCase().execute(parsed, cards: [TestCardFactory.make()], internationalLanguage: .english)
         XCTAssertTrue(plan.ownerships.isEmpty)
-        XCTAssertEqual(plan.issues.map(\.reason), [.unsupportedLanguage, .cardNotFound, .cardNotFound])
+        XCTAssertEqual(plan.issues.map(\.reason), [.cardNotFound, .cardNotFound, .cardNotFound])
     }
 
     /// Reduced fixture with the real Dex export shape (UTF-16 is
@@ -124,15 +124,20 @@ final class CollectionImportTests: XCTestCase {
             card(
                 "sv10.5b-001_en-US__reverse+foil-poke-ball", "sv10.5b", "1/86",
                 CardFoil(type: "reverse+foil-poke-ball", mask: "reverse")
-            )
+            ),
+            TestCardFactory.make(.init(
+                id: "sv2a-170_ja-JP", setCode: "sv2a",
+                collectorNumberFull: "170/165", collectorNumberNumerator: "170",
+                foil: CardFoil(type: "holo"), language: .japanese
+            ))
         ]
         let plan = resolver.execute(parsed, cards: cards, internationalLanguage: .english)
-        XCTAssertEqual(plan.ownerships.count, 4)
-        XCTAssertEqual(plan.copiesCount, 5)
-        XCTAssertEqual(plan.issues.map(\.reason), [.unsupportedLanguage])
+        XCTAssertEqual(plan.ownerships.count, 5)
+        XCTAssertEqual(plan.copiesCount, 6)
+        XCTAssertTrue(plan.issues.isEmpty)
         XCTAssertTrue(plan.syntheticVariantIDs.isEmpty)
-        XCTAssertEqual(plan.ledgerEntries.count, 4)
-        XCTAssertEqual(plan.ledgerValueEUR, 11.57 * 2 + 0.10 + 49.41, accuracy: 0.001)
+        XCTAssertEqual(plan.ledgerEntries.count, 5)
+        XCTAssertEqual(plan.ledgerValueEUR, 11.57 * 2 + 0.10 + 49.41 + 23.18, accuracy: 0.001)
         let again = resolver.execute(parsed, cards: cards, internationalLanguage: .english)
         XCTAssertEqual(plan.ledgerEntries.map(\.id), again.ledgerEntries.map(\.id))
     }

@@ -55,6 +55,15 @@ final class OwnershipUseCaseTests: XCTestCase {
         XCTAssertEqual(byID["x2"]?.copiesCount, 1)
     }
 
+    func test_languageCopiesLegacyAndAggregate() {
+        let legacy = CardOwnership(variantID: "x", copiesCount: 2)
+        XCTAssertEqual(legacy.copies(in: .appDefault, catalogLanguage: .appDefault), 2)
+        let updated = legacy.applying(delta: 1, language: .japanese, catalogLanguage: .appDefault)
+        XCTAssertEqual(updated.copiesCount, 3)
+        XCTAssertEqual(updated.copies(in: .japanese, catalogLanguage: .appDefault), 1)
+        XCTAssertEqual(updated.copies(in: .appDefault, catalogLanguage: .appDefault), 2)
+    }
+
     func test_buildCollectionOwnershipSummary_aggregatesOwnedOnly() {
         let summary = BuildCollectionOwnershipSummaryUseCase().execute(ownerships: [
             CardOwnership(variantID: "a", copiesCount: 3),

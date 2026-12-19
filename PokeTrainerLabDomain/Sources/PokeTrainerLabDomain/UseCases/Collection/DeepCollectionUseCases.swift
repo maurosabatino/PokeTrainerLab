@@ -887,16 +887,20 @@ public struct DeepCollectionUseCase: Sendable {
     }
 
     public func bulkOwnershipDelta(
-        ownerships: [CardOwnership], variantIDs: Set<String>, delta: Int
+        ownerships: [CardOwnership], variantIDs: Set<String>, delta: Int,
+        language: CardLanguage = .appDefault,
+        catalogLanguage: CardLanguage = .appDefault
     ) -> [CardOwnership] {
         let byVariant = Dictionary(
             ownerships.map { ($0.variantID, $0) }, uniquingKeysWith: { first, _ in first }
         )
         return variantIDs.sorted().compactMap { variantID in
-            let current = byVariant[variantID]?.copiesCount ?? 0
-            let updated = max(0, current + delta)
-            guard updated != current else { return nil }
-            return CardOwnership(variantID: variantID, copiesCount: updated)
+            let existing = byVariant[variantID] ?? CardOwnership(variantID: variantID)
+            let updated = existing.applying(
+                delta: delta, language: language, catalogLanguage: catalogLanguage
+            )
+            guard updated.copiesCount != existing.copiesCount else { return nil }
+            return updated
         }
     }
 }

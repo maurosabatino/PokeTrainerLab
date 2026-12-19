@@ -105,6 +105,18 @@ struct ExpansionView: View {
                                 listLabel: L10n.Common.layoutList,
                                 gridLabel: L10n.Common.layoutGrid
                             )
+                            Menu {
+                                Button(L10n.Common.all) {
+                                    viewModel.ownedLanguageFilter = nil
+                                }
+                                ForEach(CardLanguage.ownedCopyLanguages, id: \.identifier) { language in
+                                    Button(verbatim: language.shortCode) {
+                                        viewModel.ownedLanguageFilter = language
+                                    }
+                                }
+                            } label: {
+                                Label(L10n.CardDetail.ownedLanguage, systemImage: "globe")
+                            }
                             Button {
                                 viewModel.enterSelectionMode()
                             } label: {
@@ -147,6 +159,19 @@ struct ExpansionView: View {
                         }
                     }
                     ToolbarSpacer(.flexible, placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) {
+                        Menu {
+                            ForEach(CardLanguage.ownedCopyLanguages, id: \.identifier) { language in
+                                Button(verbatim: language.shortCode) {
+                                    viewModel.bulkLanguage = language
+                                }
+                            }
+                        } label: {
+                            Text(verbatim: (viewModel.bulkLanguage ?? viewModel.set.language).shortCode)
+                        }
+                        .accessibilityLabel(L10n.CardDetail.ownedLanguage)
+                    }
+                    ToolbarSpacer(.fixed, placement: .bottomBar)
                     ToolbarItem(placement: .bottomBar) {
                         Button {
                             Task { await viewModel.applyBulkOwnershipDelta(-1) }

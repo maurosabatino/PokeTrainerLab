@@ -81,16 +81,19 @@ public actor GRDBCollectionImportRepository: CollectionImportRepository {
             let now = Date()
             for imported in plan.ownerships {
                 let current = try CardOwnershipRecord.fetchOne(db, key: imported.variantID)
-                let copiesCount = max(current?.copiesCount ?? 0, imported.copiesCount)
+                let merged = current.map { RecordMappers.domain(from: $0) }
+                    .map { $0.mergedMax(with: imported, catalogLanguage: .appDefault) }
+                    ?? imported
+                let copiesCount = merged.copiesCount
                 // Stamp `updated_at` only on a real change, so re-importing
                 // the same CSV does not make every row look freshly edited
                 // to iCloud sync conflict resolution.
                 let updatedAt = copiesCount == current?.copiesCount
                     ? (current?.updatedAt ?? now)
                     : now
-                try CardOwnershipRecord(
-                    variantID: imported.variantID, copiesCount: copiesCount, updatedAt: updatedAt
-                ).upsert(db)
+                var record = RecordMappers.record(from: merged)
+                record.updatedAt = updatedAt
+                try record.upsert(db)
             }
         }
         // Ledger lives in the deep-collection archive, outside the

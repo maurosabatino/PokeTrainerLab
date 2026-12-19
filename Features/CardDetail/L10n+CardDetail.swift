@@ -37,6 +37,7 @@ extension L10n {
         static let weakness = String(localized: "card_detail.layout.weakness")
         static let retreat = String(localized: "card_detail.layout.retreat")
         static let loadError = String(localized: "card_detail.layout.loadError")
+        static let ownedLanguage = String(localized: "card_detail.owned_language")
         static let ownershipError = String(localized: "card_detail.ownership_error")
         static let loading = String(localized: "card_detail.layout.loading")
         static let title = String(localized: "card_detail.layout.title")

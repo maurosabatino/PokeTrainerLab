@@ -191,6 +191,7 @@ enum RecordMappers {
         CardOwnershipRecord(
             variantID: ownership.variantID,
             copiesCount: ownership.copiesCount,
+            copiesByLanguageJSON: encodeJSON(ownership.copiesByLanguage) ?? "{}",
             updatedAt: ownership.updatedAt ?? now
         )
     }
@@ -199,6 +200,9 @@ enum RecordMappers {
         CardOwnership(
             variantID: record.variantID,
             copiesCount: record.copiesCount,
+            copiesByLanguage: decodeJSON(
+                [String: Int].self, from: record.copiesByLanguageJSON
+            ) ?? [:],
             updatedAt: record.updatedAt
         )
     }

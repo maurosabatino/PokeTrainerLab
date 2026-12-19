@@ -61,7 +61,7 @@ public struct ParseScannedCardTextUseCase: Sendable {
 
     /// Promo codes printed without a denominator: `SWSH262`, `SVP 001`.
     private func promoCode(in lines: [String]) -> Code? {
-        let pattern = #"\b(SWSH|SVP|MEP|HGSS|SM|XY|BW|DP)\s?-?\s?(\d{1,3})\b"#
+        let pattern = #"\b(SWSH|SVP|MEP|HGSS|SM|XY|BW|DP|SV-P|S-P|SM-P|XY-P)\s?-?\s?(\d{1,3})\b"#
         for line in lines {
             let upper = line.uppercased()
             guard let match = firstMatch(of: pattern, in: upper),
@@ -78,7 +78,7 @@ public struct ParseScannedCardTextUseCase: Sendable {
     /// regulation mark or `HP` is not an abbreviation.
     private func setAbbreviation(before range: NSRange, in upperLine: String) -> String? {
         let prefix = (upperLine as NSString).substring(to: range.location)
-        guard let token = prefix.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).last.map({ String($0) }),
+        guard let token = prefix.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).last.map { String($0) },
               isAbbreviationShaped(token)
         else { return nil }
         return token

@@ -60,7 +60,15 @@ struct CollectionSetCardView: View {
                 .font(PTLTypography.headline)
                 .foregroundStyle(PTLColors.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: "\(owned) / \(total)")
+            HStack(spacing: PTLSpacing.xs) {
+                Text(verbatim: "\(owned) / \(total)")
+                if cardSet.language == .japanese {
+                    Text(verbatim: "JP")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(theme.palette.accentSoft, in: Capsule())
+                }
+            }
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(PTLColors.secondaryText)
         }

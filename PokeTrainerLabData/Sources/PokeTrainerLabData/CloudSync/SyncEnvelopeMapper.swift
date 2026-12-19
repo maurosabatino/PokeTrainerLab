@@ -12,6 +12,7 @@ enum SyncEnvelopeMapper {
     private struct OwnershipPayload: Codable, Equatable {
         let variantID: String
         let copiesCount: Int
+        let copiesByLanguage: [String: Int]?
     }
 
     private static let encoder: JSONEncoder = {
@@ -71,7 +72,10 @@ enum SyncEnvelopeMapper {
     }
 
     static func envelope(ownership: CardOwnership, updatedAt: Date) throws -> SyncRecordEnvelope {
-        let payload = OwnershipPayload(variantID: ownership.variantID, copiesCount: ownership.copiesCount)
+        let payload = OwnershipPayload(
+            variantID: ownership.variantID, copiesCount: ownership.copiesCount,
+            copiesByLanguage: ownership.copiesByLanguage.isEmpty ? nil : ownership.copiesByLanguage
+        )
         return SyncRecordEnvelope(
             kind: .ownership, recordID: ownership.variantID,
             updatedAt: updatedAt, payload: try encoder.encode(payload)
@@ -112,6 +116,7 @@ enum SyncEnvelopeMapper {
         return CardOwnership(
             variantID: payload.variantID,
             copiesCount: payload.copiesCount,
+            copiesByLanguage: payload.copiesByLanguage ?? [:],
             updatedAt: envelope.updatedAt
         )
     }
@@ -316,6 +321,13 @@ enum SyncEnvelopeMapper {
                 let raw = try decoder.decode(OwnershipPayload.self, from: envelope.payload)
                 guard raw.variantID == recordID else {
                     return .invalid(reason: "ownership payload variantID != recordID")
+                }
+                let languageMap = raw.copiesByLanguage ?? [:]
+                guard languageMap.count <= 16,
+                      languageMap.allSatisfy({
+                          $0.key.count <= 16 && (0...Limits.copiesCount).contains($0.value)
+                      }) else {
+                    return .invalid(reason: "ownership copiesByLanguage out of bounds")
                 }
                 guard (0...Limits.copiesCount).contains(raw.copiesCount) else {
                     return .invalid(reason: "ownership copiesCount out of bounds")

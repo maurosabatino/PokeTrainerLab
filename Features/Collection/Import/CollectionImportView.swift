@@ -8,7 +8,7 @@ struct CollectionImportView: View {
     @State private var showFilePicker = false
     @State private var selectedURL: URL?
     private let onImported: () -> Void
-    private let languages = ["it-IT", "en-US", "fr-FR", "de-DE", "es-ES", "pt-BR"].map(CardLanguage.init(identifier:))
+    private let languages = ["it-IT", "en-US", "fr-FR", "de-DE", "es-ES", "pt-BR", "ja-JP"].map(CardLanguage.init(identifier:))
 
     init(
         repository: CollectionImportRepository,

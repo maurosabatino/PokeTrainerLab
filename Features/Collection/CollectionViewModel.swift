@@ -84,7 +84,13 @@ final class CollectionViewModel {
         ownershipBySetID = [:]
 
         do {
-            let loaded = try await cardSetRepository.setsBySeries(language: language)
+            // Unified catalogs: Japanese sets sit beside the
+            // international ones (badge in UI), no mode switch.
+            var loaded = try await cardSetRepository.setsBySeries(language: language)
+            if language != .japanese,
+               let japanese = try? await cardSetRepository.setsBySeries(language: .japanese) {
+                loaded += japanese
+            }
             seriesWithSets = loaded
             searchTextBySetID = Dictionary(
                 loaded.flatMap(\.1).map { cardSet in

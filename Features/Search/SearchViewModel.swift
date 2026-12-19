@@ -152,7 +152,11 @@ final class SearchViewModel {
         guard let cardSetRepository else { return [] }
         let language = userProfileRepository?.load().cardLanguage ?? .appDefault
         do {
-            return try await cardSetRepository.sets(language: language)
+            var sets = try await cardSetRepository.sets(language: language)
+            if language != .japanese {
+                sets += (try? await cardSetRepository.sets(language: .japanese)) ?? []
+            }
+            return sets
         } catch {
             // Cards still work; expansions just stay absent, logged honestly.
             logger?.warning("Failed loading expansions for search: \(error)")

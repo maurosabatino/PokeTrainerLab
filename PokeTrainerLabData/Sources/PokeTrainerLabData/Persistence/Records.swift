@@ -184,12 +184,14 @@ struct CardOwnershipRecord: Codable, FetchableRecord, PersistableRecord {
     static let databaseTableName = "card_ownership"
     var variantID: String
     var copiesCount: Int
+    var copiesByLanguageJSON: String = "{}"
     /// Schema v2. Epoch for rows migrated from v1 (unknown age).
     var updatedAt: Date
 
     enum CodingKeys: String, CodingKey {
         case variantID = "variant_id"
         case copiesCount = "copies_count"
+        case copiesByLanguageJSON = "copies_by_language_json"
         case updatedAt = "updated_at"
     }
 }

@@ -116,7 +116,7 @@ final class PokedexViewModel {
     /// language chosen in the profile when present, everything otherwise.
     private func cardsInPreferredLanguage(_ cards: [PokemonCard]) -> [PokemonCard] {
         guard let language = preferredLanguage ?? userProfileRepository?.load().cardLanguage else { return cards }
-        let preferred = cards.filter { $0.language == language }
+        let preferred = cards.filter { $0.language == language || $0.language == .japanese }
         return preferred.isEmpty ? cards : preferred
     }
 

@@ -12,6 +12,9 @@ extension CardLanguage {
         case "fr-FR": "Français"
         case "es-ES": "Español"
         case "pt-BR": "Português (BR)"
+        case "ja-JP": "日本語 (catalogo JP)"
+        case "ko-KR": "한국어"
+        case "zh-TW": "繁體中文"
         default: identifier
         }
     }
