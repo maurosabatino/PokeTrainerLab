@@ -1,47 +1,108 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct SearchView: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: SearchViewModel
     @State private var isFiltersPresented = false
+    @State private var isScannerPresented = false
+    @PTLStoredLayout("search") private var layout
+    @State private var ownedCopiesByVariantID: [String: Int] = [:]
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
+    private let personalEventRepository: PersonalEventRepository?
+    private let personalEventReminderScheduler: (any EventReminderScheduler)?
+    private let userProfileRepository: (any UserProfileRepository)?
+    private let imagePrefetch: (any BackgroundImagePrefetching)?
+    private let offlineDownloads: OfflineDownloadManager?
     private let logger: AppLogger?
+    private let onClose: (() -> Void)?
 
     init(
         cardRepository: CardRepository,
+        cardSetRepository: CardSetRepository? = nil,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
-        logger: AppLogger? = nil
+        userProfileRepository: (any UserProfileRepository)? = nil,
+        banListRepository: (any BanListRepository)? = nil,
+        personalEventRepository: PersonalEventRepository? = nil,
+        personalEventReminderScheduler: (any EventReminderScheduler)? = nil,
+        logger: AppLogger? = nil,
+        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
+        offlineDownloads: OfflineDownloadManager? = nil,
+        onClose: (() -> Void)? = nil
     ) {
         _viewModel = State(
             initialValue: SearchViewModel(
                 cardRepository: cardRepository,
+                cardSetRepository: cardSetRepository,
+                userProfileRepository: userProfileRepository,
+                banListRepository: banListRepository,
+                deckRepository: deckRepository,
+                personalEventRepository: personalEventRepository,
                 logger: logger
             )
         )
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
+        self.personalEventRepository = personalEventRepository
+        self.personalEventReminderScheduler = personalEventReminderScheduler
+        self.userProfileRepository = userProfileRepository
+        self.imagePrefetch = imagePrefetch
+        self.offlineDownloads = offlineDownloads
         self.logger = logger
+        self.onClose = onClose
     }
 
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Cerca")
+                .navigationTitle(L10n.Common.Tab.search)
                 .searchable(
                     text: Bindable(viewModel).searchText,
                     placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: "Nome carta, mossa, abilità, set..."
+                    prompt: L10n.Search.prompt
                 )
                 .toolbar {
+                    if let onClose {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(action: onClose) {
+                                Image(systemName: "xmark")
+                            }
+                            .accessibilityLabel(L10n.Common.cancel)
+                        }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        PTLLayoutToggle(
+                            layout: $layout,
+                            listLabel: L10n.Common.layoutList,
+                            gridLabel: L10n.Common.layoutGrid
+                        )
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            isScannerPresented = true
+                        } label: {
+                            Image(systemName: "camera.viewfinder")
+                        }
+                        .accessibilityLabel(L10n.CardScanner.entry)
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         filterButton
                     }
+                }
+                .sheet(isPresented: $isScannerPresented) {
+                    CardScannerView(
+                        cardRepository: cardRepository,
+                        cardOwnershipRepository: cardOwnershipRepository,
+                        deckRepository: deckRepository,
+                        preferredLanguage: userProfileRepository?.load().cardLanguage,
+                        logger: logger
+                    )
                 }
                 .sheet(isPresented: $isFiltersPresented) {
                     SearchFilterSheet(
@@ -57,70 +118,250 @@ struct SearchView: View {
                 }
                 .task { await viewModel.load() }
                 .task(id: viewModel.criteria) { await viewModel.updateResults() }
+                .task(id: layout) { await loadOwnedCopiesIfNeeded() }
         }
     }
 
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            ProgressView("Caricamento carte...")
+            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Search.loadingCards))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(appTheme.palette.background)
         } else if let errorMessage = viewModel.errorMessage {
-            ContentUnavailableView(
-                "Errore di caricamento",
-                systemImage: "wifi.exclamationmark",
-                description: Text(errorMessage)
+            PTLStateView(
+                PTLStateContent(kind: .error, title: L10n.Search.loadErrorTitle, message: errorMessage)
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(appTheme.palette.background)
         } else if !viewModel.isSearchActive {
             idleState
-        } else if viewModel.results.isEmpty {
-            ContentUnavailableView.search(text: viewModel.searchText)
+        } else if viewModel.results.isEmpty, viewModel.expansionResults.isEmpty,
+                  viewModel.globalResults.isEmpty {
+            PTLStateView(
+                PTLStateContent(
+                    kind: .noResults,
+                    title: L10n.Common.noResultsTitle,
+                    message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+                )
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(appTheme.palette.background)
         } else {
             resultsList
         }
     }
 
     private var idleState: some View {
-        ContentUnavailableView(
-            "Cerca una carta",
-            systemImage: "magnifyingglass",
-            description: Text(L10n.Search.idleDescription)
+        PTLStateView(
+            PTLStateContent(
+                kind: .empty,
+                title: L10n.Search.idleTitle,
+                message: L10n.Search.idleDescription,
+                systemImage: "magnifyingglass"
+            )
         )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(appTheme.palette.background)
     }
 
     private var resultsList: some View {
-        Group {
-            if appTheme == .album {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 135))], spacing: PTLSpacing.md) {
-                        ForEach(viewModel.results) { card in
-                            NavigationLink { cardDetail(card) } label: {
-                                VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                                    CardThumbnailImageView(card: card)
-                                        .aspectRatio(0.716, contentMode: .fit)
-                                    Text(card.name).font(.subheadline.weight(.semibold)).foregroundStyle(PTLColors.primaryText)
-                                    Text(verbatim: "\(card.setCode) · \(card.collectorNumber.full)")
-                                        .font(.caption).foregroundStyle(PTLColors.secondaryText)
-                                }
-                                .padding(PTLSpacing.sm)
-                                .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: 18))
-                            }
-                            .buttonStyle(.plain)
+        VStack(spacing: 0) {
+            if !viewModel.globalResults.isEmpty {
+                globalResultsList
+            }
+            if !viewModel.expansionResults.isEmpty {
+                expansionResultsList
+            }
+            cardResults
+        }
+    }
+
+    /// Decks / Pokédex / personal tournaments matching the same query.
+    private var globalResultsList: some View {
+        List {
+            if !viewModel.globalResults.decks.isEmpty {
+                Section(L10n.Search.decksTitle) {
+                    ForEach(viewModel.globalResults.decks) { deck in
+                        NavigationLink {
+                            DeckDetailView(
+                                deck: deck, cardRepository: cardRepository,
+                                cardOwnershipRepository: cardOwnershipRepository,
+                                deckRepository: deckRepository, logger: logger
+                            )
+                        } label: {
+                            Label(deck.name, systemImage: "square.stack.3d.up")
                         }
                     }
-                    .padding(PTLSpacing.md)
                 }
-            } else {
-                List(viewModel.results) { card in
-                    NavigationLink { cardDetail(card) } label: { SearchResultRowView(card: card) }
-                        .listRowBackground(appTheme.palette.surface)
-                }
-                .listStyle(.insetGrouped)
-                .scrollContentBackground(.hidden)
             }
+            if !viewModel.globalResults.species.isEmpty {
+                Section(L10n.Search.pokedexTitle) {
+                    ForEach(viewModel.globalResults.species) { species in
+                        NavigationLink {
+                            PokedexSpeciesDetailView(
+                                species: species, cardRepository: cardRepository,
+                                cardOwnershipRepository: cardOwnershipRepository,
+                                deckRepository: deckRepository, logger: logger
+                            )
+                        } label: {
+                            Label(
+                                species.displayName, systemImage: "book.closed"
+                            )
+                        }
+                    }
+                }
+            }
+            if !viewModel.globalResults.events.isEmpty, let personalEventRepository {
+                Section(L10n.Search.eventsTitle) {
+                    ForEach(viewModel.globalResults.events) { event in
+                        NavigationLink {
+                            PersonalCalendarView(
+                                repository: personalEventRepository,
+                                reminderScheduler: personalEventReminderScheduler,
+                                deckRepository: deckRepository, logger: logger
+                            )
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(event.title)
+                                Text(event.startsAt, format: .dateTime.day().month().year())
+                                    .font(.caption)
+                                    .foregroundStyle(PTLColors.secondaryText)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .frame(maxHeight: 320)
+    }
+
+    private var expansionResultsList: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            Text(L10n.Search.expansionsTitle)
+                .font(.headline)
+                .padding(.horizontal, PTLSpacing.md)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: PTLSpacing.sm) {
+                    ForEach(viewModel.expansionResults) { set in
+                        NavigationLink {
+                            ExpansionView(
+                                set: set,
+                                cardRepository: cardRepository,
+                                cardOwnershipRepository: cardOwnershipRepository,
+                                deckRepository: deckRepository,
+                                logger: logger,
+                                imagePrefetch: imagePrefetch,
+                                offlineDownloads: offlineDownloads
+                            )
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(set.name).font(.subheadline.weight(.semibold))
+                                Text(verbatim: set.abbreviation)
+                                    .font(.caption)
+                                    .foregroundStyle(PTLColors.secondaryText)
+                            }
+                            .padding(PTLSpacing.sm)
+                            .background(
+                                appTheme.palette.surface,
+                                in: RoundedRectangle(cornerRadius: 14)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, PTLSpacing.md)
+            }
+        }
+        .padding(.vertical, PTLSpacing.sm)
+        .background(appTheme.palette.background)
+    }
+
+    /// One scroll view and one lazy grid for every presentation, the
+    /// Collection/Decks pattern: toggling list/mosaic only changes the
+    /// columns and the cell content, so scroll position and cell
+    /// identity survive instead of the branch swap destroying both
+    /// (performance audit 2026-12-19). The album theme keeps its
+    /// adaptive tiles as the list presentation.
+    private var cardResults: some View {
+        ScrollView {
+            LazyVGrid(columns: cardColumns, spacing: PTLSpacing.md) {
+                ForEach(viewModel.results) { card in
+                    NavigationLink { cardDetail(card) } label: {
+                        cardCell(card)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(PTLSpacing.md)
         }
         .background(appTheme.palette.background)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { resultsCountBanner }
+    }
+
+    private var cardColumns: [GridItem] {
+        switch layout {
+        case .grid:
+            PTLCollectionLayout.gridColumns
+        case .list:
+            appTheme == .album
+                ? [GridItem(.adaptive(minimum: 135), spacing: PTLSpacing.md)]
+                : [GridItem(.flexible())]
+        }
+    }
+
+    @ViewBuilder
+    private func cardCell(_ card: PokemonCard) -> some View {
+        if layout == .grid {
+            SearchResultGridCellView(
+                card: card,
+                ownedCopies: ownedCopiesByVariantID[card.id] ?? 0
+            )
+        } else if appTheme == .album {
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                CardThumbnailImageView(card: card)
+                    .aspectRatio(0.716, contentMode: .fit)
+                    .ptlHoloShine()
+                Text(card.name).font(.subheadline.weight(.semibold)).foregroundStyle(PTLColors.primaryText)
+                Text(verbatim: "\(card.setCode) · \(card.collectorNumber.full)")
+                    .font(.caption).foregroundStyle(PTLColors.secondaryText)
+            }
+            .padding(PTLSpacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: 18))
+        } else {
+            HStack(spacing: PTLSpacing.sm) {
+                SearchResultRowView(card: card)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PTLColors.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, PTLSpacing.md)
+            .padding(.vertical, PTLSpacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                appTheme.palette.surface,
+                in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+            )
+        }
+    }
+
+    /// Owned copies only feed the mosaic badge, so they load when the
+    /// grid is selected instead of on every search. Kept in the view
+    /// because the search view model does not expose ownership.
+    private func loadOwnedCopiesIfNeeded() async {
+        guard layout == .grid, let cardOwnershipRepository else { return }
+        do {
+            let ownerships = try await cardOwnershipRepository.ownerships()
+            ownedCopiesByVariantID = ownerships.dictionaryByVariantID()
+                .mapValues(\.copiesCount)
+        } catch {
+            logger?.error("Failed loading owned copies for search grid: \(error)")
+        }
     }
 
     private func cardDetail(_ card: PokemonCard) -> some View {
@@ -131,7 +372,7 @@ struct SearchView: View {
     }
 
     private var resultsCountBanner: some View {
-        Text(verbatim: "\(viewModel.results.count) risultati")
+        Text(L10n.Search.resultsCount(viewModel.results.count))
             .font(.caption.weight(.medium))
             .foregroundStyle(PTLColors.secondaryText)
             .frame(maxWidth: .infinity)
@@ -147,8 +388,8 @@ struct SearchView: View {
         }
         .accessibilityLabel(
             viewModel.activeFiltersCount > 0
-                ? "\(viewModel.activeFiltersCount) filtri attivi"
-                : "Filtri"
+                ? L10n.Search.filtersActiveAccessibility(count: viewModel.activeFiltersCount)
+                : L10n.Search.filtersAccessibility
         )
     }
 
@@ -170,7 +411,7 @@ struct SearchView: View {
                 Text(viewModel.activeFiltersCount, format: .number)
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(PTLColors.selectedSegmentText)
-                    .frame(width: 16, height: 16)
+                    .frame(minWidth: 16, minHeight: 16)
                     .background(PTLColors.accent(for: appTheme))
                     .clipShape(Circle())
                     .offset(x: 7, y: -7)

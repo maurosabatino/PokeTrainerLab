@@ -49,7 +49,12 @@ public struct CardSearchIndex: Sendable, Hashable, Codable {
     }
 
     public func matches(_ query: String) -> Bool {
-        let normalizedQuery = query.normalizedForSearch
+        matches(normalizedQuery: query.normalizedForSearch)
+    }
+
+    /// Hot path for catalog scans: caller folds the query once instead
+    /// of per card (performance audit 2026-12-19).
+    public func matches(normalizedQuery: String) -> Bool {
         guard !normalizedQuery.isEmpty else { return true }
         return normalizedText.contains(normalizedQuery)
     }

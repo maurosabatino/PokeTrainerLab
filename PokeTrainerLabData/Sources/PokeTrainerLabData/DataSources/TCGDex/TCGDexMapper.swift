@@ -51,8 +51,11 @@ enum TCGDexMapper {
         let seriesID = detail.serie?.id?.nonEmpty ?? deriveSeriesID(fromSetID: id)
         let name = detail.name?.nonEmpty ?? id
         let abbreviation = detail.abbreviation?.official?.nonEmpty ?? id.uppercased()
-        let recordsCount = detail.cardCount?.official ?? detail.cardCount?.total ?? 0
-        let totalCount = detail.cardCount?.total ?? detail.cardCount?.official ?? 0
+        // The detail payload also lists every card: never report a
+        // total below the cards actually present upstream.
+        let listedCount = detail.cards?.count ?? 0
+        let totalCount = max(detail.cardCount?.total ?? 0, detail.cardCount?.official ?? 0, listedCount)
+        let recordsCount = detail.cardCount?.official ?? totalCount
         let legalStandard = detail.legal?.standard ?? false
         let legalExpanded = detail.legal?.expanded ?? false
         return CardSet(
@@ -66,8 +69,18 @@ enum TCGDexMapper {
             releaseDate: detail.releaseDate?.nonEmpty,
             legalStandard: legalStandard,
             legalExpanded: legalExpanded,
-            logoURL: detail.logo?.nonEmpty.map(appendWebPIfNeeded),
-            symbolURL: detail.symbol?.nonEmpty.map(appendWebPIfNeeded),
+            hash: setFingerprint(
+                id: id, name: name, recordsCount: recordsCount, totalCount: totalCount,
+                logo: detail.logo, symbol: detail.symbol
+            ),
+            logoURL: logoURL(
+                localized: detail.logo, seriesID: seriesID, setID: id,
+                derivedExtension: derivedBrandingExtension(logo: detail.logo, symbol: detail.symbol)
+            ),
+            symbolURL: symbolURL(
+                provided: detail.symbol, seriesID: seriesID, setID: id,
+                derivedExtension: derivedBrandingExtension(logo: detail.logo, symbol: detail.symbol)
+            ),
             seriesID: seriesID,
             sortOrder: sortOrder
         )
@@ -82,8 +95,9 @@ enum TCGDexMapper {
         sortOrder: Int = 0
     ) -> CardSet {
         let name = entry.name?.nonEmpty ?? entry.id
-        let recordsCount = entry.cardCount?.official ?? entry.cardCount?.total ?? 0
-        let totalCount = entry.cardCount?.total ?? entry.cardCount?.official ?? 0
+        let totalCount = max(entry.cardCount?.total ?? 0, entry.cardCount?.official ?? 0)
+        let recordsCount = entry.cardCount?.official ?? totalCount
+        let seriesID = deriveSeriesID(fromSetID: entry.id)
         return CardSet(
             id: entry.id,
             code: entry.id,
@@ -92,9 +106,19 @@ enum TCGDexMapper {
             language: language,
             recordsCount: recordsCount,
             totalCount: totalCount,
-            logoURL: entry.logo?.nonEmpty.map(appendWebPIfNeeded),
-            symbolURL: entry.symbol?.nonEmpty.map(appendWebPIfNeeded),
-            seriesID: deriveSeriesID(fromSetID: entry.id),
+            hash: setFingerprint(
+                id: entry.id, name: name, recordsCount: recordsCount, totalCount: totalCount,
+                logo: entry.logo, symbol: entry.symbol
+            ),
+            logoURL: logoURL(
+                localized: entry.logo, seriesID: seriesID, setID: entry.id,
+                derivedExtension: derivedBrandingExtension(logo: entry.logo, symbol: entry.symbol)
+            ),
+            symbolURL: symbolURL(
+                provided: entry.symbol, seriesID: seriesID, setID: entry.id,
+                derivedExtension: derivedBrandingExtension(logo: entry.logo, symbol: entry.symbol)
+            ),
+            seriesID: seriesID,
             sortOrder: sortOrder
         )
     }
@@ -245,7 +269,8 @@ enum TCGDexMapper {
             hp: dto.hp,
             types: (dto.types ?? []).map { EnergyType(rawValue: $0.uppercased()) },
             weakness: mapWeakness(dto.weaknesses?.first),
-            retreatCost: dto.retreat
+            retreatCost: dto.retreat,
+            dexIDs: dto.dexId ?? []
         )
     }
 
@@ -318,11 +343,70 @@ enum TCGDexMapper {
 
     /// TCGDex set ids usually start with a letter prefix that names their
     /// series (`sv01` → `sv`, `swsh10` → `swsh`). Strip trailing digits to
-    /// reconstruct it. Sets with no digit suffix (`base1`, `xy1`) still resolve
-    /// because the alphabetic prefix is unambiguous.
+    /// reconstruct it. Exceptions verified against the detail payload's
+    /// `serie.id` (2026-12-19): `cel25`/`cel25cc` belong to `swsh`, and
+    /// `30th`/`30th-c`/`mee`/`mep` to `me` — without this the derived
+    /// branding path points at a series segment that does not exist.
     static func deriveSeriesID(fromSetID setID: String) -> String {
-        let prefix = setID.prefix(while: { $0.isLetter })
-        return prefix.isEmpty ? setID : String(prefix)
+        switch setID {
+        case "cel25", "cel25cc": return "swsh"
+        case "30th", "30th-c", "mee", "mep": return "me"
+        default:
+            let prefix = setID.prefix(while: { $0.isLetter })
+            return prefix.isEmpty ? setID : String(prefix)
+        }
+    }
+
+    /// Deterministic fingerprint of everything about a set that the
+    /// collection UI caches against (counts, branding). It becomes
+    /// `CardSet.hash`, so upstream changes invalidate computed
+    /// expansion metadata instead of leaving a stale counter behind.
+    /// Previously the hash was always empty and metadata computed
+    /// before a download (zero slots) never expired.
+    static func setFingerprint(
+        id: String, name: String, recordsCount: Int, totalCount: Int,
+        logo: String?, symbol: String?
+    ) -> String {
+        [id, name, String(recordsCount), String(totalCount), logo ?? "", symbol ?? ""]
+            .joined(separator: "|")
+    }
+
+    /// Extension for a derived branding path. When upstream
+    /// provides neither logo nor symbol the asset upload is
+    /// incomplete: it may exist only as PNG (`30th` logo/symbol
+    /// are PNG-only in it/en/fr/de/es/pt/univ, webp 404, verified
+    /// 2026-12-19) or not at all yet (`me06`, `30th-c`, Trainer
+    /// Galleries). Deriving `.png` marks the set so
+    /// `CardSet.brandingURLCandidates` tries webp then PNG, plus
+    /// the parent set for subsets; failures are not negatively
+    /// cached, so the chain hooks up the day the asset appears.
+    static func derivedBrandingExtension(logo: String?, symbol: String?) -> String {
+        logo?.nonEmpty == nil && symbol?.nonEmpty == nil ? "png" : "webp"
+    }
+
+    /// Localised logo when upstream provides one; otherwise the
+    /// English asset path. Some sets have no localised logo at all
+    /// (`sv10.5b`/`sv10.5w` in Italian).
+    /// `CardSet.brandingURLCandidates` orders the full fallback
+    /// chain (localised -> English -> symbol -> parent) for display.
+    static func logoURL(
+        localized: String?, seriesID: String, setID: String, derivedExtension: String = "webp"
+    ) -> String? {
+        if let localized = localized?.nonEmpty {
+            return appendWebPIfNeeded(localized)
+        }
+        return "https://assets.tcgdex.net/en/\(seriesID)/\(setID)/logo.\(derivedExtension)"
+    }
+
+    /// Provided symbol, otherwise the universal asset path (same
+    /// rationale as `logoURL(localized:seriesID:setID:derivedExtension:)`).
+    static func symbolURL(
+        provided: String?, seriesID: String, setID: String, derivedExtension: String = "webp"
+    ) -> String? {
+        if let provided = provided?.nonEmpty {
+            return appendWebPIfNeeded(provided)
+        }
+        return "https://assets.tcgdex.net/univ/\(seriesID)/\(setID)/symbol.\(derivedExtension)"
     }
 
     /// TCGDex CDN logo and symbol URLs are base paths without an extension

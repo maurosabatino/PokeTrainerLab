@@ -9,7 +9,7 @@ struct PTLVariantBadge: View {
                 .font(.caption2.weight(.bold))
 
             Text(count, format: .number)
-                .font(.caption.weight(.bold))
+                .font(PTLTypography.badge)
         }
         .foregroundStyle(PTLColors.variantBadgeText)
         .padding(.horizontal, PTLSpacing.xs)

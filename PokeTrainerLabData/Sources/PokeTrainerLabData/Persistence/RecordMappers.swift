@@ -147,14 +147,60 @@ enum RecordMappers {
         )
     }
 
+    static func summary(from record: PokemonCardSummaryRecord) -> CardSummary {
+        CardSummary(
+            id: record.id,
+            identity: CardIdentity(
+                variantID: record.variantID,
+                functionalCardID: record.functionalCardID,
+                deckLimitID: record.deckLimitID,
+                localizedNameKey: record.localizedNameKey,
+                archetypeID: record.archetypeID
+            ),
+            name: record.name,
+            cardType: CardType(rawValue: record.cardType.uppercased()),
+            language: CardLanguage(identifier: record.language),
+            setCode: record.setCode,
+            setAbbreviation: record.setAbbreviation,
+            regulationMark: record.regulationMark,
+            collectorNumber: CollectorNumber(
+                full: record.collectorNumberFull,
+                numerator: record.collectorNumberNumerator,
+                denominator: record.collectorNumberDenominator,
+                numeric: record.collectorNumberNumeric
+            ),
+            rarity: record.rarityDesignation.map {
+                CardRarity(designation: $0, icon: record.rarityIcon)
+            },
+            foil: record.foilType.map { CardFoil(type: $0, mask: record.foilMask) },
+            sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
+            images: CardImages(
+                front: record.imageFront.flatMap(URL.init(string:)),
+                foil: record.imageFoil.flatMap(URL.init(string:)),
+                etch: record.imageEtch.flatMap(URL.init(string:))
+            )
+        )
+    }
+
     // MARK: - Ownership
 
-    static func record(from ownership: CardOwnership) -> CardOwnershipRecord {
-        CardOwnershipRecord(variantID: ownership.variantID, copiesCount: ownership.copiesCount)
+    /// `updatedAt` falls back to `now` for values that carry no timestamp
+    /// (fresh user edits); sync applies pass the remote timestamp through so
+    /// an applied record never looks newer than it is.
+    static func record(from ownership: CardOwnership, now: Date = Date()) -> CardOwnershipRecord {
+        CardOwnershipRecord(
+            variantID: ownership.variantID,
+            copiesCount: ownership.copiesCount,
+            updatedAt: ownership.updatedAt ?? now
+        )
     }
 
     static func domain(from record: CardOwnershipRecord) -> CardOwnership {
-        CardOwnership(variantID: record.variantID, copiesCount: record.copiesCount)
+        CardOwnership(
+            variantID: record.variantID,
+            copiesCount: record.copiesCount,
+            updatedAt: record.updatedAt
+        )
     }
 
     // MARK: - Pricing

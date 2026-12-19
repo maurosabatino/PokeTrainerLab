@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct TextBoxRuleView: View {
     let title: String?
@@ -20,7 +21,7 @@ struct TextBoxRuleView: View {
                             .foregroundStyle(PTLColors.secondaryText)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color(.secondarySystemFill))
+                            .background(PTLColors.surfaceMuted)
                             .clipShape(Capsule())
                     }
                 }

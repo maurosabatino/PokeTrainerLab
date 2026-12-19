@@ -2,16 +2,20 @@ import Foundation
 import PokeTrainerLabDomain
 
 public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
-    private let fileURL: URL
+    private let archive: ResilientJSONArchive
     private let fileManager: FileManager
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
+    /// Last envelope read/written, stamp-validated against the file
+    /// on every load (see `EnvelopeCache`): repeated reads no longer
+    /// decode the whole archive, external rewrites still win.
+    private var cache = EnvelopeCache<DeckStorageEnvelope>()
 
     public init(
         fileURL: URL,
         fileManager: FileManager = .default
     ) {
-        self.fileURL = fileURL
+        archive = ResilientJSONArchive(fileURL: fileURL, fileManager: fileManager)
         self.fileManager = fileManager
 
         let encoder = JSONEncoder()
@@ -49,19 +53,32 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
     }
 
     public func save(_ deck: Deck) async throws {
+        try saveAll([deck])
+    }
+
+    /// One load, one rewrite for the whole batch. Restore/iCloud
+    /// apply used to reload and rewrite the entire archive (plus
+    /// `.bak`) per deck: O(n²) in archive size.
+    public func saveAll(_ decks: [Deck]) throws {
+        guard !decks.isEmpty else { return }
         let envelope = try loadEnvelope()
-        let decks = envelope.decks.filter { $0.id != deck.id } + [deck]
         try saveEnvelope(DeckStorageEnvelope(
-            decks: decks.sorted { $0.name < $1.name },
+            decks: Self.merging(decks, into: envelope.decks).sorted { $0.name < $1.name },
             notes: envelope.notes
         ))
     }
 
     public func delete(id: Deck.ID) async throws {
+        try deleteAll(ids: [id])
+    }
+
+    public func deleteAll(ids: [Deck.ID]) throws {
+        guard !ids.isEmpty else { return }
         let envelope = try loadEnvelope()
+        let deleted = Set(ids)
         try saveEnvelope(DeckStorageEnvelope(
-            decks: envelope.decks.filter { $0.id != id },
-            notes: envelope.notes?.filter { $0.deckID != id }
+            decks: envelope.decks.filter { !deleted.contains($0.id) },
+            notes: envelope.notes?.filter { !deleted.contains($0.deckID) }
         ))
     }
 
@@ -70,45 +87,93 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
     }
 
     public func save(_ note: DeckNote) async throws {
-        let envelope = try loadEnvelope()
-        guard envelope.decks.contains(where: { $0.id == note.deckID }) else {
-            throw FileDeckRepositoryError.deckNotFound(note.deckID)
-        }
-        let notes = (envelope.notes ?? []).filter { $0.deckID != note.deckID } + [note]
-        try saveEnvelope(DeckStorageEnvelope(decks: envelope.decks, notes: notes))
+        try saveAll([note])
     }
 
-    public func delete(for deckID: Deck.ID) async throws {
+    /// Validates every note's deck before writing, so a bad note
+    /// cannot leave a half-restored batch behind.
+    public func saveAll(_ notes: [DeckNote]) throws {
+        guard !notes.isEmpty else { return }
         let envelope = try loadEnvelope()
-        guard let notes = envelope.notes, notes.contains(where: { $0.deckID == deckID }) else { return }
+        let deckIDs = Set(envelope.decks.map(\.id))
+        for note in notes where !deckIDs.contains(note.deckID) {
+            throw FileDeckRepositoryError.deckNotFound(note.deckID)
+        }
+        let replaced = Set(notes.map(\.deckID))
+        let kept = (envelope.notes ?? []).filter { !replaced.contains($0.deckID) }
         try saveEnvelope(DeckStorageEnvelope(
             decks: envelope.decks,
-            notes: notes.filter { $0.deckID != deckID }
+            notes: kept + Self.lastWins(notes, by: \.deckID)
         ))
     }
 
+    public func delete(for deckID: Deck.ID) async throws {
+        try deleteAll(for: [deckID])
+    }
+
+    public func deleteAll(for deckIDs: [Deck.ID]) throws {
+        guard !deckIDs.isEmpty else { return }
+        let envelope = try loadEnvelope()
+        let deleted = Set(deckIDs)
+        guard let notes = envelope.notes, notes.contains(where: { deleted.contains($0.deckID) }) else {
+            return
+        }
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: envelope.decks,
+            notes: notes.filter { !deleted.contains($0.deckID) }
+        ))
+    }
+
+    /// Untouched decks keep their stored order; batch decks follow
+    /// in last-occurrence order (a re-saved deck moves to the end,
+    /// exactly as sequential saves leave it before the name sort).
+    private static func merging(_ batch: [Deck], into existing: [Deck]) -> [Deck] {
+        let replaced = Set(batch.map(\.id))
+        return existing.filter { !replaced.contains($0.id) } + lastWins(batch, by: \.id)
+    }
+
+    /// Last occurrence per key wins, ordered by that occurrence.
+    private static func lastWins<Element, Key: Hashable>(
+        _ elements: [Element],
+        by key: KeyPath<Element, Key>
+    ) -> [Element] {
+        var seen: Set<Key> = []
+        var kept: [Element] = []
+        for element in elements.reversed() where seen.insert(element[keyPath: key]).inserted {
+            kept.append(element)
+        }
+        return kept.reversed()
+    }
+
+    /// Corruption recovery (backup `.bak`, quarantine, never a silent
+    /// empty archive) lives in `ResilientJSONArchive`; this repository
+    /// only maps the version error onto its public error type.
     private func loadEnvelope() throws -> DeckStorageEnvelope {
-        guard fileManager.fileExists(atPath: fileURL.path) else {
-            return DeckStorageEnvelope(decks: [])
+        if let cached = cache.envelope(fileURL: archive.fileURL, fileManager: fileManager) {
+            return cached
         }
-
-        let data = try Data(contentsOf: fileURL)
-        let envelope = try decoder.decode(DeckStorageEnvelope.self, from: data)
-
-        guard envelope.version == 1 else {
-            throw FileDeckRepositoryError.unsupportedVersion(envelope.version)
+        do {
+            let envelope = try archive.load(DeckStorageEnvelope.self, decoder: decoder)
+            cache.store(envelope, fileURL: archive.fileURL, fileManager: fileManager)
+            return envelope
+        } catch JSONArchiveError.unsupportedVersion(let version) {
+            cache.invalidate()
+            throw FileDeckRepositoryError.unsupportedVersion(version)
+        } catch {
+            cache.invalidate()
+            throw error
         }
-
-        return envelope
     }
 
     private func saveEnvelope(_ envelope: DeckStorageEnvelope) throws {
-        try fileManager.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-
-        let data = try encoder.encode(envelope)
-        try data.write(to: fileURL, options: .atomic)
+        do {
+            try archive.save(envelope, encoder: encoder)
+        } catch {
+            // The primary may already hold the new envelope (backup
+            // write failed): never serve the pre-save cache again.
+            cache.invalidate()
+            throw error
+        }
+        cache.store(envelope, fileURL: archive.fileURL, fileManager: fileManager)
     }
 }

@@ -16,7 +16,7 @@ import PokeTrainerLabDomain
 /// partial, never silently presented as complete. Only a missing top-level
 /// list/detail or cancellation throws.
 public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDataSourceDownloadProgressReporting {
-    public static let productionBaseURL = URL(string: "https://api.tcgdex.net/v2")!
+    public static let productionBaseURL = URL(string: "https://api.tcgdex.net/v2") ?? URL(fileURLWithPath: "/")
 
     public let providerID: CardSourceProvider = .tcgDex
 
@@ -190,36 +190,14 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
             onProgress?(completed, totalRequests)
         }
 
-        // 3. Per-card localized details — player-visible content: localized name,
-        //    language-scoped image URL, localized attack/ability text, localized rarity.
-        //    For English, reuse what we already fetched (no extra requests).
-        //    A genuine missing translation (404) falls back to English and is
-        //    best-effort partial; any other failure is required partial, so the
-        //    set stays retryable instead of being checkpointed as complete.
-        var coverage: [SyncCoverage] = []
-        let localizedDetails: [String: TCGDexCardDetailDTO]
-        if language == .english {
-            localizedDetails = englishBatch.values
-        } else {
-            let localizedBatch = try await detailFetcher.fetchCardDetails(
-                cardIDs: cardIDs, setCode: setCode, language: language
-            ) { completed in
-                onProgress?(englishCount + completed, totalRequests)
-            }
-            localizedDetails = localizedBatch.values
-            let onlyMissingTranslations = localizedBatch.failures.allSatisfy { $0.kind == .notFound }
-            let localizedCoverage = SyncCoverage(
-                scope: .localizedCards,
-                language: language,
-                setCode: setCode,
-                expectedCount: cardIDs.count,
-                obtainedCount: localizedBatch.values.count,
-                failures: localizedBatch.failures,
-                requirement: onlyMissingTranslations ? .bestEffort : .required
-            )
-            logPartial(localizedCoverage)
-            coverage.append(localizedCoverage)
-        }
+        // 3. Per-card localized details (see `localizedDetails`).
+        let localized = try await localizedDetails(LocalizedRequest(
+            cardIDs: cardIDs, setCode: setCode, language: language,
+            englishValues: englishBatch.values,
+            progress: ProgressContext(englishCount: englishCount, totalRequests: totalRequests, onProgress: onProgress)
+        ))
+        let localizedDetails = localized.details
+        var coverage = localized.coverage
 
         // 4. Zip and map. Missing English detail drops the card (no canonical
         //    identity) and is counted in the cards coverage below.
@@ -306,6 +284,55 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         let language: CardLanguage
         let setCode: String
         let setAbbreviation: String
+    }
+
+    private struct ProgressContext {
+        let englishCount: Int
+        let totalRequests: Int
+        let onProgress: (@Sendable (Int, Int) -> Void)?
+    }
+
+    private struct LocalizedRequest {
+        let cardIDs: [String]
+        let setCode: String
+        let language: CardLanguage
+        let englishValues: [String: TCGDexCardDetailDTO]
+        let progress: ProgressContext
+    }
+
+    private struct LocalizedOutcome {
+        let details: [String: TCGDexCardDetailDTO]
+        let coverage: [SyncCoverage]
+    }
+
+    /// Player-visible content: localized name, language-scoped image URL,
+    /// localized attack/ability text, localized rarity. For English, reuse
+    /// what was already fetched (no extra requests). A genuine missing
+    /// translation (404) falls back to English and is best-effort partial;
+    /// any other failure is required partial, so the set stays retryable
+    /// instead of being checkpointed as complete.
+    private func localizedDetails(_ request: LocalizedRequest) async throws -> LocalizedOutcome {
+        if request.language == .english {
+            return LocalizedOutcome(details: request.englishValues, coverage: [])
+        }
+        let progress = request.progress
+        let batch = try await detailFetcher.fetchCardDetails(
+            cardIDs: request.cardIDs, setCode: request.setCode, language: request.language
+        ) { completed in
+            progress.onProgress?(progress.englishCount + completed, progress.totalRequests)
+        }
+        let onlyMissingTranslations = batch.failures.allSatisfy { $0.kind == .notFound }
+        let coverage = SyncCoverage(
+            scope: .localizedCards,
+            language: request.language,
+            setCode: request.setCode,
+            expectedCount: request.cardIDs.count,
+            obtainedCount: batch.values.count,
+            failures: batch.failures,
+            requirement: onlyMissingTranslations ? .bestEffort : .required
+        )
+        logPartial(coverage)
+        return LocalizedOutcome(details: batch.values, coverage: [coverage])
     }
 
     private func mappedCards(

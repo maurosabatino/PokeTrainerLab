@@ -40,8 +40,8 @@ final class UserProfileViewModel {
     /// inspecting the `language` column on `pokemon_card` rows.
     func loadDownloadedLanguages() async {
         do {
-            let cards = try await cardRepository.cards()
-            downloadedLanguages = Set(cards.map(\.language))
+            // Distinct-language query: no card rows are loaded at all.
+            downloadedLanguages = Set(try await cardRepository.catalogLanguages())
         } catch {
             // Best-effort — failure here is non-fatal for UI.
         }
@@ -91,6 +91,13 @@ final class UserProfileViewModel {
             downloadedLanguages.insert(language)
         }
         isChangingLanguage = false
+    }
+
+    func updateDisplayName(_ name: String) {
+        var updated = profile
+        updated.displayName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        userProfileRepository.save(updated)
+        profile = updated
     }
 
     func selectCompetitiveFormat(_ format: DeckFormat) {

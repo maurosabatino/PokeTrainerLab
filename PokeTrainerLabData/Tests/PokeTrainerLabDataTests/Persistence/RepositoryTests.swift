@@ -9,17 +9,28 @@ final class RepositoryTests: XCTestCase {
 
     private func makeDatabase() throws -> AppDatabase { try AppDatabase.inMemory() }
 
-    private func makeCard(
-        baseID: String,
-        name: String,
-        setCode: String = "sv10",
-        setAbbreviation: String = "DRI",
-        language: CardLanguage,
-        deckLimitID: String? = nil,
-        explicitID: String? = nil,
-        collectorNumber: CollectorNumber = CollectorNumber(full: "001/200", numerator: "001", denominator: "200", numeric: 1),
-        rules: [CardRuleBlock] = []
-    ) -> PokemonCard {
+    private struct CardFixture {
+        let baseID: String
+        let name: String
+        var setCode: String = "sv10"
+        var setAbbreviation: String = "DRI"
+        let language: CardLanguage
+        var deckLimitID: String?
+        var explicitID: String?
+        var collectorNumber = CollectorNumber(full: "001/200", numerator: "001", denominator: "200", numeric: 1)
+        var rules: [CardRuleBlock] = []
+    }
+
+    private func makeCard(_ fixture: CardFixture) -> PokemonCard {
+        let baseID = fixture.baseID
+        let name = fixture.name
+        let setCode = fixture.setCode
+        let setAbbreviation = fixture.setAbbreviation
+        let language = fixture.language
+        let deckLimitID = fixture.deckLimitID
+        let explicitID = fixture.explicitID
+        let collectorNumber = fixture.collectorNumber
+        let rules = fixture.rules
         let canonical = TCGDexMapper.normalizeCanonical(name)
         let identity = CardIdentity(
             variantID: explicitID ?? "\(baseID)_\(language.identifier)",
@@ -63,7 +74,7 @@ final class RepositoryTests: XCTestCase {
 
     func test_card_upsertAndFetchRoundTrip() async throws {
         let database = try makeDatabase()
-        let card = makeCard(baseID: "sv10-001", name: "Bulbasaur", language: english)
+        let card = makeCard(CardFixture(baseID: "sv10-001", name: "Bulbasaur", language: english))
         let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
         try await repo.upsert([card])
         let stored = try await repo.cards()
@@ -76,12 +87,12 @@ final class RepositoryTests: XCTestCase {
     func test_card_sameIDInTwoLanguages_lookupIsLanguageScoped() async throws {
         let database = try makeDatabase()
         let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
-        let englishCard = makeCard(
+        let englishCard = makeCard(CardFixture(
             baseID: "sv10-001", name: "Bulbasaur", language: english, explicitID: "sv10-001"
-        )
-        let italianCard = makeCard(
+        ))
+        let italianCard = makeCard(CardFixture(
             baseID: "sv10-001", name: "Bulbasaur IT", language: italian, explicitID: "sv10-001"
-        )
+        ))
         try await repo.upsert([englishCard, italianCard])
 
         let fetchedEnglish = try await repo.card(id: "sv10-001", language: english)
@@ -102,8 +113,8 @@ final class RepositoryTests: XCTestCase {
     func test_card_separateRowsPerLanguage_andCommonDeckLimit() async throws {
         let database = try makeDatabase()
         let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
-        let englishCard = makeCard(baseID: "sv10-001", name: "Bulbasaur", language: english)
-        let italianCard = makeCard(baseID: "sv10-001", name: "Bulbasaur", language: italian)
+        let englishCard = makeCard(CardFixture(baseID: "sv10-001", name: "Bulbasaur", language: english))
+        let italianCard = makeCard(CardFixture(baseID: "sv10-001", name: "Bulbasaur", language: italian))
         try await repo.upsert([englishCard, italianCard])
         let all = try await repo.cards()
         XCTAssertEqual(all.count, 2)
@@ -116,8 +127,8 @@ final class RepositoryTests: XCTestCase {
         let database = try makeDatabase()
         let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
         let englishSet = makeSet(language: english)
-        let englishCard = makeCard(baseID: "sv10-001", name: "Pikachu", language: english)
-        let italianCard = makeCard(baseID: "sv10-001", name: "Pikachu", language: italian)
+        let englishCard = makeCard(CardFixture(baseID: "sv10-001", name: "Pikachu", language: english))
+        let italianCard = makeCard(CardFixture(baseID: "sv10-001", name: "Pikachu", language: italian))
         try await cardRepo.upsert([englishCard, italianCard])
 
         let englishMatch = try await cardRepo.cards(set: englishSet)
@@ -132,8 +143,8 @@ final class RepositoryTests: XCTestCase {
         let fallbackRules: [CardRuleBlock] = [
             .attack(CardAttack(name: "Fallback Attack", text: "Fallback text"))
         ]
-        let italianCard = makeCard(baseID: "sv10-001", name: "Nome Italiano", language: italian)
-        let englishCard = makeCard(baseID: "sv10-001", name: "English Name", language: english, rules: fallbackRules)
+        let italianCard = makeCard(CardFixture(baseID: "sv10-001", name: "Nome Italiano", language: italian))
+        let englishCard = makeCard(CardFixture(baseID: "sv10-001", name: "English Name", language: english, rules: fallbackRules))
 
         try await cardRepo.upsert([italianCard, englishCard])
 
@@ -155,8 +166,8 @@ final class RepositoryTests: XCTestCase {
         let fallbackRules: [CardRuleBlock] = [
             .attack(CardAttack(name: "Fallback Attack", text: "Fallback text"))
         ]
-        let italianCard = makeCard(baseID: "sv10-001", name: "Nome Italiano", language: italian, rules: primaryRules)
-        let englishCard = makeCard(baseID: "sv10-001", name: "English Name", language: english, rules: fallbackRules)
+        let italianCard = makeCard(CardFixture(baseID: "sv10-001", name: "Nome Italiano", language: italian, rules: primaryRules))
+        let englishCard = makeCard(CardFixture(baseID: "sv10-001", name: "English Name", language: english, rules: fallbackRules))
 
         try await cardRepo.upsert([italianCard, englishCard])
 
@@ -169,7 +180,7 @@ final class RepositoryTests: XCTestCase {
         let database = try makeDatabase()
         let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
         let italianSet = makeSet(language: italian)
-        let italianCard = makeCard(baseID: "sv10-001", name: "Nome Italiano", language: italian)
+        let italianCard = makeCard(CardFixture(baseID: "sv10-001", name: "Nome Italiano", language: italian))
 
         try await cardRepo.upsert([italianCard])
 
@@ -185,8 +196,8 @@ final class RepositoryTests: XCTestCase {
         let italianRules: [CardRuleBlock] = [
             .attack(CardAttack(name: "Attacco", text: "Testo IT"))
         ]
-        let englishCard = makeCard(baseID: "sv10-001", name: "English Name", language: english)
-        let italianCard = makeCard(baseID: "sv10-001", name: "Nome Italiano", language: italian, rules: italianRules)
+        let englishCard = makeCard(CardFixture(baseID: "sv10-001", name: "English Name", language: english))
+        let italianCard = makeCard(CardFixture(baseID: "sv10-001", name: "Nome Italiano", language: italian, rules: italianRules))
 
         try await cardRepo.upsert([englishCard, italianCard])
 
@@ -207,32 +218,32 @@ final class RepositoryTests: XCTestCase {
         let secondRules: [CardRuleBlock] = [
             .attack(CardAttack(name: "Second Fallback", text: "Second text"))
         ]
-        let firstItalian = makeCard(
+        let firstItalian = makeCard(CardFixture(
             baseID: "sv10-001",
             name: "Primo",
             language: italian,
             collectorNumber: firstCollector
-        )
-        let secondItalian = makeCard(
+        ))
+        let secondItalian = makeCard(CardFixture(
             baseID: "sv10-002",
             name: "Secondo",
             language: italian,
             collectorNumber: secondCollector
-        )
-        let firstEnglish = makeCard(
+        ))
+        let firstEnglish = makeCard(CardFixture(
             baseID: "sv10-001",
             name: "First",
             language: english,
             collectorNumber: firstCollector,
             rules: firstRules
-        )
-        let secondEnglish = makeCard(
+        ))
+        let secondEnglish = makeCard(CardFixture(
             baseID: "sv10-002",
             name: "Second",
             language: english,
             collectorNumber: secondCollector,
             rules: secondRules
-        )
+        ))
 
         try await cardRepo.upsert([firstItalian, secondItalian, firstEnglish, secondEnglish])
 
@@ -313,7 +324,7 @@ final class RepositoryTests: XCTestCase {
     func test_eraseAllRows_clearsEverything() async throws {
         let database = try makeDatabase()
         let cardRepo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
-        try await cardRepo.upsert([makeCard(baseID: "x-1", name: "A", language: english)])
+        try await cardRepo.upsert([makeCard(CardFixture(baseID: "x-1", name: "A", language: english))])
         try await database.cardPricingRepository.save([
             CardPricing(
                 variantID: "x-1_en-US",

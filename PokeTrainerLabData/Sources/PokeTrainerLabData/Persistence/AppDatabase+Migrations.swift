@@ -2,6 +2,13 @@ import Foundation
 import GRDB
 
 extension AppDatabase {
+    /// Every migration identifier, in order. The pre-migration backup
+    /// (DatabasePreMigrationBackup) compares the applied set against this
+    /// list to decide whether opening the database will migrate it, and a
+    /// test asserts the two never drift apart: adding a `registerMigration`
+    /// without extending this list fails that test.
+    static let migrationIdentifiers = ["v1", "v2", "v3"]
+
     /// Versioned migrator. Every schema change adds a new `registerMigration("vN")`
     /// block; existing blocks are NEVER edited because once a migration is shipped
     /// it has run on real devices.
@@ -123,6 +130,61 @@ extension AppDatabase {
                 index: "card_pricing_language",
                 on: "card_pricing",
                 columns: ["language"]
+            )
+        }
+
+        migrator.registerMigration("v2") { db in
+            // `card_ownership.updated_at`: per-row last-write timestamp for
+            // iCloud sync conflict resolution (assessment P1.8).
+            // Existing rows backfill to the epoch, not to migration time:
+            // their real age is unknown, and unknown must lose against any
+            // real edit on another device instead of looking freshly edited
+            // on whichever device happens to migrate last.
+            try db.alter(table: "card_ownership") { table in
+                table.add(column: "updated_at", .datetime)
+                    .notNull()
+                    .defaults(to: Date(timeIntervalSince1970: 0))
+            }
+            try db.create(
+                index: "card_ownership_updated_at",
+                on: "card_ownership",
+                columns: ["updated_at"]
+            )
+        }
+
+        migrator.registerMigration("v3") { db in
+            // Performance indexes only; no table or column changes. Each
+            // one matches a real repository query that previously scanned:
+            // - abbreviation + language: deck-import set resolution
+            //   (`WHERE abbreviation = ? AND language = ?` on card_set).
+            // - language + sort_order: every set list read
+            //   (`WHERE language = ? ORDER BY sort_order`).
+            // - deck_limit_id + language: printings of one deck identity
+            //   (the v1 index covers deck_limit_id alone, then filters).
+            // - set_code + language + numerator: collector-number lookup
+            //   inside one set after abbreviation resolution.
+            // Name search (`LIKE '%...%'`) cannot use a B-tree index and
+            // deliberately gets none; it runs over the in-memory search
+            // index instead.
+            try db.create(
+                index: "card_set_abbreviation_language",
+                on: "card_set",
+                columns: ["abbreviation", "language"]
+            )
+            try db.create(
+                index: "card_set_language_sort",
+                on: "card_set",
+                columns: ["language", "sort_order"]
+            )
+            try db.create(
+                index: "pokemon_card_deck_limit_language",
+                on: "pokemon_card",
+                columns: ["deck_limit_id", "language"]
+            )
+            try db.create(
+                index: "pokemon_card_set_lang_number",
+                on: "pokemon_card",
+                columns: ["set_code", "language", "collector_number_numerator"]
             )
         }
 

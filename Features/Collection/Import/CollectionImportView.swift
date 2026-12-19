@@ -1,6 +1,7 @@
 import PokeTrainerLabDomain
 import SwiftUI
 import UniformTypeIdentifiers
+import PokeTrainerLabDesignSystem
 
 struct CollectionImportView: View {
     @State private var viewModel: CollectionImportViewModel

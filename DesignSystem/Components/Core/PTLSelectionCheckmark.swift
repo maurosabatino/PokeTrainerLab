@@ -15,18 +15,18 @@ struct PTLSelectionCheckmark: View {
             if isSelected {
                 Image(systemName: "checkmark")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(appTheme.palette.background)
+                    .foregroundStyle(appTheme.palette.onAccent)
             }
         }
         .frame(width: 24, height: 24)
     }
 
     private var background: Color {
-        isSelected ? PTLColors.accent(for: appTheme) : appTheme.palette.surface.opacity(0.88)
+        isSelected ? appTheme.palette.accent : appTheme.palette.surface.opacity(0.88)
     }
 
     private var border: Color {
-        isSelected ? PTLColors.accent(for: appTheme) : PTLColors.secondaryText.opacity(0.35)
+        isSelected ? appTheme.palette.accent : appTheme.palette.textSecondary.opacity(0.35)
     }
 }
 

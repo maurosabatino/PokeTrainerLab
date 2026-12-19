@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct CardOwnershipCounterRow: View {
     @Environment(\.appTheme) private var appTheme

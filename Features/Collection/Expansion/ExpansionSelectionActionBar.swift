@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct ExpansionSelectionActionBar: View {
     let selectedCount: Int
@@ -23,16 +24,15 @@ struct ExpansionSelectionActionBar: View {
                 if isApplying {
                     ProgressView()
                 } else {
-                    Label("Aggiungi", systemImage: "plus.circle.fill")
+                    Label(L10n.Collection.Expansion.add, systemImage: "plus.circle.fill")
                         .font(.subheadline.weight(.semibold))
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .ptlProminentButtonStyle()
             .disabled(selectedCount == 0 || isApplying)
         }
         .padding(PTLSpacing.md)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.xl))
+        .ptlGlassSurface()
         .padding(.horizontal, PTLSpacing.md)
         .padding(.bottom, PTLSpacing.sm)
     }

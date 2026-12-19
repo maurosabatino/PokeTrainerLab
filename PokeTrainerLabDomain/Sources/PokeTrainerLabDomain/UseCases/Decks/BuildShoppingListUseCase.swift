@@ -17,13 +17,26 @@ public struct BuildShoppingListUseCase: Sendable {
         ownerships: [CardOwnership],
         cardsByVariantID: [String: PokemonCard]
     ) -> ShoppingList {
+        execute(
+            decks: decks,
+            ownerships: ownerships,
+            summariesByVariantID: cardsByVariantID.mapValues(CardSummary.init(card:))
+        )
+    }
+
+    /// Summary variant, see `AnalyzeDeckGapUseCase`.
+    public func execute(
+        decks: [Deck],
+        ownerships: [CardOwnership],
+        summariesByVariantID: [String: CardSummary]
+    ) -> ShoppingList {
         var aggregated: [String: ShoppingListItem] = [:]
 
         for deck in decks {
             let analysis = analyzeDeckGapUseCase.execute(
                 deck: deck,
                 ownerships: ownerships,
-                cardsByVariantID: cardsByVariantID
+                summariesByVariantID: summariesByVariantID
             )
             for gap in analysis.gaps where gap.missing > 0 {
                 aggregated[gap.deckLimitID] = merged(

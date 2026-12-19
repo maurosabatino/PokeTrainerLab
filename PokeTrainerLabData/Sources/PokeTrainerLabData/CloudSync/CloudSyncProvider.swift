@@ -1,16 +1,10 @@
 import Foundation
 import PokeTrainerLabDomain
 
-/// Abstraction for an eventual iCloud sync layer.
-///
-/// This is **not** a working sync feature and is not wired into the app:
-/// the only implementation is `NoOpCloudSyncProvider`, whose
-/// `isAvailable()` is `false`. Until entitlements and a real provider are
-/// explicitly approved, user-data safety is the manual backup/export in
-/// Settings; nothing is uploaded anywhere by this type.
-///
-/// Only user-private state (ownership) would need cloud sync — catalogue
-/// data is public and can always be re-fetched from upstream sources.
+/// Legacy ownership-only sync boundary, kept for source compatibility.
+/// Real sync goes through `UserDataSyncProvider` +
+/// `UserDataSyncEngineImpl` (CloudKit, opt-in); see
+/// `Docs/03 Architecture/iCloud Sync.md`.
 public protocol CloudSyncProvider: Sendable {
     func pushOwnership(_ ownerships: [CardOwnership]) async throws
     func pullOwnership() async throws -> [CardOwnership]
@@ -27,4 +21,18 @@ public struct NoOpCloudSyncProvider: CloudSyncProvider {
     public func pullOwnership() async throws -> [CardOwnership] { [] }
 
     public func isAvailable() async -> Bool { false }
+}
+
+/// Provider that is never available and never uploads. Used where sync must
+/// stay off (previews, tests) without touching CloudKit.
+public struct NoOpUserDataSyncProvider: UserDataSyncProvider {
+    public init() {}
+
+    public func availability() async -> UserDataSyncAvailability {
+        .unavailable(reason: .containerUnavailable)
+    }
+
+    public func push(_ records: [SyncRecordEnvelope]) async throws {}
+
+    public func pull(since: Date?) async throws -> [SyncRecordEnvelope] { [] }
 }

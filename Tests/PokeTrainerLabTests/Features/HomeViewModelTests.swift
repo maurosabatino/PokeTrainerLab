@@ -55,8 +55,6 @@ final class HomeViewModelTests: XCTestCase {
     ) throws -> HomeViewModel {
         HomeViewModel(
             cardRepository: StubCardRepository(catalog: catalog),
-            cardSetRepository: StubHomeCardSetRepository(),
-            cardOwnershipRepository: StubCardOwnershipRepository(),
             deckRepository: StubDeckRepository(decks: decks),
             dashboardData: HomeDashboardDataAdapter(database: try AppDatabase.inMemory()),
             userProfileRepository: StubUserProfileRepository(
@@ -111,18 +109,6 @@ private struct StubCardRepository: CardRepository {
     func cards(setAbbreviation _: String, collectorNumber _: String, language _: CardLanguage) async throws -> [PokemonCard] {
         catalog
     }
-}
-
-private struct StubHomeCardSetRepository: CardSetRepository {
-    func sets(language _: CardLanguage) async throws -> [CardSet] { [] }
-    func setsBySeries(language _: CardLanguage) async throws -> [(Series, [CardSet])] { [] }
-}
-
-private struct StubCardOwnershipRepository: CardOwnershipRepository {
-    func ownerships() async throws -> [CardOwnership] { [] }
-    func ownership(for _: String) async throws -> CardOwnership? { nil }
-    func save(_: CardOwnership) async throws {}
-    func deleteOwnership(for _: String) async throws {}
 }
 
 private struct StubDeckRepository: DeckRepository {

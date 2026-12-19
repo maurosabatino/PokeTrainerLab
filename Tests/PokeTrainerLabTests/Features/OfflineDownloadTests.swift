@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class OfflineDownloadTests: XCTestCase {
-    func test_completedSetsResumeWithoutRefetchingButImagesAreRechecked() async throws {
+    func test_completedSetsResumeWithoutRefetchingButBrandingIsRecheckedAndCardImagesAreNotBulkDownloaded() async throws {
         let fixture = try state()
         let state = fixture.state
         defer { fixture.cleanUp() }
@@ -23,7 +23,8 @@ final class OfflineDownloadTests: XCTestCase {
         let requests = await sync.calls
         let imageRequests = await images.calls
         XCTAssertEqual(requests, ["two"])
-        XCTAssertEqual(imageRequests, ["one", "two", "one", "two"])
+        // Default policy: logo/symbol rechecked per set, card artwork never.
+        XCTAssertEqual(imageRequests, ["branding:one", "branding:two", "branding:one", "branding:two"])
         XCTAssertTrue(OfflineDownloadState(preferences: fixture.preferences).isComplete(second))
     }
 
@@ -92,16 +93,69 @@ final class OfflineDownloadTests: XCTestCase {
         XCTAssertTrue(state.isComplete(updated))
     }
 
-    func test_imageFailurePreventsReportingFullDownloadSuccess() async throws {
+    func test_optedInCardImageFailurePreventsReportingFullDownloadSuccess() async throws {
+        let fixture = try state()
+        let state = fixture.state
+        defer { fixture.cleanUp() }
+        state.setCardImageOptIn(true, for: set("one"))
+        let worker = BackgroundCardSyncCoordinator()
+        let result = await worker.start(configuration(
+            sets: [set("one")], state: state, sync: OfflineSyncStub(),
+            images: OfflineImageStub(failsKind: .cardImages)
+        )).value
+        XCTAssertFalse(result)
+        XCTAssertEqual(worker.failedSetCodes, ["one"])
+        // Data checkpoint is separate: the set's cards stay complete.
+        XCTAssertTrue(state.isComplete(set("one")))
+    }
+
+    func test_brandingFailureDoesNotFailDataDownloadOrCheckpoint() async throws {
         let fixture = try state()
         let state = fixture.state
         defer { fixture.cleanUp() }
         let worker = BackgroundCardSyncCoordinator()
         let result = await worker.start(configuration(
-            sets: [set("one")], state: state, sync: OfflineSyncStub(), images: OfflineImageStub(fails: true)
+            sets: [set("one")], state: state, sync: OfflineSyncStub(),
+            images: OfflineImageStub(failsKind: .setBranding)
         )).value
-        XCTAssertFalse(result)
-        XCTAssertEqual(worker.failedSetCodes, ["one"])
+        XCTAssertTrue(result)
+        XCTAssertTrue(worker.failedSetCodes.isEmpty)
+        XCTAssertTrue(state.isComplete(set("one")))
+    }
+
+    func test_onlyOptedInSetsDownloadCardImagesInBulk() async throws {
+        let fixture = try state()
+        let state = fixture.state
+        defer { fixture.cleanUp() }
+        state.setCardImageOptIn(true, for: set("two"))
+        let images = OfflineImageStub()
+        let worker = BackgroundCardSyncCoordinator()
+        let result = await worker.start(configuration(
+            sets: [set("one"), set("two")], state: state, sync: OfflineSyncStub(), images: images
+        )).value
+        let calls = await images.calls
+        XCTAssertTrue(result)
+        XCTAssertEqual(calls, ["branding:one", "branding:two", "cards:two"])
+    }
+
+    func test_legacyRequestedDownloadHasNoCardImageOptIn() throws {
+        let fixture = try state()
+        defer { fixture.cleanUp() }
+        // Simulates an install from before the policy: a pending request and
+        // checkpoints exist, the opt-in key was never written.
+        fixture.state.request(language: .english)
+        fixture.state.markComplete(set("one"))
+        let restored = OfflineDownloadState(preferences: fixture.preferences)
+        XCTAssertTrue(restored.isRequested)
+        XCTAssertEqual(restored.imagePolicy, .dataAndBrandingOnly)
+        XCTAssertFalse(restored.isCardImageOptedIn(set("one")))
+        XCTAssertEqual(restored.optedInImageSetCount, 0)
+        restored.setCardImageOptIn(true, for: set("one"))
+        XCTAssertTrue(OfflineDownloadState(preferences: fixture.preferences).isCardImageOptedIn(set("one")))
+        restored.setCardImageOptIn(false, for: set("one"))
+        XCTAssertFalse(restored.isCardImageOptedIn(set("one")))
+        restored.reset()
+        XCTAssertEqual(restored.optedInImageSetCount, 0)
     }
 
     func test_requestAndPausePersistWithoutLosingCompletedSets() throws {
@@ -249,19 +303,20 @@ private actor OfflineSyncStub: BackgroundSetSyncing {
 }
 
 private actor OfflineImageStub: BackgroundImagePrefetching {
-    let fails: Bool
+    let failsKind: ImagePrefetchRequest.Kind?
     private(set) var calls: [String] = []
-    init(fails: Bool = false) {
-        self.fails = fails
+    init(failsKind: ImagePrefetchRequest.Kind? = nil) {
+        self.failsKind = failsKind
     }
 
     func execute(
-        sets: [CardSet],
+        request: ImagePrefetchRequest,
         language _: CardLanguage,
         onProgress: (@Sendable (ImagePrefetchProgress) -> Void)?
     ) async -> ImagePrefetchResult {
-        calls.append(contentsOf: sets.map(\.code))
+        let label = request.kind == .setBranding ? "branding" : "cards"
+        calls.append(contentsOf: request.sets.map { "\(label):\($0.code)" })
         onProgress?(.init(total: 1, completed: 1))
-        return .init(total: 1, completed: 1, failed: fails ? 1 : 0)
+        return .init(total: 1, completed: 1, failed: failsKind == request.kind ? 1 : 0)
     }
 }

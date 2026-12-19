@@ -18,6 +18,9 @@ final class DeckImportViewModel {
     var importText: String = "" {
         didSet { invalidatePreview() }
     }
+    var urlText: String = ""
+    private(set) var isFetchingURL = false
+    private(set) var urlError: String?
     private(set) var saveError: String?
     private(set) var state: State = .idle
     private(set) var isSaving = false
@@ -31,6 +34,8 @@ final class DeckImportViewModel {
     private let resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase
     private let buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase
     private let userProfileRepository: any UserProfileRepository
+    private let decklistURLFetcher: (any DecklistURLFetcher)?
+    private let extractDecklistTextUseCase = ExtractDecklistTextUseCase()
     private let logger: AppLogger?
 
     var canImport: Bool {
@@ -45,6 +50,7 @@ final class DeckImportViewModel {
         resolveDeckImportLinesUseCase: ResolveDeckImportLinesUseCase = ResolveDeckImportLinesUseCase(),
         buildDeckFromResolvedImportUseCase: BuildDeckFromResolvedImportUseCase = BuildDeckFromResolvedImportUseCase(),
         userProfileRepository: any UserProfileRepository,
+        decklistURLFetcher: (any DecklistURLFetcher)? = nil,
         logger: AppLogger? = nil,
         tournamentDecklist: [DeckImportLine] = [],
         initialDeckName: String = ""
@@ -58,6 +64,7 @@ final class DeckImportViewModel {
         self.resolveDeckImportLinesUseCase = resolveDeckImportLinesUseCase
         self.buildDeckFromResolvedImportUseCase = buildDeckFromResolvedImportUseCase
         self.userProfileRepository = userProfileRepository
+        self.decklistURLFetcher = decklistURLFetcher
         self.logger = logger
         self.deckName = initialDeckName
         self.importText = text
@@ -85,18 +92,8 @@ final class DeckImportViewModel {
             try Task.checkCancellation()
             guard previewRevision == revision else { return }
 
-            let unresolvedLines = resolution.issues.compactMap { issue -> DeckImportLine? in
-                switch issue {
-                case let .cardNotFound(line): return line
-                case let .setNotInCatalog(line): return line
-                case .nameMismatch: return nil
-                }
-            }
-
-            let nameMismatchIssues = resolution.issues.filter {
-                if case .nameMismatch = $0 { return true }
-                return false
-            }
+            let unresolvedLines = Self.unresolvedLines(from: resolution.issues)
+            let nameMismatchIssues = resolution.issues.filter(\.isNameMismatch)
 
             let deck = buildDeckFromResolvedImportUseCase.execute(
                 name: name,
@@ -105,7 +102,7 @@ final class DeckImportViewModel {
             )
 
             guard !deck.cards.isEmpty || (isOriginalTournamentList && !unresolvedLines.isEmpty) else {
-                state = .error("Nessuna carta riconosciuta. Controlla il formato del testo e riprova.")
+                state = .error(L10n.Decks.Import.noCardsRecognized)
                 return
             }
 
@@ -115,12 +112,87 @@ final class DeckImportViewModel {
         } catch {
             guard previewRevision == revision else { return }
             logger?.error("Failed importing deck: \(error)")
-            state = .error("Errore durante la ricerca delle carte, riprova.")
+            state = .error(L10n.Decks.Import.searchError)
+        }
+    }
+
+    private static func unresolvedLines(from issues: [DeckImportResolutionIssue]) -> [DeckImportLine] {
+        issues.compactMap { issue -> DeckImportLine? in
+            switch issue {
+            case let .cardNotFound(line): return line
+            case let .setNotInCatalog(line): return line
+            case .nameMismatch: return nil
+            }
         }
     }
 
     func pasteFromClipboard(text: String) {
         importText = text
+    }
+
+    /// Shared-deck payload confirmed in the QR preview: fills the same
+    /// name/text fields as a manual paste, so catalog resolution and the
+    /// import confirmation stay identical for every source.
+    func applySharedPayload(_ payload: DeckSharePayload) {
+        deckName = payload.deckName
+        importText = payload.decklistText
+    }
+
+    /// OCR lines confirmed/corrected in the photo preview.
+    func applyPhotoText(_ text: String) {
+        importText = text
+    }
+
+    var canFetchURL: Bool {
+        decklistURLFetcher != nil && !isFetchingURL
+            && !urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Fetches a decklist page and fills the same text field the manual
+    /// paste uses, so preview/resolution stay identical. Every failure is
+    /// reported as what it is; a page without a readable list (JavaScript
+    /// rendering, RK9) says to paste the text instead.
+    func fetchDecklistFromURL() async {
+        guard let decklistURLFetcher, canFetchURL else { return }
+        let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), url.host != nil else {
+            urlError = L10n.Decks.Import.urlInvalid
+            return
+        }
+        isFetchingURL = true
+        urlError = nil
+        defer { isFetchingURL = false }
+        do {
+            let fetched = try await decklistURLFetcher.fetchText(from: url)
+            guard let extracted = extractDecklistTextUseCase.execute(fetchedText: fetched) else {
+                urlError = L10n.Decks.Import.urlNoDecklist
+                return
+            }
+            importText = extracted
+        } catch let error as DecklistURLFetchError {
+            logger?.warning("Decklist URL fetch failed: \(error)")
+            urlError = Self.urlErrorMessage(for: error)
+        } catch {
+            logger?.warning("Decklist URL fetch failed: \(error)")
+            urlError = L10n.Decks.Import.urlNetworkError
+        }
+    }
+
+    private static func urlErrorMessage(for error: DecklistURLFetchError) -> String {
+        switch error {
+        case .invalidURL:
+            L10n.Decks.Import.urlInvalid
+        case .unsupportedScheme:
+            L10n.Decks.Import.urlHTTPSOnly
+        case let .httpStatus(status):
+            L10n.Decks.Import.urlHTTPError(status)
+        case .responseTooLarge:
+            L10n.Decks.Import.urlTooLarge
+        case .unsupportedContentType:
+            L10n.Decks.Import.urlUnsupportedContent
+        case .network:
+            L10n.Decks.Import.urlNetworkError
+        }
     }
 
     func saveDeck() async -> Deck? {

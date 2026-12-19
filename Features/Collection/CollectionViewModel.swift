@@ -41,10 +41,15 @@ final class CollectionViewModel {
     private let logger: AppLogger?
 
     private var seriesWithSets: [(Series, [CardSet])] = []
+    /// Normalised name/abbreviation/code per set, folded once at load.
+    /// applyFilters runs on every keystroke and on every metadata/ownership
+    /// arrival; re-folding three strings per set each time was pure waste.
+    private var searchTextBySetID: [CardSet.ID: String] = [:]
     private var metadataBySetID: [CardSet.ID: ExpansionComputedMetadata] = [:]
     private var ownershipBySetID: [CardSet.ID: ExpansionOwnershipSummary] = [:]
     @ObservationIgnored private nonisolated(unsafe) var preloadTask: Task<Void, Never>?
     @ObservationIgnored private nonisolated(unsafe) var ownershipTask: Task<Void, Never>?
+    @ObservationIgnored private var summaryRefreshTask: Task<Void, Never>?
 
     init(
         cardRepository: CardRepository,
@@ -81,6 +86,13 @@ final class CollectionViewModel {
         do {
             let loaded = try await cardSetRepository.setsBySeries(language: language)
             seriesWithSets = loaded
+            searchTextBySetID = Dictionary(
+                loaded.flatMap(\.1).map { cardSet in
+                    (cardSet.id, [cardSet.name, cardSet.abbreviation, cardSet.code]
+                        .map(\.normalizedForSearch).joined(separator: " "))
+                },
+                uniquingKeysWith: { first, _ in first }
+            )
             let allSets = loaded.flatMap(\.1)
             groupedSummaries = makeGroupedSummaries(from: loaded)
             applyFilters()
@@ -97,11 +109,34 @@ final class CollectionViewModel {
     }
 
     var totalSetsCount: Int {
-        groupedSummaries.flatMap(\.1).count
+        groupedSummaries.reduce(0) { $0 + $1.1.count }
     }
 
     var filteredSetsCount: Int {
-        filteredGroupedSummaries.flatMap(\.1).count
+        filteredGroupedSummaries.reduce(0) { $0 + $1.1.count }
+    }
+
+    /// Coalesces summary rebuilds during metadata/ownership preload:
+    /// hundreds of sets arrive one by one and rebuilding + sorting the
+    /// whole list per arrival is O(n^2) on the MainActor (audit
+    /// 2026-12-19). Publishes at most every 250 ms; callers flush at
+    /// the end so the final state is never delayed.
+    private func scheduleSummaryRefresh() {
+        guard summaryRefreshTask == nil else { return }
+        summaryRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, !Task.isCancelled else { return }
+            summaryRefreshTask = nil
+            groupedSummaries = makeGroupedSummaries(from: seriesWithSets)
+            applyFilters()
+        }
+    }
+
+    private func flushSummaryRefresh() {
+        summaryRefreshTask?.cancel()
+        summaryRefreshTask = nil
+        groupedSummaries = makeGroupedSummaries(from: seriesWithSets)
+        applyFilters()
     }
 
     private func startMetadataPreload(for sets: [CardSet]) {
@@ -123,6 +158,7 @@ final class CollectionViewModel {
 
             metadataFailuresCount = result.failures.count
             isPreloadingMetadata = false
+            flushSummaryRefresh()
 
             if !result.failures.isEmpty {
                 logger?.warning("Expansion metadata preload completed with \(result.failures.count) failures")
@@ -142,10 +178,21 @@ final class CollectionViewModel {
                 let ownerships = try await cardOwnershipRepository.ownerships()
                 let localMeta = metadataBySetID
                 let localRepo = cardRepository
+                let localLogger = logger
 
+                // Bounded concurrency: one task per set meant hundreds of
+                // simultaneous GRDB reads competing for the pool. A sliding
+                // window of 4 keeps the database fed without flooding it;
+                // results still land progressively.
+                let pending = sets.compactMap { set -> (CardSet, ExpansionComputedMetadata)? in
+                    localMeta[set.id].map { (set, $0) }
+                }
                 await withTaskGroup(of: (CardSet.ID, ExpansionOwnershipSummary?).self) { group in
-                    for set in sets {
-                        guard let metadata = localMeta[set.id] else { continue }
+                    var nextIndex = 0
+                    func enqueueNext(group: inout TaskGroup<(CardSet.ID, ExpansionOwnershipSummary?)>) {
+                        guard nextIndex < pending.count else { return }
+                        let (set, metadata) = pending[nextIndex]
+                        nextIndex += 1
                         group.addTask {
                             do {
                                 let cards = try await localRepo.cards(set: set)
@@ -156,20 +203,25 @@ final class CollectionViewModel {
                                     ownerships: ownerships
                                 ))
                             } catch {
+                                localLogger?.warning(
+                                    "Ownership summary failed for set \(set.code): \(error)"
+                                )
                                 return (set.id, nil)
                             }
                         }
                     }
+                    for _ in 0 ..< min(4, pending.count) { enqueueNext(group: &group) }
 
                     for await (setID, summary) in group {
                         guard !Task.isCancelled else { return }
                         if let summary {
                             self.ownershipBySetID[setID] = summary
-                            self.groupedSummaries = self.makeGroupedSummaries(from: self.seriesWithSets)
-                            self.applyFilters()
+                            self.scheduleSummaryRefresh()
                         }
+                        enqueueNext(group: &group)
                     }
                 }
+                flushSummaryRefresh()
             } catch {
                 logger?.warning("Failed loading ownerships for collection overview: \(error)")
             }
@@ -179,8 +231,7 @@ final class CollectionViewModel {
     private func upsertMetadata(_ metadata: ExpansionComputedMetadata) {
         metadataBySetID[metadata.setID] = metadata
         metadataLoadedCount = metadataBySetID.count
-        groupedSummaries = makeGroupedSummaries(from: seriesWithSets)
-        applyFilters()
+        scheduleSummaryRefresh()
     }
 
     private func makeGroupedSummaries(from seriesWithSets: [(Series, [CardSet])]) -> [(Series, [CollectionSetSummary])] {
@@ -206,9 +257,7 @@ final class CollectionViewModel {
 
         filteredGroupedSummaries = sorted.compactMap { series, summaries in
             let filtered = summaries.filter { summary in
-                summary.cardSet.name.normalizedForSearch.contains(query) ||
-                    summary.cardSet.abbreviation.normalizedForSearch.contains(query) ||
-                    summary.cardSet.code.normalizedForSearch.contains(query)
+                (searchTextBySetID[summary.cardSet.id] ?? "").contains(query)
             }
             return filtered.isEmpty ? nil : (series, filtered)
         }

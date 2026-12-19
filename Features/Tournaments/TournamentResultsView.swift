@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct TournamentResultsView: View {
     @Environment(\.tournamentWorkspace) private var workspace
@@ -26,12 +27,24 @@ struct TournamentResultsView: View {
                 }
             }
             Section(showAll ? L10n.Tournaments.standings : L10n.Tournaments.topEight) {
-                if model.isLoading { ProgressView() }
+                if model.isLoading {
+                    PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
+                }
                 if let error = model.errorMessage {
-                    Text(error)
-                    Button(L10n.Decks.Notes.retry) { Task { await model.load(event: event) } }
+                    PTLStateView(
+                        PTLStateContent(
+                            kind: .error,
+                            title: L10n.Common.errorTitle,
+                            message: error,
+                            actionTitle: L10n.Common.retry
+                        )
+                    ) {
+                        Task { await model.load(event: event) }
+                    }
                 } else if model.loaded && model.standings.isEmpty {
-                    Text(L10n.Tournaments.noStandings)
+                    PTLStateView(
+                        PTLStateContent(kind: .empty, title: L10n.Tournaments.noStandings, systemImage: "trophy")
+                    )
                 }
                 ForEach(model.standings.prefix(showAll ? model.standings.count : 8)) { standing in
                     if !standing.decklist.isEmpty, workspace != nil {

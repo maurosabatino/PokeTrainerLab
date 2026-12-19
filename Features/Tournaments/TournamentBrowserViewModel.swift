@@ -5,6 +5,7 @@ import PokeTrainerLabDomain
 @Observable
 @MainActor
 final class TournamentBrowserViewModel {
+    private(set) var format: TournamentFormat = .standard
     private(set) var events: [Tournament] = []
     private(set) var hasMore = true
     private(set) var isLoading = false
@@ -19,23 +20,41 @@ final class TournamentBrowserViewModel {
         self.logger = logger
     }
 
+    func selectFormat(_ format: TournamentFormat) async {
+        guard format != self.format else { return }
+        self.format = format
+        events = []
+        hasMore = true
+        nextPage = 1
+        await loadNextPage()
+    }
+
     func loadNextPage() async {
         guard hasMore, !isLoading else { return }
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
-        do {
-            let page = try await repository.tournaments(page: nextPage)
-            try Task.checkCancellation()
-            var seen = Set(events.map(\.id))
-            events += page.events.filter { seen.insert($0.id).inserted }
-            hasMore = page.hasMore
-            nextPage += 1
-        } catch is CancellationError {
-            return
-        } catch {
-            logger?.error("Tournament page load failed: \(error)")
-            errorMessage = L10n.Tournaments.loadError
+        // If the format changes mid-load, discard the stale page and load
+        // the first page of the newly selected format instead.
+        while true {
+            let requestedFormat = format
+            do {
+                let page = try await repository.tournaments(format: requestedFormat, page: nextPage)
+                try Task.checkCancellation()
+                guard requestedFormat == format else { continue }
+                var seen = Set(events.map(\.id))
+                events += page.events.filter { seen.insert($0.id).inserted }
+                hasMore = page.hasMore
+                nextPage += 1
+                return
+            } catch is CancellationError {
+                return
+            } catch {
+                guard requestedFormat == format else { continue }
+                logger?.error("Tournament page load failed: \(error)")
+                errorMessage = L10n.Tournaments.loadError
+                return
+            }
         }
     }
 }

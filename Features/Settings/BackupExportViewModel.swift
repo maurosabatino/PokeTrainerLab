@@ -29,13 +29,23 @@ struct UserDataBackup: Codable, Sendable {
 
 enum BackupSerializer {
     static func collectionCSV(cards: [PokemonCard], ownerships: [CardOwnership]) -> (csv: String, skipped: Int) {
+        collectionCSV(summaries: cards.map(CardSummary.init(card:)), ownerships: ownerships)
+    }
+
+    /// Summary variant: the CSV needs language, set, number, name
+    /// and foil only, never the card payloads.
+    static func collectionCSV(
+        summaries: [CardSummary],
+        ownerships: [CardOwnership]
+    ) -> (csv: String, skipped: Int) {
         let cardsByID = Dictionary(
-            cards.sorted { $0.language.identifier < $1.language.identifier }.map { ($0.id, $0) },
+            summaries.sorted { $0.language.identifier < $1.language.identifier }.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         var lines = ["Type,Locale,Id,Number,Name,Variant,Quantity"]
         var skipped = 0
-        for ownership in ownerships.filter({ $0.copiesCount > 0 }).sorted(by: { $0.variantID < $1.variantID }) {
+        let owned = ownerships.filter { $0.copiesCount > 0 }.sorted { $0.variantID < $1.variantID }
+        for ownership in owned {
             guard let card = cardsByID[ownership.variantID] else {
                 skipped += 1
                 continue
@@ -55,7 +65,11 @@ enum BackupSerializer {
     }
 
     static func escapeCSVField(_ field: String) -> String {
-        guard field.contains(",") || field.contains("\"") || field.contains("\n") else { return field }
+        // \r matters too: the importer normalises it to a newline, so an
+        // unquoted carriage return would split the record on re-import.
+        guard field.contains(",") || field.contains("\"") || field.contains("\n") || field.contains("\r") else {
+            return field
+        }
         return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
@@ -66,7 +80,15 @@ enum BackupSerializer {
         return try encoder.encode(backup)
     }
 
+    /// Generous for decks/notes/matches/ownership JSON, small enough that
+    /// a wrong file picked in the restore picker cannot exhaust memory
+    /// during decode.
+    static let maxBackupBytes = 32 * 1024 * 1024
+
     static func decodeBackup(_ data: Data) throws -> UserDataBackup {
+        guard data.count <= maxBackupBytes else {
+            throw BackupError.fileTooLarge(limitBytes: maxBackupBytes)
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let backup = try decoder.decode(UserDataBackup.self, from: data)
@@ -74,20 +96,68 @@ enum BackupSerializer {
             throw BackupError.unsupportedVersion(backup.version)
         }
         let deckIDs = Set(backup.decks.map(\.id))
-        guard (backup.deckNotes ?? []).allSatisfy({ deckIDs.contains($0.deckID) }) else {
+        let notesAreAttached = (backup.deckNotes ?? []).allSatisfy { deckIDs.contains($0.deckID) }
+        guard notesAreAttached else {
             throw BackupError.orphanedDeckNote
         }
         let ownership = backup.ownership ?? []
         let matches = backup.competition?.matches ?? []
-        guard Set(ownership.map(\.variantID)).count == ownership.count,
-              ownership.allSatisfy({ !$0.variantID.isEmpty && $0.copiesCount >= 0 }),
-              Set(matches.map(\.id)).count == matches.count else {
+        let variants = backup.competition?.variants ?? []
+        let assessments = backup.competition?.assessments ?? []
+        // Bounds for a user-picked file: generous for a real library,
+        // small enough that restore loops and computed counts stay sane.
+        // Orphaned matches/variants/assessments (deck deleted after the
+        // match was recorded) are legitimate history and stay allowed;
+        // only shape and magnitude are validated here.
+        let shapeIsValid = backup.decks.count <= 1_000
+            && backup.decks.allSatisfy { deck in
+                deck.name.count <= 500 && deck.cards.count <= 500
+                    && deck.unresolvedImportLines.count <= 500
+                    && deck.cards.allSatisfy {
+                        (0...100).contains($0.quantity)
+                            && $0.variantID.count <= 200
+                            && $0.deckLimitID.count <= 200
+                    }
+            }
+            && ownership.count <= 100_000
+            && ownership.allSatisfy { $0.copiesCount <= 1_000_000 && $0.variantID.count <= 200 }
+            && matches.count <= 50_000
+            && matches.allSatisfy {
+                $0.opponentArchetype.name.count <= 200
+                    && ($0.notes?.count ?? 0) <= 10_000
+                    && ($0.battleLog?.count ?? 0) <= 500_000
+            }
+            && variants.count <= 10_000
+            && variants.allSatisfy { variant in
+                variant.name.count <= 500 && variant.entries.count <= 500
+                    && variant.entries.allSatisfy {
+                        (0...100).contains($0.quantity) && $0.deckLimitID.count <= 200
+                    }
+            }
+            && assessments.count <= 50_000
+            && assessments.allSatisfy { $0.opponentArchetype.name.count <= 200 }
+        guard shapeIsValid else { throw BackupError.invalidContents }
+        let variantIDs = Set(variants.map(\.id))
+        let ownershipIsValid = ownership.allSatisfy { !$0.variantID.isEmpty && $0.copiesCount >= 0 }
+        let matchVariantsAreValid = matches.allSatisfy { match in
+            match.deckVariantID.map { variantIDs.contains($0) } ?? true
+        }
+        let notes = backup.deckNotes ?? []
+        guard deckIDs.count == backup.decks.count,
+              Set(notes.map(\.deckID)).count == notes.count,
+              Set(assessments.map(\.id)).count == assessments.count,
+              Set(ownership.map(\.variantID)).count == ownership.count,
+              ownershipIsValid,
+              Set(matches.map(\.id)).count == matches.count,
+              variantIDs.count == variants.count,
+              matchVariantsAreValid else {
             throw BackupError.invalidContents
         }
         return backup
     }
 
     enum BackupError: Error {
+        case fileTooLarge(limitBytes: Int)
         case unsupportedVersion(Int)
         case orphanedDeckNote
         case deckNotesUnavailable
@@ -133,11 +203,14 @@ final class BackupExportViewModel {
 
     func prepareCollectionExport() async {
         await run {
-            // User-initiated export: resolving owned printings needs the
-            // catalog rows for owned variant IDs.
-            let cards = try await cardRepository.cards()
+            // User-initiated export: resolving owned printings needs
+            // only the owned rows, as summaries — not the whole
+            // catalog with its JSON blobs.
             let ownerships = try await cardOwnershipRepository.ownerships()
-            let result = BackupSerializer.collectionCSV(cards: cards, ownerships: ownerships)
+            let summaries = try await cardRepository.cardSummaries(
+                variantIDs: ownerships.filter { $0.copiesCount > 0 }.map(\.variantID)
+            )
+            let result = BackupSerializer.collectionCSV(summaries: summaries, ownerships: ownerships)
             collectionExportURL = try writeTemporaryFile(
                 named: "poketrainerlab-collezione.csv", contents: Data(result.csv.utf8)
             )
@@ -179,6 +252,14 @@ final class BackupExportViewModel {
                     url.stopAccessingSecurityScopedResource()
                 }
             }
+            // Size-check from metadata before loading the file into memory:
+            // decodeBackup's cap alone runs after the whole file is read.
+            if let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+               fileSize > BackupSerializer.maxBackupBytes {
+                throw BackupSerializer.BackupError.fileTooLarge(
+                    limitBytes: BackupSerializer.maxBackupBytes
+                )
+            }
             let backup = try BackupSerializer.decodeBackup(Data(contentsOf: url))
             let notes = backup.deckNotes ?? []
             if !notes.isEmpty, deckNoteRepository == nil {
@@ -187,20 +268,25 @@ final class BackupExportViewModel {
             if backup.competition != nil, competitionRepository == nil {
                 throw BackupSerializer.BackupError.competitionUnavailable
             }
-            for deck in backup.decks {
-                try await deckRepository.save(deck)
-            }
+            // Batched restore: one archive rewrite per kind and one
+            // ownership transaction, instead of a full archive
+            // reload/rewrite (plus `.bak`) per deck/note and a
+            // transaction per ownership row (O(n²), audit
+            // 2026-12-19). Empty notes still delete, as
+            // `UpdateDeckNoteUseCase` did per note; note deck IDs are
+            // unique in a validated backup, so partitioning the
+            // batch preserves the final state.
+            try await deckRepository.saveAll(backup.decks)
             if let deckNoteRepository {
-                for note in notes {
-                    try await UpdateDeckNoteUseCase().execute(note, repository: deckNoteRepository)
-                }
+                try await deckNoteRepository.saveAll(notes.filter { !$0.isEmpty })
+                try await deckNoteRepository.deleteAll(
+                    for: notes.filter(\.isEmpty).map(\.deckID)
+                )
             }
             if let competition = backup.competition {
                 try await competitionRepository?.mergeCompetitionBackup(competition)
             }
-            for ownership in backup.ownership ?? [] {
-                try await cardOwnershipRepository.save(ownership)
-            }
+            try await cardOwnershipRepository.saveAll(backup.ownership ?? [])
             userProfileRepository.save(backup.profile)
             statusMessage = L10n.Settings.Backup.restoreCompleted(backup.decks.count)
         }

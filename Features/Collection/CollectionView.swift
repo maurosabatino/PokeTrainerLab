@@ -1,9 +1,12 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct CollectionView: View {
     @Environment(\.appTheme) private var appTheme
+    @PTLStoredLayout("collectionSets") private var layout
     @State private var viewModel: CollectionViewModel
+    @State private var isScannerPresented = false
     private let imagePrefetchCoordinator: ImagePrefetchCoordinator
 
     private let cardRepository: CardRepository
@@ -13,6 +16,9 @@ struct CollectionView: View {
     private let deckRepository: DeckRepository?
     private let syncOrchestrator: (any CardSyncService)?
     private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator?
+    private let imagePrefetch: (any BackgroundImagePrefetching)?
+    private let offlineDownloads: OfflineDownloadManager?
+    private let language: CardLanguage
 
     init(
         cardRepository: CardRepository,
@@ -24,6 +30,8 @@ struct CollectionView: View {
         imagePrefetchCoordinator: ImagePrefetchCoordinator,
         syncOrchestrator: (any CardSyncService)? = nil,
         backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator? = nil,
+        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
+        offlineDownloads: OfflineDownloadManager? = nil,
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
@@ -34,6 +42,9 @@ struct CollectionView: View {
         self.imagePrefetchCoordinator = imagePrefetchCoordinator
         self.syncOrchestrator = syncOrchestrator
         self.backgroundCardSyncCoordinator = backgroundCardSyncCoordinator
+        self.imagePrefetch = imagePrefetch
+        self.offlineDownloads = offlineDownloads
+        self.language = language
         self.logger = logger
 
         _viewModel = State(
@@ -53,30 +64,58 @@ struct CollectionView: View {
             Group {
                 content
             }
-            .navigationTitle(appTheme == .album ? L10n.Appearance.yourAlbums : L10n.Appearance.collection)
+            .navigationTitle(L10n.Appearance.collection)
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(
                 text: Bindable(viewModel).searchText,
-                placement: .navigationBarDrawer(displayMode: .automatic),
-                prompt: "Cerca espansione..."
+                placement: .automatic,
+                prompt: L10n.Collection.searchPrompt
             )
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                AppTopBarToolbarContent()
+                ToolbarItem(placement: .topBarTrailing) {
+                    PTLLayoutToggle(
+                        layout: $layout,
+                        listLabel: L10n.Common.layoutList,
+                        gridLabel: L10n.Common.layoutGrid
+                    )
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        ForEach(CollectionSortMode.allCases, id: \.self) { mode in
-                            Button {
-                                viewModel.sortMode = mode
-                            } label: {
-                                if viewModel.sortMode == mode {
-                                    Label(mode.label, systemImage: "checkmark")
-                                } else {
-                                    Text(mode.label)
+                        Button {
+                            isScannerPresented = true
+                        } label: {
+                            Label(L10n.CardScanner.entry, systemImage: "camera.viewfinder")
+                        }
+                        Menu {
+                            ForEach(CollectionSortMode.allCases, id: \.self) { mode in
+                                Button {
+                                    viewModel.sortMode = mode
+                                } label: {
+                                    if viewModel.sortMode == mode {
+                                        Label(mode.label, systemImage: "checkmark")
+                                    } else {
+                                        Text(mode.label)
+                                    }
                                 }
                             }
+                        } label: {
+                            Label(L10n.Collection.sort, systemImage: "arrow.up.arrow.down")
                         }
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down")
+                        Image(systemName: "ellipsis.circle")
                     }
+                    .accessibilityLabel(L10n.Common.moreActions)
                 }
+            }
+            .sheet(isPresented: $isScannerPresented) {
+                CardScannerView(
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    preferredLanguage: language,
+                    logger: logger
+                )
             }
             .task {
                 await viewModel.load()
@@ -90,19 +129,23 @@ struct CollectionView: View {
                 header
 
                 if let errorMessage = viewModel.errorMessage, viewModel.groupedSummaries.isEmpty {
-                    ContentUnavailableView(
-                        "Non riesco a caricare le espansioni",
-                        systemImage: "wifi.exclamationmark",
-                        description: Text(errorMessage)
+                    PTLStateView(
+                        PTLStateContent(
+                            kind: .error,
+                            title: L10n.Collection.State.loadExpansionsError,
+                            message: errorMessage
+                        )
                     )
                     .padding(.top, PTLSpacing.lg)
                 } else if viewModel.groupedSummaries.isEmpty, viewModel.isLoading {
                     skeletonList
                 } else if viewModel.filteredGroupedSummaries.isEmpty {
-                    ContentUnavailableView(
-                        "Nessuna espansione trovata",
-                        systemImage: "magnifyingglass",
-                        description: Text(verbatim: "Prova a modificare la ricerca.")
+                    PTLStateView(
+                        PTLStateContent(
+                            kind: .noResults,
+                            title: L10n.Collection.State.noExpansionsTitle,
+                            message: L10n.Collection.State.noExpansionsMessage
+                        )
                     )
                     .padding(.top, PTLSpacing.lg)
                 } else {
@@ -130,7 +173,10 @@ struct CollectionView: View {
 
             if viewModel.isPreloadingMetadata {
                 PTLInlineLoadingText(
-                    text: "Aggiornamento dettagli \(viewModel.metadataLoadedCount)/\(viewModel.totalSetsCount)"
+                    text: L10n.Collection.State.metadataProgress(
+                        loaded: viewModel.metadataLoadedCount,
+                        total: viewModel.totalSetsCount
+                    )
                 )
                 .padding(.top, PTLSpacing.xxs)
             }
@@ -138,9 +184,9 @@ struct CollectionView: View {
             if let progress = backgroundCardSyncCoordinator?.progress {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     HStack {
-                        PTLInlineLoadingText(text: progress.isDownloadingImages ? L10n.Offline.images : L10n.Offline.information)
+                        PTLInlineLoadingText(text: phaseLabel(progress.phase))
                         Spacer()
-                        Text(verbatim: "\(progress.completed)/\(progress.total) set")
+                        Text(L10n.Collection.State.setsProgress(completed: progress.completed, total: progress.total))
                             .font(.caption)
                             .foregroundStyle(PTLColors.secondaryText)
                     }
@@ -158,7 +204,7 @@ struct CollectionView: View {
             if let progress = imagePrefetchCoordinator.progress {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     HStack {
-                        PTLInlineLoadingText(text: "Download immagini")
+                        PTLInlineLoadingText(text: L10n.Collection.State.downloadingImages)
                         Spacer()
                         Text(verbatim: "\(progress.completed)/\(progress.total)")
                             .font(.caption)
@@ -172,28 +218,47 @@ struct CollectionView: View {
         }
     }
 
+    private func phaseLabel(_ phase: BackgroundCardSyncCoordinator.Progress.Phase) -> String {
+        switch phase {
+        case .cardData: L10n.Offline.information
+        case .setBranding: L10n.Offline.branding
+        case .cardImages: L10n.Offline.images
+        }
+    }
+
     private var summaryText: String {
         if !viewModel.searchText.isEmpty {
-            return "\(viewModel.filteredSetsCount) risultati su \(viewModel.totalSetsCount) espansioni"
+            return L10n.Collection.State.searchResultsSummary(
+                results: viewModel.filteredSetsCount,
+                expansions: viewModel.totalSetsCount
+            )
         }
 
         if viewModel.metadataFailuresCount > 0 {
-            return "\(viewModel.totalSetsCount) espansioni · alcuni dettagli non aggiornati"
+            return L10n.Collection.State.partialDetailsSummary(expansions: viewModel.totalSetsCount)
         }
 
-        return "\(viewModel.totalSetsCount) espansioni disponibili"
+        return L10n.Collection.State.expansionsAvailable(viewModel.totalSetsCount)
+    }
+
+    /// List keeps the current presentation (single column, adaptive
+    /// tiles in the album theme); grid is the fixed 3-column mosaic.
+    private var setsColumns: [GridItem] {
+        switch layout {
+        case .grid:
+            PTLCollectionLayout.gridColumns
+        case .list:
+            appTheme == .album
+                ? [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)]
+                : [GridItem(.flexible())]
+        }
     }
 
     private var setsList: some View {
         LazyVStack(spacing: PTLSpacing.lg, pinnedViews: .sectionHeaders) {
             ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
                 Section {
-                    LazyVGrid(
-                        columns: appTheme == .album
-                            ? [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)]
-                            : [GridItem(.flexible())],
-                        spacing: PTLSpacing.md
-                    ) {
+                    LazyVGrid(columns: setsColumns, spacing: PTLSpacing.md) {
                         ForEach(summaries) { summary in
                             NavigationLink {
                                 ExpansionView(
@@ -203,17 +268,23 @@ struct CollectionView: View {
                                     deckRepository: deckRepository,
                                     syncOrchestrator: syncOrchestrator,
                                     preferencesStore: expansionViewPreferencesStore,
-                                    logger: logger
+                                    logger: logger,
+                                    imagePrefetch: imagePrefetch,
+                                    offlineDownloads: offlineDownloads
                                 )
                             } label: {
-                                CollectionSetCardView(summary: summary)
+                                if layout == .grid {
+                                    CollectionSetGridCellView(summary: summary)
+                                } else {
+                                    CollectionSetCardView(summary: summary)
+                                }
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 } header: {
                     Text(series.name)
-                        .font(.title3.weight(.bold))
+                        .font(PTLTypography.title3)
                         .foregroundStyle(PTLColors.primaryText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, PTLSpacing.xs)

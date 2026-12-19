@@ -6,9 +6,9 @@ public struct BuildCardSearchIndexUseCase: Sendable {
     public init() {}
 
     public func execute(cards: [PokemonCard]) -> [PokemonCard.ID: CardSearchIndex] {
-        Dictionary(uniqueKeysWithValues: cards.map { card in
-            (card.id, buildIndex(for: card))
-        })
+        // Duplicate ids can arrive from a corrupted/duplicated catalog:
+        // first occurrence wins instead of trapping the whole search tab.
+        Dictionary(cards.map { ($0.id, buildIndex(for: $0)) }, uniquingKeysWith: { first, _ in first })
     }
 
     public func execute(card: PokemonCard) -> CardSearchIndex {

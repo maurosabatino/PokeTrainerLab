@@ -9,7 +9,7 @@ struct PTLCardSkeletonGrid: View {
         LazyVGrid(columns: columns, spacing: PTLSpacing.lg) {
             ForEach(0 ..< 12, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                    RoundedRectangle(cornerRadius: PTLCornerRadius.md)
+                    RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard)
                         .fill(PTLColors.cardSlotPlaceholderBackground)
                         .aspectRatio(0.716, contentMode: .fit)
 

@@ -57,8 +57,10 @@ final class FileMatchRepositoryTests: XCTestCase {
     }
 
     func testCorruptArchiveIsPreservedWhenSaving() async throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: file) }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("matches.json")
 
         let original = Data("corrupt".utf8)
         try original.write(to: file)
@@ -68,8 +70,11 @@ final class FileMatchRepositoryTests: XCTestCase {
                 deckID: UUID(), opponentArchetype: DeckArchetype(name: "Dragapult ex"), outcome: .win
             ))
             XCTFail("Corrupt archives must surface a save error")
-        } catch is DecodingError {
-            XCTAssertEqual(try Data(contentsOf: file), original)
+        } catch JSONArchiveError.unrecoverableArchive(let quarantined) {
+            XCTAssertEqual(quarantined.count, 1)
+            let preservedFile = try XCTUnwrap(quarantined.first)
+            XCTAssertEqual(try Data(contentsOf: preservedFile), original)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
         }
     }
 }

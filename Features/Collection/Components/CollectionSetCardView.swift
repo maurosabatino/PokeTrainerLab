@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct CollectionSetCardView: View {
     @Environment(\.appTheme) private var theme
@@ -13,7 +14,7 @@ struct CollectionSetCardView: View {
     }
 
     private var total: Int {
-        summary.metadata?.regularSlotsCount ?? cardSet.recordsCount
+        summary.totalCount
     }
 
     var body: some View {
@@ -24,7 +25,7 @@ struct CollectionSetCardView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 100)
                         .padding(PTLSpacing.sm)
-                        .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: 16))
+                        .background(theme.palette.accentSoft, in: RoundedRectangle(cornerRadius: theme.gridCardRadius))
                     details
                     progress
                 }
@@ -37,15 +38,15 @@ struct CollectionSetCardView: View {
                     }
                     if theme == .arena {
                         Text(completion, format: .percent.precision(.fractionLength(0)))
-                            .font(.headline.monospacedDigit())
-                            .foregroundStyle(theme.palette.accent)
+                            .font(PTLTypography.headline).monospacedDigit()
+                            .foregroundStyle(theme.palette.accentText)
                     }
                 }
             }
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+        .ptlCardSurface(background: theme.palette.surface, cornerRadius: theme.cornerRadius)
         .accessibilityElement(children: .combine)
     }
 
@@ -56,7 +57,7 @@ struct CollectionSetCardView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             Text(cardSet.name)
-                .font(theme == .album ? .headline : .subheadline.weight(.semibold))
+                .font(PTLTypography.headline)
                 .foregroundStyle(PTLColors.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: "\(owned) / \(total)")
@@ -71,21 +72,15 @@ struct CollectionSetCardView: View {
     }
 
     private var logoIcon: some View {
-        CachedAsyncImage(url: imageURL(from: cardSet.logoURL ?? cardSet.symbolURL)) { phase in
+        CachedAsyncImage(urls: cardSet.brandingURLCandidates, bucket: .thumbnail) { phase in
             if case let .success(image) = phase {
                 image.resizable().scaledToFit()
             } else {
                 Image(systemName: "rectangle.stack")
                     .font(.largeTitle.weight(.ultraLight))
-                    .foregroundStyle(theme.palette.accent.opacity(0.6))
+                    .foregroundStyle(theme.palette.accentText.opacity(0.7))
             }
         }
-    }
-
-    private func imageURL(from raw: String?) -> URL? {
-        guard let raw, !raw.isEmpty else { return nil }
-        let hasExtension = [".webp", ".png", ".jpg", ".jpeg"].contains(where: raw.hasSuffix)
-        return URL(string: hasExtension ? raw : raw + ".webp")
     }
 }
 

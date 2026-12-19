@@ -1,8 +1,21 @@
 import CryptoKit
-import ImageIO
+import PokeTrainerLabDesignSystem
+import PokeTrainerLabDomain
 import UIKit
 
-actor ImageDiskCache {
+/// The app's single image service: the disk-backed `PTLImagePipeline`.
+/// It owns the memory cache (decoded bitmaps per display bucket), the
+/// disk cache (original bytes, LRU-capped), downsampling, download
+/// coalescing with refcounted cancellation, disk-only prefetch and
+/// cache accounting. The candidate fallback chain lives in the
+/// protocol extension; this actor implements the per-candidate
+/// surface. Exactly one instance exists, owned by
+/// `AppDependencyContainer` and injected through the SwiftUI
+/// environment (`\.ptlImagePipeline`) plus constructor injection for
+/// the prefetch use case / Offline / Settings. Never create a second
+/// one: two instances would split the memory cache and the in-flight
+/// download table while writing the same directory.
+actor ImagePipeline: PTLImagePipeline {
     /// Default on-disk cap: 512 MiB. Card artwork for a full offline
     /// catalog (possibly several languages) can otherwise grow to
     /// gigabytes with no bound (assessment 2026-12-15, §2.6).
@@ -12,10 +25,15 @@ actor ImageDiskCache {
     let maxDiskBytes: Int64
 
     private let session: URLSession
-    private let memoryCache: NSCache<NSURL, UIImage> = {
-        let cache = NSCache<NSURL, UIImage>()
+    /// Decoded bitmaps keyed by URL + display bucket
+    /// (`PTLImageDisplayBucket.cacheKey(for:)`): a thumbnail decode
+    /// never serves a detail surface, and a fullscreen decode is never
+    /// kept alive by grid cells. The disk file stays keyed by URL
+    /// alone — original bytes are shared by every bucket.
+    private let memoryCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
         cache.totalCostLimit = 48 * 1024 * 1024
-        cache.countLimit = 120
+        cache.countLimit = 240
         return cache
     }()
 
@@ -27,13 +45,31 @@ actor ImageDiskCache {
     /// beyond one write.
     private var knownDiskBytes: Int64?
 
+    /// Downloads already running, by URL. Grid cells and the prefetcher
+    /// routinely ask for the same artwork at the same time; without
+    /// coalescing each caller started its own download of the same
+    /// bytes. Waiters are refcounted (performance audit 2026-12-19):
+    /// one caller cancelling (a cell scrolling away) only drops its
+    /// reference, and the download itself is cancelled when the last
+    /// waiter leaves, so fast scrolling no longer downloads every cell
+    /// it touches in competition with the visible ones. The download
+    /// moves bytes only; each waiter decodes its own bucket.
+    private struct InFlightDownload {
+        let id: UUID
+        let task: Task<Data, Error>
+        var waiters: Int
+    }
+
+    private var inFlight: [URL: InFlightDownload] = [:]
+
     init(
         directory: URL,
-        maxDiskBytes: Int64 = ImageDiskCache.defaultMaxDiskBytes,
+        maxDiskBytes: Int64 = ImagePipeline.defaultMaxDiskBytes,
         session: URLSession = {
             let config = URLSessionConfiguration.default
             config.timeoutIntervalForRequest = 15
             config.timeoutIntervalForResource = 30
+            config.urlCache = nil
             return URLSession(configuration: config)
         }()
     ) {
@@ -43,36 +79,117 @@ actor ImageDiskCache {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
-    func image(for url: URL) async throws -> UIImage {
-        if let image = memoryCache.object(forKey: url as NSURL) {
+    func image(
+        forCandidate url: URL,
+        bucket: PTLImageDisplayBucket,
+        priority: PTLImagePriority
+    ) async throws -> UIImage {
+        if let image = memoryCache.object(forKey: bucket.cacheKey(for: url) as NSString) {
             return image
         }
         let file = cacheFile(for: url)
-        if let data = try? Data(contentsOf: file), let image = decodedImage(data) {
+        if let image = await Self.decodeFromDisk(file, maxPixelSize: bucket.maxPixelSize, priority: priority) {
             // Disk read counts as use for LRU ordering. Memory hits do
             // not touch the file: grid scrolling would otherwise turn
             // into a stream of metadata writes on this actor.
             touch(file)
-            remember(image, for: url)
+            remember(image, for: url, bucket: bucket)
             return image
         }
-        let (data, response) = try await session.data(from: url)
-        try Task.checkCancellation()
-        if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
-            throw ImageCacheError.invalidResponse
+        let data = try await downloadBytes(for: url, file: file, priority: priority)
+        guard let image = await Self.decode(data, maxPixelSize: bucket.maxPixelSize, priority: priority) else {
+            // Header-valid bytes that do not decode would poison the
+            // disk cache: drop the file so the next attempt retries
+            // the download instead of failing on the same bytes.
+            try? FileManager.default.removeItem(at: file)
+            throw PTLImagePipelineError.invalidImageData
         }
-        guard let image = decodedImage(data) else {
-            throw ImageCacheError.invalidImageData
-        }
-        try data.write(to: file, options: .atomic)
-        remember(image, for: url)
-        noteWrite(bytes: Int64(data.count), protecting: file)
+        remember(image, for: url, bucket: bucket)
         return image
     }
 
-    func prefetch(url: URL) async -> Bool {
+    /// Coalesced, refcounted download of the original bytes, stored to
+    /// disk before any waiter resumes. Cancelling a waiter releases
+    /// its reference; the underlying download is cancelled only when
+    /// the last waiter leaves (cell scrolled away, prefetch stopped).
+    private func downloadBytes(for url: URL, file: URL, priority: PTLImagePriority) async throws -> Data {
+        let entry: InFlightDownload
+        if var running = inFlight[url] {
+            running.waiters += 1
+            inFlight[url] = running
+            entry = running
+        } else {
+            let task = Task(priority: priority.taskPriority) { try await downloadAndStore(url: url, file: file) }
+            entry = InFlightDownload(id: UUID(), task: task, waiters: 1)
+            inFlight[url] = entry
+        }
+        // Exactly one of the cancellation handler and the completion
+        // path releases this waiter's reference.
+        let release = WaiterRelease()
         do {
-            _ = try await image(for: url)
+            let data = try await withTaskCancellationHandler {
+                try await entry.task.value
+            } onCancel: {
+                if release.claim() {
+                    Task { await self.releaseWaiter(for: url, id: entry.id, cancelIfLast: true) }
+                }
+            }
+            if release.claim() {
+                releaseWaiter(for: url, id: entry.id, cancelIfLast: false)
+            }
+            // Awaiting the shared task does not throw when only this
+            // waiter was cancelled; surface it so the caller does not
+            // decode pixels nobody is waiting for anymore.
+            try Task.checkCancellation()
+            return data
+        } catch {
+            if release.claim() {
+                releaseWaiter(for: url, id: entry.id, cancelIfLast: false)
+            }
+            throw error
+        }
+    }
+
+    private func releaseWaiter(for url: URL, id: UUID, cancelIfLast: Bool) {
+        guard var entry = inFlight[url], entry.id == id else { return }
+        entry.waiters -= 1
+        if entry.waiters <= 0 {
+            inFlight[url] = nil
+            if cancelIfLast {
+                entry.task.cancel()
+            }
+        } else {
+            inFlight[url] = entry
+        }
+    }
+
+    private func downloadAndStore(url: URL, file: URL) async throws -> Data {
+        let state = PerformanceSignpost.begin("ImageDownload")
+        defer { PerformanceSignpost.end("ImageDownload", state) }
+        let (data, response) = try await session.data(from: url)
+        if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
+            throw PTLImagePipelineError.invalidResponse
+        }
+        guard PTLImageDecoder.isDecodableImage(data) else {
+            throw PTLImagePipelineError.invalidImageData
+        }
+        try data.write(to: file, options: .atomic)
+        noteWrite(bytes: Int64(data.count), protecting: file)
+        return data
+    }
+
+    /// Disk-only prefetch: download, validate the image header, write.
+    /// No full decode and no memory-cache insertion, so background
+    /// prefetch never evicts visible cells or burns CPU on pixels
+    /// nobody is looking at yet (performance audit 2026-12-19). Joins
+    /// the refcounted download, so it coalesces with a visible cell
+    /// asking for the same URL and stops when its own task is
+    /// cancelled and nobody else is waiting.
+    func prefetchCandidate(_ url: URL, priority: PTLImagePriority) async -> Bool {
+        let file = cacheFile(for: url)
+        if FileManager.default.fileExists(atPath: file.path) { return true }
+        do {
+            _ = try await downloadBytes(for: url, file: file, priority: priority)
             return true
         } catch {
             return false
@@ -83,16 +200,34 @@ actor ImageDiskCache {
         FileManager.default.fileExists(atPath: cacheFile(for: url).path)
     }
 
-    var cachedCount: Int {
-        (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.count ?? 0
+    /// Batch probe in one actor hop. The prefetcher checks thousands of
+    /// URLs before a bulk download; one `isCached` await per URL serialised
+    /// that check behind every other cache operation.
+    func cachedURLs(among urls: [URL]) -> Set<URL> {
+        Set(urls.filter { isCached(url: $0) })
     }
 
-    /// Total bytes currently occupied on disk by cached images.
-    /// Scans the directory; call it when showing the value (e.g. in
-    /// Settings), not per image. UI wiring is intentionally left to
-    /// the Settings feature (see Docs/assessment-checklist.md).
-    var diskUsageBytes: Int64 {
-        cachedFiles().reduce(0) { $0 + $1.size }
+    /// Total occupancy for Settings/Profile. Scans the directory;
+    /// call it when showing the value, not per image.
+    func usage() -> PTLImageCacheUsage {
+        let files = cachedFiles()
+        return PTLImageCacheUsage(
+            totalBytes: files.reduce(0) { $0 + $1.size },
+            fileCount: files.count
+        )
+    }
+
+    /// Bytes occupied by the given URLs when cached (deduplicated).
+    /// Lets Settings split set logos/symbols from card artwork even
+    /// though cache files are hash-named with no category metadata.
+    func usageBytes(for urls: [URL]) -> Int64 {
+        var seen: Set<URL> = []
+        var total: Int64 = 0
+        for url in urls where seen.insert(url).inserted {
+            let values = try? cacheFile(for: url).resourceValues(forKeys: [.fileSizeKey])
+            total += Int64(values?.fileSize ?? 0)
+        }
+        return total
     }
 
     /// Evicts least-recently-used files until the cache is within
@@ -104,6 +239,8 @@ actor ImageDiskCache {
     }
 
     func clearCache() throws {
+        for entry in inFlight.values { entry.task.cancel() }
+        inFlight.removeAll()
         memoryCache.removeAllObjects()
         let files = try FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
@@ -123,9 +260,7 @@ actor ImageDiskCache {
     }
 
     private func noteWrite(bytes: Int64, protecting file: URL) {
-        if let knownDiskBytes {
-            self.knownDiskBytes = knownDiskBytes + bytes
-        }
+        knownDiskBytes? += bytes
         // Unknown state (first write of this process) or over the cap:
         // scan once and evict oldest-first. The just-written file is
         // protected so a single image larger than the cap is kept
@@ -139,7 +274,7 @@ actor ImageDiskCache {
         let files = cachedFiles()
         var totalBytes = files.reduce(0) { $0 + $1.size }
         if totalBytes > maxDiskBytes {
-            for file in files.sorted(by: { $0.modifiedAt < $1.modifiedAt }) {
+            for file in files.sorted { $0.modifiedAt < $1.modifiedAt } {
                 if totalBytes <= maxDiskBytes {
                     break
                 }
@@ -185,21 +320,34 @@ actor ImageDiskCache {
         )
     }
 
-    /// Decode outside the main actor and bound oversized artwork before SwiftUI displays it.
-    private func decodedImage(_ data: Data) -> UIImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true,
-                  kCGImageSourceCreateThumbnailWithTransform: true,
-                  kCGImageSourceShouldCacheImmediately: true,
-                  kCGImageSourceThumbnailMaxPixelSize: 1600
-              ] as CFDictionary) else { return nil }
-        return UIImage(cgImage: image)
+    /// Disk read + decode off this actor, so a visible cell never queues
+    /// behind a background decode (performance audit 2026-12-19).
+    private nonisolated static func decodeFromDisk(
+        _ file: URL,
+        maxPixelSize: Int,
+        priority: PTLImagePriority
+    ) async -> UIImage? {
+        await Task.detached(priority: priority.taskPriority) {
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            return PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize)
+        }.value
     }
 
-    private func remember(_ image: UIImage, for url: URL) {
+    /// Decode of freshly downloaded bytes, off this actor like the
+    /// disk path, bounded to the waiter's display bucket.
+    private nonisolated static func decode(
+        _ data: Data,
+        maxPixelSize: Int,
+        priority: PTLImagePriority
+    ) async -> UIImage? {
+        await Task.detached(priority: priority.taskPriority) {
+            PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize)
+        }.value
+    }
+
+    private func remember(_ image: UIImage, for url: URL, bucket: PTLImageDisplayBucket) {
         let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
-        memoryCache.setObject(image, forKey: url as NSURL, cost: cost)
+        memoryCache.setObject(image, forKey: bucket.cacheKey(for: url) as NSString, cost: cost)
     }
 
     private nonisolated func cacheFile(for url: URL) -> URL {
@@ -209,7 +357,19 @@ actor ImageDiskCache {
     }
 }
 
-enum ImageCacheError: Error {
-    case invalidImageData
-    case invalidResponse
+/// Exactly-once token for releasing one download waiter: whichever of
+/// the cancellation handler and the completion path claims it first
+/// performs the release, the other becomes a no-op.
+private final class WaiterRelease: @unchecked Sendable {
+    private let lock = NSLock()
+    private var claimed = false
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if claimed { return false }
+        claimed = true
+        return true
+    }
 }
+

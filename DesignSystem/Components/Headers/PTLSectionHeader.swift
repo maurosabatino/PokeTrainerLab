@@ -15,12 +15,12 @@ struct PTLSectionHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             Text(title)
-                .font(.headline)
+                .font(PTLTypography.headline)
                 .foregroundStyle(PTLColors.primaryText)
 
             if let subtitle {
                 Text(subtitle)
-                    .font(.subheadline)
+                    .font(PTLTypography.subheadline)
                     .foregroundStyle(PTLColors.secondaryText)
             }
         }

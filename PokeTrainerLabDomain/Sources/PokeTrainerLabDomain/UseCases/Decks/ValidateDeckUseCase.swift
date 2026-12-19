@@ -9,13 +9,16 @@ public struct ValidateDeckUseCase: Sendable {
 
     private let resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase
     private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
+    private let banLists: FormatBanLists
 
     public init(
         resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase(),
-        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase(),
+        banLists: FormatBanLists = .empty
     ) {
         self.resolveDeckCopyLimitUseCase = resolveDeckCopyLimitUseCase
         self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
+        self.banLists = banLists
     }
 
     public func execute(
@@ -23,7 +26,7 @@ public struct ValidateDeckUseCase: Sendable {
         catalog: [PokemonCard],
         format: DeckFormat = .standard
     ) -> [DeckValidationIssue] {
-        let cardsByVariantID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
+        let cardsByVariantID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var issues: [DeckValidationIssue] = []
         validateTotalCards(deck: deck, issues: &issues)
@@ -60,7 +63,7 @@ public struct ValidateDeckUseCase: Sendable {
         let groupedCards = Dictionary(grouping: deck.cards, by: \.deckLimitID)
         for (deckLimitID, deckCards) in groupedCards {
             let quantity = deckCards.reduce(0) { $0 + $1.quantity }
-            guard let representativeCard = deckCards.compactMap({ cardsByVariantID[$0.variantID] }).first else {
+            guard let representativeCard = deckCards.compactMap { cardsByVariantID[$0.variantID] }.first else {
                 continue
             }
             switch resolveDeckCopyLimitUseCase.execute(card: representativeCard) {
@@ -112,17 +115,20 @@ public struct ValidateDeckUseCase: Sendable {
         cardsByVariantID: [PokemonCard.ID: PokemonCard],
         issues: inout [DeckValidationIssue]
     ) {
-        // Only Standard is enforced today: Expanded / Unlimited decks are
-        // not flagged (Expanded ban-list coverage is still partial), which
-        // is why this does not simply check every format.
-        guard format == .standard else { return }
+        // Standard and Expanded are both enforced; Unlimited never flags.
+        // Expanded flags only proven-illegal cards (pre-Black & White sets,
+        // banned cards), while Standard also flags unmarked printings —
+        // see `ResolveCardFormatLegalityUseCase.isFlaggedInDeckValidation`.
+        guard format != .unlimited else { return }
         var reportedDeckLimitIDs: Set<String> = []
         for deckCard in deck.cards {
             guard let card = cardsByVariantID[deckCard.variantID],
                   !reportedDeckLimitIDs.contains(card.identity.deckLimitID)
             else { continue }
-            // Shared mark-based legality (Basic Energy always legal).
-            if !resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
+            let flagged = resolveCardFormatLegalityUseCase.isFlaggedInDeckValidation(
+                card: card, format: format, banList: banLists.banList(for: format)
+            )
+            if flagged {
                 reportedDeckLimitIDs.insert(card.identity.deckLimitID)
                 issues.append(.illegalInFormat(cardName: card.name, regulationMark: card.regulationMark))
             }

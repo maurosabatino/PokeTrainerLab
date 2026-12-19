@@ -1,47 +1,62 @@
 import Foundation
 
-/// Renders a deck as PTCGL-compatible plain text. Sections are sorted by name
-/// inside each group; missing card metadata falls back to the variant id so
-/// unresolved imports still round-trip cleanly.
+/// Plain-text decklist flavours. Both use the sectioned
+/// `Pokémon: N` / `Trainer: N` / `Energy: N` layout with
+/// `quantity name SET number` lines (official set abbreviation, not the
+/// internal set code): that is what PTCG Live exports and what Limitless
+/// decklist submission accepts. PTCGL additionally appends a
+/// `Total Cards:` footer.
+public enum DeckExportFormat: String, Sendable, Hashable, Codable, CaseIterable {
+    case ptcgl
+    case limitless
+}
+
+/// Renders a deck as importable plain text. Sections are sorted by name
+/// inside each group; missing card metadata falls back to the variant id
+/// so unresolved imports still round-trip through the import parser.
+/// Card names are rendered as stored (the catalog language): PTCG Live
+/// and Limitless resolve Trainer/Energy by English name, so a localised
+/// catalog can still need the set code and number to resolve.
 public struct ExportDeckUseCase: Sendable {
     public init() {}
 
-    public func execute(deck: Deck, cardsByVariantID: [String: PokemonCard]) -> String {
-        let sectionOrder: [DeckSection] = [.pokemon, .trainer, .energy]
-        var groups: [String] = []
-        var pokemonCount = 0
-        var trainerCount = 0
-        var energyCount = 0
-
-        for section in sectionOrder {
+    public func execute(
+        deck: Deck,
+        cardsByVariantID: [String: PokemonCard],
+        format: DeckExportFormat = .ptcgl
+    ) -> String {
+        let sections: [(section: DeckSection, title: String)] = [
+            (.pokemon, "Pokémon"),
+            (.trainer, "Trainer"),
+            (.energy, "Energy")
+        ]
+        var blocks: [String] = []
+        var totalCards = 0
+        for entry in sections {
             let deckCards = deck.cards
-                .filter { $0.section == section }
+                .filter { $0.section == entry.section }
                 .sorted { lhs, rhs in
                     let lhsName = cardsByVariantID[lhs.variantID]?.name ?? lhs.variantID
                     let rhsName = cardsByVariantID[rhs.variantID]?.name ?? rhs.variantID
                     return lhsName < rhsName
                 }
-            guard !deckCards.isEmpty else { continue }
-            let lines = deckCards.map { deckCard -> String in
-                guard let card = cardsByVariantID[deckCard.variantID] else {
-                    return "\(deckCard.quantity) \(deckCard.variantID)"
-                }
-                let setCode = card.setCode.uppercased()
-                let number = card.collectorNumber.numerator
-                return "\(deckCard.quantity) \(card.name) \(setCode) \(number)"
-            }
-            groups.append(lines.joined(separator: "\n"))
-            let total = deckCards.reduce(0) { $0 + $1.quantity }
-            switch section {
-            case .pokemon: pokemonCount += total
-            case .trainer: trainerCount += total
-            case .energy: energyCount += total
-            case .unknown: break
-            }
+            let sectionTotal = deckCards.reduce(0) { $0 + $1.quantity }
+            totalCards += sectionTotal
+            let lines = deckCards.map { line(for: $0, cardsByVariantID: cardsByVariantID) }
+            blocks.append((["\(entry.title): \(sectionTotal)"] + lines).joined(separator: "\n"))
         }
+        if format == .ptcgl {
+            blocks.append("Total Cards: \(totalCards)")
+        }
+        return blocks.joined(separator: "\n\n")
+    }
 
-        let header = "Pokémon: \(pokemonCount)\nTrainer: \(trainerCount)\nEnergia: \(energyCount)"
-        if groups.isEmpty { return header }
-        return ([header] + groups).joined(separator: "\n\n")
+    private func line(for deckCard: DeckCard, cardsByVariantID: [String: PokemonCard]) -> String {
+        guard let card = cardsByVariantID[deckCard.variantID] else {
+            return "\(deckCard.quantity) \(deckCard.variantID)"
+        }
+        let abbreviation = card.setAbbreviation.isEmpty
+            ? card.setCode.uppercased() : card.setAbbreviation.uppercased()
+        return "\(deckCard.quantity) \(card.name) \(abbreviation) \(card.collectorNumber.numerator)"
     }
 }

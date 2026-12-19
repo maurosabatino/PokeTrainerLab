@@ -1,4 +1,5 @@
 import XCTest
+import PokeTrainerLabDesignSystem
 @testable import PokeTrainerLab
 
 @MainActor

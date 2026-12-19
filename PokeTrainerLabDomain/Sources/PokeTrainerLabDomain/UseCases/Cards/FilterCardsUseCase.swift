@@ -5,11 +5,14 @@ import Foundation
 /// `BuildCardSearchIndexUseCase.execute(cards:)` once and pass the result here.
 public struct FilterCardsUseCase: Sendable {
     private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
+    private let banLists: FormatBanLists
 
     public init(
-        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase(),
+        banLists: FormatBanLists = .empty
     ) {
         self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
+        self.banLists = banLists
     }
 
     public func execute(
@@ -17,16 +20,19 @@ public struct FilterCardsUseCase: Sendable {
         index: [PokemonCard.ID: CardSearchIndex],
         filter: CardFilter
     ) -> [PokemonCard] {
-        cards.filter { card in
+        let normalizedQuery = filter.query.normalizedForSearch
+        return cards.filter { card in
             guard let cardIndex = index[card.id] else { return false }
-            return matches(card: card, index: cardIndex, filter: filter)
+            return matches(card: card, index: cardIndex, filter: filter, normalizedQuery: normalizedQuery)
         }
     }
 
     // MARK: - Matchers
 
-    private func matches(card: PokemonCard, index: CardSearchIndex, filter: CardFilter) -> Bool {
-        if !index.matches(filter.query) { return false }
+    private func matches(
+        card: PokemonCard, index: CardSearchIndex, filter: CardFilter, normalizedQuery: String
+    ) -> Bool {
+        if !index.matches(normalizedQuery: normalizedQuery) { return false }
         if !filter.cardTypes.isEmpty, !filter.cardTypes.contains(card.cardType) { return false }
         if !filter.tags.isEmpty, !filter.tags.isSubset(of: index.tags) { return false }
         if !filter.energyTypes.isEmpty, filter.energyTypes.isDisjoint(with: index.energyTypes) { return false }
@@ -39,7 +45,9 @@ public struct FilterCardsUseCase: Sendable {
         if filter.onlyCardsWithAbilities, !index.tags.contains(.hasAbility) { return false }
         if filter.onlyCardsWithAttacks, !index.tags.contains(.hasAttack) { return false }
         if let format = filter.formatFilter.deckFormat,
-           !resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
+           !resolveCardFormatLegalityUseCase.execute(
+               card: card, format: format, banList: banLists.banList(for: format)
+           ) {
             return false
         }
         return true

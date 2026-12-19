@@ -1,4 +1,5 @@
 import Foundation
+import PokeTrainerLabDomain
 
 extension L10n {
     enum Tournaments {
@@ -7,6 +8,7 @@ extension L10n {
         static let comparison = String(localized: "tournaments.comparison")
         static let comparisonError = String(localized: "tournaments.comparison_error")
         static let comparisonExplanation = String(localized: "tournaments.comparison_explanation")
+        static let format = String(localized: "tournaments.format")
         static let loadError = String(localized: "tournaments.load_error")
         static let loadMore = String(localized: "tournaments.load_more")
         static let meta = String(localized: "tournaments.meta")
@@ -26,6 +28,14 @@ extension L10n {
         static let topEight = String(localized: "tournaments.top_eight")
         static let unassessed = String(localized: "tournaments.unassessed")
         static let winRate = String(localized: "tournaments.win_rate")
+
+        static func formatName(_ format: TournamentFormat) -> String {
+            switch format {
+            case .standard: String(localized: "tournaments.format_standard")
+            case .expanded: String(localized: "tournaments.format_expanded")
+            case .gymLeaderChallenge: String(localized: "tournaments.format_glc")
+            }
+        }
 
         static func players(_ count: Int) -> String {
             String(format: String(localized: "tournaments.players"), count)

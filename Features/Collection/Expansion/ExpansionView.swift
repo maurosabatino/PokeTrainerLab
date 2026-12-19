@@ -1,14 +1,14 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct ExpansionView: View {
     @Environment(\.appTheme) private var appTheme
+    /// Defaults to the mosaic so the screen keeps its current
+    /// presentation; the row list is opt-in from the toolbar toggle.
+    @PTLStoredLayout("expansionCards", default: .grid) private var layout
     @State private var viewModel: ExpansionViewModel
     @State private var isViewOptionsPresented = false
-
-    private let columns = [
-        GridItem(.adaptive(minimum: 108), spacing: PTLSpacing.md)
-    ]
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -23,7 +23,9 @@ struct ExpansionView: View {
         deckRepository: DeckRepository? = nil,
         syncOrchestrator: (any CardSyncService)? = nil,
         preferencesStore: ExpansionViewPreferencesStore? = nil,
-        logger: AppLogger? = nil
+        logger: AppLogger? = nil,
+        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
+        offlineDownloads: OfflineDownloadManager? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
@@ -36,9 +38,12 @@ struct ExpansionView: View {
                 set: set,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository,
                 syncOrchestrator: syncOrchestrator,
                 preferencesStore: preferencesStore,
-                logger: logger
+                logger: logger,
+                imagePrefetch: imagePrefetch,
+                offlineDownloads: offlineDownloads
             )
         )
     }
@@ -68,6 +73,12 @@ struct ExpansionView: View {
                             .foregroundStyle(PTLColors.secondaryText)
                     } else {
                         HStack(spacing: PTLSpacing.md) {
+                            PTLLayoutToggle(
+                                layout: $layout,
+                                listLabel: L10n.Common.layoutList,
+                                gridLabel: L10n.Common.layoutGrid
+                            )
+
                             Button {
                                 viewModel.enterSelectionMode()
                             } label: {
@@ -96,6 +107,8 @@ struct ExpansionView: View {
                     onSelectSortMode: viewModel.selectSortMode,
                     onSelectCardType: viewModel.selectCardType,
                     onToggleTag: viewModel.toggleTag,
+                    competitiveOnly: viewModel.competitiveOnly,
+                    onSetCompetitiveOnly: viewModel.setCompetitiveOnly,
                     onResetFilters: viewModel.resetFilters
                 )
             }
@@ -114,6 +127,8 @@ struct ExpansionView: View {
             .task {
                 await viewModel.load()
                 await viewModel.refreshOwnership()
+                // Open set only; cancelled automatically when leaving it.
+                await viewModel.prefetchOpenSetImages()
             }
     }
 
@@ -154,7 +169,7 @@ struct ExpansionView: View {
     private var bodyContent: some View {
         if viewModel.isDownloadingCards {
             VStack(spacing: PTLSpacing.md) {
-                PTLInlineLoadingText(text: "Scarico carte di questa espansione...")
+                PTLInlineLoadingText(text: L10n.Collection.Expansion.downloadingCards)
                 ProgressView()
                     .progressViewStyle(.linear)
                     .frame(maxWidth: 280)
@@ -166,29 +181,28 @@ struct ExpansionView: View {
             PTLCardSkeletonGrid()
                 .padding(.top, PTLSpacing.xs)
         } else if let errorMessage = viewModel.errorMessage, viewModel.filteredSlots.isEmpty {
-            VStack(spacing: PTLSpacing.md) {
-                ContentUnavailableView(
-                    "Non riesco a caricare l'espansione",
-                    systemImage: "wifi.exclamationmark",
-                    description: Text(errorMessage)
+            PTLStateView(
+                PTLStateContent(
+                    kind: .error,
+                    title: L10n.Collection.Expansion.loadErrorTitle,
+                    message: errorMessage,
+                    actionTitle: viewModel.canRetrySync ? L10n.Collection.Expansion.retrySync : nil
                 )
-                if viewModel.canRetrySync {
-                    Button(L10n.Collection.Expansion.retrySync) {
-                        Task { await viewModel.retrySync() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
+            ) {
+                Task { await viewModel.retrySync() }
             }
             .padding(.top, PTLSpacing.lg)
         } else if viewModel.filteredSlots.isEmpty {
-            ContentUnavailableView(
-                "Nessuna carta trovata",
-                systemImage: "magnifyingglass",
-                description: Text(verbatim: "Prova a modificare ricerca o filtri.")
+            PTLStateView(
+                PTLStateContent(
+                    kind: .noResults,
+                    title: L10n.Collection.Expansion.noCardsTitle,
+                    message: L10n.Collection.Expansion.noCardsMessage
+                )
             )
             .padding(.top, PTLSpacing.lg)
         } else {
-            cardsGrid
+            cardsContent
         }
     }
 
@@ -218,8 +232,8 @@ struct ExpansionView: View {
             PTLExpansionHeaderCard(
                 title: viewModel.set.name,
                 abbreviation: viewModel.set.abbreviation,
-                recordsCount: viewModel.set.recordsCount,
-                logoURL: viewModel.set.logoURL.flatMap { URL(string: $0) },
+                recordsCount: viewModel.set.expectedCardCount,
+                logoURLs: viewModel.set.brandingURLCandidates,
                 symbolURL: viewModel.set.symbolURL.flatMap { URL(string: $0) }
             )
 
@@ -234,7 +248,47 @@ struct ExpansionView: View {
                 }
             }
             .padding(.horizontal, PTLSpacing.xs)
+
+            offlineImagesSection
         }
+    }
+
+    @ViewBuilder
+    private var offlineImagesSection: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            if let progress = viewModel.imagePrefetchProgress, progress.total > 0 {
+                HStack(spacing: PTLSpacing.sm) {
+                    PTLInlineLoadingText(text: L10n.Collection.Expansion.prefetchingImages)
+                    Spacer()
+                    Text(verbatim: "\(progress.completed)/\(progress.total)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(PTLColors.secondaryText)
+                }
+                ProgressView(value: progress.fraction)
+                    .tint(PTLColors.accent(for: appTheme))
+            }
+            if viewModel.canManageOfflineImages {
+                Toggle(
+                    L10n.Collection.Expansion.offlineImagesToggle,
+                    isOn: Binding(
+                        get: { viewModel.isCardImageOptedIn },
+                        set: { viewModel.setCardImageOptIn($0) }
+                    )
+                )
+                .font(.subheadline)
+                Text(L10n.Collection.Expansion.offlineImagesEstimate(
+                    ByteCountFormatter.string(
+                        fromByteCount: viewModel.estimatedOfflineImageBytes, countStyle: .file
+                    )
+                ))
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+                Text(L10n.Collection.Expansion.offlineImagesNote)
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+        }
+        .padding(.horizontal, PTLSpacing.xs)
     }
 
     private var summaryText: String {
@@ -261,42 +315,97 @@ struct ExpansionView: View {
         }
     }
 
-    private var cardsGrid: some View {
-        LazyVGrid(columns: columns, spacing: PTLSpacing.lg) {
-            ForEach(viewModel.filteredSlots) { slot in
-                if viewModel.isSelectionModeEnabled {
-                    Button {
-                        viewModel.toggleSelection(slotID: slot.id)
-                    } label: {
-                        CollectionSlotThumbnailView(
-                            slot: slot,
-                            ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
-                            isSelectionModeEnabled: true,
-                            isSelected: viewModel.selectedSlotIDs.contains(slot.id)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .sensoryFeedback(.selection, trigger: viewModel.selectedSlotIDs.contains(slot.id))
-                } else {
-                    NavigationLink {
-                        CardDetailView(
-                            cardID: slot.representativeCard.id,
-                            cardLanguage: slot.representativeCard.language,
-                            variants: slot.variants,
-                            cardRepository: cardRepository,
-                            cardOwnershipRepository: cardOwnershipRepository,
-                            deckRepository: deckRepository,
-                            logger: logger
-                        )
-                    } label: {
-                        CollectionSlotThumbnailView(
-                            slot: slot,
-                            ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id]
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
+    private func slotThumbnail(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
+        CollectionSlotThumbnailView(
+            slot: slot,
+            ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
+            isSelectionModeEnabled: isSelection,
+            isSelected: isSelection && viewModel.selectedSlotIDs.contains(slot.id)
+        )
+        .overlay(alignment: .topLeading) {
+            if let relevance = viewModel.relevance(for: slot.representativeCard) {
+                Label(
+                    L10n.Collection.Expansion.inDecks(relevance.requiredCopies),
+                    systemImage: "square.stack.3d.up.fill"
+                )
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(PTLColors.accent(for: appTheme), in: Capsule())
+                .foregroundStyle(PTLColors.selectedSegmentText)
+                .padding(4)
+                .accessibilityLabel(
+                    L10n.Collection.Expansion.inDecksAccessibility(
+                        copies: relevance.requiredCopies,
+                        decks: relevance.deckNames.joined(separator: ", ")
+                    )
+                )
             }
+        }
+    }
+
+    /// Mosaic (default) is the fixed 3-column grid; list is one row
+    /// per slot. One lazy grid for both presentations, the
+    /// Collection/Decks pattern: toggling only changes the columns and
+    /// the cell content, so scroll position and cell identity survive
+    /// instead of the branch swap destroying both (performance audit
+    /// 2026-12-19). Selection and navigation wrap both presentations
+    /// through `slotCell`, so they behave identically (no price is
+    /// available on the slot cell in either layout).
+    private var cardsContent: some View {
+        LazyVGrid(
+            columns: layout == .grid
+                ? PTLCollectionLayout.gridColumns
+                : [GridItem(.flexible())],
+            spacing: layout == .grid ? PTLSpacing.md : PTLSpacing.sm
+        ) {
+            ForEach(viewModel.filteredSlots) { slot in
+                slotCell(slot)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func slotCell(_ slot: CardCollectionSlot) -> some View {
+        if viewModel.isSelectionModeEnabled {
+            Button {
+                viewModel.toggleSelection(slotID: slot.id)
+            } label: {
+                slotContent(slot, isSelection: true)
+            }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: viewModel.selectedSlotIDs.contains(slot.id))
+        } else {
+            NavigationLink {
+                CardDetailView(
+                    cardID: slot.representativeCard.id,
+                    cardLanguage: slot.representativeCard.language,
+                    variants: slot.variants,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    logger: logger
+                )
+            } label: {
+                slotContent(slot, isSelection: false)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private func slotContent(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
+        switch layout {
+        case .grid:
+            slotThumbnail(slot, isSelection: isSelection)
+        case .list:
+            ExpansionCardRowView(
+                slot: slot,
+                ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
+                relevance: viewModel.relevance(for: slot.representativeCard),
+                isSelectionModeEnabled: isSelection,
+                isSelected: isSelection && viewModel.selectedSlotIDs.contains(slot.id)
+            )
         }
     }
 }

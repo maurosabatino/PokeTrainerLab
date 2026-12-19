@@ -16,6 +16,11 @@ final class DeckDetailViewModel {
     /// Feedback for manual editing (copy limit reached, save failure).
     private(set) var editMessage: String?
     private(set) var isSavingEdit = false
+    /// CardTrader Zero completion cost for this deck's gaps, computed
+    /// only on explicit user action.
+    private(set) var cardTraderCostOutcome: CardTraderDeckCostOutcome?
+    private(set) var isCalculatingCardTraderCost = false
+    private(set) var cardTraderCostErrorMessage: String?
 
     /// Catalog search state for the add-card sheet (slice 3.3). Reuses the
     /// same index + filter pipeline as the Search feature.
@@ -61,7 +66,9 @@ final class DeckDetailViewModel {
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
-    private let validateDeckUseCase: ValidateDeckUseCase
+    /// Imported ban list, reloaded at each validation so a Settings
+    /// import applies without recreating this screen. Nil = no bans.
+    private let banListRepository: (any BanListRepository)?
     private let analyzeDeckGapUseCase: AnalyzeDeckGapUseCase
     private let findAlternativePrintingsUseCase: FindOwnedAlternativePrintingsUseCase
     private let exportDeckUseCase: ExportDeckUseCase
@@ -69,7 +76,6 @@ final class DeckDetailViewModel {
     private let simulateHandUseCase: SimulateHandUseCase
     private let editDeckCardsUseCase: EditDeckCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
-    private let filterCardsUseCase: FilterCardsUseCase
     private let logger: AppLogger?
 
     init(
@@ -77,7 +83,7 @@ final class DeckDetailViewModel {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
-        validateDeckUseCase: ValidateDeckUseCase = ValidateDeckUseCase(),
+        banListRepository: (any BanListRepository)? = nil,
         analyzeDeckGapUseCase: AnalyzeDeckGapUseCase = AnalyzeDeckGapUseCase(),
         findAlternativePrintingsUseCase: FindOwnedAlternativePrintingsUseCase =
             FindOwnedAlternativePrintingsUseCase(),
@@ -86,14 +92,13 @@ final class DeckDetailViewModel {
         simulateHandUseCase: SimulateHandUseCase = SimulateHandUseCase(),
         editDeckCardsUseCase: EditDeckCardsUseCase = EditDeckCardsUseCase(),
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
-        filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
         logger: AppLogger? = nil
     ) {
         self.deck = deck
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
-        self.validateDeckUseCase = validateDeckUseCase
+        self.banListRepository = banListRepository
         self.analyzeDeckGapUseCase = analyzeDeckGapUseCase
         self.findAlternativePrintingsUseCase = findAlternativePrintingsUseCase
         self.exportDeckUseCase = exportDeckUseCase
@@ -101,10 +106,39 @@ final class DeckDetailViewModel {
         self.simulateHandUseCase = simulateHandUseCase
         self.editDeckCardsUseCase = editDeckCardsUseCase
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
-        self.filterCardsUseCase = filterCardsUseCase
         self.logger = logger
         selectedProbabilityDeckLimitID = probabilityOptions.first?.deckLimitID
         updateCardsBySection()
+    }
+
+    func calculateCardTraderCost(workspace: CardTraderWorkspace?) async {
+        guard let workspace, !isCalculatingCardTraderCost else { return }
+        let service = CardTraderQuoteService(workspace: workspace)
+        guard service.isEnabled else {
+            cardTraderCostErrorMessage = L10n.CardTrader.quoteDisabledHint
+            return
+        }
+        isCalculatingCardTraderCost = true
+        cardTraderCostErrorMessage = nil
+        defer { isCalculatingCardTraderCost = false }
+        let lines = relevantGaps.map { gap in
+            CardTraderDeckCostRequestLine(
+                deckLimitID: gap.deckLimitID, name: gap.name,
+                missingCopies: gap.missing,
+                reference: representativeCard(for: gap)
+                    .map { CardTraderCardReference(card: $0) }
+            )
+        }
+        cardTraderCostOutcome = await service.deckCost(lines: lines)
+    }
+
+    private func representativeCard(for gap: CardGap) -> PokemonCard? {
+        for deckCard in deck.cards where deckCard.deckLimitID == gap.deckLimitID {
+            if let card = cardsByVariantID[deckCard.variantID] {
+                return card
+            }
+        }
+        return nil
     }
 
     func load() async {
@@ -120,7 +154,7 @@ final class DeckDetailViewModel {
 
             catalog = loadedCatalog
             ownerships = loadedOwnerships
-            cardsByVariantID = Dictionary(uniqueKeysWithValues: loadedCatalog.map { ($0.id, $0) })
+            cardsByVariantID = Dictionary(loadedCatalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let indexUseCase = buildCardSearchIndexUseCase
             // Same pattern as SearchViewModel: index building escapes the
             // main actor so a large catalog does not block the UI.
@@ -174,16 +208,16 @@ final class DeckDetailViewModel {
         handSimulation = handSimulation?.drawingNext()
     }
 
-    func exportText() -> String {
-        exportDeckUseCase.execute(deck: deck, cardsByVariantID: cardsByVariantID)
+    func exportText(format: DeckExportFormat = .ptcgl) -> String {
+        exportDeckUseCase.execute(deck: deck, cardsByVariantID: cardsByVariantID, format: format)
     }
 
     func isIllegalInCurrentFormat(_ deckCard: DeckCard) -> Bool {
-        guard format == .standard,
-              let card = cardsByVariantID[deckCard.variantID],
-              card.energyDetails?.kind != .basic
-        else { return false }
-        return !DeckFormat.standardLegalMarks.contains(card.regulationMark ?? "")
+        guard let card = cardsByVariantID[deckCard.variantID] else { return false }
+        return ResolveCardFormatLegalityUseCase().isFlaggedInDeckValidation(
+            card: card, format: format,
+            banList: (banListRepository?.banLists ?? .empty).banList(for: format)
+        )
     }
 
     func alternativePrintings(for deckCard: DeckCard) -> [OwnedAlternativePrinting] {
@@ -270,7 +304,8 @@ final class DeckDetailViewModel {
             return
         }
         let filter = CardFilter(query: searchText)
-        let matches = filterCardsUseCase.execute(cards: catalog, index: searchIndex, filter: filter)
+        let filterUseCase = FilterCardsUseCase(banLists: banListRepository?.banLists ?? .empty)
+        let matches = filterUseCase.execute(cards: catalog, index: searchIndex, filter: filter)
         // The sheet is a picker, not a browser: cap the rows and let the
         // user refine the query instead of scrolling the whole catalog.
         searchResults = Array(matches.prefix(50))
@@ -297,12 +332,13 @@ final class DeckDetailViewModel {
     }
 
     private func revalidate() {
-        validationIssues = validateDeckUseCase.execute(deck: deck, catalog: catalog, format: format)
+        validationIssues = ValidateDeckUseCase(banLists: banListRepository?.banLists ?? .empty)
+            .execute(deck: deck, catalog: catalog, format: format)
         let report = DetectDeckRotationUseCase().execute(
             deck: deck,
             cardsByVariantID: cardsByVariantID,
             format: format,
-            rotatingSoonMarks: DeckFormat.standardLegalMarks.min().map { [$0] } ?? [],
+            rotatingSoonMarks: DeckFormat.nextRotationMarks,
             catalog: catalog
         )
         rotationWarningIDs = Set(report.alerts.lazy.filter { $0.severity == .rotatingSoon }.map(\.variantID))

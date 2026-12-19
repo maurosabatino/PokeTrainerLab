@@ -29,8 +29,8 @@ final class CardBrowsingViewModelTests: XCTestCase {
     }
 
     func test_searchFormatFilter_defaultsToAllAndResetRestoresIt() async {
-        // The sample card has no regulation mark, so it is only visible
-        // under the default "all" filter, never as Standard/Expanded.
+        // The Scarlet & Violet set code establishes Expanded legality
+        // even though the fixture has no regulation mark for Standard.
         let model = SearchViewModel(cardRepository: BrowsingCardRepository())
         await model.load()
         XCTAssertEqual(model.selectedFormatFilter, .all)
@@ -47,7 +47,7 @@ final class CardBrowsingViewModelTests: XCTestCase {
 
         model.selectFormatFilter(.expanded)
         await model.updateResults(debounce: false)
-        XCTAssertTrue(model.results.isEmpty)
+        XCTAssertEqual(model.results.map(\.name), ["Pineco"])
 
         model.resetFilters()
         XCTAssertEqual(model.selectedFormatFilter, .all)

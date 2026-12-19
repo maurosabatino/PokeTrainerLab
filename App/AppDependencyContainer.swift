@@ -1,6 +1,7 @@
 import Foundation
 import PokeTrainerLabData
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 /// Composition root. Builds concrete infrastructure (`PokeTrainerLabData` GRDB
 /// repositories, image cache, user-defaults stores) and exposes Domain-shaped
@@ -18,15 +19,82 @@ struct AppDependencyContainer {
     let cardOwnershipRepository: CardOwnershipRepository
     let deckRepository: DeckRepository
     let tournamentRepository: TournamentRepository = LimitlessTournamentRepository()
+    let decklistURLFetcher: any DecklistURLFetcher = URLSessionDecklistFetcher()
     var competitionBackupRepository: CompetitionBackupRepository? { competitionRepository as? CompetitionBackupRepository }
     let competitionRepository: (any MatchRecordRepository & MatchupMatrixRepository)?
     var deckNoteRepository: DeckNoteRepository? { deckRepository as? any DeckNoteRepository }
+    var deckVariantRepository: DeckVariantRepository? { competitionRepository as? DeckVariantRepository }
+    var cardPricingRepository: CardPricingRepository { database.cardPricingRepository }
+    /// Opt-in iCloud sync. Constructing the engine touches nothing: the
+    /// CloudKit provider is only queried after the user enables the toggle
+    /// in Settings, so builds without the entitlement/account run normally.
+    let userDataSyncEngine: any UserDataSyncEngine
     let expansionMetadataCacheStore: ExpansionMetadataCacheStore?
     let expansionViewPreferencesStore: ExpansionViewPreferencesStore
     let syncStateRepository: SyncStateRepository
     let userProfileRepository: any UserProfileRepository
+    /// User-imported ban list (Settings); empty until the user imports one.
+    let banListRepository: any BanListRepository = UserDefaultsBanListRepository()
+    /// Price watchlist thresholds (local store; prices only from the
+    /// existing TCGDex/Cardmarket cache, notifications opt-in).
+    let priceWatchRepository: any PriceWatchRepository = UserDefaultsPriceWatchRepository()
+    /// AI coaching (v0.6) bring-your-own-key: preferences in UserDefaults,
+    /// the user's key only in the Keychain, Gemini provider over HTTPS.
+    /// Building this touches neither Keychain nor network; both wait for
+    /// the user's opt-in in Settings and per-request payload consent.
+    let aiCoachingPreferencesRepository: any AICoachingPreferencesRepository =
+        UserDefaultsAICoachingPreferencesRepository()
+    let aiCoachingKeyStore: any APIKeyStoring = KeychainAPIKeyStore()
+    let aiCoachingProvider: any AICoachingProvider = GeminiCoachingProvider()
+    /// CardTrader BYOK: preferences in UserDefaults, the user's JWT
+    /// only in the Keychain, API client with on-device quote cache.
+    /// Building this touches neither Keychain nor network; both wait
+    /// for the user's opt-in in Settings.
+    let cardTraderPreferencesRepository: any CardTraderPreferencesRepository =
+        UserDefaultsCardTraderPreferences()
+    let cardTraderTokenStore: any CardTraderTokenStoring =
+        KeychainCardTraderTokenStore()
+    let cardTraderMappingStore: any CardTraderMappingStoring =
+        UserDefaultsCardTraderMappingStore()
+    let cardTraderQuoteCache: any CardTraderQuoteCaching
+    let cardTraderProvider: any CardTraderProvider
+    /// PokéAPI species enrichment for the Pokédex detail: free, no key,
+    /// on demand per opened species, responses cached persistently on
+    /// device. Building this touches no network.
+    let pokedexEnrichmentRepository: any PokedexEnrichmentRepository
+
+    var cardTraderWorkspace: CardTraderWorkspace {
+        CardTraderWorkspace(
+            preferencesRepository: cardTraderPreferencesRepository,
+            tokenStore: cardTraderTokenStore,
+            provider: cardTraderProvider,
+            mappingStore: cardTraderMappingStore,
+            quoteCache: cardTraderQuoteCache,
+            logger: logger
+        )
+    }
+    /// Personal league/tournament calendar: local store + opt-in local
+    /// reminders. Constructing the service asks for no permission.
+    let personalEventRepository: PersonalEventRepository = UserDefaultsPersonalEventRepository()
+    let personalEventReminderScheduler: any EventReminderScheduler =
+        PersonalEventNotificationService()
     let logger: AppLogger
-    let imageDiskCache: ImageDiskCache?
+    /// The single disk-backed image pipeline; `nil` in `.bundled`
+    /// (previews/UI tests) or if the caches directory cannot be
+    /// resolved. Bulk work (prefetch, Offline, Settings accounting)
+    /// is skipped then; display falls back to
+    /// `imagePipelineForDisplay`.
+    let imagePipeline: ImagePipeline?
+
+    /// What `CachedAsyncImage` loads through: the disk-backed
+    /// pipeline when there is one, otherwise the transient no-cache
+    /// pipeline so previews still render real artwork.
+    var imagePipelineForDisplay: any PTLImagePipeline {
+        if let imagePipeline {
+            return imagePipeline
+        }
+        return PTLTransientImagePipeline()
+    }
 
     let database: AppDatabase
     let cardDataSource: CardDataSource
@@ -34,6 +102,19 @@ struct AppDependencyContainer {
     init(environment: AppEnvironment = .bundled) {
         let logger = ConsoleAppLogger()
         self.logger = logger
+        let quoteCache = UserDefaultsCardTraderQuoteCache()
+        cardTraderQuoteCache = quoteCache
+        cardTraderProvider = CardTraderClient(
+            quoteCache: quoteCache, logger: logger
+        )
+        let pokeAPICache: any PokeAPIResponseCaching
+        if let fileCache = try? FilePokeAPIResponseCache() {
+            pokeAPICache = fileCache
+        } else {
+            logger.warning("FilePokeAPIResponseCache init failed; PokéAPI enrichment will not be cached")
+            pokeAPICache = InMemoryPokeAPIResponseCache()
+        }
+        pokedexEnrichmentRepository = PokeAPIClient(cache: pokeAPICache, logger: logger)
 
         // Infra: caches + preferences (app-owned, not in packages)
         expansionMetadataCacheStore = (try? FileExpansionMetadataCacheStore())
@@ -64,7 +145,7 @@ struct AppDependencyContainer {
             } catch {
                 preconditionFailure("Cannot create in-memory AppDatabase: \(error)")
             }
-            imageDiskCache = nil
+            imagePipeline = nil
             cardDataSource = TCGDexCardDataSource(logger: logger)
 
         case .remoteCached:
@@ -86,10 +167,10 @@ struct AppDependencyContainer {
                 preconditionFailure("Cannot create AppDatabase at \(dbURL.path): \(error)")
             }
             if let imageDir = cachesURL?.appendingPathComponent("ImageCache", isDirectory: true) {
-                imageDiskCache = ImageDiskCache(directory: imageDir)
+                imagePipeline = ImagePipeline(directory: imageDir)
             } else {
-                imageDiskCache = nil
-                logger.warning("ImageDiskCache: cannot resolve caches directory")
+                imagePipeline = nil
+                logger.warning("ImagePipeline: cannot resolve caches directory")
             }
             cardDataSource = TCGDexCardDataSource(logger: logger)
         }
@@ -98,6 +179,20 @@ struct AppDependencyContainer {
         cardRepository = database.cardRepository
         cardSetRepository = database.cardSetRepository
         cardOwnershipRepository = database.cardOwnershipRepository
+        userDataSyncEngine = UserDataSyncEngineImpl(
+            provider: CloudKitUserDataSyncProvider(),
+            repositories: UserDataSyncRepositories(
+                deck: deckRepository,
+                deckNote: deckRepository as? any DeckNoteRepository,
+                ownership: database.cardOwnershipRepository,
+                match: competitionRepository,
+                matchup: competitionRepository,
+                variant: competitionRepository as? DeckVariantRepository,
+                profile: userProfileRepository
+            ),
+            stateStore: UserDefaultsUserDataSyncStateStore(),
+            logger: logger
+        )
     }
 
     private static func makeFallbackDeckRepository(logger: AppLogger) -> DeckRepository {
@@ -140,8 +235,8 @@ struct AppDependencyContainer {
     }
 
     func makeImagePrefetchUseCase() -> ImagePrefetchUseCase? {
-        guard let imageDiskCache else { return nil }
-        return ImagePrefetchUseCase(cardRepository: cardRepository, imageCache: imageDiskCache, logger: logger)
+        guard let imagePipeline else { return nil }
+        return ImagePrefetchUseCase(cardRepository: cardRepository, pipeline: imagePipeline, logger: logger)
     }
 
     /// Wipes every row in the local database (catalog + cards + ownership).

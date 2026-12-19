@@ -1,7 +1,7 @@
 import XCTest
 @testable import PokeTrainerLabDomain
 
-final class FindOwnedAlternativePrintingsUseCaseTests: XCTestCase {
+final class AlternativePrintingsUseCaseTests: XCTestCase {
     private let useCase = FindOwnedAlternativePrintingsUseCase()
 
     func test_ownedPrintingInAnotherSet_isReportedWithOwnedCopies() {

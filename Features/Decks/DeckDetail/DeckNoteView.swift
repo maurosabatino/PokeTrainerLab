@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct DeckNoteView: View {
     @Environment(\.dismiss) private var dismiss

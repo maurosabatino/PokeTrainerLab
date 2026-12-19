@@ -38,18 +38,13 @@ struct PTLExpansionHeaderCard: View {
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.xl))
-        .overlay {
-            RoundedRectangle(cornerRadius: PTLCornerRadius.xl)
-                .strokeBorder(PTLColors.cardBorder, lineWidth: 1)
-        }
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: PTLCornerRadius.card))
         .ptlShadow(.subtle)
     }
 
     private var titleText: some View {
         Text(title)
-            .font(.title3.weight(.bold))
+            .font(PTLTypography.title3)
             .foregroundStyle(PTLColors.primaryText)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
@@ -69,7 +64,7 @@ struct PTLExpansionHeaderCard: View {
 
     private var leadingIcon: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: PTLCornerRadius.lg)
+            RoundedRectangle(cornerRadius: PTLCornerRadius.tile)
                 .fill(PTLColors.iconTileBackground)
 
             if let symbolURL {

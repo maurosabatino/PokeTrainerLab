@@ -1,6 +1,7 @@
 import Charts
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct PlayerHistoryView: View {
     @State private var model: PlayerHistoryViewModel
@@ -12,25 +13,46 @@ struct PlayerHistoryView: View {
     var body: some View {
         List {
             if model.isLoading {
-                ProgressView()
+                PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
             } else if let error = model.errorMessage {
-                Text(error)
-                Button(L10n.Decks.Notes.retry) { Task { await model.load() } }
+                PTLStateView(
+                    PTLStateContent(
+                        kind: .error,
+                        title: L10n.Common.errorTitle,
+                        message: error,
+                        actionTitle: L10n.Common.retry
+                    )
+                ) {
+                    Task { await model.load() }
+                }
             } else if model.overall.totalMatches == 0 {
-                Text(L10n.Decks.Competition.emptyMatches)
+                PTLStateView(
+                    PTLStateContent(kind: .empty, title: L10n.Decks.Competition.emptyMatches, systemImage: "chart.bar")
+                )
             } else {
                 Section {
                     DeckMatchStatisticsRow(name: L10n.Decks.Competition.playerHistory, statistics: model.overall)
                     Chart {
                         ForEach(model.months) { month in
+                            AreaMark(
+                                x: .value(L10n.Decks.Competition.month, month.id),
+                                y: .value(L10n.Tournaments.winRate, month.stats.winRate)
+                            )
+                            .foregroundStyle(PTLColors.accent.opacity(0.14))
+                            .interpolationMethod(.catmullRom)
                             LineMark(
                                 x: .value(L10n.Decks.Competition.month, month.id),
                                 y: .value(L10n.Tournaments.winRate, month.stats.winRate)
                             )
+                            .foregroundStyle(PTLColors.accent)
+                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .interpolationMethod(.catmullRom)
                             PointMark(
                                 x: .value(L10n.Decks.Competition.month, month.id),
                                 y: .value(L10n.Tournaments.winRate, month.stats.winRate)
                             )
+                            .foregroundStyle(PTLColors.accent)
+                            .symbolSize(56)
                         }
                     }
                     .foregroundStyle(PTLColors.accent)

@@ -44,6 +44,11 @@ public enum DeckImportResolutionIssue: Sendable, Hashable, Codable {
     /// Card resolved by (setAbbr, collectorNumber) but the imported name didn't
     /// match the resolved card's name in the user's language. Soft warning.
     case nameMismatch(line: DeckImportLine, resolvedCardName: String)
+
+    public var isNameMismatch: Bool {
+        if case .nameMismatch = self { return true }
+        return false
+    }
 }
 
 public struct DeckImportResolutionResult: Sendable, Hashable, Codable {

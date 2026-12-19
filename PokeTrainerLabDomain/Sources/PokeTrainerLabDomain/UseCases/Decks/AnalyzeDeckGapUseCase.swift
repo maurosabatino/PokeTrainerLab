@@ -11,6 +11,22 @@ public struct AnalyzeDeckGapUseCase: Sendable {
         ownerships: [CardOwnership],
         cardsByVariantID: [String: PokemonCard]
     ) -> DeckGapAnalysis {
+        execute(
+            deck: deck,
+            ownerships: ownerships,
+            summariesByVariantID: cardsByVariantID.mapValues(CardSummary.init(card:))
+        )
+    }
+
+    /// Summary variant: gap analysis only needs identity and name, so
+    /// callers with a lightweight catalog projection never decode the
+    /// full card payloads.
+    public func execute(
+        deck: Deck,
+        ownerships: [CardOwnership],
+        summariesByVariantID: [String: CardSummary]
+    ) -> DeckGapAnalysis {
+        let cardsByVariantID = summariesByVariantID
         let ownedByDeckLimitID = buildOwnedByDeckLimitID(
             ownerships: ownerships,
             cardsByVariantID: cardsByVariantID
@@ -32,7 +48,7 @@ public struct AnalyzeDeckGapUseCase: Sendable {
 
     private func buildOwnedByDeckLimitID(
         ownerships: [CardOwnership],
-        cardsByVariantID: [String: PokemonCard]
+        cardsByVariantID: [String: CardSummary]
     ) -> [String: Int] {
         var result: [String: Int] = [:]
         for ownership in ownerships where ownership.isOwned {

@@ -2,6 +2,7 @@ import SwiftUI
 
 public struct PTLProgressRing: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     public let progress: Double
     public let title: String
     public let subtitle: String
@@ -18,7 +19,7 @@ public struct PTLProgressRing: View {
                 // Background Track
                 Circle()
                     .stroke(
-                        PTLColors.progressTrack,
+                        appTheme.palette.surfaceMuted,
                         lineWidth: 8
                     )
 
@@ -26,29 +27,30 @@ public struct PTLProgressRing: View {
                 Circle()
                     .trim(from: 0.0, to: CGFloat(min(progress, 1.0)))
                     .stroke(
-                        PTLColors.accent(for: appTheme),
+                        appTheme.palette.accent,
                         style: StrokeStyle(lineWidth: 8, lineCap: .round)
                     )
                     .rotationEffect(Angle(degrees: -90))
-                    .animation(.easeOut(duration: 0.8), value: progress)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.8), value: progress)
 
                 // Central Text
                 VStack(spacing: 2) {
                     Text(progress, format: .percent.precision(.integerLength(0...0)))
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .foregroundStyle(PTLColors.primaryText)
+                        .font(PTLTypography.title)
+                        .foregroundStyle(appTheme.palette.textPrimary)
 
                     Text(title)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .font(PTLTypography.captionSemibold)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             .frame(width: 120, height: 120)
 
             Text(subtitle)
-                .font(.caption2)
-                .foregroundStyle(PTLColors.secondaryText)
+                .font(PTLTypography.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -8,6 +8,12 @@ final class CardDetailViewModel {
     private(set) var pricing: CardPricing?
     private(set) var isLoadingPricing = false
     private(set) var pricingErrorMessage: String?
+    /// CardTrader Zero lookup for this card (BYOK, opt-in). Nil until
+    /// the first lookup runs; `.disabled`/`.noToken` render as hints
+    /// and never touch the network.
+    private(set) var cardTraderOutcome: CardTraderQuoteOutcome?
+    private(set) var isLoadingCardTrader = false
+    private(set) var cardTraderErrorMessage: String?
     private(set) var card: PokemonCard?
     private(set) var variants: [PokemonCard] = []
     private(set) var ownershipsByVariantID: [String: CardOwnership] = [:]
@@ -130,6 +136,41 @@ final class CardDetailViewModel {
             logger?.error("Failed refreshing prices: \(error)")
             pricingErrorMessage = L10n.CardDetail.pricingError
         }
+    }
+
+    func loadCardTraderQuote(
+        workspace: CardTraderWorkspace?, forceRefresh: Bool = false
+    ) async {
+        guard let card, let workspace, !isLoadingCardTrader else { return }
+        isLoadingCardTrader = true
+        cardTraderErrorMessage = nil
+        defer { isLoadingCardTrader = false }
+        do {
+            cardTraderOutcome = try await CardTraderQuoteService(
+                workspace: workspace
+            ).outcome(
+                for: CardTraderCardReference(card: card),
+                forceRefresh: forceRefresh
+            )
+        } catch let error as CardTraderError {
+            cardTraderErrorMessage = L10n.CardTrader.errorText(error)
+        } catch {
+            logger?.error("CardTrader quote failed: \(type(of: error))")
+            cardTraderErrorMessage = L10n.CardTrader.errorNetwork
+        }
+    }
+
+    func confirmCardTraderMapping(
+        candidate: CardTraderMappingCandidate,
+        reference: CardTraderCardReference,
+        workspace: CardTraderWorkspace?
+    ) async {
+        guard let workspace else { return }
+        CardTraderQuoteService(workspace: workspace).confirmMapping(
+            candidate: candidate, reference: reference
+        )
+        cardTraderOutcome = nil
+        await loadCardTraderQuote(workspace: workspace)
     }
 
     func incrementOwnership(for variant: PokemonCard) async {

@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct TournamentBrowserView: View {
     @State private var model: TournamentBrowserViewModel
@@ -20,8 +21,13 @@ struct TournamentBrowserView: View {
     var body: some View {
         List {
             Section {
+                TournamentFormatPicker(selection: model.format) { format in
+                    Task { await model.selectFormat(format) }
+                }
+            }
+            Section {
                 NavigationLink {
-                    MetagameView(repository: repository, logger: logger)
+                    MetagameView(repository: repository, format: model.format, logger: logger)
                 } label: {
                     Label(L10n.Tournaments.meta, systemImage: "chart.bar")
                 }
@@ -59,12 +65,16 @@ struct TournamentBrowserView: View {
                     .accessibilityIdentifier("tournament.event.\(event.id)")
                 }
                 if let error = model.errorMessage {
-                    Text(error).foregroundStyle(PTLColors.secondaryText)
+                    PTLStateView(
+                        PTLStateContent(kind: .error, title: L10n.Common.errorTitle, message: error)
+                    )
                 } else if visibleEvents.isEmpty && !model.isLoading {
-                    Text(L10n.Tournaments.noEvents).foregroundStyle(PTLColors.secondaryText)
+                    PTLStateView(
+                        PTLStateContent(kind: .empty, title: L10n.Tournaments.noEvents, systemImage: "trophy")
+                    )
                 }
                 if model.isLoading {
-                    ProgressView()
+                    PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
                 } else if model.hasMore {
                     Button(model.errorMessage == nil ? L10n.Tournaments.loadMore : L10n.Decks.Notes.retry) {
                         Task { await model.loadNextPage() }
@@ -80,6 +90,21 @@ struct TournamentBrowserView: View {
     }
 }
 
+struct TournamentFormatPicker: View {
+    let selection: TournamentFormat
+    let onSelect: (TournamentFormat) -> Void
+
+    var body: some View {
+        Picker(L10n.Tournaments.format, selection: Binding(get: { selection }, set: onSelect)) {
+            ForEach(TournamentFormat.allCases, id: \.self) { format in
+                Text(L10n.Tournaments.formatName(format)).tag(format)
+            }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("tournaments.format")
+    }
+}
+
 #Preview {
     NavigationStack {
         TournamentBrowserView(repository: PreviewTournamentRepository())
@@ -87,8 +112,9 @@ struct TournamentBrowserView: View {
 }
 
 private struct PreviewTournamentRepository: TournamentRepository {
-    func tournaments(page: Int) async throws -> TournamentPage {
-        TournamentPage(events: [Tournament(id: "preview", name: "League Cup", date: .now, players: 64)], hasMore: false)
+    func tournaments(format: TournamentFormat, page: Int) async throws -> TournamentPage {
+        let event = Tournament(id: "preview", name: "League Cup", date: .now, players: 64, format: format)
+        return TournamentPage(events: [event], hasMore: false)
     }
 
     func standings(tournamentID: Tournament.ID) async throws -> [TournamentStanding] {

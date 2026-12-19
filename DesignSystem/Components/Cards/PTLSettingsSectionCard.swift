@@ -13,11 +13,11 @@ struct PTLSettingsSectionCard<Content: View>: View {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     Text(title)
-                        .font(.headline.weight(.bold))
+                        .font(PTLTypography.headline)
                         .foregroundStyle(PTLColors.primaryText)
 
                     Text(subtitle)
-                        .font(.subheadline)
+                        .font(PTLTypography.subheadline)
                         .foregroundStyle(PTLColors.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -27,17 +27,12 @@ struct PTLSettingsSectionCard<Content: View>: View {
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.xl))
-        .overlay {
-            RoundedRectangle(cornerRadius: PTLCornerRadius.xl)
-                .strokeBorder(PTLColors.cardBorder, lineWidth: 1)
-        }
+        .ptlCardSurface(background: PTLColors.surface)
     }
 
     private var icon: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: PTLCornerRadius.lg)
+            RoundedRectangle(cornerRadius: PTLCornerRadius.tile)
                 .fill(PTLColors.iconTileBackground)
 
             Image(systemName: systemImage)

@@ -12,7 +12,8 @@ struct DeckCompetitionLink: View {
             Section {
                 NavigationLink {
                     DeckCompetitionView(
-                        deck: deck, format: format, matchRepository: repository, matchupRepository: repository, logger: logger
+                        deck: deck, format: format, matchRepository: repository, matchupRepository: repository,
+                        variantRepository: repository as? DeckVariantRepository, logger: logger
                     )
                 } label: {
                     Label(L10n.Decks.Competition.title, systemImage: "chart.bar.xaxis")

@@ -21,6 +21,26 @@ public struct ComputeMatchStatisticsUseCase: Sendable {
         return GroupedMatchStatistics(entries: entries)
     }
 
+    /// Per-variant statistics: the primary granularity. Matches without a
+    /// variant link (legacy, not yet migrated) are excluded here but still
+    /// count in deck and overall aggregates.
+    public func byVariant(matches: [MatchRecord]) -> GroupedMatchStatistics<DeckVariant.ID> {
+        var buckets: [DeckVariant.ID: [MatchRecord]] = [:]
+        for match in matches {
+            guard let variantID = match.deckVariantID else { continue }
+            buckets[variantID, default: []].append(match)
+        }
+        return GroupedMatchStatistics(entries: buckets.mapValues(aggregate(matches:)))
+    }
+
+    public func firstSecondSplit(matches: [MatchRecord]) -> FirstSecondStatistics {
+        FirstSecondStatistics(
+            goingFirst: aggregate(matches: matches.filter { $0.wentFirst == true }),
+            goingSecond: aggregate(matches: matches.filter { $0.wentFirst == false }),
+            unknownCount: matches.filter { $0.wentFirst == nil }.count
+        )
+    }
+
     public func byOpponentArchetype(matches: [MatchRecord]) -> GroupedMatchStatistics<DeckArchetype> {
         let grouped = Dictionary(grouping: matches) { $0.opponentArchetype.normalized }
         var entries: [DeckArchetype: MatchStatistics] = [:]

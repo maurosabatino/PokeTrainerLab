@@ -17,7 +17,7 @@ Load these only when the task touches the domain. Each file is intended to be se
 - `Docs/agents/architecture.md` - SPM package layout, DI container, `AppEnvironment`, `UserProfile`.
 - `Docs/agents/grdb-schema.md` - tables, columns, indexes, migration rule.
 - `Docs/agents/sync-pipeline.md` - `SyncOrchestrator`, `CardDataSource`, language switch.
-- `Docs/agents/image-cache.md` - `ImageDiskCache`, `CachedAsyncImage`, prefetch.
+- `Docs/agents/image-cache.md` - `ImagePipeline`, `CachedAsyncImage`, prefetch.
 - `Docs/agents/card-identity.md` - `variantID`, `functionalCardID`, `deckLimitID`, `localizedNameKey`, `archetypeID`, energy handling.
 - `Docs/agents/swiftui-patterns.md` - `@Observable` ViewModel, concurrency, L10n, colors, images.
 - `Docs/agents/error-logging.md` - typed errors, ViewModel `errorMessage`, `AppLogger`.
@@ -32,7 +32,7 @@ PokeTrainerLabDomain/  SPM package: pure business logic, models, repositories, u
 PokeTrainerLabData/    SPM package: GRDB persistence, Malie and TCGDex data sources, sync, infrastructure
 App/                   @main entry, dependency container, RootView, app-level L10n namespace
 Features/              SwiftUI screens; each feature owns View, ViewModel, and L10n files
-DesignSystem/          Tokens and reusable UI components, including CachedAsyncImage
+PokeTrainerLabDesignSystem/ SPM package: tokens and reusable UI components, including CachedAsyncImage
 Data/                  App-only infrastructure outside packages: image cache, preferences, logging
 Domain/                App-only protocol leftovers and extension points
 Resources/             Assets, Localizable.xcstrings, mock data, preview content
@@ -42,6 +42,20 @@ Docs/                  Canonical documentation root, including product, architec
 ```
 
 Dependency flow: `App -> Features -> PokeTrainerLabDomain <- PokeTrainerLabData`. Use constructor injection. Do not introduce singletons.
+
+## Native SwiftUI and Liquid Glass
+
+Always prefer native SwiftUI components that support Liquid Glass:
+`NavigationStack`, `TabView`, `.toolbar` with `ToolbarItem`, `List`,
+`Form`, `.searchable`, sheets and menus. Do not rebuild navigation bars,
+tab bars, toolbars or search fields as custom views, and do not stack a
+custom bar over a native one. One navigation bar per screen: inline title
+on main tabs, search and profile as plain symbols in
+`.topBarTrailing`, secondary actions in an overflow `Menu`. Floating
+overlays use `ptlGlassSurface()` / `ptlProminentButtonStyle()` from the
+DesignSystem: Liquid Glass on iOS 26+, material / bordered-prominent
+Latest-iOS-only personal app: deployment target tracks the newest iOS (currently 27.0, SDK 27.3); no minimum-version or availability fallbacks. Studio pulito tokens still
+govern content cards, colors and typography.
 
 ## Commands
 
@@ -97,7 +111,7 @@ xcodebuild test -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
 
 ## Swift And SwiftUI Rules
 
-- No `AsyncImage`; use `CachedAsyncImage` from `DesignSystem/`.
+- No `AsyncImage`; use `CachedAsyncImage` from `PokeTrainerLabDesignSystem`.
 - No `ObservableObject` or `@Published`; use `@Observable @MainActor final class` ViewModels.
 - No hardcoded `Text("...")` with 3 or more characters; use `L10n.*`, `Text(verbatim:)`, or formatted values such as `Text(count, format: .number)`.
 - No `print()`; use injected `AppLogger`.

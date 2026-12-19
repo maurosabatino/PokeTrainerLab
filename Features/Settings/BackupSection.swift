@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import PokeTrainerLabDesignSystem
 
 struct BackupSection: View {
     @Bindable var viewModel: BackupExportViewModel

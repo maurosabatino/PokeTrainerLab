@@ -11,6 +11,19 @@ public struct ExportShoppingListUseCase: Sendable {
         shoppingList: ShoppingList,
         representativeCardsByDeckLimitID: [String: PokemonCard] = [:]
     ) -> String {
+        execute(
+            shoppingList: shoppingList,
+            representativeSummariesByDeckLimitID: representativeCardsByDeckLimitID
+                .mapValues(CardSummary.init(card:))
+        )
+    }
+
+    /// Summary variant: export only needs set code and number.
+    public func execute(
+        shoppingList: ShoppingList,
+        representativeSummariesByDeckLimitID: [String: CardSummary]
+    ) -> String {
+        let representativeCardsByDeckLimitID = representativeSummariesByDeckLimitID
         shoppingList.items
             .map { item in
                 guard let card = representativeCardsByDeckLimitID[item.deckLimitID] else {

@@ -1,5 +1,6 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct CardThumbnailView: View {
     let card: PokemonCard
@@ -29,7 +30,7 @@ struct CardThumbnailView: View {
                 .fill(.gray.opacity(0.12))
 
             if let url = card.images.front {
-                CachedAsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
                     switch phase {
                     case .empty:
                         ProgressView()

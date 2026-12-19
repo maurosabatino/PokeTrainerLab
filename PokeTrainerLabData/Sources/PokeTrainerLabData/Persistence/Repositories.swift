@@ -83,9 +83,16 @@ struct GRDBCardRepository: CardRepository {
     }
 
     func cards(set: CardSet) async throws -> [PokemonCard] {
+        try await cards(setCode: set.code, language: set.language)
+    }
+
+    /// Set-code variant for callers that never loaded the `CardSet` row
+    /// (SyncOrchestrator used to fetch every set of the language just to
+    /// find one, then load its cards).
+    func cards(setCode: String, language: CardLanguage) async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
             let records = try PokemonCardRecord
-                .filter(Column("set_code") == set.code && Column("language") == set.language.identifier)
+                .filter(Column("set_code") == setCode && Column("language") == language.identifier)
                 .fetchAll(db)
             return try cardResolver.resolve(records, in: db)
         }
@@ -152,6 +159,69 @@ struct GRDBCardRepository: CardRepository {
         }
     }
 
+    // MARK: - Lightweight projection
+
+    /// Explicit column list, no `*_json` blob is ever selected. No
+    /// `ORDER BY`: summaries keep the same table-scan order as
+    /// `cards()`, so callers switching to the projection see the
+    /// same rows in the same order with a smaller payload.
+    private static let summaryColumns = """
+        id, language, set_code, set_abbreviation, name, card_type, \
+        regulation_mark, collector_number_full, collector_number_numerator, \
+        collector_number_denominator, collector_number_numeric, \
+        rarity_designation, rarity_icon, foil_type, foil_mask, variant_id, \
+        functional_card_id, deck_limit_id, localized_name_key, archetype_id, \
+        source_provider, image_front, image_foil, image_etch
+        """
+
+    func cardSummaries() async throws -> [CardSummary] {
+        try await database.dbWriter.read { db in
+            try PokemonCardSummaryRecord.fetchAll(
+                db, sql: "SELECT \(Self.summaryColumns) FROM pokemon_card"
+            ).map(RecordMappers.summary(from:))
+        }
+    }
+
+    func cardSummaries(language: CardLanguage) async throws -> [CardSummary] {
+        try await database.dbWriter.read { db in
+            try PokemonCardSummaryRecord.fetchAll(
+                db,
+                sql: "SELECT \(Self.summaryColumns) FROM pokemon_card WHERE language = ?",
+                arguments: [language.identifier]
+            ).map(RecordMappers.summary(from:))
+        }
+    }
+
+    func cardSummaries(variantIDs: [String]) async throws -> [CardSummary] {
+        guard !variantIDs.isEmpty else { return [] }
+        // Chunked to stay well under SQLite's bound-parameter limit
+        // even for a whole-collection lookup; chunks are concatenated
+        // in input order, rows inside a chunk in catalog scan order.
+        let chunks = stride(from: 0, to: variantIDs.count, by: 500).map {
+            Array(variantIDs[$0 ..< min($0 + 500, variantIDs.count)])
+        }
+        return try await database.dbWriter.read { db in
+            var summaries: [CardSummary] = []
+            for chunk in chunks {
+                let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ", ")
+                let records = try PokemonCardSummaryRecord.fetchAll(
+                    db,
+                    sql: "SELECT \(Self.summaryColumns) FROM pokemon_card WHERE id IN (\(placeholders))",
+                    arguments: StatementArguments(chunk.map { $0 as DatabaseValueConvertible? })
+                )
+                summaries.append(contentsOf: records.map(RecordMappers.summary(from:)))
+            }
+            return summaries
+        }
+    }
+
+    func catalogLanguages() async throws -> [CardLanguage] {
+        try await database.dbWriter.read { db in
+            try String.fetchAll(db, sql: "SELECT DISTINCT language FROM pokemon_card")
+                .map(CardLanguage.init(identifier:))
+        }
+    }
+
     // Used by SyncOrchestrator; not part of the Domain protocol surface.
     func upsert(_ cards: [PokemonCard]) async throws {
         try await database.dbWriter.write { db in
@@ -189,9 +259,30 @@ struct GRDBCardOwnershipRepository: CardOwnershipRepository {
         }
     }
 
+    /// One write transaction for the whole batch: restore/iCloud
+    /// apply used to pay a transaction (and WAL checkpoint pressure)
+    /// per ownership row.
+    func saveAll(_ ownerships: [CardOwnership]) async throws {
+        guard !ownerships.isEmpty else { return }
+        try await database.dbWriter.write { db in
+            for ownership in ownerships {
+                try RecordMappers.record(from: ownership).upsert(db)
+            }
+        }
+    }
+
     func deleteOwnership(for variantID: String) async throws {
         try await database.dbWriter.write { db in
             _ = try CardOwnershipRecord.deleteOne(db, key: variantID)
+        }
+    }
+
+    func deleteOwnerships(for variantIDs: [String]) async throws {
+        guard !variantIDs.isEmpty else { return }
+        try await database.dbWriter.write { db in
+            for variantID in variantIDs {
+                _ = try CardOwnershipRecord.deleteOne(db, key: variantID)
+            }
         }
     }
 }
@@ -219,6 +310,17 @@ struct GRDBCardPricingRepository: CardPricingRepository {
             for entry in pricing {
                 try RecordMappers.record(from: entry).upsert(db)
             }
+        }
+    }
+
+    /// Rows for exactly these variants (sync delta check): loading the
+    /// whole language to compare one set would cost more than the writes
+    /// it saves. Callers pass one set's variants, well under SQLite's
+    /// bound-parameter limit.
+    func pricing(variantIDs: [String]) async throws -> [CardPricing] {
+        guard !variantIDs.isEmpty else { return [] }
+        return try await database.dbWriter.read { db in
+            try CardPricingRecord.fetchAll(db, keys: variantIDs).map(RecordMappers.domain(from:))
         }
     }
 }

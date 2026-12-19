@@ -1,4 +1,5 @@
 import PokeTrainerLabDomain
+import Security
 import XCTest
 @testable import PokeTrainerLab
 
@@ -38,6 +39,57 @@ final class ShoppingListViewModelTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage)
         XCTAssertTrue(model.shoppingList.isEmpty)
         XCTAssertFalse(model.isLoading)
+    }
+
+    func test_purchasePlanUsesCachedPricingAndPersistedBudget() async throws {
+        let card = Self.makeCard()
+        let suiteName = "ShoppingListViewModelTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let model = ShoppingListViewModel(
+            cardRepository: ShoppingStubCardRepository(cards: [card]),
+            deckRepository: ShoppingStubDeckRepository(decks: [
+                Self.makeDeck(name: "A", card: card, quantity: 2)
+            ]),
+            pricingProvider: ShoppingStubPricingProvider(),
+            userDefaults: defaults
+        )
+
+        await model.load()
+        model.setBudgetEUR(5)
+
+        XCTAssertEqual(model.purchasePlan.lines.first?.unitPriceEUR, 2)
+        XCTAssertEqual(model.purchasePlan.estimatedTotalEUR, 4)
+        XCTAssertEqual(model.purchasePlan.lines.first?.fitsBudget, true)
+        XCTAssertEqual(model.purchasePlan.remainingBudgetEUR, 1)
+
+        let reloaded = ShoppingListViewModel(
+            cardRepository: ShoppingStubCardRepository(cards: [card]),
+            deckRepository: ShoppingStubDeckRepository(decks: []),
+            userDefaults: defaults
+        )
+        XCTAssertEqual(reloaded.budgetEUR, 5)
+    }
+
+    func testCardTraderKeychainRoundTrip() throws {
+        let keychain = KeychainAPIKeyStore(service: "com.maurosabatino.poketrainerlab.tests.\(UUID())")
+        let store = KeychainCardTraderTokenStore(store: keychain)
+        defer { try? store.removeToken() }
+        let initialToken: String?
+        do {
+            initialToken = try store.loadToken()
+        } catch let error as KeychainAPIKeyStoreError where error.status == errSecMissingEntitlement {
+            throw XCTSkip("The test host needs code signing to access the Keychain")
+        }
+        XCTAssertNil(initialToken)
+        try keychain.saveSecret("legacy-token", account: "cardtrader")
+        XCTAssertEqual(try store.loadToken(), "legacy-token")
+        try store.saveToken("fake-token")
+        XCTAssertEqual(try store.loadToken(), "fake-token")
+        try store.saveToken("replacement")
+        XCTAssertEqual(try store.loadToken(), "replacement")
+        try store.removeToken()
+        XCTAssertNil(try store.loadToken())
     }
 
     private static func makeCard() -> PokemonCard {
@@ -125,4 +177,19 @@ private struct ShoppingFailingDeckRepository: DeckRepository {
     func deck(id _: Deck.ID) async throws -> Deck? { nil }
     func save(_: Deck) async throws {}
     func delete(id _: Deck.ID) async throws {}
+}
+
+private struct ShoppingStubPricingProvider: CardPricingProvider {
+    func cachedPricing(cardID: String, language: CardLanguage) async throws -> CardPricing? {
+        CardPricing(
+            variantID: cardID,
+            language: language,
+            sourceProvider: .tcgDex,
+            entries: [CardPriceEntry(market: .cardmarket, currencyCode: "EUR", trend: 2)]
+        )
+    }
+
+    func refreshPricing(cardID: String, language: CardLanguage) async throws -> CardPricing? {
+        nil
+    }
 }

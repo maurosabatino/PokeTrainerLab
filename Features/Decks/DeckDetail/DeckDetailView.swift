@@ -1,8 +1,11 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct DeckDetailView: View {
     @Environment(\.deckNoteRepository) private var deckNoteRepository
+    @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isNotePresented = false
     @State private var viewModel: DeckDetailViewModel
     @State private var showCopiedFeedback = false
@@ -18,6 +21,7 @@ struct DeckDetailView: View {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
+        banListRepository: (any BanListRepository)? = nil,
         logger: AppLogger? = nil,
         onDeckChanged: ((Deck) -> Void)? = nil
     ) {
@@ -29,6 +33,7 @@ struct DeckDetailView: View {
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
                 deckRepository: deckRepository,
+                banListRepository: banListRepository,
                 logger: logger
             )
         )
@@ -82,7 +87,8 @@ struct DeckDetailView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 DeckExportMenu(
-                    deck: viewModel.deck, list: viewModel.exportText(),
+                    deck: viewModel.deck, cardsByVariantID: viewModel.cardsByVariantID,
+                    list: viewModel.exportText(),
                     gaps: viewModel.relevantGaps, logger: logger, onCopy: exportDeck
                 )
                 .disabled(viewModel.isLoading)
@@ -113,10 +119,11 @@ struct DeckDetailView: View {
                     .background(PTLColors.overlayScrim)
                     .clipShape(Capsule())
                     .padding(.bottom, 32)
-                    .transition(.opacity.combined(with: .scale))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale))
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .sensoryFeedback(.success, trigger: showCopiedFeedback)
     }
 
     // MARK: - Header
@@ -126,14 +133,14 @@ struct DeckDetailView: View {
             LabeledContent(L10n.Decks.Detail.totalCards) {
                 Text(verbatim: "\(viewModel.deck.totalCardsCount)/60")
                     .foregroundStyle(
-                        viewModel.deck.totalCardsCount == 60 ? Color.primary : Color.orange
+                        viewModel.deck.totalCardsCount == 60 ? PTLColors.primaryText : PTLColors.warning
                     )
             }
             LabeledContent(L10n.Decks.Detail.pokemon, value: "\(viewModel.deck.pokemonCount)")
             LabeledContent(L10n.Decks.Detail.trainer, value: "\(viewModel.deck.trainerCount)")
             LabeledContent(L10n.Decks.Detail.energy, value: "\(viewModel.deck.energyCount)")
 
-            Picker("Formato", selection: Bindable(viewModel).format) {
+            Picker(L10n.Decks.Detail.format, selection: Bindable(viewModel).format) {
                 ForEach(DeckFormat.allCases, id: \.self) { format in
                     Text(format.displayName).tag(format)
                 }
@@ -169,13 +176,25 @@ struct DeckDetailView: View {
     private var gapSection: some View {
         if let analysis = viewModel.gapAnalysis, analysis.missingCount > 0, !viewModel.isLoading {
             Section {
-                LabeledContent("Carte possedute") {
+                LabeledContent(L10n.Decks.Detail.ownedCards) {
                     Text(verbatim: "\(analysis.totalOwned)/\(analysis.totalRequired)")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(PTLColors.warning)
                 }
 
                 ForEach(viewModel.relevantGaps, id: \.deckLimitID) { gap in
                     gapRow(gap)
+                }
+                if cardTraderWorkspace != nil {
+                    CardTraderDeckCostView(
+                        outcome: viewModel.cardTraderCostOutcome,
+                        isLoading: viewModel.isCalculatingCardTraderCost,
+                        errorMessage: viewModel.cardTraderCostErrorMessage,
+                        onCalculate: {
+                            await viewModel.calculateCardTraderCost(
+                                workspace: cardTraderWorkspace
+                            )
+                        }
+                    )
                 }
             } header: {
                 Text(L10n.Decks.Detail.missingCardsHeader)
@@ -187,14 +206,14 @@ struct DeckDetailView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(gap.name)
-                Text(verbatim: "Hai \(gap.owned), ne servono \(gap.required)")
+                Text(L10n.Decks.Detail.ownedRequired(owned: gap.owned, required: gap.required))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PTLColors.secondaryText)
             }
             Spacer()
             Text(verbatim: "−\(gap.missing)")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(PTLColors.warning)
         }
     }
 
@@ -204,21 +223,21 @@ struct DeckDetailView: View {
     private var unresolvedSection: some View {
         let unresolved = viewModel.deck.unresolvedImportLines
         if !unresolved.isEmpty {
-            Section("Non risolte (\(unresolved.count))") {
+            Section(L10n.Decks.Detail.unresolved(unresolved.count)) {
                 ForEach(unresolved, id: \.self) { line in
                     HStack {
                         Text(verbatim: "\(line.quantity)x")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PTLColors.secondaryText)
                             .frame(width: 28, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.name)
                             Text(verbatim: "\(line.setCode) \(line.collectorNumber)")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(PTLColors.secondaryText)
                         }
                         Spacer()
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(PTLColors.warning)
                     }
                 }
             }
@@ -249,13 +268,13 @@ struct DeckDetailView: View {
     private func cardRow(_ deckCard: DeckCard) -> some View {
         HStack {
             Text(verbatim: "\(deckCard.quantity)x")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PTLColors.secondaryText)
                 .frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.cardName(deckCard))
                 Text(verbatim: "\(viewModel.setCode(deckCard)) \(viewModel.collectorNumber(deckCard))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PTLColors.secondaryText)
                 AlternativePrintingsView(
                     alternatives: viewModel.alternativePrintings(for: deckCard)
                 )
@@ -298,8 +317,8 @@ struct DeckDetailView: View {
 
     // MARK: - Export
 
-    private func exportDeck() {
-        UIPasteboard.general.string = viewModel.exportText()
+    private func exportDeck(format: DeckExportFormat) {
+        UIPasteboard.general.string = viewModel.exportText(format: format)
         showCopiedFeedback = true
         Task {
             try? await Task.sleep(for: .seconds(1.5))

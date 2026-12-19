@@ -1,16 +1,22 @@
 import PokeTrainerLabDomain
 import SwiftUI
 import UIKit
+import PokeTrainerLabDesignSystem
 
 struct ShoppingListView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PTLStoredLayout("shoppingList") private var layout
     @State private var viewModel: ShoppingListViewModel
     @State private var showCopiedFeedback = false
+    @State private var budgetText = ""
 
     init(
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository,
+        pricingProvider: (any CardPricingProvider)? = nil,
+        cardTraderWorkspace: CardTraderWorkspace? = nil,
         logger: AppLogger? = nil
     ) {
         _viewModel = State(
@@ -18,6 +24,8 @@ struct ShoppingListView: View {
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
                 deckRepository: deckRepository,
+                pricingProvider: pricingProvider,
+                cardTraderWorkspace: cardTraderWorkspace,
                 logger: logger
             )
         )
@@ -36,13 +44,14 @@ struct ShoppingListView: View {
         .toolbar { toolbarContent }
         .task { await viewModel.load() }
         .overlay(alignment: .bottom) { copiedFeedback }
-        .animation(.easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .sensoryFeedback(.success, trigger: showCopiedFeedback)
     }
 
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading {
-            ProgressView()
+            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
                 .frame(maxWidth: .infinity, minHeight: 200)
         } else if let errorMessage = viewModel.errorMessage {
             errorState(message: errorMessage)
@@ -62,9 +71,44 @@ struct ShoppingListView: View {
             )
             .padding(.top, PTLSpacing.xxl)
         } else {
+            let plan = viewModel.purchasePlan
             summaryHeader
-            ForEach(viewModel.shoppingList.items) { item in
-                itemRow(item)
+            purchasePlanHeader(plan: plan)
+            if viewModel.hasCardTrader {
+                CardTraderDeckCostView(
+                    outcome: viewModel.cardTraderCostOutcome,
+                    isLoading: viewModel.isCalculatingCardTraderCost,
+                    errorMessage: viewModel.cardTraderCostErrorMessage,
+                    onCalculate: { await viewModel.calculateCardTraderCost() }
+                )
+                .padding(PTLSpacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    appTheme.palette.surface,
+                    in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+                )
+            }
+            // One lazy grid for both presentations, the
+            // Collection/Decks pattern: toggling only changes the
+            // columns and the cell content, so scroll position and
+            // cell identity survive instead of the branch swap
+            // destroying both (performance audit 2026-12-19).
+            LazyVGrid(
+                columns: layout == .grid
+                    ? PTLCollectionLayout.gridColumns
+                    : [GridItem(.flexible())],
+                spacing: layout == .grid ? PTLSpacing.sm : PTLSpacing.md
+            ) {
+                ForEach(plan.lines) { line in
+                    if layout == .grid {
+                        ShoppingListGridCell(
+                            line: line,
+                            card: viewModel.representativeCard(for: line.item)
+                        )
+                    } else {
+                        itemRow(line)
+                    }
+                }
             }
         }
     }
@@ -81,7 +125,8 @@ struct ShoppingListView: View {
         .padding(.top, PTLSpacing.xs)
     }
 
-    private func itemRow(_ item: ShoppingListItem) -> some View {
+    private func itemRow(_ line: PurchasePlanLine) -> some View {
+        let item = line.item
         HStack(spacing: PTLSpacing.md) {
             cardArtwork(for: item)
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
@@ -99,6 +144,8 @@ struct ShoppingListView: View {
                 Text(L10n.Decks.Shopping.neededBy(deckNames: item.deckNames.joined(separator: ", ")))
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
+                priceLine(line)
+                marketplaceLinks(for: item)
             }
             Spacer(minLength: 0)
             PTLBadge(
@@ -111,10 +158,116 @@ struct ShoppingListView: View {
         .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
     }
 
+    private func purchasePlanHeader(plan: PurchasePlan) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            Text(L10n.Decks.Shopping.planTitle)
+                .font(.headline)
+                .foregroundStyle(PTLColors.primaryText)
+            HStack(spacing: PTLSpacing.sm) {
+                Text(L10n.Decks.Shopping.budgetLabel)
+                    .font(.subheadline)
+                    .foregroundStyle(PTLColors.secondaryText)
+                TextField(L10n.Decks.Shopping.budgetPlaceholder, text: $budgetText)
+                    .keyboardType(.decimalPad)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 140)
+                    .accessibilityIdentifier("shopping.budget")
+                    .onChange(of: budgetText) { _, newValue in
+                        applyBudgetText(newValue)
+                    }
+                Text(verbatim: "EUR")
+                    .font(.subheadline)
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+            Text(L10n.Decks.Shopping.planTotal(euroText(plan.estimatedTotalEUR)))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(PTLColors.primaryText)
+            if let remaining = plan.remainingBudgetEUR {
+                Text(
+                    remaining >= 0
+                        ? L10n.Decks.Shopping.planRemaining(euroText(remaining))
+                        : L10n.Decks.Shopping.planOver(euroText(-remaining))
+                )
+                .font(.caption)
+                .foregroundStyle(remaining >= 0 ? PTLColors.secondaryText : PTLColors.warning)
+            }
+            if plan.unpricedLineCount > 0 {
+                Text(L10n.Decks.Shopping.planUnpriced(plan.unpricedLineCount))
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+            Text(L10n.Decks.Shopping.priceDisclaimer)
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+        }
+        .padding(PTLSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+        .onAppear {
+            if budgetText.isEmpty, let budget = viewModel.budgetEUR {
+                budgetText = String(budget)
+            }
+        }
+    }
+
+    private func applyBudgetText(_ text: String) {
+        let normalized = text
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: ",", with: ".")
+        if normalized.isEmpty {
+            viewModel.setBudgetEUR(nil)
+        } else if let value = Double(normalized) {
+            viewModel.setBudgetEUR(value)
+        }
+    }
+
+    @ViewBuilder
+    private func priceLine(_ line: PurchasePlanLine) -> some View {
+        if let unitPrice = line.unitPriceEUR, let estimate = line.estimatedCostEUR {
+            Text(L10n.Decks.Shopping.lineEstimate(euroText(unitPrice), euroText(estimate)))
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+            if let fitsBudget = line.fitsBudget {
+                Text(
+                    fitsBudget
+                        ? L10n.Decks.Shopping.fitsBudget
+                        : L10n.Decks.Shopping.overBudget
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(fitsBudget ? PTLColors.accentText : PTLColors.warning)
+            }
+        } else {
+            Text(L10n.Decks.Shopping.noPrice)
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+        }
+    }
+
+    private func marketplaceLinks(for item: ShoppingListItem) -> some View {
+        HStack(spacing: PTLSpacing.md) {
+            ForEach(MarketplaceSearch.allCases, id: \.self) { marketplace in
+                if let url = marketplace.searchURL(cardName: item.name) {
+                    Link(destination: url) {
+                        Label(
+                            L10n.Decks.Shopping.searchOn(marketplace.displayName),
+                            systemImage: "arrow.up.right.square"
+                        )
+                        .font(.caption.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("shopping.marketplaceLink")
+                }
+            }
+        }
+    }
+
+    private func euroText(_ value: Double) -> String {
+        value.formatted(.currency(code: "EUR"))
+    }
+
     @ViewBuilder
     private func cardArtwork(for item: ShoppingListItem) -> some View {
         let url = viewModel.representativeCard(for: item)?.images.front
-        CachedAsyncImage(url: url) { phase in
+        CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
             switch phase {
             case let .success(image):
                 image
@@ -133,30 +286,33 @@ struct ShoppingListView: View {
     }
 
     private func emptyState(title: String, description: String, systemImage: String) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            Text(description)
-        }
+        PTLStateView(
+            PTLStateContent(kind: .empty, title: title, message: description, systemImage: systemImage)
+        )
     }
 
     private func errorState(message: String) -> some View {
-        ContentUnavailableView {
-            Label(L10n.Common.errorTitle, systemImage: "exclamationmark.triangle.fill")
-        } description: {
-            Text(message)
-        } actions: {
-            Button(L10n.Decks.Shopping.retry) {
-                Task { await viewModel.load() }
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(PTLColors.accent(for: appTheme))
+        PTLStateView(
+            PTLStateContent(
+                kind: .error,
+                title: L10n.Common.errorTitle,
+                message: message,
+                systemImage: "exclamationmark.triangle.fill",
+                actionTitle: L10n.Decks.Shopping.retry
+            )
+        ) {
+            Task { await viewModel.load() }
         }
     }
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            PTLLayoutToggle(
+                layout: $layout,
+                listLabel: L10n.Common.layoutList,
+                gridLabel: L10n.Common.layoutGrid
+            )
             Button {
                 copyList()
             } label: {
@@ -181,7 +337,7 @@ struct ShoppingListView: View {
                 .background(appTheme.palette.hero)
                 .clipShape(Capsule())
                 .padding(.bottom, PTLSpacing.xl)
-                .transition(.opacity.combined(with: .scale))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale))
         }
     }
 

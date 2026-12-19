@@ -18,6 +18,10 @@ final class SearchViewModel {
     var selectedFormatFilter: CardFormatFilter = .all
 
     private(set) var results: [PokemonCard] = []
+    private(set) var expansionResults: [CardSet] = []
+    /// Unified sections (decks / Pokédex / personal tournaments) beside
+    /// the card and expansion results.
+    private(set) var globalResults = GlobalSearchUseCase.Results.empty
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
@@ -34,27 +38,47 @@ final class SearchViewModel {
     }
 
     private var allCards: [PokemonCard] = []
+    private var allSets: [CardSet] = []
+    private var allDecks: [Deck] = []
+    private var allSpecies: [PokedexSpecies] = []
+    private var allEvents: [PersonalEvent] = []
     private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
 
     private let cardRepository: CardRepository
+    private let cardSetRepository: CardSetRepository?
+    private let userProfileRepository: (any UserProfileRepository)?
+    private let filterCardSetsUseCase = FilterCardSetsUseCase()
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
-    private let filterCardsUseCase: FilterCardsUseCase
+    private let banListRepository: (any BanListRepository)?
+    private let deckRepository: DeckRepository?
+    private let personalEventRepository: PersonalEventRepository?
+    private let globalSearchUseCase = GlobalSearchUseCase()
     private let logger: AppLogger?
 
     init(
         cardRepository: CardRepository,
+        cardSetRepository: CardSetRepository? = nil,
+        userProfileRepository: (any UserProfileRepository)? = nil,
         buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
-        filterCardsUseCase: FilterCardsUseCase = FilterCardsUseCase(),
+        banListRepository: (any BanListRepository)? = nil,
+        deckRepository: DeckRepository? = nil,
+        personalEventRepository: PersonalEventRepository? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
+        self.cardSetRepository = cardSetRepository
+        self.userProfileRepository = userProfileRepository
         self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
-        self.filterCardsUseCase = filterCardsUseCase
+        self.banListRepository = banListRepository
+        self.deckRepository = deckRepository
+        self.personalEventRepository = personalEventRepository
         self.logger = logger
     }
 
     func load() async {
-        guard allCards.isEmpty else {
+        // Concurrent .task invocations must not double-fetch or race the
+        // index assignment; a failed load stays retryable (isLoading reset).
+        guard allCards.isEmpty, !isLoading else {
             return
         }
 
@@ -66,11 +90,21 @@ final class SearchViewModel {
             let useCase = buildCardSearchIndexUseCase
             // Must escape @MainActor to build the index on a background thread.
             // A plain Task {} would inherit MainActor isolation and block the UI.
-            let index = await Task.detached(priority: .utility) {
-                useCase.execute(cards: cards)
+            let indexState = PerformanceSignpost.begin("SearchIndexBuild")
+            let built = await Task.detached(priority: .utility) {
+                (
+                    index: useCase.execute(cards: cards),
+                    species: BuildPokedexUseCase().execute(
+                        BuildPokedexUseCase.Input(cards: cards)
+                    ).species
+                )
             }.value
+            PerformanceSignpost.end("SearchIndexBuild", indexState)
             allCards = cards
-            searchIndex = index
+            searchIndex = built.index
+            allSpecies = built.species
+            await loadSets()
+            await loadGlobalSections()
             await updateResults(debounce: false)
         } catch {
             logger?.error("Failed loading search catalog: \(error)")
@@ -78,6 +112,39 @@ final class SearchViewModel {
         }
 
         isLoading = false
+    }
+
+    private func loadSets() async {
+        guard let cardSetRepository else { return }
+        let language = userProfileRepository?.load().cardLanguage ?? .appDefault
+        do {
+            allSets = try await cardSetRepository.sets(language: language)
+        } catch {
+            // Cards still work; expansions just stay absent, logged honestly.
+            logger?.warning("Failed loading expansions for search: \(error)")
+            allSets = []
+        }
+    }
+
+    /// Decks/events are decoration for global search: failures are logged
+    /// and the card search keeps working, never blocked by them.
+    private func loadGlobalSections() async {
+        if let deckRepository {
+            do {
+                allDecks = try await deckRepository.decks()
+            } catch {
+                logger?.warning("Failed loading decks for global search: \(error)")
+                allDecks = []
+            }
+        }
+        if let personalEventRepository {
+            do {
+                allEvents = try await personalEventRepository.events()
+            } catch {
+                logger?.warning("Failed loading events for global search: \(error)")
+                allEvents = []
+            }
+        }
     }
 
     func selectCardType(_ type: CardType?) {
@@ -121,8 +188,14 @@ final class SearchViewModel {
     func updateResults(debounce: Bool = true) async {
         guard isSearchActive else {
             results = []
+            expansionResults = []
+            globalResults = .empty
             return
         }
+        expansionResults = filterCardSetsUseCase.execute(sets: allSets, query: searchText)
+        globalResults = globalSearchUseCase.execute(GlobalSearchUseCase.Input(
+            query: searchText, decks: allDecks, species: allSpecies, events: allEvents
+        ))
 
         let request = criteria
         if debounce {
@@ -130,16 +203,19 @@ final class SearchViewModel {
         }
         let cards = allCards
         let indexByID = searchIndex
-        let filterUseCase = filterCardsUseCase
+        // Reloaded per query so a Settings import applies immediately.
+        let filterUseCase = FilterCardsUseCase(banLists: banListRepository?.banLists ?? .empty)
         let filter = CardFilter(
             query: request.text,
             cardTypes: request.type.map { Set([$0]) } ?? [],
             tags: request.tags,
             formatFilter: request.formatFilter
         )
+        let filterState = PerformanceSignpost.begin("SearchFilter")
         let filtered = await Task.detached(priority: .userInitiated) {
             filterUseCase.execute(cards: cards, index: indexByID, filter: filter)
         }.value
+        PerformanceSignpost.end("SearchFilter", filterState)
         guard !Task.isCancelled, criteria == request else { return }
         results = filtered
     }

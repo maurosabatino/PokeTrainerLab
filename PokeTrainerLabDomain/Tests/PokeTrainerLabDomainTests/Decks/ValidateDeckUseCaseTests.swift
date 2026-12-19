@@ -155,4 +155,45 @@ final class ValidateDeckUseCaseTests: XCTestCase {
             return false
         }))
     }
+
+    func test_preExpandedCard_flaggedInExpanded() {
+        let illegal = TestCardFactory.make(.init(
+            id: "base1-1", name: "Base Era", setCode: "base1", regulationMark: nil
+        ))
+        let deck = Deck(name: "Old", cards: [deckCard(illegal, quantity: 4)])
+        let issues = useCase.execute(deck: deck, catalog: [illegal], format: .expanded)
+        XCTAssertTrue(issues.contains(where: {
+            if case .illegalInFormat = $0 { return true }
+            return false
+        }))
+    }
+
+    func test_expandedEraCardWithoutMark_notFlaggedInExpanded() {
+        let legal = TestCardFactory.make(.init(
+            id: "bw7-1", name: "Expanded Era", setCode: "bw7", regulationMark: nil
+        ))
+        let deck = Deck(name: "Expanded", cards: [deckCard(legal, quantity: 4)])
+        let issues = useCase.execute(deck: deck, catalog: [legal], format: .expanded)
+        XCTAssertFalse(issues.contains(where: {
+            if case .illegalInFormat = $0 { return true }
+            return false
+        }))
+    }
+
+    func test_bannedCard_flaggedInExpanded() {
+        let banned = TestCardFactory.make(.init(
+            id: "bw7-2", name: "Banned Card", setCode: "bw7", setAbbreviation: "PLS",
+            regulationMark: nil
+        ))
+        let banLists = FormatBanLists(expanded: FormatBanList(entries: [
+            FormatBanList.Entry(cardName: "Banned Card", setAbbreviation: "PLS")
+        ]))
+        let deck = Deck(name: "Banned", cards: [deckCard(banned, quantity: 4)])
+        let issues = ValidateDeckUseCase(banLists: banLists)
+            .execute(deck: deck, catalog: [banned], format: .expanded)
+        XCTAssertTrue(issues.contains(where: {
+            if case .illegalInFormat = $0 { return true }
+            return false
+        }))
+    }
 }

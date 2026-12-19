@@ -30,12 +30,17 @@ fi
 SRC_DIRS=(
     App
     Features
-    DesignSystem
+    PokeTrainerLabDesignSystem
     Data
     Domain
     Resources
     PokeTrainerLabDomain
     PokeTrainerLabData
+    Docs
+    Shared
+    Tests
+    Widget
+    tools
 )
 
 # Extensions we treat as "real file" tokens inside the YAML.
@@ -64,7 +69,11 @@ all_paths=$(find "${existing_src_dirs[@]}" \
 # -------------------------------------------------------------------------
 # Step 1 — extract file-path-looking tokens from the YAML.
 # -------------------------------------------------------------------------
-yaml_tokens=$(grep -oE "[A-Za-z][A-Za-z0-9._/+-]*\.${EXT_PATTERN}" "$MAP" | sort -u)
+# Quoted paths can contain spaces. Match them before bare paths so their
+# components are never checked as separate references.
+bare_path="[A-Za-z][A-Za-z0-9._/+-]*\.${EXT_PATTERN}"
+quoted_path='"[A-Za-z][A-Za-z0-9._/+ -]*\.'"${EXT_PATTERN}"'"'
+yaml_tokens=$(grep -oE "${quoted_path}|${bare_path}" "$MAP" | tr -d '"' | sort -u) || exit 2
 
 # -------------------------------------------------------------------------
 # Step 2 — STRICT: every YAML token must resolve to a real path.
@@ -80,7 +89,7 @@ while IFS= read -r token; do
     # (dots for any extension; `+` in Swift extension files like String+Search.swift).
     escaped=${token//./\\.}
     escaped=${escaped//+/\\+}
-    if printf '%s\n' "$all_paths" | grep -qE "(^|/)${escaped}$"; then
+    if grep -E "(^|/)${escaped}$" >/dev/null <<< "$all_paths"; then
         continue
     fi
     orphans+=("$token")

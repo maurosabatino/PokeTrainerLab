@@ -3,6 +3,12 @@ import PokeTrainerLabDomain
 
 extension L10n {
     enum Decks {
+        static let title = String(localized: "decks.title")
+        static let loading = String(localized: "decks.loading")
+        static let importAction = String(localized: "decks.import_action")
+        static let importDeck = String(localized: "decks.import_deck")
+        static let emptyTitle = String(localized: "decks.empty_title")
+        static let deleteDeck = String(localized: "decks.delete_deck")
         static let emptyDescription = String(localized: "decks.empty_description")
         static let loadError = String(localized: "decks.load_error")
         static let deleteError = String(localized: "decks.delete_error")
@@ -18,6 +24,20 @@ extension L10n {
             static let energy = String(localized: "decks.detail.energy")
             static let validationSection = String(localized: "decks.detail.validation_section")
             static let validDeck = String(localized: "decks.detail.valid_deck")
+            static let format = String(localized: "decks.detail.format")
+            static let ownedCards = String(localized: "decks.detail.owned_cards")
+
+            static func ownedRequired(owned: Int, required: Int) -> String {
+                String(
+                    format: String(localized: "decks.detail.owned_required_format"),
+                    Int64(owned), Int64(required)
+                )
+            }
+
+            static func unresolved(_ count: Int) -> String {
+                String(format: String(localized: "decks.detail.unresolved_format"), Int64(count))
+            }
+
             static let alternativePrintingsHeader = String(
                 localized: "decks.detail.alternative_printings_header"
             )
@@ -32,6 +52,47 @@ extension L10n {
                     setAbbreviation,
                     collectorNumber,
                     ownedCopies
+                )
+            }
+        }
+
+        enum Validation {
+            static func invalidTotal(current: Int, expected: Int) -> String {
+                String(
+                    format: String(localized: "decks.validation.invalid_total"),
+                    Int64(current), Int64(expected)
+                )
+            }
+
+            static func tooManyCopies(name: String, quantity: Int, maximum: Int) -> String {
+                String(
+                    format: String(localized: "decks.validation.too_many_copies"),
+                    name, Int64(quantity), Int64(maximum)
+                )
+            }
+
+            static func tooManyAceSpec(quantity: Int, maximum: Int) -> String {
+                String(
+                    format: String(localized: "decks.validation.too_many_ace_spec"),
+                    Int64(quantity), Int64(maximum)
+                )
+            }
+
+            static func tooManyRadiant(quantity: Int, maximum: Int) -> String {
+                String(
+                    format: String(localized: "decks.validation.too_many_radiant"),
+                    Int64(quantity), Int64(maximum)
+                )
+            }
+
+            static func unresolvedVariant(_ variantID: String) -> String {
+                String(format: String(localized: "decks.validation.unresolved_variant"), variantID)
+            }
+
+            static func illegalInFormat(cardName: String, formatName: String, markText: String) -> String {
+                String(
+                    format: String(localized: "decks.validation.illegal_in_format"),
+                    cardName, formatName, markText
                 )
             }
         }
@@ -94,10 +155,48 @@ extension L10n {
         }
 
         enum Import {
+            static let nameSection = String(localized: "decks.import.name_section")
+            static let namePlaceholder = String(localized: "decks.import.name_placeholder")
+            static let title = String(localized: "decks.import.title")
+            static let save = String(localized: "decks.import.save")
+            static let summary = String(localized: "decks.import.summary")
+            static let resolvedCards = String(localized: "decks.import.resolved_cards")
+            static let noCardsRecognized = String(localized: "decks.import.no_cards_recognized")
+            static let searchError = String(localized: "decks.import.search_error")
             static let listSectionTitle = String(localized: "decks.import.list_section_title")
+
+            static func warnings(_ count: Int) -> String {
+                String(format: String(localized: "decks.import.warnings_format"), Int64(count))
+            }
+
+            static func unresolvedCount(_ count: Int) -> String {
+                String(format: String(localized: "decks.import.unresolved_count"), Int64(count))
+            }
+
+            static func notFoundRow(setCode: String, collectorNumber: String) -> String {
+                String(format: String(localized: "decks.import.not_found_row"), setCode, collectorNumber)
+            }
+
+            static func nameMismatch(imported: String, resolved: String) -> String {
+                String(format: String(localized: "decks.import.name_mismatch"), imported, resolved)
+            }
             static let supportedFormatsTitle = String(localized: "decks.import.supported_formats_title")
             static let formatPtcgl = String(localized: "decks.import.format_ptcgl")
             static let formatItalian = String(localized: "decks.import.format_italian")
+            static let urlSectionTitle = String(localized: "decks.import.url_section_title")
+            static let urlPlaceholder = String(localized: "decks.import.url_placeholder")
+            static let urlFetch = String(localized: "decks.import.url_fetch")
+            static let urlFooter = String(localized: "decks.import.url_footer")
+            static let urlInvalid = String(localized: "decks.import.url_invalid")
+            static let urlHTTPSOnly = String(localized: "decks.import.url_https_only")
+            static let urlTooLarge = String(localized: "decks.import.url_too_large")
+            static let urlUnsupportedContent = String(localized: "decks.import.url_unsupported_content")
+            static let urlNetworkError = String(localized: "decks.import.url_network_error")
+            static let urlNoDecklist = String(localized: "decks.import.url_no_decklist")
+
+            static func urlHTTPError(_ status: Int) -> String {
+                String(format: String(localized: "decks.import.url_http_error"), Int64(status))
+            }
         }
 
         enum Shopping {
@@ -111,6 +210,41 @@ extension L10n {
             static let copyList = String(localized: "decks.shopping.copy_list")
             static let shareList = String(localized: "decks.shopping.share_list")
             static let retry = String(localized: "decks.shopping.retry")
+
+            static let planTitle = String(localized: "decks.shopping.plan_title")
+            static let budgetLabel = String(localized: "decks.shopping.budget_label")
+            static let budgetPlaceholder = String(localized: "decks.shopping.budget_placeholder")
+            static let fitsBudget = String(localized: "decks.shopping.fits_budget")
+            static let overBudget = String(localized: "decks.shopping.over_budget")
+            static let noPrice = String(localized: "decks.shopping.no_price")
+            static let priceDisclaimer = String(localized: "decks.shopping.price_disclaimer")
+
+            static func planTotal(_ total: String) -> String {
+                String(format: String(localized: "decks.shopping.plan_total"), total)
+            }
+
+            static func planRemaining(_ remaining: String) -> String {
+                String(format: String(localized: "decks.shopping.plan_remaining"), remaining)
+            }
+
+            static func planOver(_ over: String) -> String {
+                String(format: String(localized: "decks.shopping.plan_over"), over)
+            }
+
+            static func planUnpriced(_ count: Int) -> String {
+                String(format: String(localized: "decks.shopping.plan_unpriced"), Int64(count))
+            }
+
+            static func lineEstimate(_ unitPrice: String, _ estimate: String) -> String {
+                String(
+                    format: String(localized: "decks.shopping.line_estimate"),
+                    unitPrice, estimate
+                )
+            }
+
+            static func searchOn(_ marketplace: String) -> String {
+                String(format: String(localized: "decks.shopping.search_on"), marketplace)
+            }
 
             static func summary(copies: Int, distinct: Int) -> String {
                 String(

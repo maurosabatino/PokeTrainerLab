@@ -1,6 +1,7 @@
 import CoreMotion
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 enum CardTiltConfiguration {
     static let maxDegrees: Double = 15.0
@@ -21,6 +22,7 @@ struct CardDetailFullscreenSheet: View {
         manager.deviceMotionUpdateInterval = CardTiltConfiguration.motionUpdateInterval
         return manager
     }()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scale: CGFloat = 1.0
     @GestureState private var pinchScale: CGFloat = 1.0
 
@@ -33,7 +35,7 @@ struct CardDetailFullscreenSheet: View {
             PTLColors.fullscreenBackground
 
             if let url = card.images.front {
-                CachedAsyncImage(url: url) { phase in
+                CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
                     if case let .success(img) = phase {
                         img
                             .resizable()
@@ -71,21 +73,21 @@ struct CardDetailFullscreenSheet: View {
 
     private var foilCardStack: some View {
         ZStack {
-            CachedAsyncImage(url: card.images.front) { phase in
+            CachedAsyncImage(url: card.images.front, bucket: .fullscreen) { phase in
                 switch phase {
                 case let .success(img):
                     img.resizable().scaledToFit()
                 default:
-                    Color(.secondarySystemFill)
+                    PTLColors.surfaceMuted
                 }
             }
 
-            if hasFoilEffect, isEffectActive {
+            if hasFoilEffect, isEffectActive, !reduceMotion {
                 foilGradientLayer
                 etchLayer
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard))
         .shadow(color: PTLColors.overlayShadow, radius: 24, y: 12)
     }
 
@@ -100,7 +102,7 @@ struct CardDetailFullscreenSheet: View {
                 iridescenceGradient(phase: autoAngle + tiltY * 4)
             }
             .mask {
-                CachedAsyncImage(url: foilURL) { phase in
+                CachedAsyncImage(url: foilURL, bucket: .fullscreen) { phase in
                     if case let .success(img) = phase {
                         img.resizable().scaledToFit().luminanceToAlpha()
                     } else {
@@ -117,7 +119,7 @@ struct CardDetailFullscreenSheet: View {
     @ViewBuilder
     private var etchLayer: some View {
         if let etchURL = card.images.etch {
-            CachedAsyncImage(url: etchURL) { phase in
+            CachedAsyncImage(url: etchURL, bucket: .fullscreen) { phase in
                 if case let .success(img) = phase {
                     img.resizable().scaledToFit()
                 }
@@ -130,28 +132,7 @@ struct CardDetailFullscreenSheet: View {
 
     // MARK: - Gradient
 
-    @ViewBuilder
     private func iridescenceGradient(phase: Double) -> some View {
-        if #available(iOS 18.0, *) {
-            meshGradient(phase: phase)
-        } else {
-            AngularGradient(
-                colors: [
-                    Color(hue: 0.58, saturation: 0.50, brightness: 0.95),
-                    Color(hue: 0.72, saturation: 0.45, brightness: 0.90),
-                    Color(hue: 0.88, saturation: 0.40, brightness: 0.95),
-                    Color(hue: 0.08, saturation: 0.50, brightness: 0.90),
-                    Color(hue: 0.42, saturation: 0.45, brightness: 0.92),
-                    Color(hue: 0.58, saturation: 0.50, brightness: 0.95)
-                ],
-                center: .center
-            )
-            .hueRotation(.degrees(phase))
-        }
-    }
-
-    @available(iOS 18.0, *)
-    private func meshGradient(phase: Double) -> some View {
         let hue = phase.truncatingRemainder(dividingBy: 360) / 360
         let normalized = hue < 0 ? hue + 1 : hue
         // 2/3 of the spectrum: skips the yellow-green band for a more pearl/prismatic look
@@ -178,7 +159,7 @@ struct CardDetailFullscreenSheet: View {
     // MARK: - Motion tracking
 
     private func startMotionTracking() {
-        guard hasFoilEffect else { return }
+        guard hasFoilEffect, !reduceMotion else { return }
         #if !targetEnvironment(simulator)
         guard motionManager.isDeviceMotionAvailable else { return }
         // Callback runs on .main OperationQueue; MainActor.assumeIsolated makes the
@@ -223,9 +204,14 @@ struct CardDetailFullscreenSheet: View {
             }
             .onEnded { _ in
                 #if targetEnvironment(simulator)
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                if reduceMotion {
                     tiltX = 0
                     tiltY = 0
+                } else {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                        tiltX = 0
+                        tiltY = 0
+                    }
                 }
                 #endif
                 // On device CoreMotion resumes naturally on the next update

@@ -16,9 +16,10 @@ struct PTLResetButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(PTLColors.accent(for: appTheme))
+                .font(PTLTypography.subheadlineSemibold)
+                .foregroundStyle(appTheme.palette.accentText)
         }
+        .frame(minHeight: 44)
         .buttonStyle(.plain)
     }
 }
