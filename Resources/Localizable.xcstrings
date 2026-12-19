@@ -55153,37 +55153,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kartendaten und -bilder: TCGDex.\n\nMeta- und Turnierdaten: Limitless.\n\nBeschreibungen der Pokédex-Spezies: PokéAPI.\n\nPokémon und alle verwandten Namen sind Marken ihrer jeweiligen Eigentümer."
+            "value" : "Kartendaten und -bilder: TCGDex.\n\nFoil- und Etching-Layer (TCGL-Export): Malie (malie.io).\n\nMeta- und Turnierdaten: Limitless.\n\nBeschreibungen der Pokédex-Spezies: PokéAPI.\n\nPokémon und alle verwandten Namen sind Marken ihrer jeweiligen Eigentümer."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Card data and images: TCGDex.\n\nMeta and tournament data: Limitless.\n\nPokédex species descriptions: PokéAPI.\n\nPokémon and all related names are trademarks of their respective owners."
+            "value" : "Card data and images: TCGDex.\n\nFoil and etching layers (TCGL export): Malie (malie.io).\n\nMeta and tournament data: Limitless.\n\nPokédex species descriptions: PokéAPI.\n\nPokémon and all related names are trademarks of their respective owners."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datos e imágenes de cartas: TCGDex.\n\nDatos de meta y torneos: Limitless.\n\nDescripciones de especies de la Pokédex: PokéAPI.\n\nPokémon y todos los nombres relacionados son marcas de sus respectivos propietarios."
+            "value" : "Datos e imágenes de cartas: TCGDex.\n\nCapas foil y etching (exportación TCGL): Malie (malie.io).\n\nDatos de meta y torneos: Limitless.\n\nDescripciones de especies de la Pokédex: PokéAPI.\n\nPokémon y todos los nombres relacionados son marcas de sus respectivos propietarios."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Données et images des cartes : TCGDex.\n\nDonnées de méta et de tournois : Limitless.\n\nDescriptions des espèces du Pokédex : PokéAPI.\n\nPokémon et tous les noms associés sont des marques de leurs propriétaires respectifs."
+            "value" : "Données et images des cartes : TCGDex.\n\nCalques foil et etching (export TCGL) : Malie (malie.io).\n\nDonnées de méta et de tournois : Limitless.\n\nDescriptions des espèces du Pokédex : PokéAPI.\n\nPokémon et tous les noms associés sont des marques de leurs propriétaires respectifs."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dati e immagini delle carte: TCGDex.\n\nDati di meta e tornei: Limitless.\n\nDati descrittivi delle specie Pokédex: PokéAPI.\n\nPokémon e tutti i nomi correlati sono marchi dei rispettivi proprietari."
+            "value" : "Dati e immagini delle carte: TCGDex.\n\nLayer foil ed etching (export TCGL): Malie (malie.io).\n\nDati di meta e tornei: Limitless.\n\nDati descrittivi delle specie Pokédex: PokéAPI.\n\nPokémon e tutti i nomi correlati sono marchi dei rispettivi proprietari."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dados e imagens das cartas: TCGDex.\n\nDados de meta e torneios: Limitless.\n\nDescrições das espécies do Pokédex: PokéAPI.\n\nPokémon e todos os nomes relacionados são marcas dos respetivos proprietários."
+            "value" : "Dados e imagens das cartas: TCGDex.\n\nCamadas foil e etching (exportação TCGL): Malie (malie.io).\n\nDados de meta e torneios: Limitless.\n\nDescrições das espécies do Pokédex: PokéAPI.\n\nPokémon e todos os nomes relacionados são marcas dos respetivos proprietários."
           }
         }
       }

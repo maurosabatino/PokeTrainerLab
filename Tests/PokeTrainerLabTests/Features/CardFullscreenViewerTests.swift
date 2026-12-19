@@ -161,4 +161,107 @@ final class CardFullscreenViewerTests: XCTestCase {
         XCTAssertEqual(pinned, CardShineKind.holographic.peakOpacity * 0.45, accuracy: 0.001)
         XCTAssertEqual(transform.shineOpacity(kind: .none, reduceMotion: false), 0)
     }
+
+    // MARK: - Shine pattern mapping
+
+    private func pattern(
+        _ foil: CardFoil?,
+        rarity: String? = nil,
+        setCode: String = "sv01"
+    ) -> CardShinePattern {
+        CardShinePatternMapper.pattern(for: CardShineInput(
+            foil: foil,
+            rarityDesignation: rarity,
+            setCode: setCode
+        ))
+    }
+
+    func test_patternMappingFromVariantTokens() {
+        XCTAssertEqual(pattern(nil), .none)
+        XCTAssertEqual(pattern(CardFoil(type: "reverse", mask: "reverse")), .reverseFrame)
+        XCTAssertEqual(pattern(CardFoil(type: "holo"), rarity: "Rare Holo"), .holoArtwork)
+        XCTAssertEqual(pattern(CardFoil(type: "holo+foil-cosmos")), .cosmos)
+        XCTAssertEqual(pattern(CardFoil(type: "reverse+foil-galaxy", mask: "reverse")), .cosmos)
+        XCTAssertEqual(pattern(CardFoil(type: "holo+foil-cracked-ice")), .crackedIce)
+        XCTAssertEqual(pattern(CardFoil(type: "reverse+subtype-poke-ball", mask: "reverse")), .pokeBall)
+        XCTAssertEqual(pattern(CardFoil(type: "reverse+subtype-master-ball", mask: "reverse")), .masterBall)
+        XCTAssertEqual(pattern(CardFoil(type: "normal+stamp-30th-pokeday")), .stampSeal)
+        XCTAssertEqual(pattern(CardFoil(type: "normal+size-jumbo")), .subtleSheen)
+    }
+
+    func test_patternMappingEraAndRarityHeuristics() {
+        // 151 / Prismatic Evolutions reverse = Poké Ball pattern.
+        XCTAssertEqual(
+            pattern(CardFoil(type: "reverse", mask: "reverse"), setCode: "sv03.5"),
+            .pokeBall
+        )
+        XCTAssertEqual(
+            pattern(CardFoil(type: "reverse", mask: "reverse"), setCode: "sv08.5"),
+            .pokeBall
+        )
+        // Vintage holo = cosmos foil; modern full-art rarity = etched.
+        XCTAssertEqual(pattern(CardFoil(type: "holo"), setCode: "base1"), .cosmos)
+        XCTAssertEqual(pattern(CardFoil(type: "holo"), setCode: "neo1"), .cosmos)
+        XCTAssertEqual(
+            pattern(CardFoil(type: "holo"), rarity: "Special Illustration Rare"),
+            .etchedFullArt
+        )
+        XCTAssertEqual(pattern(CardFoil(type: "holo"), rarity: "Ultra Rare"), .etchedFullArt)
+        // Explicit token beats era heuristic.
+        XCTAssertEqual(
+            pattern(CardFoil(type: "reverse+subtype-master-ball", mask: "reverse"), setCode: "sv03.5"),
+            .masterBall
+        )
+    }
+
+    func test_patternPointsDeterministicAndNormalized() {
+        let first = CardShinePatternMapper.patternPoints(count: 40, seed: 151)
+        let second = CardShinePatternMapper.patternPoints(count: 40, seed: 151)
+        XCTAssertEqual(first, second)
+        XCTAssertTrue(first.allSatisfy { (0 ... 1).contains($0.x) && (0 ... 1).contains($0.y) })
+        XCTAssertTrue(CardShinePatternMapper.patternPoints(count: 0, seed: 1).isEmpty)
+    }
+
+    func test_patternOpacityTiltAndReduceMotion() {
+        var transform = CardFullscreenTransform()
+        XCTAssertEqual(transform.shineOpacity(pattern: .none, reduceMotion: false), 0)
+        let flat = transform.shineOpacity(pattern: .cosmos, reduceMotion: false)
+        transform.applyDragTilt(translation: CGSize(width: 220, height: 0))
+        XCTAssertGreaterThan(transform.shineOpacity(pattern: .cosmos, reduceMotion: false), flat)
+        XCTAssertEqual(
+            transform.shineOpacity(pattern: .cosmos, reduceMotion: true),
+            CardShinePattern.cosmos.peakOpacity * 0.45,
+            accuracy: 0.001
+        )
+    }
+
+    func test_shineSourcePrefersRealMalieLayers() {
+        let foilURL = URL(string: "https://cdn.malie.io/foil.png")
+        let etchURL = URL(string: "https://cdn.malie.io/etch.png")
+        XCTAssertEqual(
+            CardShineSource.resolve(
+                images: CardImages(front: nil, foil: foilURL, etch: etchURL),
+                pattern: .reverseFrame
+            ),
+            .malieLayers(hasFoil: true, hasEtch: true)
+        )
+        XCTAssertEqual(
+            CardShineSource.resolve(
+                images: CardImages(front: nil, etch: etchURL),
+                pattern: .etchedFullArt
+            ),
+            .malieLayers(hasFoil: false, hasEtch: true)
+        )
+        XCTAssertEqual(
+            CardShineSource.resolve(images: CardImages(front: nil), pattern: .cosmos),
+            .procedural(.cosmos)
+        )
+        XCTAssertEqual(
+            CardShineSource.resolve(
+                images: CardImages(front: nil, foil: foilURL),
+                pattern: .none
+            ),
+            .none
+        )
+    }
 }

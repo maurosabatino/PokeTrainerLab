@@ -41,6 +41,142 @@ enum CardShineKind: Equatable, Sendable {
     }
 }
 
+
+/// Procedural shine pattern per printing type. TCGDex provides no
+/// artwork/foil mask, so regions are geometric approximations
+/// (artwork window, frame band, seal corner), never pixel-perfect.
+enum CardShinePattern: Equatable, Sendable {
+    case none
+    case subtleSheen
+    case reverseFrame
+    case holoArtwork
+    case cosmos
+    case crackedIce
+    case pokeBall
+    case masterBall
+    case stampSeal
+    case etchedFullArt
+
+    var peakOpacity: Double {
+        switch self {
+        case .none: 0
+        case .subtleSheen, .stampSeal: 0.16
+        case .reverseFrame, .holoArtwork: 0.42
+        case .cosmos, .crackedIce, .pokeBall, .masterBall, .etchedFullArt: 0.5
+        }
+    }
+}
+
+
+/// Where the fullscreen shine comes from for one printing. Real
+/// Malie TCGL foil/etching layers (mapped per card/variant into
+/// `CardImages.foil`/`etch` by `MalieMapper`) always win; the
+/// differentiated procedural pattern is the declared fallback when
+/// no layer exists (TCGDex-sourced cards, eras Malie does not cover).
+enum CardShineSource: Equatable, Sendable {
+    case none
+    case malieLayers(hasFoil: Bool, hasEtch: Bool)
+    case procedural(CardShinePattern)
+
+    static func resolve(images: CardImages, pattern: CardShinePattern) -> CardShineSource {
+        guard pattern != .none else { return .none }
+        if images.foil != nil || images.etch != nil {
+            return .malieLayers(hasFoil: images.foil != nil, hasEtch: images.etch != nil)
+        }
+        return .procedural(pattern)
+    }
+}
+
+/// Typed inputs for pattern mapping: real variant slug components
+/// (`variants_detailed` type/subtype/stamp/foil, composed into
+/// `CardFoil.type`), rarity designation and set code for era rules.
+struct CardShineInput: Equatable, Sendable {
+    let foil: CardFoil?
+    let rarityDesignation: String?
+    let setCode: String
+}
+
+enum CardShinePatternMapper {
+    /// Sets whose reverse printings carry the Poké Ball pattern
+    /// (151, Prismatic Evolutions). Master Ball is a distinct
+    /// subtype token when the source provides it.
+    private static let pokeBallReverseSets: Set<String> = ["sv03.5", "sv08.5"]
+    /// Vintage eras whose holo printings use the cosmos/galaxy foil.
+    private static let vintageSetPrefixes = [
+        "base", "gym", "neo", "ecard", "ex", "dp", "pl", "hgss", "col", "bw"
+    ]
+
+    static func pattern(for input: CardShineInput) -> CardShinePattern {
+        guard let foil = input.foil else { return .none }
+        let slug = foil.type.lowercased()
+        let components = slug.split(separator: "+").map(String.init)
+        let head = components.first ?? ""
+        let rarity = (input.rarityDesignation ?? "").lowercased()
+        let setCode = input.setCode.lowercased()
+
+        // Explicit foil/subtype tokens win over every heuristic.
+        if slug.contains("master-ball") || slug.contains("masterball") {
+            return .masterBall
+        }
+        if slug.contains("poke-ball") || slug.contains("pokeball") {
+            return .pokeBall
+        }
+        if slug.contains("cosmos") || slug.contains("galaxy") {
+            return .cosmos
+        }
+        if slug.contains("cracked-ice") || slug.contains("crackedice") {
+            return .crackedIce
+        }
+        if slug.contains("etched") || foil.isEtched {
+            return .etchedFullArt
+        }
+
+        if head == "reverse" || foil.isReverse {
+            if pokeBallReverseSets.contains(setCode) {
+                return .pokeBall
+            }
+            return .reverseFrame
+        }
+
+        if head == "holo" || head.contains("holofoil") || foil.isRainbow || foil.isAceFoil {
+            if isFullArtRarity(rarity) {
+                return .etchedFullArt
+            }
+            if vintageSetPrefixes.contains(where: { setCode.hasPrefix($0) }) {
+                return .cosmos
+            }
+            return .holoArtwork
+        }
+
+        if components.contains(where: { $0.hasPrefix("stamp-") }) {
+            return .stampSeal
+        }
+        // Declared fallback: decorated normal printing (subtype/size
+        // only) gets a whisper sheen, plain Regular got .none above.
+        return .subtleSheen
+    }
+
+    private static func isFullArtRarity(_ rarity: String) -> Bool {
+        let markers = [
+            "full art", "illustration rare", "special illustration",
+            "ultra rare", "secret rare", "hyper rare", "rainbow rare",
+            "trainer gallery", "alt art", "alternate art"
+        ]
+        return markers.contains { rarity.contains($0) }
+    }
+
+    /// Deterministic normalized points for star/shard patterns
+    /// (seeded LCG, stable across renders and testable).
+    static func patternPoints(count: Int, seed: UInt64) -> [CGPoint] {
+        var state = seed == 0 ? 0x9E3779B97F4A7C15 : seed
+        func next() -> Double {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return Double(state >> 11) / Double(UInt64(1) << 53)
+        }
+        return (0 ..< max(0, count)).map { _ in CGPoint(x: next(), y: next()) }
+    }
+}
+
 /// One sibling printing offered by the fullscreen viewer, with the
 /// composed variant label already resolved by the detail ViewModel.
 struct CardFullscreenVariantOption: Identifiable, Equatable {
@@ -49,6 +185,16 @@ struct CardFullscreenVariantOption: Identifiable, Equatable {
 
     var id: String { card.id }
     var shineKind: CardShineKind { CardShineKind.kind(for: card.foil) }
+    var shineSource: CardShineSource {
+        CardShineSource.resolve(images: card.images, pattern: shinePattern)
+    }
+    var shinePattern: CardShinePattern {
+        CardShinePatternMapper.pattern(for: CardShineInput(
+            foil: card.foil,
+            rarityDesignation: card.rarity?.designation,
+            setCode: card.setCode
+        ))
+    }
 }
 
 /// Pure zoom / pan / tilt state for the combined Pocket Tilt +
@@ -197,6 +343,13 @@ struct CardFullscreenTransform: Equatable, Sendable {
 
     /// Shine opacity for a kind at the current tilt. Reduce Motion
     /// pins a low static value: present, never animated.
+    func shineOpacity(pattern: CardShinePattern, reduceMotion: Bool) -> Double {
+        guard pattern != .none else { return 0 }
+        if reduceMotion { return pattern.peakOpacity * 0.45 }
+        let tiltFactor = min(1, tiltMagnitude / Self.maxTiltDegrees)
+        return pattern.peakOpacity * (0.35 + 0.65 * tiltFactor)
+    }
+
     func shineOpacity(kind: CardShineKind, reduceMotion: Bool) -> Double {
         guard kind != .none else { return 0 }
         if reduceMotion { return kind.peakOpacity * 0.45 }

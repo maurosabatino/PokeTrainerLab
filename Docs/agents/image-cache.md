@@ -168,3 +168,29 @@ Coordinate bulk progress display through `ImagePrefetchCoordinator` (opted-in ca
 distinguishes attempted/completed/failed transfers; cancellation stops adding work, URL duplicates are
 eliminated, and cache-write errors remain failures. `usageBytes(for:)` splits Settings occupancy into
 logos/symbols (known URLs, current card language) versus card artwork (the remainder). See `sync-pipeline.md`.
+
+## Fullscreen shine layers (Malie TCGL)
+
+The fullscreen card viewer (`CardDetailFullscreenSheet`) composites
+holographic shine from two sources, resolved per printing by
+`CardShineSource`:
+
+1. **Real Malie layers first.** The formatted TCGL export at
+   malie.io includes the foil and etching layers for foil/holo cards
+   (six languages, SV era; SWSH was announced as planned, coverage
+   is not complete for older eras). `MalieMapper` already maps them
+   per card/variant into `CardImages.foil` / `CardImages.etch`
+   (localized URL, English fallback). The viewer loads them through
+   `CachedAsyncImage` bucket `.fullscreen` — same pipeline/cache as
+   card artwork — masking tilt-shifted iridescence through the foil
+   layer and compositing etching with tilt-linked opacity.
+2. **Procedural fallback.** TCGDex provides no artwork/foil mask,
+   so cards without Malie layers (TCGDex-sourced, uncovered eras)
+   use differentiated procedural patterns by variant type
+   (reverse frame, holo artwork window, cosmos, cracked ice,
+   Poké/Master Ball, stamp seal, etched) with geometric masks —
+   approximations, not pixel-perfect. Mapping lives in
+   `CardShinePatternMapper` (variant slug + rarity + set era).
+
+Malie asks projects using the data for a credits shout-out (not a
+legal requirement); Settings → Legal → Credits carries it.
