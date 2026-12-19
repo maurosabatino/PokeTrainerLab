@@ -18205,6 +18205,662 @@
         }
       }
     },
+      "decks.import.format_file": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "• File CSV / JSON del mazzo, o testo incollato"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "• Deck CSV / JSON file, or pasted text"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "• Deck-CSV/JSON-Datei oder eingefügter Text"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "• Archivo CSV / JSON del mazo, o texto pegado"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "• Fichier CSV / JSON du deck, ou texte collé"
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "• Ficheiro CSV / JSON do baralho, ou texto colado"
+            }
+          }
+        }
+      },
+      "decks.import.file_button": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Importa da file"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Import from file"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Aus Datei importieren"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Importar desde archivo"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Importer depuis un fichier"
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Importar de ficheiro"
+            }
+          }
+        }
+      },
+      "decks.import.file_footer": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "File .txt, .csv o .json di un singolo mazzo (max 1 MB)."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Single-deck .txt, .csv or .json file (max 1 MB)."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": ".txt-, .csv- oder .json-Datei eines einzelnen Decks (max. 1 MB)."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Archivo .txt, .csv o .json de un solo mazo (máx. 1 MB)."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Fichier .txt, .csv ou .json d'un seul deck (1 Mo max)."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ficheiro .txt, .csv ou .json de um único baralho (máx. 1 MB)."
+            }
+          }
+        }
+      },
+      "decks.import.file_invalid": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "File non valido: controlla formato e contenuto."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Invalid file: check its format and content."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ungültige Datei: Format und Inhalt prüfen."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Archivo no válido: comprueba el formato y el contenido."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Fichier invalide : vérifie le format et le contenu."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ficheiro inválido: verifica o formato e o conteúdo."
+            }
+          }
+        }
+      },
+      "decks.import.file_too_large": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "File troppo grande (max 1 MB)."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "File too large (max 1 MB)."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Datei zu groß (max. 1 MB)."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Archivo demasiado grande (máx. 1 MB)."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Fichier trop volumineux (1 Mo max)."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ficheiro demasiado grande (máx. 1 MB)."
+            }
+          }
+        }
+      },
+      "decks.import.file_unsupported_version": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Versione del file non supportata: %lld."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Unsupported file version: %lld."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Nicht unterstützte Dateiversion: %lld."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Versión de archivo no compatible: %lld."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Version de fichier non prise en charge : %lld."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Versão de ficheiro não suportada: %lld."
+            }
+          }
+        }
+      },
+      "decks.import.diagnostics_title": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Controlli sulla lista"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "List checks"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Listenprüfung"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Comprobaciones de la lista"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Vérifications de la liste"
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Verificações da lista"
+            }
+          }
+        }
+      },
+      "decks.import.ignored_lines_format": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Righe ignorate: %lld"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ignored lines: %lld"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ignorierte Zeilen: %lld"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Líneas ignoradas: %lld"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Lignes ignorées : %lld"
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Linhas ignoradas: %lld"
+            }
+          }
+        }
+      },
+      "decks.import.ignored_lines_footer": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Queste righe non sono state riconosciute e non verranno importate."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "These lines were not recognised and will not be imported."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Diese Zeilen wurden nicht erkannt und werden nicht importiert."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Estas líneas no se han reconocido y no se importarán."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ces lignes n'ont pas été reconnues et ne seront pas importées."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Estas linhas não foram reconhecidas e não serão importadas."
+            }
+          }
+        }
+      },
+      "decks.import.unknown_lines_format": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sezione non dichiarata: %lld"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Section not declared: %lld"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Abschnitt nicht angegeben: %lld"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sección no declarada: %lld"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Section non déclarée : %lld"
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Secção não declarada: %lld"
+            }
+          }
+        }
+      },
+      "decks.import.unknown_lines_footer": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Senza intestazione di sezione: la sezione viene ricavata dal catalogo, se la carta viene trovata."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "No section header: the section comes from the catalog when the card is found."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ohne Abschnittsüberschrift: Der Abschnitt stammt aus dem Katalog, wenn die Karte gefunden wird."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sin encabezado de sección: la sección viene del catálogo si se encuentra la carta."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sans en-tête de section : la section vient du catalogue si la carte est trouvée."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Sem cabeçalho de secção: a secção vem do catálogo se a carta for encontrada."
+            }
+          }
+        }
+      },
+      "decks.import.warning_section_count": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%@: dichiarate %lld carte, lette %lld."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%@: declared %lld cards, read %lld."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%@: %lld Karten angegeben, %lld gelesen."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%@: declaradas %lld cartas, leídas %lld."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%@ : %lld cartes déclarées, %lld lues."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "%@: declaradas %lld cartas, lidas %lld."
+            }
+          }
+        }
+      },
+      "decks.import.warning_total_count": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Totale dichiarato %lld carte, lette %lld."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Declared total %lld cards, read %lld."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Angegebene Gesamtzahl %lld Karten, %lld gelesen."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Total declarado %lld cartas, leídas %lld."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Total déclaré %lld cartes, %lld lues."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Total declarado %lld cartas, lidas %lld."
+            }
+          }
+        }
+      },
+      "decks.import.warning_truncated": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Input troppo lungo: è stato troncato."
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Input too long: it was truncated."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Eingabe zu lang: Sie wurde gekürzt."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Entrada demasiado larga: se ha truncado."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Entrée trop longue : elle a été tronquée."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Entrada demasiado longa: foi truncada."
+            }
+          }
+        }
+      },
+      "decks.export.csv": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Esporta CSV"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Export CSV"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "CSV exportieren"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Exportar CSV"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Exporter en CSV"
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Exportar CSV"
+            }
+          }
+        }
+      },
+      "decks.export.json": {
+        "extractionState": "manual",
+        "localizations": {
+          "it": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Esporta JSON"
+            }
+          },
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Export JSON"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "JSON exportieren"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Exportar JSON"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Exporter en JSON"
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Exportar JSON"
+            }
+          }
+        }
+      },
     "decks.import.format_italian": {
       "extractionState": "stale",
       "localizations": {
@@ -18867,37 +19523,37 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Incolla il link di una pagina con una decklist: verrà letto solo il testo della lista."
+            "value": "Incolla il link di una pagina con una decklist: viene letto solo il testo statico, senza eseguire JavaScript."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste a link to a page with a decklist: only the list text will be read."
+            "value": "Paste a link to a page with a decklist: only the static text is read, JavaScript is not executed."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Füge den Link zu einer Seite mit einer Deckliste ein: Es wird nur der Text der Liste gelesen."
+            "value": "Füge den Link zu einer Seite mit einer Deckliste ein: Es wird nur der statische Text gelesen, JavaScript wird nicht ausgeführt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pega el enlace de una página con una decklist: solo se leerá el texto de la lista."
+            "value": "Pega el enlace de una página con una decklist: solo se lee el texto estático, sin ejecutar JavaScript."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colle le lien d'une page contenant une decklist : seul le texte de la liste sera lu."
+            "value": "Colle le lien d'une page contenant une decklist : seul le texte statique est lu, JavaScript n'est pas exécuté."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cola a ligação de uma página com uma decklist: só será lido o texto da lista."
+            "value": "Cola a ligação de uma página com uma decklist: só é lido o texto estático, sem executar JavaScript."
           }
         }
       }
@@ -19072,37 +19728,37 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non ho trovato una decklist in questa pagina."
+            "value": "Nessuna decklist nel testo statico di questa pagina (JavaScript non viene eseguito): incolla la lista."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No decklist found on this page."
+            "value": "No decklist in this page's static text (JavaScript is not executed): paste the list instead."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf dieser Seite wurde keine Deckliste gefunden."
+            "value": "Keine Deckliste im statischen Text dieser Seite (JavaScript wird nicht ausgeführt): Liste stattdessen einfügen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se encontró una decklist en esta página."
+            "value": "No hay decklist en el texto estático de esta página (no se ejecuta JavaScript): pega la lista."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune decklist trouvée sur cette page."
+            "value": "Aucune decklist dans le texte statique de cette page (JavaScript n'est pas exécuté) : colle la liste."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi encontrada uma decklist nesta página."
+            "value": "Sem decklist no texto estático desta página (JavaScript não é executado): cola a lista."
           }
         }
       }
@@ -19759,6 +20415,703 @@
           "stringUnit": {
             "state": "translated",
             "value": "Título"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.footnote_total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning: total is not 60 cards."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attenzione: totale diverso da 60 carte."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Achtung: Summe ist nicht 60 Karten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atención: el total no es de 60 cartas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attention : le total n'est pas de 60 cartes."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atenção: o total não é de 60 cartas."
+          }
+        }
+      }
+    },
+    "decks.pdf_export.footnote_unresolved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards not resolved in the catalog (not included in the sections):"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carte non risolte nel catalogo (non incluse nelle sezioni):"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Katalog nicht aufgelöste Karten (nicht in den Abschnitten enthalten):"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartas no resueltas en el catálogo (no incluidas en las secciones):"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartes introuvables dans le catalogue (non incluses dans les sections) :"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartas não resolvidas no catálogo (não incluídas nas secções):"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Official deck list (PDF)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deck list ufficiale (PDF)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offizielle Deckliste (PDF)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista oficial del mazo (PDF)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste de deck officielle (PDF)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista oficial do deck (PDF)"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.missing_age_division": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Age division cannot be determined: add the date of birth or select it."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categoria non determinabile: aggiungi la data di nascita o selezionala."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altersklasse nicht bestimmbar: Geburtsdatum ergänzen oder auswählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede determinar la categoría: añade la fecha de nacimiento o selecciónala."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catégorie indéterminable : ajoute la date de naissance ou sélectionne-la."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categoria indeterminável: adiciona a data de nascimento ou seleciona-a."
+          }
+        }
+      }
+    },
+    "decks.pdf_export.missing_date_of_birth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date of birth is missing: fill it in above."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data di nascita mancante: compilala qui sopra."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geburtsdatum fehlt: oben ausfüllen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta la fecha de nacimiento: complétala arriba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date de naissance manquante : remplis-la ci-dessus."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data de nascimento em falta: preenche acima."
+          }
+        }
+      }
+    },
+    "decks.pdf_export.missing_player_id": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID is missing: fill it in above."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID mancante: compilalo qui sopra."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID fehlt: oben ausfüllen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta el Player ID: complétalo arriba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID manquant : remplis-le ci-dessus."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID em falta: preenche acima."
+          }
+        }
+      }
+    },
+    "decks.pdf_export.missing_player_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player name is missing: fill it in above."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome del giocatore mancante: compilalo qui sopra."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielername fehlt: oben ausfüllen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta el nombre del jugador: complétalo arriba."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom du joueur manquant : remplis-le ci-dessus."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do jogador em falta: preenche acima."
+          }
+        }
+      }
+    },
+    "decks.pdf_export.missing_reg_warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Pokémon have no regulation mark in the catalog: the REG column will be blank."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Pokémon senza regulation mark nel catalogo: la colonna REG resterà vuota."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Pokémon haben kein Regulation Mark im Katalog: Die REG-Spalte bleibt leer."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Pokémon no tienen marca de regulación en el catálogo: la columna REG quedará vacía."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Pokémon sans regulation mark dans le catalogue : la colonne REG restera vide."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Pokémon sem regulation mark no catálogo: a coluna REG ficará vazia."
+          }
+        }
+      }
+    },
+    "decks.pdf_export.missing_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing data for the official form"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dati mancanti per il modulo ufficiale"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlende Angaben für das offizielle Formular"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos que faltan para el formulario oficial"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données manquantes pour le formulaire officiel"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dados em falta para o formulário oficial"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF preview"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anteprima PDF"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF-Vorschau"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista previa del PDF"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçu du PDF"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização do PDF"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.save_to_profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to profile"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva nel profilo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Profil speichern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar en el perfil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer dans le profil"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar no perfil"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.saved_to_profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to profile"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dati salvati nel profilo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Profil gespeichert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos guardados en el perfil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données enregistrées dans le profil"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dados salvos no perfil"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.share_pdf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share / print PDF"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividi / stampa PDF"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF teilen / drucken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir / imprimir PDF"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager / imprimer le PDF"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar / imprimir PDF"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play! Pokémon deck list"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deck list Play! Pokémon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play! Pokémon-Deckliste"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista del mazo Play! Pokémon"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste de deck Play! Pokémon"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista do deck Play! Pokémon"
+          }
+        }
+      }
+    },
+    "decks.pdf_export.total_warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deck has %lld cards instead of 60: the form total will not be 60."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il mazzo ha %lld carte invece di 60: il totale sul modulo non sarà 60."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Deck hat %lld statt 60 Karten: die Summe auf dem Formular ist nicht 60."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El mazo tiene %lld cartas en vez de 60: el total del formulario no será 60."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le deck compte %lld cartes au lieu de 60 : le total du formulaire ne sera pas 60."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O deck tem %lld cartas em vez de 60: o total no formulário não será 60."
+          }
+        }
+      }
+    },
+    "decks.pdf_export.unresolved_warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cards could not be resolved in the catalog: they are declared at the end of the PDF, outside the sections."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld carte non risolte nel catalogo: sono dichiarate in fondo al PDF, fuori dalle sezioni."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Karten konnten im Katalog nicht aufgelöst werden: Sie stehen am Ende des PDF, außerhalb der Abschnitte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cartas no se pudieron resolver en el catálogo: se declaran al final del PDF, fuera de las secciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cartes introuvables dans le catalogue : elles sont déclarées à la fin du PDF, hors des sections."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cartas não resolvidas no catálogo: são declaradas no fim do PDF, fora das secções."
           }
         }
       }
@@ -39115,6 +40468,47 @@
         }
       }
     },
+    "settings.profile.age_division.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Age Division"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categoria (Age Division)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altersklasse (Age Division)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categoría de edad (Age Division)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catégorie d'âge (Age Division)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categoria de idade (Age Division)"
+          }
+        }
+      }
+    },
     "settings.profile.app_language.label": {
       "extractionState": "stale",
       "localizations": {
@@ -39443,6 +40837,47 @@
         }
       }
     },
+    "settings.profile.date_of_birth.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date of birth"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data di nascita"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geburtsdatum"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha de nacimiento"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date de naissance"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data de nascimento"
+          }
+        }
+      }
+    },
     "settings.profile.display_name.label": {
       "extractionState": "manual",
       "localizations": {
@@ -39521,6 +40956,129 @@
           "stringUnit": {
             "state": "translated",
             "value": "O teu nome"
+          }
+        }
+      }
+    },
+    "settings.profile.division_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatica"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automática"
+          }
+        }
+      }
+    },
+    "settings.profile.division_computed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computed from date of birth: %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcolata dalla data di nascita: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus dem Geburtsdatum berechnet: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculada desde la fecha de nacimiento: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculée à partir de la date de naissance : %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculada a partir da data de nascimento: %@"
+          }
+        }
+      }
+    },
+    "settings.profile.first_name.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First name"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorname"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prénom"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome"
           }
         }
       }
@@ -39685,6 +41243,170 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld/%lld"
+          }
+        }
+      }
+    },
+    "settings.profile.last_name.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last name"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cognome"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachname"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apellidos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobrenome"
+          }
+        }
+      }
+    },
+    "settings.profile.play_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only used to fill in the official deck list PDF; they stay on this device."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usati solo per compilare la deck list ufficiale in PDF; restano sul dispositivo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur für die offizielle Decklisten-PDF verwendet; bleiben auf diesem Gerät."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se usan para completar la lista oficial en PDF; permanecen en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisés uniquement pour la liste de deck officielle en PDF ; ils restent sur cet appareil."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usados apenas para preencher a lista oficial em PDF; ficam neste dispositivo."
+          }
+        }
+      }
+    },
+    "settings.profile.play_section.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play! Pokémon"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play! Pokémon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play! Pokémon"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play! Pokémon"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play! Pokémon"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play! Pokémon"
+          }
+        }
+      }
+    },
+    "settings.profile.player_id.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player ID"
           }
         }
       }

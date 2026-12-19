@@ -59,6 +59,7 @@ struct RootView: View {
         .environment(\.cardPricingProvider, dependencyContainer.cardPricingProvider)
         .environment(\.deckNoteRepository, dependencyContainer.deckNoteRepository)
         .environment(\.banListRepository, dependencyContainer.banListRepository)
+        .environment(\.userProfileRepository, dependencyContainer.userProfileRepository)
         .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
         .environment(\.priceWatchRepository, dependencyContainer.priceWatchRepository)

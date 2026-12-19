@@ -137,9 +137,9 @@ final class ImportFuzzTests: XCTestCase {
         XCTAssertTrue(decklist.execute(text: hugeLine).lines.isEmpty)
         let manyLines = Array(repeating: "4 Charizard ex DRI 125", count: 10_000)
             .joined(separator: "\n")
-        XCTAssertEqual(
-            decklist.execute(text: manyLines).lines.count,
-            ParseDeckImportUseCase.maxLines
-        )
+        // Duplicates merge (chunked at 60): 500 processed lines of 4.
+        let capped = decklist.execute(text: manyLines)
+        XCTAssertEqual(capped.totalCards, ParseDeckImportUseCase.maxLines * 4)
+        XCTAssertTrue(capped.warnings.contains(.inputTruncated))
     }
 }

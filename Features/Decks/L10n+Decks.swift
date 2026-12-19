@@ -197,6 +197,50 @@ extension L10n {
             static func urlHTTPError(_ status: Int) -> String {
                 String(format: String(localized: "decks.import.url_http_error"), Int64(status))
             }
+
+            static let formatFile = String(localized: "decks.import.format_file")
+            static let fileButton = String(localized: "decks.import.file_button")
+            static let fileFooter = String(localized: "decks.import.file_footer")
+            static let fileInvalid = String(localized: "decks.import.file_invalid")
+            static let fileTooLarge = String(localized: "decks.import.file_too_large")
+            static let diagnosticsTitle = String(localized: "decks.import.diagnostics_title")
+            static let ignoredLinesFooter = String(localized: "decks.import.ignored_lines_footer")
+            static let unknownLinesFooter = String(localized: "decks.import.unknown_lines_footer")
+            static let warningTruncated = String(localized: "decks.import.warning_truncated")
+
+            static func fileUnsupportedVersion(_ version: Int) -> String {
+                String(
+                    format: String(localized: "decks.import.file_unsupported_version"),
+                    Int64(version)
+                )
+            }
+
+            static func ignoredLines(_ count: Int) -> String {
+                String(format: String(localized: "decks.import.ignored_lines_format"), Int64(count))
+            }
+
+            static func unknownLines(_ count: Int) -> String {
+                String(format: String(localized: "decks.import.unknown_lines_format"), Int64(count))
+            }
+
+            static func warningSectionCount(section: String, declared: Int, actual: Int) -> String {
+                String(
+                    format: String(localized: "decks.import.warning_section_count"),
+                    section, Int64(declared), Int64(actual)
+                )
+            }
+
+            static func warningTotalCount(declared: Int, actual: Int) -> String {
+                String(
+                    format: String(localized: "decks.import.warning_total_count"),
+                    Int64(declared), Int64(actual)
+                )
+            }
+        }
+
+        enum Export {
+            static let csv = String(localized: "decks.export.csv")
+            static let json = String(localized: "decks.export.json")
         }
 
         enum Shopping {
@@ -266,6 +310,42 @@ extension L10n {
                 String(
                     format: String(localized: "decks.shopping.needed_by_format"),
                     deckNames
+                )
+            }
+        }
+
+        /// Official Play! Pokémon deck list PDF export sheet.
+        enum PDFExport {
+            static let menu = String(localized: "decks.pdf_export.menu")
+            static let title = String(localized: "decks.pdf_export.title")
+            static let format = String(localized: "decks.pdf_export.format")
+            static let saveToProfile = String(localized: "decks.pdf_export.save_to_profile")
+            static let savedToProfile = String(localized: "decks.pdf_export.saved_to_profile")
+            static let sharePDF = String(localized: "decks.pdf_export.share_pdf")
+            static let missingTitle = String(localized: "decks.pdf_export.missing_title")
+            static let missingPlayerName = String(localized: "decks.pdf_export.missing_player_name")
+            static let missingPlayerID = String(localized: "decks.pdf_export.missing_player_id")
+            static let missingDateOfBirth = String(localized: "decks.pdf_export.missing_date_of_birth")
+            static let missingAgeDivision = String(localized: "decks.pdf_export.missing_age_division")
+            static let preview = String(localized: "decks.pdf_export.preview")
+            static let footnoteTotal = String(localized: "decks.pdf_export.footnote_total")
+            static let footnoteUnresolved = String(localized: "decks.pdf_export.footnote_unresolved")
+
+            static func totalWarning(_ total: Int) -> String {
+                String(format: String(localized: "decks.pdf_export.total_warning"), Int64(total))
+            }
+
+            static func unresolvedWarning(_ count: Int) -> String {
+                String(
+                    format: String(localized: "decks.pdf_export.unresolved_warning"),
+                    Int64(count)
+                )
+            }
+
+            static func missingRegulationMarkWarning(_ count: Int) -> String {
+                String(
+                    format: String(localized: "decks.pdf_export.missing_reg_warning"),
+                    Int64(count)
                 )
             }
         }

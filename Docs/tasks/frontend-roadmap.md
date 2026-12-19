@@ -187,3 +187,184 @@ functional/device verification, no longer compilation.
   request resumes as data + branding only. Settings shows cache occupancy
   split logos/symbols vs card images, opted-in set count, and clearing
   with confirmation (moved out of Debug).
+
+## 14. Roadmap vNext — inverted order chosen by Mauro
+
+Status: **planned, not implemented**. This section records the order Mauro
+chose on 2026-12-19. It is a sequence, not a schedule: **no delivery dates
+are promised**, and each milestone still ships in small, independently
+verifiable feature slices (Domain -> Repository -> Mock -> ViewModel ->
+View -> Preview -> Test). The order is deliberate: first the physical
+collection becomes trustworthy and findable (v1.1), then testing builds on
+owned cards, variants and meta data (v1.2), and only then league day
+consumes both (v1.3). One small standalone item jumps the queue before
+v1.1 because it depends on none of it.
+
+### Immediate queue — Official decklist PDF
+
+- **Scope:** generate a print/share-ready PDF decklist from a chosen deck
+  variant snapshot, in the current official tournament decklist layout:
+  Pokémon / Trainer / Energy sections with quantities, card names, set
+  abbreviations and collector numbers, section totals and the 60-card
+  total, plus the player/event fields the official form requires. Preview
+  before sharing/printing; generation works offline from local data.
+  Unresolved cards, illegal cards and a non-60 total are surfaced as
+  explicit warnings, never silently dropped or "fixed". The template
+  version/source it was checked against is recorded in the doc/code, so a
+  changed official form is a visible update, not silent drift.
+- **Value:** arrive at league/tournament check-in with the list already
+  filled in correctly, without transcribing 60 cards by hand or
+  reformatting the PTCG Live/Limitless text export.
+- **Dependencies:** existing deck export, format validation and immutable
+  variant snapshots; on-device PDF rendering and share/print. Before
+  calling it "official", the current official form (fields, language,
+  layout) must be verified against its source; until then it is a
+  decklist PDF, not a compliance claim.
+- **Out of scope:** submitting the list anywhere, RK9/Limitless account
+  integration, and storing identity documents.
+
+### v1.1 — Collezione profonda (deep collection)
+
+The collection stops being a quantity per printing and becomes a physical
+inventory: where each copy lives, how it got there, and what it has been
+worth over time.
+
+- **Binder / posizione (binder and position):**
+  - Scope: user-defined storage locations (binder, box, deck box) with an
+    optional position inside them (page/slot, divider, compartment).
+    Owned copies of a printing can be split across locations and moved
+    between them; card detail and deck gap analysis can answer "where is
+    it", and building a deck produces a pull list grouped by location
+    (and a return list afterwards).
+  - Value: find and pull the exact copies for a deck in minutes, and put
+    them back where they belong, instead of searching every binder.
+  - Dependencies: ownership model extended from a single quantity to
+    per-location quantities, with backup/iCloud schema versioning and a
+    migration that preserves existing quantities (unassigned location).
+- **Ledger (acquisition/disposal register):**
+  - Scope: an append-only register of collection movements — purchase,
+    sale, trade in/out, gift, pull from product, correction — each with
+    date, printing, quantity, and optional price/currency, source and
+    counterparty note. Ownership quantities reconcile against the ledger;
+    corrections are new entries, never silent overwrites of history.
+  - Value: "when and for how much did I get this, and what did I trade
+    away" stays answerable; inventory discrepancies have an audit trail.
+  - Dependencies: binder/position quantities above (a movement can name
+    its destination/source location); backup/iCloud coverage of the new
+    records. This is a personal register, not investment advice or a
+    portfolio product.
+- **Price history:**
+  - Scope: timestamped price snapshots per printing from the sources the
+    app already uses (stored TCGdex/Cardmarket and TCGplayer prices;
+    CardTrader Zero minimum when the user enabled that BYOK integration),
+    each labelled with source, currency and, where the source provides
+    it, language/condition. Card detail shows the history as table/chart;
+    any collection total states its coverage (how many copies have a
+    price, from which source, as of when).
+  - Value: decide buys, trades and sales against the trend of one's own
+    cards, not a single possibly stale number.
+  - Dependencies: existing price caches and their freshness limits
+    (CardTrader data may be cached up to 24h and exposes no delivery
+    times); refresh stays user-initiated and inside each source's terms
+    and rate limits. Gaps in history are shown as gaps — no interpolated
+    or invented prices, no scraping.
+- **Sweep scan (batch scanning session):**
+  - Scope: a continuous scanning session for a stack of cards: scan,
+    queue, confirm or correct each recognition (duplicates called out),
+    assign the batch to a binder/position and optionally a ledger entry,
+    undo the batch, and resume an interrupted session. Manual
+    name/code entry remains the fallback for every card.
+  - Value: cataloguing a binder or a new purchase becomes one session
+    instead of one card at a time, which is what makes binder/position
+    and the ledger realistic to keep up to date.
+  - Dependencies: the existing VisionKit scanner and its parser/matcher
+    (real-device OCR tuning still open), plus binder/position and ledger
+    above as assignment targets. Recognition is always confirmed by the
+    user before anything is written.
+
+### v1.2 — Testing lab
+
+Testing becomes a plan with coverage, instead of random games remembered
+afterwards.
+
+- **Gauntlet:**
+  - Scope: a curated set of opponent archetypes/decklists to test
+    against (imported from published meta lists or built manually), a
+    target number of games per matchup, and a session view showing
+    coverage and results per matchup for the exact deck variant under
+    test. Priorities can follow meta share and uncertainty (few games
+    played), and every result lands in the existing match tracker.
+  - Value: before a tournament, know which relevant matchups are
+    actually tested, which are not, and what the record says — with n
+    always visible.
+  - Dependencies: match tracker with per-variant statistics, meta
+    snapshot and decklist import; v1.1 locations help assemble physical
+    gauntlet decks/proxies but are not a hard prerequisite.
+- **Diff vs meta:**
+  - Scope: compare a deck variant against the current meta snapshot and
+    published lists of its archetype: inclusion rates per card, cards
+    the field plays that this list does not (and vice versa), and tech
+    choices, each with sample size, format and sample window stated.
+  - Value: see in one screen where the list deliberately deviates from
+    the field and where it may simply be behind.
+  - Dependencies: Limitless meta data with its declared sample limits,
+    archetype matching by name, variant snapshots. Descriptive only: no
+    "correct list" verdict, and small samples are labelled as such.
+- **AI game review:**
+  - Scope: per-match review of a recorded PTCG Live battle log with the
+    existing BYOK AI: turning points, sequencing alternatives and
+    resource decisions, clearly separating what the log states from what
+    the model infers. This is the former backlog item 7.4, now scheduled
+    here. The exact payload is previewed and consented per request, as
+    with deck coaching; saving a review is opt-in.
+  - Value: learn from a specific loss ("at turn 3 there was a better
+    line") instead of only from aggregates.
+  - Dependencies: battle-log parser (still validated on synthetic
+    fixtures — real anonymized logs are needed before trusting the
+    review), AI BYOK provider and its privacy terms. Suggestions are
+    labelled as model output, never as rules or facts.
+
+### v1.3 — Giorno lega (league day)
+
+One low-friction flow for the day itself, offline-first, usable
+one-handed between rounds.
+
+- **Modalità torneo (tournament mode):**
+  - Scope: start an event day from the personal calendar: lock the deck
+    variant being played, then per round record table/pairing note,
+    opponent and archetype, result and quick notes in a few taps, with
+    running record and standings inputs kept in step with the match
+    tracker and personal standings. End of day produces a summary
+    (record, matchups, notes) and feeds the existing statistics. Works
+    fully offline; a round timer/Live Activity is a possible slice, not
+    a commitment.
+  - Value: nothing about the day is reconstructed from memory on the
+    way home, and per-variant statistics include real tournament games.
+  - Dependencies: personal calendar, match tracker, personal standings;
+    the immediate-queue PDF for check-in. No automated extraction from
+    RK9 or other pairing systems — pairings are entered by hand or not
+    at all.
+- **CP (Championship Points):**
+  - Scope: a season register of Championship Points per event (date,
+    event type, placement, points), entered manually, with season total
+    and history. If a points table is ever bundled, it is versioned and
+    sourced, and any projection is labelled as an estimate from that
+    table.
+  - Value: season progress and "what do I still need" are visible
+    without logging into external accounts.
+  - Dependencies: tournament mode events as the natural source of
+    entries (manual entries without an event stay possible). The app
+    does not read official player accounts and does not claim the
+    register matches the official record.
+- **Carte prestate (lent cards):**
+  - Scope: record cards lent out and borrowed in — printing, quantity,
+    to/from whom, for which deck/event, expected return — with a
+    return checklist and optional local reminders. Lent copies stay
+    owned but are marked unavailable for deck building and gap analysis
+    until returned; borrowed copies can complete a deck without
+    entering ownership.
+  - Value: no card disappears into someone else's deck box, and "can I
+    play this on Saturday" accounts for what is physically in hand.
+  - Dependencies: v1.1 binder/position and ledger (a loan is a movement
+    with a return), gap analysis availability, opt-in local
+    notifications.

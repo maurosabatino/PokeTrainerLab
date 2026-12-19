@@ -16,6 +16,23 @@ extension L10n {
             static let downloadConfirmButtonCancel = String(localized: "settings.profile.card_language.download_confirm.button.cancel")
             static let downloading = String(localized: "settings.profile.language.downloading")
 
+            // Play! Pokémon identity for the official deck list form.
+            static let playSectionTitle = String(localized: "settings.profile.play_section.title")
+            static let firstNameLabel = String(localized: "settings.profile.first_name.label")
+            static let lastNameLabel = String(localized: "settings.profile.last_name.label")
+            static let playerIDLabel = String(localized: "settings.profile.player_id.label")
+            static let dateOfBirthLabel = String(localized: "settings.profile.date_of_birth.label")
+            static let ageDivisionLabel = String(localized: "settings.profile.age_division.label")
+            static let divisionAuto = String(localized: "settings.profile.division_auto")
+            static let playNote = String(localized: "settings.profile.play_note")
+
+            static func divisionComputed(_ division: String) -> String {
+                String(
+                    format: String(localized: "settings.profile.division_computed"),
+                    division
+                )
+            }
+
             static func downloadConfirmTitle(_ lang: String) -> String {
                 String(format: String(localized: "settings.profile.card_language.download_confirm.title"), lang)
             }

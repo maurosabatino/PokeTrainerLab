@@ -77,6 +77,11 @@ struct ProfileView<SettingsDestination: View>: View {
                     }
                     Spacer()
                 }
+                if let playIdentityLine {
+                    Label(playIdentityLine, systemImage: "person.text.rectangle")
+                        .font(.subheadline)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                }
                 HStack {
                     headerStat(
                         title: L10n.Profile.matches,
@@ -99,6 +104,20 @@ struct ProfileView<SettingsDestination: View>: View {
 
     private var headerName: String {
         viewModel.displayName.isEmpty ? L10n.Profile.trainer : viewModel.displayName
+    }
+
+    /// Player ID and age division from the Play! identity, when set.
+    /// Edited in Settings (or in the deck list export sheet).
+    private var playIdentityLine: String? {
+        let profile = viewModel.profile
+        var parts: [String] = []
+        if !profile.playerID.isEmpty {
+            parts.append("\(L10n.Settings.Profile.playerIDLabel) \(profile.playerID)")
+        }
+        if let division = profile.effectiveAgeDivision() {
+            parts.append(division.displayName)
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var headerSubtitle: String {

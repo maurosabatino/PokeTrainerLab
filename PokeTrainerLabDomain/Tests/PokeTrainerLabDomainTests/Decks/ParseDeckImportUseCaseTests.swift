@@ -44,6 +44,8 @@ final class ParseDeckImportUseCaseTests: XCTestCase {
         let result = useCase.execute(text: input)
         XCTAssertEqual(result.lines.count, 0)
         XCTAssertTrue(result.ignoredLines.isEmpty)
+        // The declared total disagrees with the (empty) list: warned.
+        XCTAssertEqual(result.warnings, [.totalCountMismatch(declared: 60, actual: 0)])
     }
 
     func test_ignoresMalformedLines() {
@@ -91,7 +93,11 @@ extension ParseDeckImportUseCaseTests {
         let manyLines = Array(repeating: "4 Dreepy TWM 128", count: 10_000)
             .joined(separator: "\n")
         let capped = useCase.execute(text: manyLines)
-        XCTAssertEqual(capped.lines.count, ParseDeckImportUseCase.maxLines)
+        // 500 processed lines of 4 copies merge (chunked at 60):
+        // 2000 copies, and the truncation is declared, not silent.
+        XCTAssertEqual(capped.totalCards, ParseDeckImportUseCase.maxLines * 4)
+        XCTAssertEqual(capped.lines.count, 34)
+        XCTAssertTrue(capped.warnings.contains(.inputTruncated))
 
         let longName = String(repeating: "A", count: ParseDeckImportUseCase.maxNameCharacters + 1)
         let fields = useCase.execute(text: """

@@ -70,9 +70,9 @@ TabBar
 
 ## Out of scope (per ora)
 
-- Tracking economico della collezione e analisi di portafoglio
-- Social, scambi, community
-- Bracket e gestione tornei strutturati
+- Analisi di portafoglio/speculazione (il ledger personale e lo storico prezzi sono invece in roadmap v1.1)
+- Social e community (prestiti di carte tra giocatori in roadmap v1.3)
+- Bracket ufficiali e integrazione con sistemi di pairing esterni (la modalità torneo personale è in roadmap v1.3)
 - Android
 
 ---
@@ -181,7 +181,7 @@ Il piano originale proponeva Claude API a carico dello sviluppatore; la scelta f
 | 7.1 | **Import log PTCG Live** · Parziale — incolla il Battle Log nella partita del tracker: anteprima di conferma obbligatoria con esito/primo-secondo/premi estratti (proposte, mai applicate in silenzio), avvisi per log troncato o righe non riconosciute, deduplica per hash del log e proposta di variante dalle carte giocate. Parser per l'esportazione inglese; fixture sintetiche dichiarate finché non arrivano log reali anonimizzati. | Storico oggettivo di ogni partita, non soggettivo | Molto alta — da investigare formato log |
 | 7.2 | **Turn-by-turn analysis** · Parziale — cronologia raggruppata per turno e giocatore (anche header senza numero delle esportazioni recenti), più metriche di setup per giocatore: Pokémon attivo e panchina al setup, mulligan, chi ha iniziato, premi e turno del primo premio. Solo ciò che il log dichiara: campi assenti restano vuoti. | Identifica pattern: "perdi quasi sempre quando non apri con Poffin" | Alta — dipende da 7.1 |
 | 7.3 | **Consistency analytics** · Parziale — aggregati per variante dai Battle Log registrati: tasso di mulligan, panchina al setup (e solo-attivo come proxy dichiarato, non "dead hand": dal log non è osservabile), primo premio, premi medi presi/concessi, turni medi, record per Pokémon di apertura. Ogni percentuale con il suo n; partite senza log o non identificabili conteggiate come escluse. | Valida o smentisce l'intuizione sulla consistenza del mazzo | Alta — dipende da 7.1 |
-| 7.4 | **AI game review** · Non implementata — il coaching v0.6 non riceve Battle Log grezzi (solo aggregati anonimizzati); una review per partita resta da progettare, con consenso dedicato sul log. | "Al turno 3 avevi una linea di gioco migliore con X" | Molto alta — dipende da 7.1 + v0.6 |
+| 7.4 | **AI game review** · Non implementata, pianificata in v1.2 (Testing lab) — il coaching v0.6 non riceve Battle Log grezzi (solo aggregati anonimizzati); la review per partita va progettata con consenso dedicato sul log. | "Al turno 3 avevi una linea di gioco migliore con X" | Molto alta — dipende da 7.1 + v0.6 |
 | 7.5 | **Player profile** · Disponibile — storico dal tracker con risultati per mazzo, formato ed evento e grafico mensile, accessibile dalla Home. | Vede la propria curva di miglioramento | Media — dipende da 4.1 + 7.1 |
 
 > **Note tecniche per v0.7:**
@@ -198,6 +198,91 @@ Il piano originale proponeva Claude API a carico dello sviluppatore; la scelta f
 | 8.2 | **Export/import backup** · Disponibile — JSON con mazzi, note, profilo, collezione, partite, Battle Log e valutazioni matchup. Il ripristino unisce i dati e supporta i backup v1 | Bassa |
 | 8.3 | **Condividi mazzo** · Disponibile — decklist, carte mancanti e risultati registrati quando presenti | Bassa |
 | 8.4 | **Widget** · Disponibile in PR #14, da verificare su Mac/dispositivo — target WidgetKit in `project.yml` (small/medium), mazzo attivo + record reale W–L–T e prossima lega dal calendario personale se l'utente ha registrato un evento futuro (o da una partita futura con nome evento); nessuna data inventata. Snapshot via App Group `group.com.maurosabatino.poketrainerlab` dichiarato in entrambi gli entitlements: registrazione nel portale Apple e firma reale da verificare su Mac/dispositivo, altrimenti il widget resta nello stato vuoto. | Media |
+
+---
+
+### Roadmap vNext — ordine invertito scelto da Mauro (2026-12-19)
+
+Pianificata, non implementata. È una **sequenza, non un calendario: nessuna
+data di consegna è promessa**. L'ordine è voluto: prima la collezione fisica
+diventa affidabile e ritrovabile (v1.1), poi il testing si appoggia a carte
+possedute, varianti e meta (v1.2), infine il giorno lega consuma entrambi
+(v1.3). Un elemento piccolo e indipendente precede v1.1 perché non dipende
+da nulla di tutto questo. Dettaglio scope/valore/dipendenze in
+[Frontend Roadmap](../tasks/frontend-roadmap.md#14-roadmap-vnext--inverted-order-chosen-by-mauro).
+
+- **Coda immediata — PDF ufficiale decklist.** PDF pronto da stampare/
+  condividere dalla variante scelta, nel layout ufficiale corrente:
+  sezioni Pokémon/Allenatore/Energia con quantità, nomi, abbreviazioni set
+  e numeri, totali di sezione e totale 60, campi giocatore/evento richiesti
+  dal modulo. Anteprima, generazione offline, avvisi espliciti per carte
+  non risolte/illegali o totale diverso da 60 (mai correzioni silenziose).
+  Valore: check-in senza trascrivere 60 carte a mano. Dipendenze: export,
+  validazione e snapshot variante esistenti; il modulo ufficiale corrente
+  (campi, lingua, layout) va verificato alla fonte prima di chiamarlo
+  "ufficiale", con versione registrata. Fuori scope: invio della lista e
+  integrazioni account RK9/Limitless.
+- **v1.1 — Collezione profonda.** *Binder/posizione*: luoghi fisici
+  (binder, scatola, deck box) con posizione interna opzionale (pagina/
+  tasca, divisore, scomparto); copie divise tra luoghi, spostamenti, "dove
+  si trova" da dettaglio carta e gap analysis, lista di prelievo per
+  costruire un mazzo e lista di rientro. *Ledger*: registro append-only di
+  acquisti, vendite, scambi, regali, aperture e correzioni (data, stampa,
+  quantità, prezzo/valuta e fonte facoltativi), con riconciliazione delle
+  quantità e correzioni come nuove voci, mai sovrascritture silenziose;
+  registro personale, non consulenza d'investimento. *Price history*:
+  snapshot datati per stampa dalle fonti già usate (prezzi salvati
+  TCGdex/Cardmarket e TCGplayer; minimo CardTrader Zero se l'utente ha
+  attivato il BYOK), etichettati con fonte, valuta e lingua/condizione se
+  disponibili; totali sempre con copertura dichiarata, vuoti mostrati come
+  vuoti, refresh su richiesta dell'utente entro termini e limiti delle
+  fonti, niente scraping né prezzi inventati. *Sweep scan*: sessione di
+  scansione continua per una pila di carte — coda, conferma/correzione di
+  ogni riconoscimento, duplicati segnalati, assegnazione a binder/posizione
+  ed eventuale voce di ledger, annulla batch, ripresa sessione; fallback
+  manuale sempre disponibile. Valore: trovare, prelevare e riporre le copie
+  giuste in minuti, e sapere come ogni carta è arrivata e quanto è valsa
+  nel tempo. Dipendenze: modello ownership per luogo con migrazione che
+  preserva le quantità esistenti, versionamento backup/iCloud, scanner
+  VisionKit (tuning OCR su carte reali ancora aperto).
+- **v1.2 — Testing lab.** *Gauntlet*: insieme curato di archetipi/liste
+  avversarie (da meta pubblicato o manuali), obiettivo di partite per
+  matchup, copertura e risultati per la variante esatta in test, priorità
+  per quota meta e incertezza; ogni risultato finisce nel match tracker.
+  *Diff vs meta*: confronto della variante con snapshot meta e liste
+  pubblicate dell'archetipo — tassi di inclusione, carte del field assenti
+  e viceversa, tech — con dimensione campione, formato e finestra sempre
+  dichiarati; solo descrittivo, nessun verdetto "lista corretta". *AI game
+  review* (ex 7.4): review per partita dal Battle Log PTCG Live con AI
+  BYOK esistente, separando ciò che il log dichiara da ciò che il modello
+  inferisce, payload in anteprima e consenso per richiesta, salvataggio
+  opt-in. Valore: prima di un torneo sapere quali matchup rilevanti sono
+  davvero testati, dove la lista devia dal field e cosa imparare da una
+  sconfitta specifica. Dipendenze: statistiche per variante, snapshot meta
+  e import liste; parser Battle Log ancora su fixture sintetiche (servono
+  log reali anonimizzati prima di fidarsi della review). Fuori scope:
+  motore di simulazione/gioco automatico e verdetti statistici su campioni
+  piccoli.
+- **v1.3 — Giorno lega.** *Modalità torneo*: dal calendario personale si
+  blocca la variante giocata e per ogni turno si registrano in pochi tap
+  tavolo/note pairing, avversario e archetipo, risultato e note, con
+  record in corso allineato a match tracker e classifiche personali;
+  riepilogo di fine giornata; tutto offline (timer di turno/Live Activity
+  è una slice possibile, non un impegno). *CP*: registro stagionale dei
+  Championship Points per evento (data, tipo, piazzamento, punti) inserito
+  manualmente, con totale e storico; eventuale tabella punti bundlata solo
+  se versionata e con fonte, proiezioni etichettate come stime; nessun
+  accesso ad account ufficiali né pretesa di coincidere col record
+  ufficiale. *Carte prestate*: prestiti in uscita e in entrata (stampa,
+  quantità, da/a chi, per quale mazzo/evento, rientro atteso), checklist di
+  rientro e promemoria locali opt-in; le copie prestate restano possedute
+  ma non disponibili per gap analysis finché non rientrano, quelle prese
+  in prestito completano un mazzo senza entrare nell'ownership. Valore:
+  niente della giornata va ricostruito a memoria e nessuna carta sparisce
+  nel deck box di qualcun altro. Dipendenze: calendario personale, match
+  tracker, classifiche personali, PDF in coda immediata per il check-in e
+  v1.1 binder/ledger per i prestiti. Fuori scope: estrazione automatizzata
+  da RK9 o altri sistemi di pairing.
 
 ---
 

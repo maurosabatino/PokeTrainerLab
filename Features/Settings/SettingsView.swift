@@ -83,6 +83,8 @@ struct SettingsView: View {
         List {
                 profiloSection
 
+                PlayProfileSection(viewModel: userProfileViewModel)
+
                 if let offlineDownloads {
                     OfflineDownloadSection(manager: offlineDownloads)
                 }
@@ -159,6 +161,12 @@ struct SettingsView: View {
             }
             .onDisappear {
                 if let displayNameDraft { userProfileViewModel.updateDisplayName(displayNameDraft) }
+            }
+            // Editing first/last name in the Play! section syncs the
+            // display name; keep this section's draft in step so the
+            // onDisappear save above cannot resurrect the old name.
+            .onChange(of: userProfileViewModel.profile.displayName) { _, newName in
+                if displayNameDraft != newName { displayNameDraft = newName }
             }
             .alert(L10n.Settings.Database.alreadyUpdatedTitle, isPresented: $showAlreadyUpdatedAlert) {
                 Button(L10n.Common.ok) {}

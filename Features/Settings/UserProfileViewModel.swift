@@ -100,6 +100,15 @@ final class UserProfileViewModel {
         profile = updated
     }
 
+    /// Saves the Play! identity (name, Player ID, date of birth, age
+    /// division) edited in Settings or in the deck list export sheet.
+    func updatePlayIdentity(_ draft: PlayIdentityDraft) {
+        let updated = draft.applied(to: profile)
+        guard updated != profile else { return }
+        userProfileRepository.save(updated)
+        profile = updated
+    }
+
     func selectCompetitiveFormat(_ format: DeckFormat) {
         var updated = profile
         updated.competitiveFormat = format

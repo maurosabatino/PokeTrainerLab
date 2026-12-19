@@ -24,7 +24,7 @@
 
 The single source of truth for product vision, persona, principles, and roadmap.
 
-- [[Product Operating Model]] - vision, persona, principles, scope, roadmap v0.1-v0.8
+- [[Product Operating Model]] - vision, persona, principles, scope, roadmap v0.1-v0.8 plus vNext (immediate official decklist PDF, v1.1 deep collection, v1.2 testing lab, v1.3 league day)
 
 ### 02 UX
 
