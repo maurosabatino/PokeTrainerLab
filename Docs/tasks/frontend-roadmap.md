@@ -2,16 +2,16 @@
 
 The [product roadmap](../01%20Product/Product%20Operating%20Model.md#roadmap) tracks feature scope, delivery status, and open items. This document describes the foundation and UI milestones. Each milestone should ship in small feature slices: Domain -> Repository -> Mock -> ViewModel -> View -> Preview -> Test.
 
-Status note (2026-12-17, PR #14 `feature/deck-variants`, not merged): the
-Studio pulito design system (section 3), the VisionKit card scanner
-(section 12), opt-in iCloud sync, release readiness, accessibility,
-performance signposts/indexes, data robustness, UX polish, localization QA
-and the newest features (section 13) are implemented on that
-branch but **not compiled** — no Swift toolchain in the development
-environment. Read them as available pending verification on a Mac
-(build, `make lint`, tests) and, for scanner/iCloud/widget, on a real
-device and in the Apple Developer portal. Nothing below is "done" until
-those checks pass.
+Status note (2026-12-18, PR #14 `feature/deck-variants`, not merged): the
+branch **compiles on Mauro's Mac** (head `b200748`, his "Fix iOS build and
+consolidate CardTrader Zero integration" commit). Compilation is not full
+verification: zero-warning `make lint` and green tests are **not yet
+confirmed**, and functional checks remain — on a Mac, and for
+scanner/iCloud/widget/AI/CardTrader on a real device with real keys, plus
+Apple Developer portal work for App Group/CloudKit if wanted. Before merge,
+remove the old `DesignSystem/` folder with `git rm -r DesignSystem` (outside
+every target, beside the SPM package). "Verify on Mac" below means
+functional/device verification, no longer compilation.
 
 ## 1. Foundation
 
