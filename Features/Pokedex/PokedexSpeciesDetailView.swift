@@ -2,11 +2,16 @@ import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 
-/// All printings of one species, grouped by printing (set + collector
-/// number) with their physical variants and ownership. Thumbnails are the
-/// catalog card images; no official species artwork is used.
+/// Pokédex sheet for one species: artwork hero (gradient by primary
+/// type), PokéAPI enrichment (description, evolution, base stats,
+/// forms) and every TCGDex printing with ownership. The hero artwork
+/// is derived from the dex number immediately and upgraded to the
+/// payload-declared URLs once enrichment loads; offline it falls back
+/// to sprite, then to the representative card image.
 struct PokedexSpeciesDetailView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.pokedexEnrichmentRepository) private var enrichmentRepository
+    @State private var enrichmentViewModel: PokedexEnrichmentViewModel
 
     let species: PokedexSpecies
     /// Species present in the local catalog, for evolution-chain
@@ -33,6 +38,15 @@ struct PokedexSpeciesDetailView: View {
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.logger = logger
+        _enrichmentViewModel = State(
+            initialValue: PokedexEnrichmentViewModel(dexID: species.dexID, logger: logger)
+        )
+    }
+
+    private var enrichment: PokedexSpeciesEnrichment? { enrichmentViewModel.enrichment }
+
+    private var languageCode: String {
+        Bundle.main.preferredLocalizations.first ?? "en"
     }
 
     var body: some View {
@@ -40,6 +54,7 @@ struct PokedexSpeciesDetailView: View {
             VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 header
                 PokedexEnrichmentSection(
+                    viewModel: enrichmentViewModel,
                     species: species,
                     catalogSpecies: catalogSpecies,
                     cardRepository: cardRepository,
@@ -72,39 +87,104 @@ struct PokedexSpeciesDetailView: View {
         .background(appTheme.palette.background)
         .navigationTitle(species.displayName)
         .navigationBarTitleDisplayMode(.inline)
+        .task { await enrichmentViewModel.load(repository: enrichmentRepository) }
     }
 
     private var header: some View {
-        PTLCardContainer {
-            HStack(spacing: PTLSpacing.md) {
-                if let card = species.representativeCard {
-                    CardThumbnailImageView(card: card)
-                        .frame(width: 72, height: 100)
-                }
-                VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+        HStack(alignment: .center, spacing: PTLSpacing.md) {
+            PokedexArtworkView(
+                artwork: enrichment?.artwork ?? species.artwork,
+                fallbackCard: species.representativeCard,
+                accessibilityLabel: L10n.Pokedex.artworkAccessibility(name: displayName)
+            )
+            .frame(width: 132, height: 132)
+            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                HStack(spacing: PTLSpacing.xs) {
                     Text(verbatim: L10n.Pokedex.dexNumberLabel(species.dexID))
-                        .font(.caption.weight(.bold))
+                        .font(PTLTypography.badge)
                         .foregroundStyle(appTheme.palette.accentText)
                         .padding(.horizontal, PTLSpacing.xs)
                         .padding(.vertical, PTLSpacing.xxs)
-                        .background(appTheme.palette.accentSoft, in: Capsule())
-                    Text(species.displayName)
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(appTheme.palette.textPrimary)
-                    Text(L10n.Pokedex.printingsCount(species.printings.count))
+                        .background(appTheme.palette.surface.opacity(0.72), in: Capsule())
+                    if let roman = generationRoman {
+                        Text(L10n.Pokedex.generation(roman))
+                            .font(PTLTypography.badge)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                    }
+                }
+                Text(displayName)
+                    .font(PTLTypography.title2)
+                    .foregroundStyle(appTheme.palette.textPrimary)
+                if let genus = enrichment?.genus(languageCode: languageCode) {
+                    Text(genus.text)
                         .font(.subheadline)
                         .foregroundStyle(appTheme.palette.textSecondary)
-                    Text(ownedText)
-                        .font(.subheadline)
-                        .foregroundStyle(
-                            species.ownedCopies > 0
-                                ? appTheme.palette.successText
-                                : appTheme.palette.textSecondary
-                        )
                 }
-                Spacer()
+                if let types = enrichment?.types, !types.isEmpty {
+                    HStack(spacing: PTLSpacing.xs) {
+                        ForEach(types, id: \.self) { PokedexTypeChip(typeSlug: $0) }
+                    }
+                }
+                if let enrichment, enrichment.heightMeters != nil || enrichment.weightKilograms != nil {
+                    HStack(spacing: PTLSpacing.lg) {
+                        if let meters = enrichment.heightMeters {
+                            heroMetric(
+                                title: L10n.Pokedex.heightTitle,
+                                value: L10n.Pokedex.heightValue(meters: meters)
+                            )
+                        }
+                        if let kilograms = enrichment.weightKilograms {
+                            heroMetric(
+                                title: L10n.Pokedex.weightTitle,
+                                value: L10n.Pokedex.weightValue(kilograms: kilograms)
+                            )
+                        }
+                    }
+                }
+                Text(verbatim: "\(L10n.Pokedex.printingsCount(species.printings.count)) · \(ownedText)")
+                    .font(.caption)
+                    .foregroundStyle(
+                        species.ownedCopies > 0
+                            ? appTheme.palette.successText
+                            : appTheme.palette.textSecondary
+                    )
             }
+            Spacer(minLength: 0)
         }
+        .padding(PTLSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            PokedexTypeStyle.heroGradient(
+                primaryType: enrichment?.primaryType,
+                palette: appTheme.palette
+            ),
+            in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+                .strokeBorder(appTheme.palette.border.opacity(0.55), lineWidth: 1)
+        }
+    }
+
+    private var displayName: String {
+        enrichment?.localizedName(languageCode: languageCode)?.text ?? species.displayName
+    }
+
+    private var generationRoman: String? {
+        enrichment?.generationRomanNumeral
+            ?? species.generation.flatMap(PokedexGeneration.romanNumeral)
+    }
+
+    private func heroMetric(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+            Text(value)
+                .font(PTLTypography.headline)
+                .foregroundStyle(appTheme.palette.textPrimary)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var ownedText: String {

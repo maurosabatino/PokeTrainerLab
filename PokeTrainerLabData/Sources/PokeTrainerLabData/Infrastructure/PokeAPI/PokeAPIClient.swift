@@ -75,8 +75,11 @@ public struct TaskPokeAPISleeper: PokeAPISleeper {
 ///   served offline), requests are serialized through this actor with
 ///   a minimum spacing, and a descriptive User-Agent identifies the
 ///   app. HTTP 429 gets a bounded backoff honouring Retry-After.
-/// - No sprites/artwork are requested or modelled; species imagery in
-///   the app is the TCGDex card image from the local catalog.
+/// - Artwork URLs come from the same `pokemon/{id}` payloads (no
+///   extra API requests); the image bytes load only for rendered
+///   cells through the shared disk image cache. List/evolution cells
+///   derive the sprites-repo URL from the dex number instead of
+///   fetching per cell (see `PokedexArtworkURLs` in Domain).
 public actor PokeAPIClient: PokedexEnrichmentRepository {
     /// Species data changes at most per game generation.
     public static let cacheFreshness: TimeInterval = 180 * 24 * 60 * 60

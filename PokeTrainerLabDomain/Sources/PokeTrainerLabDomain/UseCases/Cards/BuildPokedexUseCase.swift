@@ -102,28 +102,35 @@ public struct FilterPokedexSpeciesUseCase: Sendable {
     public struct Input: Sendable {
         public let species: [PokedexSpecies]
         public let query: String
+        /// Generation filter (1 = Kanto …), derived from dex ranges;
+        /// nil shows every generation.
+        public let generation: Int?
 
-        public init(species: [PokedexSpecies], query: String) {
+        public init(species: [PokedexSpecies], query: String, generation: Int? = nil) {
             self.species = species
             self.query = query
+            self.generation = generation
         }
     }
 
     public init() {}
 
     public func execute(_ input: Input) -> [PokedexSpecies] {
+        let pool = input.generation.map { generation in
+            input.species.filter { $0.generation == generation }
+        } ?? input.species
         let query = input.query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return input.species }
+        guard !query.isEmpty else { return pool }
         let digits = query.hasPrefix("#") ? String(query.dropFirst()) : query
         if !digits.isEmpty, digits.allSatisfy(\.isNumber), let number = Int(digits) {
-            return input.species.filter { species in
+            return pool.filter { species in
                 species.dexID == number || String(species.dexID).hasPrefix(digits)
             }
         }
         // Only the query is folded here; species names were folded once
         // when the catalog was built (PokedexSpecies.foldedSearchableNames).
         let foldedQuery = query.normalizedForSearch
-        return input.species.filter { species in
+        return pool.filter { species in
             species.foldedSearchableNames.contains { $0.contains(foldedQuery) }
         }
     }

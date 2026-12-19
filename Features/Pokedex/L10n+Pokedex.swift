@@ -25,6 +25,47 @@ extension L10n {
         static let evolutionNotInCatalog = String(localized: "pokedex.evolution.not_in_catalog")
         static let varietiesTitle = String(localized: "pokedex.varieties.title")
         static let baseForm = String(localized: "pokedex.base_form")
+        static let generationFilterTitle = String(localized: "pokedex.generation_filter.title")
+        static let allGenerations = String(localized: "pokedex.generation_filter.all")
+        static let generationFilterEmpty = String(localized: "pokedex.generation_filter.empty")
+        static let heightTitle = String(localized: "pokedex.height")
+        static let weightTitle = String(localized: "pokedex.weight")
+        static let statsTitle = String(localized: "pokedex.stats.title")
+        static let statsTotal = String(localized: "pokedex.stats.total")
+
+        static func heightValue(meters: Double) -> String {
+            String(format: String(localized: "pokedex.height_value"), formattedDecimal(meters))
+        }
+
+        static func weightValue(kilograms: Double) -> String {
+            String(format: String(localized: "pokedex.weight_value"), formattedDecimal(kilograms))
+        }
+
+        /// One decimal in the user's locale ("1,7" it / "1.7" en).
+        private static func formattedDecimal(_ value: Double) -> String {
+            value.formatted(.number.precision(.fractionLength(1)))
+        }
+
+        static func artworkAccessibility(name: String) -> String {
+            String(format: String(localized: "pokedex.artwork.accessibility"), name)
+        }
+
+        /// Localized base-stat label; unknown slugs fall back to the
+        /// title-cased slug, like unknown types.
+        static func statName(slug: String) -> String {
+            switch slug {
+            case "hp": return String(localized: "pokedex.stat.hp")
+            case "attack": return String(localized: "pokedex.stat.attack")
+            case "defense": return String(localized: "pokedex.stat.defense")
+            case "special-attack": return String(localized: "pokedex.stat.special_attack")
+            case "special-defense": return String(localized: "pokedex.stat.special_defense")
+            case "speed": return String(localized: "pokedex.stat.speed")
+            default:
+                return slug.split(separator: "-")
+                    .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+                    .joined(separator: " ")
+            }
+        }
 
         static func generation(_ romanNumeral: String) -> String {
             String(format: String(localized: "pokedex.generation"), romanNumeral)

@@ -18,9 +18,11 @@ public struct SeriesProgress: Identifiable, Sendable, Hashable {
 @Observable
 @MainActor
 final class HomeViewModel {
-    private(set) var featuredCards: [PokemonCard] = []
-    private(set) var featuredSet: CardSet?
     private(set) var featuredDeckCard: PokemonCard?
+    /// Trimmed profile name for the greeting; empty means greet without
+    /// a name instead of inventing one.
+    private(set) var displayName = ""
+    private(set) var greetingPeriod = HomeGreetingPeriod(date: Date())
     private let logger: AppLogger?
 
     // MARK: - Dashboard stats
@@ -66,8 +68,6 @@ final class HomeViewModel {
     private(set) var isLoading = false
 
     private let cardRepository: CardRepository
-    private let cardSetRepository: CardSetRepository
-    private let cardOwnershipRepository: CardOwnershipRepository
     private let deckRepository: DeckRepository
     private let dashboardData: any HomeDashboardDataProviding
     private let userProfileRepository: any UserProfileRepository
@@ -76,8 +76,6 @@ final class HomeViewModel {
 
     init(
         cardRepository: CardRepository,
-        cardSetRepository: CardSetRepository,
-        cardOwnershipRepository: CardOwnershipRepository,
         deckRepository: DeckRepository,
         dashboardData: any HomeDashboardDataProviding,
         userProfileRepository: any UserProfileRepository,
@@ -87,8 +85,6 @@ final class HomeViewModel {
     ) {
         self.logger = logger
         self.cardRepository = cardRepository
-        self.cardSetRepository = cardSetRepository
-        self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.dashboardData = dashboardData
         self.userProfileRepository = userProfileRepository
@@ -96,26 +92,24 @@ final class HomeViewModel {
         self.banListRepository = banListRepository
     }
 
-    func load() async {
+    func load(now: Date = Date()) async {
         isLoading = true
         defer { isLoading = false }
 
         let profile = userProfileRepository.load()
+        displayName = profile.displayName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        greetingPeriod = HomeGreetingPeriod(date: now)
         let language = profile.cardLanguage
         currentLanguage = language.identifier
 
         do {
             async let aggregatesTask = dashboardData.aggregates(language: language)
-            async let ownershipsTask = cardOwnershipRepository.ownerships()
             async let decksTask = deckRepository.decks()
-            async let setsTask = cardSetRepository.sets(language: language)
 
             let aggregates = try await aggregatesTask
-            let ownerships = try await ownershipsTask
             let decks = try await decksTask
-            let sets = try await setsTask
             applyAggregates(aggregates)
-            try await loadFeatured(setCode: aggregates.featuredSetCode, sets: sets, ownerships: ownerships)
             activeDeckValidationFormat = profile.competitiveFormat
             try await loadActiveDeck(
                 decks: decks,
@@ -140,9 +134,18 @@ final class HomeViewModel {
         totalOwnedCardsCount = aggregates.ownedCards
         overallProgress = totalCardsCount > 0
             ? Double(totalOwnedCardsCount) / Double(totalCardsCount) : 0.0
-        seriesProgresses = aggregates.seriesProgress.map {
-            SeriesProgress(name: $0.seriesID.uppercased(), totalCards: $0.totalCards, ownedCards: $0.ownedCards)
-        }
+        seriesProgresses = aggregates.seriesProgress
+            .map {
+                SeriesProgress(
+                    name: $0.seriesID.uppercased(),
+                    totalCards: $0.totalCards,
+                    ownedCards: $0.ownedCards
+                )
+            }
+            .sorted {
+                if $0.progress != $1.progress { return $0.progress > $1.progress }
+                return $0.name < $1.name
+            }
         setsWithLogoCount = diagnosticSetRows.filter(\.hasLogo).count
         setsWithSymbolCount = diagnosticSetRows.filter(\.hasSymbol).count
         setsWithZeroCardsCount = diagnosticSetRows.filter { $0.actualCount == 0 }.count
@@ -151,26 +154,6 @@ final class HomeViewModel {
         }.count
     }
 
-    private func loadFeatured(setCode: String?, sets: [CardSet], ownerships: [CardOwnership]) async throws {
-        featuredSet = setCode.flatMap { code in sets.first { $0.code == code } }
-        guard let featuredSet else {
-            featuredCards = []
-            return
-        }
-        // Single-set lookup only: the featured strip never needs the catalog.
-        let setCards = try await cardRepository.cards(set: featuredSet)
-        let ownedIDs = Set(ownerships.filter(\.isOwned).map(\.variantID))
-        featuredCards = Array(
-            setCards
-                .filter { $0.images.front != nil }
-                .sorted {
-                    let lhs = ownedIDs.contains($0.id) ? 0 : 1
-                    let rhs = ownedIDs.contains($1.id) ? 0 : 1
-                    return (lhs, $0.id) < (rhs, $1.id)
-                }
-                .prefix(3)
-        )
-    }
 
     private func loadActiveDeck(
         decks: [Deck],
@@ -200,7 +183,9 @@ final class HomeViewModel {
                 cardsByVariantID[card.id] = card
             }
         }
-        featuredDeckCard = firstDeck.cards.compactMap { cardsByVariantID[$0.variantID] }.first
+        featuredDeckCard = HomeDashboardBuilder.mainCard(
+            deck: firstDeck, cardsByVariantID: cardsByVariantID
+        )
 
         // Ownership arrives pre-aggregated by deck-limit identity from SQL;
         // present it to the gap use case as one ownership row per identity,

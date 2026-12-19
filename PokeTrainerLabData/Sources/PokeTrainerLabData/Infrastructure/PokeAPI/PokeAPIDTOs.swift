@@ -4,8 +4,8 @@ import PokeTrainerLabDomain
 /// PokéAPI v2 payloads, decoded defensively: every field the enrichment
 /// does not strictly need is optional, so additive API changes or a
 /// species with missing flavor text degrade to less UI, not a failure.
-/// Only descriptive fields are modelled — notably no sprites/artwork:
-/// species imagery in the app stays the TCGDex card image.
+/// Modelled: descriptive fields plus, per form, types, height, weight,
+/// base stats and artwork URLs (`sprites.other.official-artwork`).
 struct PokeAPISpeciesDTO: Decodable {
     let id: Int
     let name: String
@@ -68,6 +68,50 @@ struct PokeAPIPokemonDTO: Decodable {
     let id: Int
     let name: String
     let types: [PokeAPITypeSlotDTO]?
+    /// Decimetres (17 = 1.7 m).
+    let height: Int?
+    /// Hectograms (905 = 90.5 kg).
+    let weight: Int?
+    let stats: [PokeAPIStatDTO]?
+    let sprites: PokeAPISpritesDTO?
+}
+
+struct PokeAPIStatDTO: Decodable {
+    let baseStat: Int
+    let stat: PokeAPIResourceDTO
+
+    enum CodingKeys: String, CodingKey {
+        case baseStat = "base_stat"
+        case stat
+    }
+}
+
+/// Only the two artwork URLs the UI uses; the rest of the sprites
+/// tree (shiny, versions, …) is ignored by the decoder.
+struct PokeAPISpritesDTO: Decodable {
+    let frontDefault: String?
+    let other: PokeAPIOtherSpritesDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case frontDefault = "front_default"
+        case other
+    }
+}
+
+struct PokeAPIOtherSpritesDTO: Decodable {
+    let officialArtwork: PokeAPIOfficialArtworkDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case officialArtwork = "official-artwork"
+    }
+}
+
+struct PokeAPIOfficialArtworkDTO: Decodable {
+    let frontDefault: String?
+
+    enum CodingKeys: String, CodingKey {
+        case frontDefault = "front_default"
+    }
 }
 
 struct PokeAPITypeSlotDTO: Decodable {
@@ -144,7 +188,8 @@ enum PokeAPIMapper {
         }
     }
 
-    /// Default variety first; types only for varieties actually fetched.
+    /// Default variety first; types/artwork/stats only for varieties
+    /// actually fetched (fetch cap), never invented for the rest.
     static func varieties(
         _ varieties: [PokeAPIVarietyDTO],
         pokemonByID: [Int: PokeAPIPokemonDTO]
@@ -152,20 +197,56 @@ enum PokeAPIMapper {
         let mapped = varieties.compactMap { variety -> PokedexVariety? in
             guard let pokemonID = variety.pokemon.resourceID,
                   let slug = variety.pokemon.name else { return nil }
-            let types = (pokemonByID[pokemonID]?.types ?? [])
+            let pokemon = pokemonByID[pokemonID]
+            let types = (pokemon?.types ?? [])
                 .sorted { $0.slot < $1.slot }
                 .compactMap(\.type.name)
             return PokedexVariety(
                 pokemonID: pokemonID,
                 slug: slug,
                 isDefault: variety.isDefault,
-                types: types
+                types: types,
+                artwork: pokemon.map(artwork(from:)),
+                heightDecimeters: positive(pokemon?.height),
+                weightHectograms: positive(pokemon?.weight),
+                baseStats: baseStats(pokemon?.stats ?? [])
             )
         }
         return mapped.sorted { lhs, rhs in
             if lhs.isDefault != rhs.isDefault { return lhs.isDefault }
             return lhs.pokemonID < rhs.pokemonID
         }
+    }
+
+    /// Declared artwork URLs, HTTPS only: a payload pointing elsewhere
+    /// (or nowhere) degrades to the derived sprites-repo URLs / card.
+    static func artwork(from pokemon: PokeAPIPokemonDTO) -> PokedexArtwork {
+        PokedexArtwork(
+            officialArtworkURL: httpsURL(pokemon.sprites?.other?.officialArtwork?.frontDefault),
+            frontSpriteURL: httpsURL(pokemon.sprites?.frontDefault)
+        )
+    }
+
+    static func httpsURL(_ rawValue: String?) -> URL? {
+        guard let rawValue, let url = URL(string: rawValue),
+              url.scheme == "https", url.host != nil else { return nil }
+        return url
+    }
+
+    static func positive(_ value: Int?) -> Int? {
+        guard let value, value > 0 else { return nil }
+        return value
+    }
+
+    /// Base stats deduped by slug (first wins) in canonical order.
+    static func baseStats(_ stats: [PokeAPIStatDTO]) -> [PokedexBaseStat] {
+        var seen: Set<String> = []
+        let mapped = stats.compactMap { stat -> PokedexBaseStat? in
+            guard let slug = stat.stat.name, !slug.isEmpty,
+                  seen.insert(slug).inserted else { return nil }
+            return PokedexBaseStat(slug: slug, value: stat.baseStat)
+        }
+        return mapped.inCanonicalOrder
     }
 
     /// Reference-type counter so the node budget is shared across the

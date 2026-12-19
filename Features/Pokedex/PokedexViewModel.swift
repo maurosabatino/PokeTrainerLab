@@ -9,6 +9,17 @@ final class PokedexViewModel {
         didSet { scheduleFilter() }
     }
 
+    /// Generation filter (nil = all). Derived from dex ranges, so it
+    /// needs no PokéAPI fetch; applied immediately, no debounce.
+    var selectedGeneration: Int? {
+        didSet { applyFilter(query: searchText) }
+    }
+
+    /// Generations present in the loaded catalog, for the filter chips.
+    var availableGenerations: [Int] {
+        PokedexGeneration.availableGenerations(dexIDs: catalog?.species.map(\.dexID) ?? [])
+    }
+
     private(set) var catalog: PokedexCatalog?
     /// Filtered species, computed once per debounced query instead of on
     /// every view render (the view reads this several times per pass).
@@ -59,7 +70,11 @@ final class PokedexViewModel {
         }
         let state = PerformanceSignpost.begin("PokedexFilter")
         visibleSpecies = filterUseCase.execute(
-            FilterPokedexSpeciesUseCase.Input(species: catalog.species, query: query)
+            FilterPokedexSpeciesUseCase.Input(
+                species: catalog.species,
+                query: query,
+                generation: selectedGeneration
+            )
         )
         PerformanceSignpost.end("PokedexFilter", state)
     }

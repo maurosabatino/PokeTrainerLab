@@ -3,8 +3,12 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 /// Pokédex tab: species present in the local catalog, searchable by name or
-/// dex number. Species come only from cards declaring a dex number; cards
-/// without one are counted in a footer note instead of being guessed.
+/// dex number and filterable by generation (derived from dex ranges, no
+/// fetch). Rows show official artwork derived from the dex number — only
+/// rendered cells load an image, through the disk cache; types are not
+/// shown here because they would need a per-species PokéAPI fetch, they
+/// appear in the detail. Species come only from cards declaring a dex
+/// number; cards without one are counted in a footer note, not guessed.
 struct PokedexView: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: PokedexViewModel
@@ -78,7 +82,9 @@ struct PokedexView: View {
                 PTLStateContent(
                     kind: .noResults,
                     title: L10n.Common.noResultsTitle,
-                    message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+                    message: viewModel.searchText.isEmpty
+                        ? L10n.Pokedex.generationFilterEmpty
+                        : L10n.Common.noResultsMessage(query: viewModel.searchText)
                 )
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -89,6 +95,58 @@ struct PokedexView: View {
     }
 
     private var speciesList: some View {
+        VStack(spacing: 0) {
+            if viewModel.availableGenerations.count > 1 {
+                generationFilterBar
+            }
+            speciesRows
+        }
+        .background(appTheme.palette.background)
+    }
+
+    /// Native filter chips (not a second toolbar): All + the
+    /// generations actually present in the local catalog.
+    private var generationFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: PTLSpacing.xs) {
+                generationChip(generation: nil, label: L10n.Pokedex.allGenerations)
+                ForEach(viewModel.availableGenerations, id: \.self) { generation in
+                    generationChip(
+                        generation: generation,
+                        label: PokedexGeneration.romanNumeral(generation)
+                            .map(L10n.Pokedex.generation) ?? L10n.Pokedex.allGenerations
+                    )
+                }
+            }
+            .padding(.horizontal, PTLSpacing.md)
+            .padding(.vertical, PTLSpacing.xs)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Pokedex.generationFilterTitle)
+    }
+
+    private func generationChip(generation: Int?, label: String) -> some View {
+        let isSelected = viewModel.selectedGeneration == generation
+        return Button {
+            viewModel.selectedGeneration = generation
+        } label: {
+            Text(label)
+                .font(PTLTypography.chip)
+                .foregroundStyle(
+                    isSelected ? appTheme.palette.onAccent : appTheme.palette.textPrimary
+                )
+                .padding(.horizontal, PTLSpacing.md)
+                .frame(minHeight: 44)
+                .background(
+                    isSelected ? appTheme.palette.accent : appTheme.palette.surfaceMuted,
+                    in: Capsule()
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var speciesRows: some View {
         List {
             ForEach(viewModel.visibleSpecies) { species in
                 NavigationLink {
@@ -120,15 +178,13 @@ struct PokedexView: View {
 
     private func speciesRow(_ species: PokedexSpecies) -> some View {
         HStack(spacing: PTLSpacing.md) {
-            if let card = species.representativeCard {
-                CardThumbnailImageView(card: card)
-                    .frame(width: 44, height: 61)
-            }
+            PokedexArtworkView(artwork: species.artwork, fallbackCard: species.representativeCard)
+                .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: "\(L10n.Pokedex.dexNumberLabel(species.dexID)) · \(species.displayName)")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(appTheme.palette.textPrimary)
-                Text(L10n.Pokedex.printingsCount(species.printings.count))
+                Text(verbatim: generationAndPrintings(species))
                     .font(.caption)
                     .foregroundStyle(appTheme.palette.textSecondary)
                 Text(ownedText(species))
@@ -146,6 +202,13 @@ struct PokedexView: View {
         }
         .padding(.vertical, PTLSpacing.xxs)
         .accessibilityElement(children: .combine)
+    }
+
+    private func generationAndPrintings(_ species: PokedexSpecies) -> String {
+        let printings = L10n.Pokedex.printingsCount(species.printings.count)
+        guard let generation = species.generation,
+              let roman = PokedexGeneration.romanNumeral(generation) else { return printings }
+        return "\(L10n.Pokedex.generation(roman)) · \(printings)"
     }
 
     private func ownedText(_ species: PokedexSpecies) -> String {

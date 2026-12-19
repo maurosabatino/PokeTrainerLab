@@ -49,8 +49,16 @@ public struct PokedexSpecies: Sendable, Hashable, Identifiable {
     public var ownedCopies: Int { Int.saturatedSum(printings.map(\.ownedCopies)) }
     public var ownedPrintingsCount: Int { printings.filter(\.isOwned).count }
     /// Representative card image for the species row (a real TCGDex card
-    /// image from the catalog; no official species artwork is bundled).
+    /// image from the catalog), used as the last artwork fallback.
     public var representativeCard: PokemonCard? { printings.first?.representative }
+
+    /// Official artwork derived from the dex number (see
+    /// `PokedexArtworkURLs`): list cells load it on demand through the
+    /// image cache, with no per-cell PokéAPI fetch.
+    public var artwork: PokedexArtwork { PokedexArtworkURLs.artwork(pokemonID: dexID) }
+
+    /// Generation from the dex range alone; nil past the known dex.
+    public var generation: Int? { PokedexGeneration.generation(forDexID: dexID) }
 }
 
 /// Result of building the Pokédex from the local catalog. Cards without a

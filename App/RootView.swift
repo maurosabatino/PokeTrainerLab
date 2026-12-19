@@ -234,8 +234,6 @@ struct RootView: View {
     private var homeScreen: some View {
         HomeView(
             cardRepository: dependencyContainer.cardRepository,
-            cardSetRepository: dependencyContainer.cardSetRepository,
-            cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
             deckRepository: dependencyContainer.deckRepository,
             dashboardData: dependencyContainer.makeHomeDashboardDataProvider(),
             userProfileRepository: dependencyContainer.userProfileRepository,

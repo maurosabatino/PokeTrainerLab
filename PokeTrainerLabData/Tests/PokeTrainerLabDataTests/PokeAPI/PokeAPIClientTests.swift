@@ -120,7 +120,22 @@ private enum Fixture {
         let slots = types.enumerated().map { index, type in
             "{\"slot\": \(index + 1), \"type\": {\"name\": \"\(type)\", \"url\": \"https://pokeapi.co/api/v2/type/1/\"}}"
         }.joined(separator: ",")
-        return "{\"id\": \(id), \"name\": \"\(name)\", \"types\": [\(slots)]}"
+        // Charizard measures/stats; artwork URLs follow the sprites-repo
+        // pattern PokéAPI declares in sprites.other.official-artwork.
+        let stats = [
+            ("hp", 78), ("attack", 84), ("defense", 78),
+            ("special-attack", 109), ("special-defense", 85), ("speed", 100)
+        ].map { name, value in
+            "{\"base_stat\": \(value), \"stat\": {\"name\": \"\(name)\", "
+                + "\"url\": \"https://pokeapi.co/api/v2/stat/1/\"}}"
+        }.joined(separator: ",")
+        let sprites = "\"sprites\": {\"front_default\": \"https://raw.githubusercontent.com"
+            + "/PokeAPI/sprites/master/sprites/pokemon/\(id).png\", \"other\": "
+            + "{\"official-artwork\": {\"front_default\": \"https://raw.githubusercontent.com"
+            + "/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/\(id).png\"}}}"
+
+        return "{\"id\": \(id), \"name\": \"\(name)\", \"types\": [\(slots)], "
+            + "\"height\": 17, \"weight\": 905, \"stats\": [\(stats)], \(sprites)}"
     }
 
     static func stubs() -> [String: [FakeTransport.Stub]] {
@@ -177,6 +192,24 @@ final class PokeAPIClientTests: XCTestCase {
         XCTAssertEqual(enrichment.flavorText(languageCode: "it")?.text, "Sputa fuoco da vero.")
         XCTAssertEqual(enrichment.varieties.map(\.slug), ["charizard", "charizard-mega-x", "charizard-mega-y"])
         XCTAssertEqual(enrichment.varieties[1].types, ["fire", "dragon"])
+        // Artwork/height/weight/base stats from pokemon/{id}.
+        XCTAssertEqual(enrichment.primaryType, "fire")
+        XCTAssertEqual(
+            enrichment.artwork.officialArtworkURL?.absoluteString,
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/6.png"
+        )
+        XCTAssertEqual(
+            enrichment.artwork.frontSpriteURL?.absoluteString,
+            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png"
+        )
+        XCTAssertEqual(enrichment.heightMeters, 1.7)
+        XCTAssertEqual(enrichment.weightKilograms, 90.5)
+        XCTAssertEqual(
+            enrichment.baseStats.map(\.slug),
+            ["hp", "attack", "defense", "special-attack", "special-defense", "speed"]
+        )
+        XCTAssertEqual(enrichment.baseStats.map(\.value), [78, 84, 78, 109, 85, 100])
+        XCTAssertEqual(enrichment.baseStatTotal, 534)
         XCTAssertEqual(enrichment.varieties[1].displayLabel(speciesSlug: "charizard"), "Mega X")
         XCTAssertEqual(
             enrichment.evolutionChain?.stages.map { $0.map(\.dexID) },
@@ -300,6 +333,39 @@ final class PokeAPIClientTests: XCTestCase {
         XCTAssertEqual(enrichment.slug, "charizard")
         XCTAssertNil(enrichment.evolutionChain)
         XCTAssertEqual(enrichment.types, ["fire", "flying"])
+    }
+
+    func test_enrichment_nullArtworkAndDuplicateStatsDegradeHonestly() async throws {
+        var stubs = Fixture.stubs()
+        // Official artwork null, sprite over plain http (rejected),
+        // stats out of order with a duplicate hp: first hp wins.
+        let body = """
+        {"id": 6, "name": "charizard", "height": 0, "weight": -1,
+         "types": [{"slot": 1, "type": {"name": "fire", "url": "https://pokeapi.co/api/v2/type/10/"}}],
+         "stats": [
+           {"base_stat": 100, "stat": {"name": "speed", "url": "https://pokeapi.co/api/v2/stat/6/"}},
+           {"base_stat": 78, "stat": {"name": "hp", "url": "https://pokeapi.co/api/v2/stat/1/"}},
+           {"base_stat": 999, "stat": {"name": "hp", "url": "https://pokeapi.co/api/v2/stat/1/"}}
+         ],
+         "sprites": {"front_default": "http://example.com/6.png",
+                     "other": {"official-artwork": {"front_default": null}}}}
+        """
+        stubs["/api/v2/pokemon/6"] = [FakeTransport.Stub(status: 200, body: body)]
+        let transport = FakeTransport(stubsByPath: stubs)
+        let (client, _, _) = makeClient(transport: transport)
+
+        let enrichment = try await client.enrichment(dexID: 6)
+
+        // Declared artwork is empty; display falls back to derived URLs.
+        XCTAssertEqual(enrichment.defaultVariety?.artwork?.isEmpty, true)
+        XCTAssertEqual(
+            enrichment.artwork.officialArtworkURL,
+            PokedexArtworkURLs.officialArtwork(pokemonID: 6)
+        )
+        XCTAssertNil(enrichment.heightMeters)
+        XCTAssertNil(enrichment.weightKilograms)
+        XCTAssertEqual(enrichment.baseStats.map(\.slug), ["hp", "speed"])
+        XCTAssertEqual(enrichment.baseStatTotal, 178)
     }
 
     func test_fileCache_roundTripsAndRejectsPathEscapingKeys() throws {

@@ -2,16 +2,19 @@ import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 
-/// PokéAPI enrichment block inside the species detail: localized name,
-/// genus, generation, types, Pokédex description, forms/varieties and
-/// the evolution chain. Loaded on demand for this species only; when
+/// PokéAPI enrichment block inside the species detail: Pokédex
+/// description, base stats, evolution chain with artwork and
+/// forms/varieties (name/genus/types/height/weight live in the hero).
+/// Loaded on demand for this species only by the detail view, which
+/// owns the view model so the hero can use the same enrichment; when
 /// unavailable (offline, nothing cached) the section says so and the
-/// TCGDex printings below remain the source of truth. No official
-/// artwork: evolution chips reuse the catalog card thumbnails.
+/// TCGDex printings below remain the source of truth.
 struct PokedexEnrichmentSection: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.pokedexEnrichmentRepository) private var enrichmentRepository
-    @State private var viewModel: PokedexEnrichmentViewModel
+
+    /// Owned by `PokedexSpeciesDetailView` (shared with the hero).
+    let viewModel: PokedexEnrichmentViewModel
 
     private let species: PokedexSpecies
     /// Species present in the local catalog, so evolution stages can
@@ -25,6 +28,7 @@ struct PokedexEnrichmentSection: View {
     private let logger: AppLogger?
 
     init(
+        viewModel: PokedexEnrichmentViewModel,
         species: PokedexSpecies,
         catalogSpecies: [PokedexSpecies]?,
         cardRepository: CardRepository,
@@ -32,15 +36,13 @@ struct PokedexEnrichmentSection: View {
         deckRepository: DeckRepository? = nil,
         logger: AppLogger? = nil
     ) {
+        self.viewModel = viewModel
         self.species = species
         self.catalogSpecies = catalogSpecies
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.logger = logger
-        _viewModel = State(
-            initialValue: PokedexEnrichmentViewModel(dexID: species.dexID, logger: logger)
-        )
     }
 
     private var languageCode: String {
@@ -53,7 +55,6 @@ struct PokedexEnrichmentSection: View {
                 content
             }
         }
-        .task { await viewModel.load(repository: enrichmentRepository) }
     }
 
     @ViewBuilder
@@ -61,6 +62,9 @@ struct PokedexEnrichmentSection: View {
         if let enrichment = viewModel.enrichment {
             VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 summaryCard(enrichment)
+                if !enrichment.baseStats.isEmpty {
+                    statsCard(enrichment)
+                }
                 if let chain = enrichment.evolutionChain, chain.stages.count > 1 {
                     evolutionCard(chain)
                 }
@@ -100,30 +104,6 @@ struct PokedexEnrichmentSection: View {
     private func summaryCard(_ enrichment: PokedexSpeciesEnrichment) -> some View {
         PTLCardContainer {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) {
-                    if let name = enrichment.localizedName(languageCode: languageCode) {
-                        Text(name.text)
-                            .font(.headline)
-                            .foregroundStyle(appTheme.palette.textPrimary)
-                    }
-                    if let genus = enrichment.genus(languageCode: languageCode) {
-                        Text(genus.text)
-                            .font(.subheadline)
-                            .foregroundStyle(appTheme.palette.textSecondary)
-                    }
-                    Spacer()
-                    if let roman = enrichment.generationRomanNumeral {
-                        Text(L10n.Pokedex.generation(roman))
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(appTheme.palette.accentText)
-                            .padding(.horizontal, PTLSpacing.xs)
-                            .padding(.vertical, PTLSpacing.xxs)
-                            .background(appTheme.palette.accentSoft, in: Capsule())
-                    }
-                }
-                if !enrichment.types.isEmpty {
-                    typeChips(enrichment.types)
-                }
                 if let flavor = enrichment.flavorText(languageCode: languageCode) {
                     Text(flavor.text)
                         .font(.body)
@@ -141,16 +121,61 @@ struct PokedexEnrichmentSection: View {
         }
     }
 
+    // MARK: - Base stats
+
+    private func statsCard(_ enrichment: PokedexSpeciesEnrichment) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            Text(L10n.Pokedex.statsTitle)
+                .font(PTLTypography.headline)
+                .foregroundStyle(appTheme.palette.accent)
+            PTLCardContainer {
+                VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                    ForEach(enrichment.baseStats) { stat in
+                        statRow(stat, primaryType: enrichment.primaryType)
+                    }
+                    Divider()
+                    HStack {
+                        Text(L10n.Pokedex.statsTotal)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                        Spacer()
+                        Text(enrichment.baseStatTotal, format: .number)
+                            .font(PTLTypography.headline)
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func statRow(_ stat: PokedexBaseStat, primaryType: String?) -> some View {
+        HStack(spacing: PTLSpacing.sm) {
+            Text(L10n.Pokedex.statName(slug: stat.slug))
+                .font(.subheadline)
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .frame(width: 110, alignment: .leading)
+            Text(stat.value, format: .number)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(appTheme.palette.textPrimary)
+                .frame(width: 36, alignment: .trailing)
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(appTheme.palette.surfaceMuted)
+                    Capsule()
+                        .fill(PokedexTypeStyle.color(for: primaryType, palette: appTheme.palette))
+                        .frame(width: geometry.size.width * stat.fraction)
+                }
+            }
+            .frame(height: 8)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private func typeChips(_ types: [String]) -> some View {
         HStack(spacing: PTLSpacing.xs) {
-            ForEach(types, id: \.self) { type in
-                Text(L10n.Pokedex.typeName(slug: type))
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(appTheme.palette.accentText)
-                    .padding(.horizontal, PTLSpacing.sm)
-                    .padding(.vertical, PTLSpacing.xxs)
-                    .background(appTheme.palette.accentSoft, in: Capsule())
-            }
+            ForEach(types, id: \.self) { PokedexTypeChip(typeSlug: $0) }
         }
     }
 
@@ -220,10 +245,11 @@ struct PokedexEnrichmentSection: View {
         isCurrent: Bool
     ) -> some View {
         HStack(spacing: PTLSpacing.sm) {
-            if let card = catalogEntry?.representativeCard {
-                CardThumbnailImageView(card: card)
-                    .frame(width: 30, height: 42)
-            }
+            PokedexArtworkView(
+                artwork: node.artwork,
+                fallbackCard: catalogEntry?.representativeCard
+            )
+            .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: L10n.Pokedex.dexNumberLabel(node.dexID))
                     .font(.caption2.weight(.bold))
@@ -244,6 +270,22 @@ struct PokedexEnrichmentSection: View {
 
     // MARK: - Varieties
 
+    /// Height/weight/stat-total line for a fetched form; nil when the
+    /// variety was beyond the fetch cap (nothing invented).
+    private func varietyDetail(_ variety: PokedexVariety) -> String? {
+        var parts: [String] = []
+        if let meters = variety.heightMeters {
+            parts.append(L10n.Pokedex.heightValue(meters: meters))
+        }
+        if let kilograms = variety.weightKilograms {
+            parts.append(L10n.Pokedex.weightValue(kilograms: kilograms))
+        }
+        if !variety.baseStats.isEmpty {
+            parts.append("\(L10n.Pokedex.statsTotal) \(variety.baseStatTotal)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private func varietiesCard(_ enrichment: PokedexSpeciesEnrichment) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             Text(L10n.Pokedex.varietiesTitle)
@@ -253,15 +295,25 @@ struct PokedexEnrichmentSection: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                     ForEach(enrichment.varieties) { variety in
                         HStack(spacing: PTLSpacing.sm) {
-                            Text(variety.displayLabel(speciesSlug: enrichment.slug)
-                                ?? L10n.Pokedex.baseForm)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(appTheme.palette.textPrimary)
+                            PokedexArtworkView(artwork: variety.displayArtwork)
+                                .frame(width: 44, height: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(variety.displayLabel(speciesSlug: enrichment.slug)
+                                    ?? L10n.Pokedex.baseForm)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(appTheme.palette.textPrimary)
+                                if let detail = varietyDetail(variety) {
+                                    Text(verbatim: detail)
+                                        .font(.caption)
+                                        .foregroundStyle(appTheme.palette.textSecondary)
+                                }
+                            }
                             Spacer()
                             if !variety.types.isEmpty {
                                 typeChips(variety.types)
                             }
                         }
+                        .accessibilityElement(children: .combine)
                         if variety.id != enrichment.varieties.last?.id {
                             Divider()
                         }
