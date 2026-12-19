@@ -119,6 +119,7 @@ struct CardDetailView: View {
             variantsContent
             CardDeepCollectionSection(
                 deepRepository: deepCollectionRepository,
+                cardOwnershipRepository: cardOwnershipRepository,
                 variants: viewModel.variants,
                 copiesCount: viewModel.copiesCount(for:),
                 variantTitle: viewModel.variantTitle(for:),

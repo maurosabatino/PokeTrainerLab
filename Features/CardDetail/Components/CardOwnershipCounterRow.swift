@@ -44,7 +44,14 @@ struct CardOwnershipCounterRow: View {
                     )
             }
             .fixedSize()
-            .disabled(isUpdating)
+            .overlay(alignment: .topTrailing) {
+                if isUpdating {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .offset(x: 6, y: -6)
+                        .accessibilityLabel(L10n.Common.loading)
+                }
+            }
             .tint(PTLColors.accent(for: appTheme))
         }
         .padding(.vertical, PTLSpacing.xs)

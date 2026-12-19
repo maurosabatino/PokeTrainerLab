@@ -19,13 +19,20 @@ final class CardDeepCollectionViewModel {
 
     let useCase = DeepCollectionUseCase()
     private let deepRepository: (any DeepCollectionRepository)?
+    private let cardOwnershipRepository: CardOwnershipRepository?
     private let logger: AppLogger?
+    /// Every variant this section shows. Reloads after an action
+    /// must use the full set: reloading only the touched variant
+    /// used to blank the other printings' placements/ledger/prices.
+    private var loadedVariantIDs: [String] = []
 
     init(
         deepRepository: (any DeepCollectionRepository)?,
+        cardOwnershipRepository: CardOwnershipRepository? = nil,
         logger: AppLogger? = nil
     ) {
         self.deepRepository = deepRepository
+        self.cardOwnershipRepository = cardOwnershipRepository
         self.logger = logger
     }
 
@@ -33,6 +40,7 @@ final class CardDeepCollectionViewModel {
     var activeLocations: [StorageLocation] { locations.filter { !$0.isArchived } }
 
     func load(variantIDs: [String]) async {
+        loadedVariantIDs = variantIDs
         guard let deepRepository else { return }
         do {
             locations = try await deepRepository.locations()
@@ -68,7 +76,7 @@ final class CardDeepCollectionViewModel {
                 quantity: quantity
             )
             try await deepRepository.savePlacements(updated, for: variantID)
-            await load(variantIDs: [variantID])
+            await load(variantIDs: loadedVariantIDs)
         } catch {
             logger?.error("Placement assign failed: \(error)")
             errorMessage = L10n.Deep.saveError
@@ -85,7 +93,7 @@ final class CardDeepCollectionViewModel {
                 positionLabel: placement.positionLabel, quantity: quantity
             )
             try await deepRepository.savePlacements(updated, for: placement.variantID)
-            await load(variantIDs: [placement.variantID])
+            await load(variantIDs: loadedVariantIDs)
         } catch {
             logger?.error("Placement move failed: \(error)")
             errorMessage = L10n.Deep.saveError
@@ -100,11 +108,57 @@ final class CardDeepCollectionViewModel {
                 placements: own, placementID: placement.id, quantity: quantity
             )
             try await deepRepository.savePlacements(updated, for: placement.variantID)
-            await load(variantIDs: [placement.variantID])
+            await load(variantIDs: loadedVariantIDs)
         } catch {
             logger?.error("Placement unassign failed: \(error)")
             errorMessage = L10n.Deep.saveError
         }
+    }
+
+    /// Ledger CTA from card detail: appends the entry and applies
+    /// it to ownership/placements, same contract as the hub.
+    func recordLedger(_ entry: LedgerEntry, ownedCopies: Int) async {
+        guard let deepRepository, let cardOwnershipRepository else { return }
+        do {
+            let own = placements.filter { $0.variantID == entry.variantID }
+            let application = try useCase.applying(
+                entry: entry, ownedCopies: ownedCopies, placements: own
+            )
+            try await deepRepository.appendLedger([entry])
+            if application.ownedCopies > 0 {
+                try await cardOwnershipRepository.save(CardOwnership(
+                    variantID: entry.variantID,
+                    copiesCount: application.ownedCopies
+                ))
+            } else {
+                try await cardOwnershipRepository.deleteOwnership(
+                    for: entry.variantID
+                )
+            }
+            try await deepRepository.savePlacements(
+                application.placements, for: entry.variantID
+            )
+            await load(variantIDs: loadedVariantIDs)
+        } catch DeepCollectionError.insufficientCopies {
+            errorMessage = L10n.Deep.Ledger.insufficient
+        } catch {
+            logger?.error("Card ledger record failed: \(error)")
+            errorMessage = L10n.Deep.saveError
+        }
+    }
+
+    func series(
+        range: DeepCollectionUseCase.PriceHistoryRange
+    ) -> [DeepCollectionUseCase.PriceSeriesStats] {
+        useCase.priceSeries(snapshots: snapshots, range: range)
+    }
+
+    func costVsValue(
+        ownerships: [CardOwnership]
+    ) -> [DeepCollectionUseCase.CostVsValue] {
+        useCase.costVsValue(
+            ledger: ledger, ownerships: ownerships, snapshots: snapshots
+        )
     }
 }
 
@@ -112,6 +166,8 @@ struct CardDeepCollectionSection: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: CardDeepCollectionViewModel
     @State private var assigningVariant: PokemonCard?
+    @State private var ledgerVariant: PokemonCard?
+    @State private var priceRange: DeepCollectionUseCase.PriceHistoryRange = .days90
 
     let variants: [PokemonCard]
     let copiesCount: (PokemonCard) -> Int
@@ -119,6 +175,7 @@ struct CardDeepCollectionSection: View {
 
     init(
         deepRepository: (any DeepCollectionRepository)?,
+        cardOwnershipRepository: CardOwnershipRepository? = nil,
         variants: [PokemonCard],
         copiesCount: @escaping (PokemonCard) -> Int,
         variantTitle: @escaping (PokemonCard) -> String,
@@ -128,7 +185,9 @@ struct CardDeepCollectionSection: View {
         self.copiesCount = copiesCount
         self.variantTitle = variantTitle
         _viewModel = State(initialValue: CardDeepCollectionViewModel(
-            deepRepository: deepRepository, logger: logger
+            deepRepository: deepRepository,
+            cardOwnershipRepository: cardOwnershipRepository,
+            logger: logger
         ))
     }
 
@@ -136,15 +195,26 @@ struct CardDeepCollectionSection: View {
         if viewModel.isAvailable {
             VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 locationsCard
-                if !viewModel.ledger.isEmpty {
-                    ledgerCard
-                }
+                ledgerCard
                 priceHistoryCard
             }
             .task(id: variants.map(\.identity.variantID)) {
                 await viewModel.load(
                     variantIDs: variants.map(\.identity.variantID)
                 )
+            }
+            .sheet(item: $ledgerVariant) { variant in
+                CardLedgerEntrySheet(
+                    variantID: variant.identity.variantID,
+                    variantTitle: variantTitle(variant),
+                    locations: viewModel.activeLocations
+                ) { entry in
+                    Task {
+                        await viewModel.recordLedger(
+                            entry, ownedCopies: copiesCount(variant)
+                        )
+                    }
+                }
             }
             .sheet(item: $assigningVariant) { variant in
                 AssignPlacementSheet(
@@ -274,8 +344,29 @@ struct CardDeepCollectionSection: View {
     private var ledgerCard: some View {
         PTLCardContainer {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                Label(L10n.Deep.Ledger.title, systemImage: "list.bullet.rectangle")
-                    .font(.headline)
+                HStack {
+                    Label(L10n.Deep.Ledger.title, systemImage: "list.bullet.rectangle")
+                        .font(.headline)
+                    Spacer()
+                    Menu {
+                        ForEach(variants) { variant in
+                            Button(verbatim: variantTitle(variant)) {
+                                ledgerVariant = variant
+                            }
+                        }
+                    } label: {
+                        Label(
+                            L10n.Deep.Ledger.addForCard,
+                            systemImage: "plus.circle"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                    }
+                }
+                if viewModel.ledger.isEmpty {
+                    Text(L10n.Deep.Ledger.empty)
+                        .font(.subheadline)
+                        .foregroundStyle(PTLColors.secondaryText)
+                }
                 ForEach(Array(viewModel.ledger.reversed().prefix(20))) { entry in
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
@@ -312,47 +403,119 @@ struct CardDeepCollectionSection: View {
                         .font(.subheadline)
                         .foregroundStyle(PTLColors.secondaryText)
                 } else {
-                    if viewModel.snapshots.count > 1 {
-                        Chart(viewModel.snapshots) { snapshot in
-                            LineMark(
-                                x: .value("Date", snapshot.capturedAt),
-                                y: .value("Price", snapshot.amount)
-                            )
-                            .foregroundStyle(
-                                by: .value(
-                                    "Source",
-                                    L10n.Deep.Prices.sourceLabel(snapshot.source)
-                                )
-                            )
-                            PointMark(
-                                x: .value("Date", snapshot.capturedAt),
-                                y: .value("Price", snapshot.amount)
-                            )
-                            .foregroundStyle(
-                                by: .value(
-                                    "Source",
-                                    L10n.Deep.Prices.sourceLabel(snapshot.source)
-                                )
-                            )
+                    Picker(L10n.Deep.Prices.range, selection: $priceRange) {
+                        ForEach(
+                            DeepCollectionUseCase.PriceHistoryRange.allCases,
+                            id: \.self
+                        ) { range in
+                            Text(L10n.Deep.Prices.rangeLabel(range)).tag(range)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    let series = viewModel.series(range: priceRange)
+                    if series.contains(where: { $0.points.count > 1 }) {
+                        // One line per homogeneous series (source +
+                        // currency + variant/language/condition);
+                        // actual points only, gaps are not bridged
+                        // by interpolation or carry-forward.
+                        Chart {
+                            ForEach(series) { one in
+                                ForEach(one.points) { snapshot in
+                                    LineMark(
+                                        x: .value("Date", snapshot.capturedAt),
+                                        y: .value("Price", snapshot.amount),
+                                        series: .value("Series", one.id)
+                                    )
+                                    .foregroundStyle(by: .value(
+                                        "Source",
+                                        L10n.Deep.Prices.sourceLabel(one.source)
+                                            + " " + one.currencyCode
+                                    ))
+                                    PointMark(
+                                        x: .value("Date", snapshot.capturedAt),
+                                        y: .value("Price", snapshot.amount)
+                                    )
+                                    .foregroundStyle(by: .value(
+                                        "Source",
+                                        L10n.Deep.Prices.sourceLabel(one.source)
+                                            + " " + one.currencyCode
+                                    ))
+                                }
+                            }
                         }
                         .frame(height: 160)
                     }
-                    ForEach(Array(viewModel.snapshots.reversed().prefix(20))) { snapshot in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(L10n.Deep.Prices.sourceLabel(snapshot.source))
-                                    .font(.subheadline.weight(.semibold))
-                                Text(verbatim: snapshotSubtitle(snapshot))
-                                    .font(.caption)
+                    ForEach(series) { one in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(verbatim: L10n.Deep.Prices.sourceLabel(one.source)
+                                + " · " + one.currencyCode
+                                + (one.variantLabel.map { " · " + $0 } ?? ""))
+                                .font(.subheadline.weight(.semibold))
+                            if let minimum = one.minimum,
+                               let maximum = one.maximum,
+                               let last = one.last {
+                                Text(L10n.Deep.Prices.stats(
+                                    min: minimum.formatted(
+                                        .currency(code: one.currencyCode)
+                                    ),
+                                    max: maximum.formatted(
+                                        .currency(code: one.currencyCode)
+                                    ),
+                                    change: (one.change ?? 0).formatted(
+                                        .currency(code: one.currencyCode)
+                                    )
+                                ))
+                                .font(.caption.monospacedDigit())
+                                Text(verbatim: last.amount.formatted(
+                                    .currency(code: one.currencyCode)
+                                ) + " · " + last.capturedAt.formatted(
+                                    date: .abbreviated, time: .shortened
+                                ))
+                                .font(.caption)
+                                .foregroundStyle(PTLColors.secondaryText)
+                            }
+                            Text(L10n.Deep.Prices.seriesPoints(one.points.count))
+                                .font(.caption2)
+                                .foregroundStyle(PTLColors.secondaryText)
+                        }
+                    }
+                    ForEach(viewModel.costVsValue(ownerships: variants.map {
+                        CardOwnership(
+                            variantID: $0.identity.variantID,
+                            copiesCount: copiesCount($0)
+                        )
+                    })) { row in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(L10n.Deep.Prices.costVsValue)
+                                .font(.subheadline.weight(.semibold))
+                            LabeledContent(L10n.Deep.Prices.netCost) {
+                                Text(
+                                    row.netCost,
+                                    format: .currency(code: row.currencyCode)
+                                )
+                                .monospacedDigit()
+                            }
+                            LabeledContent(L10n.Deep.Prices.currentValue) {
+                                Text(
+                                    row.currentValue,
+                                    format: .currency(code: row.currencyCode)
+                                )
+                                .monospacedDigit()
+                            }
+                            LabeledContent(L10n.Deep.Prices.delta) {
+                                Text(
+                                    row.delta,
+                                    format: .currency(code: row.currencyCode)
+                                )
+                                .monospacedDigit()
+                            }
+                            if !row.isComplete {
+                                Text(L10n.Deep.Prices.partial)
+                                    .font(.caption2)
                                     .foregroundStyle(PTLColors.secondaryText)
                             }
-                            Spacer()
-                            Text(
-                                snapshot.amount,
-                                format: .currency(code: snapshot.currencyCode)
-                            )
-                            .font(.subheadline.monospacedDigit())
                         }
+                        .font(.subheadline)
                     }
                     Text(L10n.Deep.Prices.cardTraderCacheNote)
                         .font(.caption)
@@ -419,6 +582,78 @@ private struct AssignPlacementSheet: View {
             .task {
                 if locationID == nil { locationID = locations.first?.id }
                 quantity = max(1, maxQuantity)
+            }
+        }
+    }
+}
+
+private struct CardLedgerEntrySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var kind: LedgerEntryKind = .purchase
+    @State private var quantity = 1
+    @State private var unitPriceText = ""
+    @State private var counterparty = ""
+    @State private var locationID: UUID?
+    @State private var positionLabel = ""
+    let variantID: String
+    let variantTitle: String
+    let locations: [StorageLocation]
+    let onSave: (LedgerEntry) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(verbatim: variantTitle)
+                        .font(.subheadline.weight(.semibold))
+                    Picker(L10n.Deep.Ledger.kind, selection: $kind) {
+                        ForEach(LedgerEntryKind.allCases, id: \.self) { kind in
+                            Text(L10n.Deep.Ledger.kindLabel(kind)).tag(kind)
+                        }
+                    }
+                    Stepper(
+                        value: $quantity,
+                        in: kind == .correction ? -99...99 : 1...999
+                    ) {
+                        LabeledContent(L10n.Deep.Ledger.quantity) {
+                            Text(quantity, format: .number).monospacedDigit()
+                        }
+                    }
+                    TextField(L10n.Deep.Ledger.unitPrice, text: $unitPriceText)
+                        .keyboardType(.decimalPad)
+                    TextField(L10n.Deep.Ledger.counterparty, text: $counterparty)
+                    Picker(L10n.Deep.Locations.title, selection: $locationID) {
+                        Text(L10n.Deep.Locations.unassigned).tag(UUID?.none)
+                        ForEach(locations) { location in
+                            Text(verbatim: location.name)
+                                .tag(Optional(location.id))
+                        }
+                    }
+                    TextField(L10n.Deep.Locations.position, text: $positionLabel)
+                }
+            }
+            .navigationTitle(L10n.Deep.Ledger.addForCard)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.Common.cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.Common.done) {
+                        let price = Double(unitPriceText
+                            .replacingOccurrences(of: ",", with: "."))
+                        onSave(LedgerEntry(
+                            variantID: variantID, kind: kind, quantity: quantity,
+                            unitPrice: price,
+                            currencyCode: price == nil ? nil : "EUR",
+                            counterparty: counterparty,
+                            locationID: locationID,
+                            positionLabel: positionLabel
+                        ))
+                        dismiss()
+                    }
+                    .disabled(quantity == 0)
+                }
             }
         }
     }

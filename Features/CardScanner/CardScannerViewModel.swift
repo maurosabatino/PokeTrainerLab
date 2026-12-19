@@ -63,6 +63,11 @@ final class CardScannerViewModel {
     @ObservationIgnored private var manualSearchGeneration = 0
     private var pendingTopMatchID: String?
     private var pendingSightings = 0
+    /// Sweep suppression: the card just enqueued is usually still
+    /// in frame; re-recognizing it must not enqueue a duplicate.
+    /// Cleared when a different card (or no card) is seen, or when
+    /// the user taps the recognized text explicitly (`force`).
+    @ObservationIgnored private var suppressedSweepVariantID: String?
 
     /// The same top match must be recognized twice in a row before the
     /// confirmation appears, so a single misread frame cannot hijack the
@@ -170,7 +175,18 @@ final class CardScannerViewModel {
             candidateMatches = []
             pendingTopMatchID = nil
             pendingSightings = 0
+            suppressedSweepVariantID = nil
             return
+        }
+        if isSweepMode, !force,
+           suppressedSweepVariantID == top.card.identity.variantID {
+            candidateMatches = []
+            pendingTopMatchID = nil
+            pendingSightings = 0
+            return
+        }
+        if suppressedSweepVariantID != top.card.identity.variantID {
+            suppressedSweepVariantID = nil
         }
         candidateMatches = found
         if pendingTopMatchID == top.id {
@@ -283,7 +299,9 @@ final class CardScannerViewModel {
             sweepLocations = try await deepRepository.locations()
                 .filter { !$0.isArchived }
             let sessions = try await deepRepository.sweepSessions()
-            sweepSession = sessions.first { $0.status == .active }
+            sweepSession = sessions.first {
+                $0.status == .active || $0.status == .applying
+            }
             if sweepSession != nil, isSweepMode {
                 successMessage = L10n.Deep.Sweep.resume
             }
@@ -307,14 +325,25 @@ final class CardScannerViewModel {
     /// scanning resumes for the next card in the stack.
     func enqueueSelectedForSweep() async {
         guard let match = selectedMatch, canSweep, !isSaving else { return }
+        // Guard: a completed/discarded session is never silently
+        // reopened by a new sighting; a fresh session starts.
+        let existing = sweepSession.flatMap {
+            $0.status == .active || $0.status == .applying ? $0 : nil
+        }
+        let session = existing ?? SweepScanSession()
+        let pocketsPerPage = sweepLocations
+            .first { $0.id == session.locationID }?.pocketsPerPage
         let item = SweepScanItem(
             variantID: match.card.identity.variantID,
             displayName: match.card.name,
             setCode: match.card.setCode,
-            collectorNumber: match.card.collectorNumber.full
+            collectorNumber: match.card.collectorNumber.full,
+            confidenceRawValue: match.confidence.rawValue
         )
-        let session = sweepSession ?? SweepScanSession()
-        sweepSession = deepUseCase.enqueueing(session: session, item: item)
+        sweepSession = deepUseCase.enqueueing(
+            session: session, item: item, pocketsPerPage: pocketsPerPage
+        )
+        suppressedSweepVariantID = match.card.identity.variantID
         await persistSweepSession()
         successMessage = L10n.Deep.Sweep.addToQueue
         resumeScanning()
@@ -356,40 +385,92 @@ final class CardScannerViewModel {
 
     /// Applies the confirmed queue as one batch: ownership,
     /// placements into the target place, optional ledger entries.
-    /// Undoable as a whole via `undoAppliedSweepBatch`.
+    /// Idempotent: the apply intent (deterministic batch id,
+    /// confirmed rows, ownership/placement baselines) is persisted
+    /// first, then absolute writes (baseline + delta) land, so a
+    /// retry after a partial failure finishes the same batch
+    /// without double-counting. Pending rows stay queued.
     func applySweepSession() async {
         guard let deepRepository, let cardOwnershipRepository,
-              let session = sweepSession, !session.confirmedItems.isEmpty,
-              !isSaving else { return }
+              let session = sweepSession, !isSaving else { return }
+        // Guard: nothing confirmed (already applied / all pending)
+        // is a no-op, never a second batch. A persisted apply
+        // intent (`applying`) retries from its applied rows.
+        let isRetry = session.status == .applying
+            && !session.appliedItems.isEmpty
+        guard !session.confirmedItems.isEmpty || isRetry else { return }
         isSaving = true
         defer { isSaving = false }
-        let plan = deepUseCase.sweepApplyPlan(session: session)
         do {
-            for (variantID, delta) in plan.ownershipDeltas {
-                let current = try await cardOwnershipRepository
-                    .ownership(for: variantID)?.copiesCount ?? 0
-                try await cardOwnershipRepository.save(CardOwnership(
-                    variantID: variantID, copiesCount: current + delta
-                ))
+            var planSession = session
+            if isRetry {
+                planSession.items = session.appliedItems
             }
-            let existingPlacements = try await deepRepository.placements()
-            for placement in plan.placements {
-                let merged = deepUseCase.normalized(
-                    existingPlacements.filter { $0.variantID == placement.variantID }
-                        + [placement]
+            let plan = deepUseCase.sweepApplyPlan(session: planSession)
+            let ownershipBaseline: [String: Int]
+            let placementsBaseline: [CopyPlacement]
+            if let recorded = session.appliedOwnershipBaseline,
+               session.appliedBatchID == plan.batchID {
+                ownershipBaseline = recorded
+                placementsBaseline = session.appliedPlacementsBaseline ?? []
+            } else {
+                var baseline: [String: Int] = [:]
+                for variantID in plan.ownershipDeltas.keys {
+                    baseline[variantID] = try await cardOwnershipRepository
+                        .ownership(for: variantID)?.copiesCount ?? 0
+                }
+                ownershipBaseline = baseline
+                let affected = Set(plan.ownershipDeltas.keys)
+                placementsBaseline = try await deepRepository.placements()
+                    .filter { affected.contains($0.variantID) }
+                var intent = deepUseCase.sessionAfterSweepApply(
+                    session: session, batchID: plan.batchID,
+                    ownershipBaseline: ownershipBaseline,
+                    placementsBaseline: placementsBaseline
                 )
-                try await deepRepository.savePlacements(
-                    merged, for: placement.variantID
-                )
+                intent.status = .applying
+                sweepSession = intent
+                await persistSweepSession()
+                // The confirmed rows now live in appliedItems; the
+                // plan above already captured their deltas.
+            }
+            for (variantID, delta) in plan.ownershipDeltas {
+                let target = (ownershipBaseline[variantID] ?? 0) + delta
+                if target > 0 {
+                    try await cardOwnershipRepository.save(CardOwnership(
+                        variantID: variantID, copiesCount: target
+                    ))
+                } else {
+                    try await cardOwnershipRepository.deleteOwnership(
+                        for: variantID
+                    )
+                }
+            }
+            if !plan.placements.isEmpty {
+                var batch: [String: [CopyPlacement]] = [:]
+                let affected = Set(plan.placements.map(\.variantID))
+                for variantID in affected {
+                    batch[variantID] = deepUseCase.normalized(
+                        placementsBaseline.filter { $0.variantID == variantID }
+                            + plan.placements.filter {
+                                $0.variantID == variantID
+                            }
+                    )
+                }
+                try await deepRepository.savePlacementsBatch(batch)
             }
             if !plan.ledgerEntries.isEmpty {
+                // Deterministic ids/timestamps: replaying the same
+                // entries is an append-only no-op.
                 try await deepRepository.appendLedger(plan.ledgerEntries)
             }
-            var completed = session
-            completed.status = .completed
-            completed.appliedBatchID = plan.batchID
-            completed.updatedAt = Date()
-            sweepSession = completed
+            if var finished = sweepSession {
+                finished.status = finished.items.contains {
+                    $0.status == .pending
+                } ? .active : .completed
+                finished.updatedAt = Date()
+                sweepSession = finished
+            }
             lastAppliedBatchID = plan.batchID
             await persistSweepSession()
             successMessage = L10n.Deep.Sweep.applied
@@ -401,8 +482,10 @@ final class CardScannerViewModel {
     }
 
     /// Whole-batch undo: reversal ledger entries (history is never
-    /// rewritten), ownership decremented back, placements trimmed,
-    /// session reopened so the queue can be fixed and re-applied.
+    /// rewritten, already-reversed rows are skipped), ownership
+    /// restored to the recorded baseline, placements restored,
+    /// confirmed rows return to the queue, pending rows untouched.
+    /// Undoing twice is a no-op.
     func undoAppliedSweepBatch() async {
         guard let deepRepository, let cardOwnershipRepository,
               let session = sweepSession,
@@ -411,41 +494,70 @@ final class CardScannerViewModel {
         isSaving = true
         defer { isSaving = false }
         do {
-            let batchEntries = try await deepRepository.ledgerEntries()
-                .filter { $0.batchID == batchID }
-            let undo = deepUseCase.sweepUndoPlan(batchEntries: batchEntries)
-            var deltas = undo.ownershipDeltas
-            if deltas.isEmpty {
-                for item in session.confirmedItems {
-                    deltas[item.variantID, default: 0] -= item.quantity
-                }
-            }
+            let allEntries = try await deepRepository.ledgerEntries()
+            let batchEntries = allEntries.filter { $0.batchID == batchID }
+            let alreadyReversed = Set(
+                allEntries.compactMap(\.reversesEntryID)
+            )
+            let undo = deepUseCase.sweepUndoPlan(
+                batchEntries: batchEntries,
+                alreadyReversedEntryIDs: alreadyReversed
+            )
             if !undo.reversals.isEmpty {
                 try await deepRepository.appendLedger(undo.reversals)
             }
-            let placements = try await deepRepository.placements()
-            for (variantID, delta) in deltas {
-                let current = try await cardOwnershipRepository
-                    .ownership(for: variantID)?.copiesCount ?? 0
-                let updated = max(0, current + delta)
-                if updated > 0 {
-                    try await cardOwnershipRepository.save(CardOwnership(
-                        variantID: variantID, copiesCount: updated
-                    ))
-                } else {
-                    try await cardOwnershipRepository.deleteOwnership(for: variantID)
+            if let baseline = session.appliedOwnershipBaseline {
+                for (variantID, copies) in baseline {
+                    if copies > 0 {
+                        try await cardOwnershipRepository.save(CardOwnership(
+                            variantID: variantID, copiesCount: copies
+                        ))
+                    } else {
+                        try await cardOwnershipRepository.deleteOwnership(
+                            for: variantID
+                        )
+                    }
                 }
-                let trimmed = deepUseCase.trimmedToOwned(
-                    placements: placements.filter { $0.variantID == variantID },
-                    variantID: variantID, ownedCopies: updated
-                )
-                try await deepRepository.savePlacements(trimmed, for: variantID)
+                var batch: [String: [CopyPlacement]] = [:]
+                for variantID in baseline.keys {
+                    batch[variantID] = (session.appliedPlacementsBaseline ?? [])
+                        .filter { $0.variantID == variantID }
+                }
+                try await deepRepository.savePlacementsBatch(batch)
+            } else {
+                // Legacy batch without baselines: decrement/trim.
+                var deltas = undo.ownershipDeltas
+                if deltas.isEmpty {
+                    for item in session.appliedItems.isEmpty
+                        ? session.confirmedItems : session.appliedItems {
+                        deltas[item.variantID, default: 0] -= item.quantity
+                    }
+                }
+                let placements = try await deepRepository.placements()
+                var batch: [String: [CopyPlacement]] = [:]
+                for (variantID, delta) in deltas {
+                    let current = try await cardOwnershipRepository
+                        .ownership(for: variantID)?.copiesCount ?? 0
+                    let updated = max(0, current + delta)
+                    if updated > 0 {
+                        try await cardOwnershipRepository.save(CardOwnership(
+                            variantID: variantID, copiesCount: updated
+                        ))
+                    } else {
+                        try await cardOwnershipRepository.deleteOwnership(
+                            for: variantID
+                        )
+                    }
+                    batch[variantID] = deepUseCase.trimmedToOwned(
+                        placements: placements.filter {
+                            $0.variantID == variantID
+                        },
+                        variantID: variantID, ownedCopies: updated
+                    )
+                }
+                try await deepRepository.savePlacementsBatch(batch)
             }
-            var reopened = session
-            reopened.status = .active
-            reopened.appliedBatchID = nil
-            reopened.updatedAt = Date()
-            sweepSession = reopened
+            sweepSession = deepUseCase.sessionAfterSweepUndo(session: session)
             lastAppliedBatchID = nil
             await persistSweepSession()
             successMessage = nil

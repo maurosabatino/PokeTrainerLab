@@ -25,6 +25,14 @@ struct UserDefaultsPriceWatchRepository: PriceWatchRepository {
         try store(items)
     }
 
+    func saveAll(_ items: [PriceWatchItem]) async throws {
+        var stored = try await watchItems()
+        let replaced = Set(items.map(\.variantID))
+        stored.removeAll { replaced.contains($0.variantID) }
+        stored.append(contentsOf: items)
+        try store(stored)
+    }
+
     func deleteWatchItem(variantID: String) async throws {
         var items = try await watchItems()
         items.removeAll { $0.variantID == variantID }

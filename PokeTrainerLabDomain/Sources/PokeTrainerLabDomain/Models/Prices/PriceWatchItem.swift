@@ -62,7 +62,26 @@ public struct PriceWatchItem: Sendable, Hashable, Identifiable, Codable {
 public protocol PriceWatchRepository: Sendable {
     func watchItems() async throws -> [PriceWatchItem]
     func save(_ item: PriceWatchItem) async throws
+    /// Batch save (bulk watchlist): one write for the whole selection.
+    func saveAll(_ items: [PriceWatchItem]) async throws
     func deleteWatchItem(variantID: String) async throws
+}
+
+extension PriceWatchRepository {
+    public func saveAll(_ items: [PriceWatchItem]) async throws {
+        for item in items { try await save(item) }
+    }
+}
+
+extension PriceWatchItem {
+    /// Threshold change on an existing watch: creation date and the
+    /// per-source notification guards survive, so editing a threshold
+    /// never re-notifies an already-reported price.
+    public func updatingThreshold(_ thresholdEUR: Double) -> PriceWatchItem {
+        var copy = self
+        copy.thresholdEUR = thresholdEUR
+        return copy
+    }
 }
 
 /// A watch whose cached Cardmarket EUR price is at/under its threshold.

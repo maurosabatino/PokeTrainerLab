@@ -25,8 +25,40 @@ final class DeepCollectionViewModel {
     let useCase = DeepCollectionUseCase()
     var isAvailable: Bool { deepRepository != nil }
     var activeLocations: [StorageLocation] { locations.filter { !$0.isArchived } }
+    var archivedLocations: [StorageLocation] { locations.filter(\.isArchived) }
+    var locationSummaries: [DeepCollectionUseCase.LocationSummary] {
+        useCase.locationSummaries(locations: locations, placements: placements)
+    }
+    func summary(for location: StorageLocation) -> DeepCollectionUseCase.LocationSummary? {
+        locationSummaries.first { $0.location.id == location.id }
+    }
+    func filteredLocations(
+        kind: StorageLocationKind?, query: String, includeArchived: Bool
+    ) -> [StorageLocation] {
+        useCase.filteredLocations(
+            locations, kind: kind, query: query, includeArchived: includeArchived
+        )
+    }
+    func placements(in locationID: UUID) -> [CopyPlacement] {
+        placements.filter { $0.locationID == locationID }
+            .sorted { (cardName(variantID: $0.variantID), $0.positionLabel)
+                < (cardName(variantID: $1.variantID), $1.positionLabel) }
+    }
+    func coverSummary(for location: StorageLocation) -> CardSummary? {
+        location.coverVariantID.flatMap { summariesByVariantID[$0] }
+    }
+    var costVsValue: [DeepCollectionUseCase.CostVsValue] {
+        useCase.costVsValue(
+            ledger: ledger, ownerships: ownerships, snapshots: snapshots
+        )
+    }
+    func priceSeries(
+        range: DeepCollectionUseCase.PriceHistoryRange
+    ) -> [DeepCollectionUseCase.PriceSeriesStats] {
+        useCase.priceSeries(snapshots: snapshots, range: range)
+    }
     var activeSession: SweepScanSession? {
-        sessions.first { $0.status == .active }
+        sessions.first { $0.status == .active || $0.status == .applying }
     }
     var reconciliations: [LedgerReconciliation] {
         useCase.reconciliations(ownerships: ownerships, entries: ledger)
@@ -87,6 +119,7 @@ final class DeepCollectionViewModel {
                 .union(ledger.map(\.variantID))
                 .union(placements.map(\.variantID))
                 .union(decks.flatMap { $0.cards.map(\.variantID) })
+                .union(locations.compactMap(\.coverVariantID))
             let summaries = try await cardRepository.cardSummaries(
                 variantIDs: Array(variantIDs)
             )
@@ -117,15 +150,37 @@ final class DeepCollectionViewModel {
 
     // MARK: Locations
 
-    func addLocation(name: String, kind: StorageLocationKind, note: String) async {
+    func addLocation(
+        name: String, kind: StorageLocationKind, note: String,
+        physicalPlace: String = "", coverVariantID: String? = nil,
+        targetCopies: Int? = nil, pocketsPerPage: Int? = nil
+    ) async {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let deepRepository else { return }
         await run {
             try await deepRepository.saveLocation(StorageLocation(
                 name: trimmed, kind: kind, note: note,
-                sortOrder: (locations.map(\.sortOrder).max() ?? -1) + 1
+                sortOrder: (locations.map(\.sortOrder).max() ?? -1) + 1,
+                physicalPlace: physicalPlace, coverVariantID: coverVariantID,
+                targetCopies: targetCopies, pocketsPerPage: pocketsPerPage
             ))
         }
+    }
+
+    func updateLocation(_ location: StorageLocation) async {
+        guard !location.name.trimmingCharacters(in: .whitespaces).isEmpty,
+              let deepRepository else { return }
+        var edited = location
+        edited.updatedAt = Date()
+        await run { try await deepRepository.saveLocation(edited) }
+    }
+
+    func unarchiveLocation(_ location: StorageLocation) async {
+        guard let deepRepository else { return }
+        var restored = location
+        restored.archivedAt = nil
+        restored.updatedAt = Date()
+        await run { try await deepRepository.saveLocation(restored) }
     }
 
     func archiveLocation(_ location: StorageLocation) async {

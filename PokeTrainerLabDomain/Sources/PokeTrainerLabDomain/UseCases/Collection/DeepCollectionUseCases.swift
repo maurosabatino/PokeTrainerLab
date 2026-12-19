@@ -141,6 +141,55 @@ public struct DeepCollectionUseCase: Sendable {
         return normalized(result)
     }
 
+    // MARK: Binder summaries & filters
+
+    public struct LocationSummary: Sendable, Hashable, Identifiable {
+        public var id: UUID { location.id }
+        public let location: StorageLocation
+        public let copies: Int
+        public let distinctPrintings: Int
+        /// Copies / target, nil when no target is declared.
+        public var targetFraction: Double? {
+            guard let target = location.targetCopies, target > 0 else { return nil }
+            return Double(copies) / Double(target)
+        }
+    }
+
+    public func locationSummaries(
+        locations: [StorageLocation], placements: [CopyPlacement]
+    ) -> [LocationSummary] {
+        locations.map { location in
+            let own = placements.filter { $0.locationID == location.id }
+            return LocationSummary(
+                location: location,
+                copies: own.reduce(0) { $0 + $1.quantity },
+                distinctPrintings: Set(own.map(\.variantID)).count
+            )
+        }
+    }
+
+    /// Grid filter: kind, free text over name/physical place/note,
+    /// archived only when explicitly requested. Stable sort order.
+    public func filteredLocations(
+        _ locations: [StorageLocation], kind: StorageLocationKind? = nil,
+        query: String = "", includeArchived: Bool = false
+    ) -> [StorageLocation] {
+        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return locations
+            .filter { includeArchived || !$0.isArchived }
+            .filter { kind == nil || $0.kind == kind }
+            .filter {
+                needle.isEmpty
+                    || $0.name.lowercased().contains(needle)
+                    || $0.physicalPlace.lowercased().contains(needle)
+                    || $0.note.lowercased().contains(needle)
+            }
+            .sorted {
+                ($0.sortOrder, $0.name.lowercased())
+                    < ($1.sortOrder, $1.name.lowercased())
+            }
+    }
+
     // MARK: Pull / return
 
     /// Allocates deck requirements to physical places: assigned
@@ -422,16 +471,170 @@ public struct DeepCollectionUseCase: Sendable {
         )
     }
 
+    // MARK: Price series (homogeneous, no interpolation)
+
+    public enum PriceHistoryRange: Int, Sendable, Hashable, CaseIterable {
+        case days30 = 30
+        case days90 = 90
+        case days365 = 365
+        case all = 0
+    }
+
+    /// Identity of one comparable series: same printing, source,
+    /// currency, variant label, language and condition. Points from
+    /// different series are never mixed into one line or one stat.
+    public struct PriceSeriesStats: Sendable, Hashable, Identifiable {
+        public var id: String {
+            "\(variantID)|\(source.rawValue)|\(currencyCode)|\(variantLabel ?? "")"
+                + "|\(languageCode ?? "")|\(condition ?? "")"
+        }
+        public let variantID: String
+        public let source: PriceSnapshotSource
+        public let currencyCode: String
+        public let variantLabel: String?
+        public let languageCode: String?
+        public let condition: String?
+        /// Actual observations only, oldest first. Gaps stay gaps:
+        /// nothing is interpolated or carried forward.
+        public let points: [PriceSnapshot]
+        public var first: PriceSnapshot? { points.first }
+        public var last: PriceSnapshot? { points.last }
+        public var minimum: Double? { points.map(\.amount).min() }
+        public var maximum: Double? { points.map(\.amount).max() }
+        public var change: Double? {
+            guard let first, let last, points.count > 1 else { return nil }
+            return last.amount - first.amount
+        }
+        public var changePercent: Double? {
+            guard let change, let first, first.amount > 0 else { return nil }
+            return change / first.amount * 100
+        }
+    }
+
+    public func priceSeries(
+        snapshots: [PriceSnapshot], variantID: String? = nil,
+        range: PriceHistoryRange = .all, now: Date = Date()
+    ) -> [PriceSeriesStats] {
+        let cutoff = range == .all
+            ? Date.distantPast
+            : now.addingTimeInterval(-Double(range.rawValue) * 86_400)
+        let filtered = snapshots.filter {
+            (variantID == nil || $0.variantID == variantID)
+                && $0.capturedAt >= cutoff && $0.capturedAt <= now
+                && $0.amount.isFinite && $0.amount >= 0
+        }
+        let grouped = Dictionary(grouping: filtered) { snapshot in
+            "\(snapshot.variantID)|\(snapshot.source.rawValue)"
+                + "|\(snapshot.currencyCode)|\(snapshot.variantLabel ?? "")"
+                + "|\(snapshot.languageCode ?? "")|\(snapshot.condition ?? "")"
+        }
+        return grouped.values.compactMap { points -> PriceSeriesStats? in
+            let sorted = points.sorted { $0.capturedAt < $1.capturedAt }
+            guard let head = sorted.first else { return nil }
+            return PriceSeriesStats(
+                variantID: head.variantID, source: head.source,
+                currencyCode: head.currencyCode,
+                variantLabel: head.variantLabel,
+                languageCode: head.languageCode, condition: head.condition,
+                points: sorted
+            )
+        }
+        .sorted {
+            ($0.variantID, $0.source.rawValue, $0.currencyCode)
+                < ($1.variantID, $1.source.rawValue, $1.currencyCode)
+        }
+    }
+
+    // MARK: Cost vs value
+
+    public struct CostVsValue: Sendable, Hashable, Identifiable {
+        public var id: String { currencyCode }
+        public let currencyCode: String
+        /// Priced inbound spend minus priced outbound proceeds.
+        /// Unpriced movements are counted, never estimated.
+        public let netCost: Double
+        public let currentValue: Double
+        public var delta: Double { currentValue - netCost }
+        public let pricedLedgerEntries: Int
+        public let totalLedgerEntries: Int
+        public let pricedCopies: Int
+        public let totalCopies: Int
+        public var isComplete: Bool {
+            pricedLedgerEntries == totalLedgerEntries
+                && pricedCopies == totalCopies
+        }
+    }
+
+    public func costVsValue(
+        ledger: [LedgerEntry], ownerships: [CardOwnership],
+        snapshots: [PriceSnapshot]
+    ) -> [CostVsValue] {
+        let coverage = coverage(ownerships: ownerships, snapshots: snapshots)
+        var netByCurrency: [String: Double] = [:]
+        var pricedByCurrency: [String: Int] = [:]
+        var totalByCurrency: [String: Int] = [:]
+        for entry in ledger where entry.kind != .correction {
+            guard let currency = entry.currencyCode else { continue }
+            totalByCurrency[currency, default: 0] += 1
+            guard let total = entry.totalPrice else { continue }
+            pricedByCurrency[currency, default: 0] += 1
+            netByCurrency[currency, default: 0]
+                += entry.kind.isInbound ? total : -total
+        }
+        let currencies = Set(netByCurrency.keys)
+            .union(coverage.totalsByCurrency.keys)
+        return currencies.sorted().map { currency in
+            CostVsValue(
+                currencyCode: currency,
+                netCost: netByCurrency[currency] ?? 0,
+                currentValue: coverage.totalsByCurrency[currency] ?? 0,
+                pricedLedgerEntries: pricedByCurrency[currency] ?? 0,
+                totalLedgerEntries: totalByCurrency[currency] ?? 0,
+                pricedCopies: coverage.pricedCopies,
+                totalCopies: coverage.totalCopies
+            )
+        }
+    }
+
     // MARK: Sweep scan
 
     /// Enqueues a recognition. The same printing sighted again
     /// merges into its queue row (quantity and sightings grow, the
     /// duplicate is called out) instead of spawning a second row;
     /// a rejected row stays rejected and a fresh row starts.
+    /// Next free pocket on the session's current page, given how
+    /// many sightings already sit on that page. Returns the page to
+    /// advance to when the page fills.
+    public func nextPocket(
+        session: SweepScanSession, pocketsPerPage: Int?
+    ) -> (page: Int, pocket: Int?) {
+        guard let pocketsPerPage, pocketsPerPage > 0 else {
+            return (session.currentPage, nil)
+        }
+        let onPage = session.items
+            .filter { $0.pageNumber == session.currentPage }
+            .reduce(0) { $0 + $1.sightings }
+            + session.appliedItems
+            .filter { $0.pageNumber == session.currentPage }
+            .reduce(0) { $0 + $1.sightings }
+        if onPage >= pocketsPerPage {
+            return (session.currentPage + 1, 1)
+        }
+        return (session.currentPage, onPage + 1)
+    }
+
     public func enqueueing(
-        session: SweepScanSession, item: SweepScanItem, now: Date = Date()
+        session: SweepScanSession, item: SweepScanItem, now: Date = Date(),
+        pocketsPerPage: Int? = nil
     ) -> SweepScanSession {
         var result = session
+        var item = item
+        if item.pageNumber == nil {
+            let slot = nextPocket(session: result, pocketsPerPage: pocketsPerPage)
+            item.pageNumber = slot.page
+            item.pocketIndex = slot.pocket
+            result.currentPage = slot.page
+        }
         if let index = result.items.firstIndex(where: {
             $0.variantID == item.variantID && $0.status != .rejected
         }) {
@@ -487,13 +690,53 @@ public struct DeepCollectionUseCase: Sendable {
         public let placements: [CopyPlacement]
     }
 
+    /// Deterministic UUID from a stable string (FNV-1a expanded):
+    /// the same session + confirmed queue always yields the same
+    /// batch/entry ids, so re-applying is a replay, not a duplicate.
+    public func deterministicUUID(_ seed: String) -> UUID {
+        var bytes: [UInt8] = []
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for round in 0..<2 {
+            for byte in seed.utf8 {
+                hash ^= UInt64(byte) &+ UInt64(round)
+                hash = hash &* 0x0000_0100_0000_01b3
+            }
+            for shift in stride(from: 56, through: 0, by: -8) {
+                bytes.append(UInt8((hash >> UInt64(shift)) & 0xff))
+            }
+        }
+        bytes[6] = (bytes[6] & 0x0f) | 0x50
+        bytes[8] = (bytes[8] & 0x3f) | 0x80
+        return UUID(uuid: (
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5],
+            bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11],
+            bytes[12], bytes[13], bytes[14], bytes[15]
+        ))
+    }
+
+    /// Batch identity for a session's confirmed queue. An already
+    /// recorded batch id wins, so a retry after a partial failure
+    /// finishes the same batch instead of starting a second one.
+    public func sweepBatchID(session: SweepScanSession) -> UUID {
+        if let applied = session.appliedBatchID { return applied }
+        let signature = session.confirmedItems
+            .map { "\($0.id.uuidString):\($0.quantity)" }
+            .sorted()
+            .joined(separator: ",")
+        return deterministicUUID("sweep|\(session.id.uuidString)|\(signature)")
+    }
+
     /// What applying the confirmed queue writes: ownership deltas,
     /// one ledger entry per printing (when a kind was chosen) and
-    /// placements into the session's target place. Pure plan — the
-    /// caller persists it and can undo the batch from `batchID`.
+    /// placements into the session's target place, at the page/
+    /// pocket each sighting was assigned when known. Pure plan —
+    /// ids and timestamps are deterministic for a given batch, so
+    /// persisting it twice is idempotent.
     public func sweepApplyPlan(
-        session: SweepScanSession, batchID: UUID = UUID(), now: Date = Date()
+        session: SweepScanSession, batchID: UUID? = nil, now: Date? = nil
     ) -> SweepApplyPlan {
+        let batchID = batchID ?? sweepBatchID(session: session)
+        let now = now ?? session.updatedAt
         var deltas: [String: Int] = [:]
         for item in session.confirmedItems {
             deltas[item.variantID, default: 0] += item.quantity
@@ -501,6 +744,9 @@ public struct DeepCollectionUseCase: Sendable {
         let entries: [LedgerEntry] = session.ledgerKind.map { kind in
             deltas.sorted { $0.key < $1.key }.map { variantID, quantity in
                 LedgerEntry(
+                    id: deterministicUUID(
+                        "sweep-entry|\(batchID.uuidString)|\(variantID)"
+                    ),
                     variantID: variantID, kind: kind, quantity: quantity,
                     locationID: session.locationID,
                     positionLabel: session.positionLabel,
@@ -508,32 +754,109 @@ public struct DeepCollectionUseCase: Sendable {
                 )
             }
         } ?? []
-        let placements: [CopyPlacement] = session.locationID.map { locationID in
-            deltas.sorted { $0.key < $1.key }.map { variantID, quantity in
-                CopyPlacement(
-                    variantID: variantID, locationID: locationID,
-                    positionLabel: session.positionLabel,
-                    quantity: quantity, updatedAt: now
-                )
+        var placements: [CopyPlacement] = []
+        if let locationID = session.locationID {
+            for item in session.confirmedItems {
+                let label: String
+                if let page = item.pageNumber, let pocket = item.pocketIndex {
+                    label = "pagina \(page) tasca \(pocket)"
+                } else if let page = item.pageNumber {
+                    label = "pagina \(page)"
+                } else {
+                    label = session.positionLabel
+                }
+                placements.append(CopyPlacement(
+                    id: deterministicUUID(
+                        "sweep-placement|\(batchID.uuidString)|\(item.id.uuidString)"
+                    ),
+                    variantID: item.variantID, locationID: locationID,
+                    positionLabel: label, quantity: item.quantity,
+                    updatedAt: now
+                ))
             }
-        } ?? []
+            placements = normalized(placements)
+        }
         return SweepApplyPlan(
             batchID: batchID, ownershipDeltas: deltas,
             ledgerEntries: entries, placements: placements
         )
     }
 
+    /// Session shape after an apply: confirmed rows move to
+    /// `appliedItems`, pending/rejected rows are preserved in the
+    /// still-active queue, baselines are recorded for idempotent
+    /// retry/undo. Applying again with no new confirmed rows is a
+    /// no-op (the caller guards on `confirmedItems.isEmpty`).
+    public func sessionAfterSweepApply(
+        session: SweepScanSession, batchID: UUID,
+        ownershipBaseline: [String: Int],
+        placementsBaseline: [CopyPlacement], now: Date = Date()
+    ) -> SweepScanSession {
+        var result = session
+        result.appliedItems = session.confirmedItems
+        result.items = session.items.filter { $0.status != .confirmed }
+        result.appliedBatchID = batchID
+        result.appliedOwnershipBaseline = ownershipBaseline
+        result.appliedPlacementsBaseline = placementsBaseline
+        result.status = result.items.contains { $0.status == .pending }
+            ? .active : .completed
+        result.updatedAt = now
+        return result
+    }
+
+    /// Session shape after undoing the batch: applied rows return
+    /// to the queue as confirmed, batch bookkeeping clears, any
+    /// pending rows queued meanwhile stay untouched.
+    public func sessionAfterSweepUndo(
+        session: SweepScanSession, now: Date = Date()
+    ) -> SweepScanSession {
+        var result = session
+        let restored = session.appliedItems.isEmpty
+            ? session.items.filter { $0.status == .confirmed }
+            : session.appliedItems
+        let restoredIDs = Set(restored.map(\.id))
+        result.items = session.items.filter { !restoredIDs.contains($0.id) }
+            + restored
+        result.appliedItems = []
+        result.appliedBatchID = nil
+        result.appliedOwnershipBaseline = nil
+        result.appliedPlacementsBaseline = nil
+        result.status = .active
+        result.updatedAt = now
+        return result
+    }
+
     /// Undo of an applied batch: reversal entries for its ledger
     /// rows plus the ownership decrements that mirror the plan.
     public func sweepUndoPlan(
-        batchEntries: [LedgerEntry], now: Date = Date()
+        batchEntries: [LedgerEntry],
+        alreadyReversedEntryIDs: Set<UUID> = [],
+        now: Date = Date()
     ) -> (reversals: [LedgerEntry], ownershipDeltas: [String: Int]) {
+        let live = batchEntries.filter {
+            $0.reversesEntryID == nil
+                && !alreadyReversedEntryIDs.contains($0.id)
+        }
         var deltas: [String: Int] = [:]
-        for entry in batchEntries where entry.reversesEntryID == nil {
+        for entry in live {
             deltas[entry.variantID, default: 0] -= entry.signedQuantity
         }
-        return (batchEntries.filter { $0.reversesEntryID == nil }.map {
-            reversal(of: $0, now: now)
+        return (live.map { entry in
+            var reversal = reversal(of: entry, now: now)
+            reversal = LedgerEntry(
+                id: deterministicUUID("sweep-reversal|\(entry.id.uuidString)"),
+                variantID: reversal.variantID, kind: reversal.kind,
+                quantity: reversal.quantity,
+                unitPrice: reversal.unitPrice,
+                currencyCode: reversal.currencyCode,
+                counterparty: reversal.counterparty, source: reversal.source,
+                locationID: reversal.locationID,
+                positionLabel: reversal.positionLabel,
+                occurredAt: reversal.occurredAt, createdAt: reversal.createdAt,
+                batchID: reversal.batchID,
+                reversesEntryID: reversal.reversesEntryID
+            )
+            return reversal
         }, deltas)
     }
 
@@ -541,6 +864,28 @@ public struct DeepCollectionUseCase: Sendable {
 
     /// Foto-style bulk ±N over a selection: returns only the rows
     /// that actually change, clamped at zero.
+    /// Which printing a bulk delta lands on for one slot: +1 goes
+    /// to the representative printing, -1 removes from the printing
+    /// actually owned (most copies first), never from a printing
+    /// with zero copies while a sibling variant is owned.
+    public func bulkTargetVariantID(
+        slotVariantIDs: [String], representativeVariantID: String,
+        ownerships: [CardOwnership], delta: Int
+    ) -> String? {
+        guard delta != 0 else { return nil }
+        if delta > 0 { return representativeVariantID }
+        let owned = Dictionary(
+            ownerships.map { ($0.variantID, $0.copiesCount) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return slotVariantIDs
+            .filter { (owned[$0] ?? 0) > 0 }
+            .sorted {
+                (owned[$0] ?? 0, $0) > (owned[$1] ?? 0, $1)
+            }
+            .first
+    }
+
     public func bulkOwnershipDelta(
         ownerships: [CardOwnership], variantIDs: Set<String>, delta: Int
     ) -> [CardOwnership] {

@@ -28,13 +28,26 @@ public struct StorageLocation: Sendable, Hashable, Identifiable, Codable {
     public var sortOrder: Int
     public var updatedAt: Date
     public var archivedAt: Date?
+    /// Where the binder/box physically lives ("scaffale studio",
+    /// "cassetto 2"). Empty = not recorded.
+    public var physicalPlace: String
+    /// Printing shown as the binder cover in the grid, when chosen.
+    public var coverVariantID: String?
+    /// Optional completion target in copies (ring denominator).
+    /// Nil = no target, no ring is invented.
+    public var targetCopies: Int?
+    /// Pockets per binder page (9 for a classic 3x3 page), used to
+    /// derive page/pocket during a sweep. Nil = not a paged binder.
+    public var pocketsPerPage: Int?
 
     public var isArchived: Bool { archivedAt != nil }
 
     public init(
         id: UUID = UUID(), name: String, kind: StorageLocationKind = .binder,
         note: String = "", sortOrder: Int = 0, updatedAt: Date = Date(),
-        archivedAt: Date? = nil
+        archivedAt: Date? = nil, physicalPlace: String = "",
+        coverVariantID: String? = nil, targetCopies: Int? = nil,
+        pocketsPerPage: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -43,6 +56,42 @@ public struct StorageLocation: Sendable, Hashable, Identifiable, Codable {
         self.sortOrder = sortOrder
         self.updatedAt = updatedAt
         self.archivedAt = archivedAt
+        self.physicalPlace = physicalPlace
+        self.coverVariantID = coverVariantID
+        self.targetCopies = targetCopies.flatMap { $0 > 0 ? $0 : nil }
+        self.pocketsPerPage = pocketsPerPage.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, kind, note, sortOrder, updatedAt, archivedAt
+        case physicalPlace, coverVariantID, targetCopies, pocketsPerPage
+    }
+
+    /// Legacy decode: archives written before the binder fields
+    /// existed (or with a partial shape) read with empty/nil
+    /// defaults instead of failing the whole archive.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        kind = try container.decodeIfPresent(
+            StorageLocationKind.self, forKey: .kind
+        ) ?? .binder
+        note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+        sortOrder = try container.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+            ?? Date(timeIntervalSince1970: 0)
+        archivedAt = try container.decodeIfPresent(Date.self, forKey: .archivedAt)
+        physicalPlace = try container.decodeIfPresent(
+            String.self, forKey: .physicalPlace
+        ) ?? ""
+        coverVariantID = try container.decodeIfPresent(
+            String.self, forKey: .coverVariantID
+        )
+        let target = try container.decodeIfPresent(Int.self, forKey: .targetCopies)
+        targetCopies = target.flatMap { $0 > 0 ? $0 : nil }
+        let pockets = try container.decodeIfPresent(Int.self, forKey: .pocketsPerPage)
+        pocketsPerPage = pockets.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
@@ -70,6 +119,23 @@ public struct CopyPlacement: Sendable, Hashable, Identifiable, Codable {
         self.positionLabel = positionLabel
         self.quantity = max(0, quantity)
         self.updatedAt = updatedAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, variantID, locationID, positionLabel, quantity, updatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        variantID = try container.decode(String.self, forKey: .variantID)
+        locationID = try container.decode(UUID.self, forKey: .locationID)
+        positionLabel = try container.decodeIfPresent(
+            String.self, forKey: .positionLabel
+        ) ?? ""
+        quantity = max(0, try container.decode(Int.self, forKey: .quantity))
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+            ?? Date(timeIntervalSince1970: 0)
     }
 }
 
@@ -264,6 +330,18 @@ public struct SweepScanItem: Sendable, Hashable, Identifiable, Codable {
     /// every sighting, the user confirms it is really that many.
     public var sightings: Int
     public let rawText: String
+    /// Recognition confidence raw value (`ScannedCardMatch.Confidence`)
+    /// captured at enqueue time; nil for manual/legacy rows. Low
+    /// confidence rows are badged and never auto-confirmed.
+    public var confidenceRawValue: Int?
+    /// 1-based binder page / pocket this sighting was assigned to
+    /// during the sweep, when the target is a paged binder.
+    public var pageNumber: Int?
+    public var pocketIndex: Int?
+
+    public var isLowConfidence: Bool {
+        (confidenceRawValue ?? Int.max) <= 2
+    }
 
     public var isDuplicate: Bool { sightings > 1 }
 
@@ -271,7 +349,9 @@ public struct SweepScanItem: Sendable, Hashable, Identifiable, Codable {
         id: UUID = UUID(), variantID: String, displayName: String,
         setCode: String = "", collectorNumber: String = "",
         quantity: Int = 1, status: SweepItemStatus = .pending,
-        sightings: Int = 1, rawText: String = ""
+        sightings: Int = 1, rawText: String = "",
+        confidenceRawValue: Int? = nil, pageNumber: Int? = nil,
+        pocketIndex: Int? = nil
     ) {
         self.id = id
         self.variantID = variantID
@@ -282,11 +362,53 @@ public struct SweepScanItem: Sendable, Hashable, Identifiable, Codable {
         self.status = status
         self.sightings = max(1, sightings)
         self.rawText = rawText
+        self.confidenceRawValue = confidenceRawValue
+        self.pageNumber = pageNumber.flatMap { $0 > 0 ? $0 : nil }
+        self.pocketIndex = pocketIndex.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, variantID, displayName, setCode, collectorNumber
+        case quantity, status, sightings, rawText
+        case confidenceRawValue, pageNumber, pocketIndex
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        variantID = try container.decode(String.self, forKey: .variantID)
+        displayName = try container.decodeIfPresent(
+            String.self, forKey: .displayName
+        ) ?? variantID
+        setCode = try container.decodeIfPresent(String.self, forKey: .setCode) ?? ""
+        collectorNumber = try container.decodeIfPresent(
+            String.self, forKey: .collectorNumber
+        ) ?? ""
+        quantity = max(
+            0, try container.decodeIfPresent(Int.self, forKey: .quantity) ?? 1
+        )
+        status = try container.decodeIfPresent(
+            SweepItemStatus.self, forKey: .status
+        ) ?? .pending
+        sightings = max(
+            1, try container.decodeIfPresent(Int.self, forKey: .sightings) ?? 1
+        )
+        rawText = try container.decodeIfPresent(String.self, forKey: .rawText) ?? ""
+        confidenceRawValue = try container.decodeIfPresent(
+            Int.self, forKey: .confidenceRawValue
+        )
+        let page = try container.decodeIfPresent(Int.self, forKey: .pageNumber)
+        pageNumber = page.flatMap { $0 > 0 ? $0 : nil }
+        let pocket = try container.decodeIfPresent(Int.self, forKey: .pocketIndex)
+        pocketIndex = pocket.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
 public enum SweepSessionStatus: String, Sendable, Hashable, Codable {
     case active
+    /// Apply intent persisted (batch id + baselines) but the writes
+    /// may not have landed: retrying finishes the same batch.
+    case applying
     case completed
     case discarded
 }
@@ -307,6 +429,18 @@ public struct SweepScanSession: Sendable, Hashable, Identifiable, Codable {
     public var ledgerKind: LedgerEntryKind?
     public var items: [SweepScanItem]
     public var appliedBatchID: UUID?
+    /// Confirmed rows moved out of `items` by an apply, kept so the
+    /// batch can be undone and pending rows survive the apply.
+    public var appliedItems: [SweepScanItem]
+    /// Ownership counts before the applied batch, per printing:
+    /// re-applying writes baseline + delta (absolute), so a retry
+    /// after a partial failure cannot double-count.
+    public var appliedOwnershipBaseline: [String: Int]?
+    /// Placements of the affected printings before the batch, same
+    /// absolute-rewrite contract as the ownership baseline.
+    public var appliedPlacementsBaseline: [CopyPlacement]?
+    /// Current binder page the sweep is filling (1-based).
+    public var currentPage: Int
 
     public var confirmedItems: [SweepScanItem] {
         items.filter { $0.status == .confirmed && $0.quantity > 0 }
@@ -318,7 +452,11 @@ public struct SweepScanSession: Sendable, Hashable, Identifiable, Codable {
         id: UUID = UUID(), createdAt: Date = Date(), updatedAt: Date = Date(),
         status: SweepSessionStatus = .active, locationID: UUID? = nil,
         positionLabel: String = "", ledgerKind: LedgerEntryKind? = nil,
-        items: [SweepScanItem] = [], appliedBatchID: UUID? = nil
+        items: [SweepScanItem] = [], appliedBatchID: UUID? = nil,
+        appliedItems: [SweepScanItem] = [],
+        appliedOwnershipBaseline: [String: Int]? = nil,
+        appliedPlacementsBaseline: [CopyPlacement]? = nil,
+        currentPage: Int = 1
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -329,6 +467,53 @@ public struct SweepScanSession: Sendable, Hashable, Identifiable, Codable {
         self.ledgerKind = ledgerKind
         self.items = items
         self.appliedBatchID = appliedBatchID
+        self.appliedItems = appliedItems
+        self.appliedOwnershipBaseline = appliedOwnershipBaseline
+        self.appliedPlacementsBaseline = appliedPlacementsBaseline
+        self.currentPage = max(1, currentPage)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, createdAt, updatedAt, status, locationID, positionLabel
+        case ledgerKind, items, appliedBatchID, appliedItems
+        case appliedOwnershipBaseline, appliedPlacementsBaseline, currentPage
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
+            ?? Date(timeIntervalSince1970: 0)
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+            ?? createdAt
+        status = try container.decodeIfPresent(
+            SweepSessionStatus.self, forKey: .status
+        ) ?? .active
+        locationID = try container.decodeIfPresent(UUID.self, forKey: .locationID)
+        positionLabel = try container.decodeIfPresent(
+            String.self, forKey: .positionLabel
+        ) ?? ""
+        ledgerKind = try container.decodeIfPresent(
+            LedgerEntryKind.self, forKey: .ledgerKind
+        )
+        items = try container.decodeIfPresent(
+            [SweepScanItem].self, forKey: .items
+        ) ?? []
+        appliedBatchID = try container.decodeIfPresent(
+            UUID.self, forKey: .appliedBatchID
+        )
+        appliedItems = try container.decodeIfPresent(
+            [SweepScanItem].self, forKey: .appliedItems
+        ) ?? []
+        appliedOwnershipBaseline = try container.decodeIfPresent(
+            [String: Int].self, forKey: .appliedOwnershipBaseline
+        )
+        appliedPlacementsBaseline = try container.decodeIfPresent(
+            [CopyPlacement].self, forKey: .appliedPlacementsBaseline
+        )
+        currentPage = max(
+            1, try container.decodeIfPresent(Int.self, forKey: .currentPage) ?? 1
+        )
     }
 }
 
@@ -459,6 +644,10 @@ public protocol DeepCollectionRepository: Sendable {
     /// Replaces every placement of one printing (empty = all
     /// unassigned). Other printings are untouched.
     func savePlacements(_ placements: [CopyPlacement], for variantID: String) async throws
+    /// Batch form: replaces placements for several printings in one
+    /// write (bulk move / sweep apply), never one archive rewrite
+    /// per printing.
+    func savePlacementsBatch(_ placementsByVariantID: [String: [CopyPlacement]]) async throws
     func ledgerEntries() async throws -> [LedgerEntry]
     func appendLedger(_ entries: [LedgerEntry]) async throws
     func priceSnapshots() async throws -> [PriceSnapshot]
@@ -472,6 +661,16 @@ public protocol DeepCollectionRepository: Sendable {
     /// Merge (never blind replace): ledger/snapshots union by id,
     /// locations/placements/sessions last-writer-wins by `updatedAt`.
     func mergeDeepCollectionBackup(_ backup: DeepCollectionBackup) async throws
+}
+
+extension DeepCollectionRepository {
+    public func savePlacementsBatch(
+        _ placementsByVariantID: [String: [CopyPlacement]]
+    ) async throws {
+        for (variantID, placements) in placementsByVariantID {
+            try await savePlacements(placements, for: variantID)
+        }
+    }
 }
 
 /// In-memory implementation for previews and tests; same
@@ -493,6 +692,17 @@ public actor InMemoryDeepCollectionRepository: DeepCollectionRepository {
     public func savePlacements(_ placements: [CopyPlacement], for variantID: String) {
         state.placements.removeAll { $0.variantID == variantID }
         state.placements.append(contentsOf: placements.filter { $0.quantity > 0 })
+    }
+
+    public func savePlacementsBatch(
+        _ placementsByVariantID: [String: [CopyPlacement]]
+    ) {
+        for (variantID, placements) in placementsByVariantID {
+            state.placements.removeAll { $0.variantID == variantID }
+            state.placements.append(contentsOf: placements.filter {
+                $0.variantID == variantID && $0.quantity > 0
+            })
+        }
     }
 
     public func ledgerEntries() -> [LedgerEntry] { state.ledger }

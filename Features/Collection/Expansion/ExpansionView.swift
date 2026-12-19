@@ -5,11 +5,14 @@ import PokeTrainerLabDesignSystem
 struct ExpansionView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.deepCollectionRepository) private var deepCollectionRepository
+    @Environment(\.priceWatchRepository) private var priceWatchRepository
     /// Defaults to the mosaic so the screen keeps its current
     /// presentation; the row list is opt-in from the toolbar toggle.
     @PTLStoredLayout("expansionCards", default: .grid) private var layout
     @State private var viewModel: ExpansionViewModel
     @State private var isViewOptionsPresented = false
+    @State private var isWatchlistThresholdPresented = false
+    @State private var watchlistThresholdText = ""
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -69,9 +72,20 @@ struct ExpansionView: View {
 
                 if viewModel.isSelectionModeEnabled {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Text(L10n.Deep.Bulk.selected(viewModel.selectedSlotIDs.count))
+                        VStack(alignment: .trailing, spacing: 0) {
+                            Text(L10n.Deep.Bulk.selected(
+                                viewModel.selectedSlotIDs.count
+                            ))
                             .font(.headline)
                             .foregroundStyle(PTLColors.secondaryText)
+                            if viewModel.hiddenSelectedCount > 0 {
+                                Text(L10n.Deep.Bulk.hiddenSelected(
+                                    viewModel.hiddenSelectedCount
+                                ))
+                                .font(.caption2)
+                                .foregroundStyle(appTheme.palette.warning)
+                            }
+                        }
                     }
                 } else {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -172,10 +186,46 @@ struct ExpansionView: View {
                             || viewModel.bulkLocations.isEmpty
                             || viewModel.isApplyingBulkOwnership)
                     }
+                    ToolbarSpacer(.fixed, placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) {
+                        Button {
+                            isWatchlistThresholdPresented = true
+                        } label: {
+                            Image(systemName: "bell.badge")
+                        }
+                        .accessibilityLabel(L10n.Deep.Bulk.watchlist)
+                        .disabled(viewModel.selectedSlotIDs.isEmpty
+                            || viewModel.isApplyingBulkOwnership)
+                    }
                 }
             }
+            .alert(
+                L10n.Deep.Bulk.watchlist,
+                isPresented: $isWatchlistThresholdPresented
+            ) {
+                TextField(L10n.Deep.Bulk.threshold, text: $watchlistThresholdText)
+                    .keyboardType(.decimalPad)
+                Button(L10n.Common.cancel, role: .cancel) {}
+                Button(L10n.Common.done) {
+                    let normalized = watchlistThresholdText
+                        .replacingOccurrences(of: ",", with: ".")
+                    if let threshold = Double(normalized) {
+                        Task {
+                            await viewModel.addSelectedToWatchlist(
+                                thresholdEUR: threshold
+                            )
+                        }
+                    }
+                }
+                .disabled(Double(
+                    watchlistThresholdText.replacingOccurrences(of: ",", with: ".")
+                ) == nil)
+            }
             .task {
-                viewModel.configure(deepRepository: deepCollectionRepository)
+                viewModel.configure(
+                    deepRepository: deepCollectionRepository,
+                    priceWatchRepository: priceWatchRepository
+                )
                 await viewModel.load()
                 await viewModel.refreshOwnership()
                 await viewModel.loadBulkLocations()
@@ -198,6 +248,11 @@ struct ExpansionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.md) {
                 expansionHeader
+                if let bulkStatusMessage = viewModel.bulkStatusMessage {
+                    Label(bulkStatusMessage, systemImage: "checkmark.circle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.successText)
+                }
                 if let syncWarningMessage = viewModel.syncWarningMessage, !viewModel.filteredSlots.isEmpty {
                     partialSyncBanner(message: syncWarningMessage)
                 }

@@ -99,6 +99,19 @@ public actor FileDeepCollectionRepository: DeepCollectionRepository {
         try save(state)
     }
 
+    public func savePlacementsBatch(
+        _ placementsByVariantID: [String: [CopyPlacement]]
+    ) throws {
+        var state = try load()
+        for (variantID, placements) in placementsByVariantID {
+            state.placements.removeAll { $0.variantID == variantID }
+            state.placements.append(contentsOf: placements.filter {
+                $0.variantID == variantID && $0.quantity > 0
+            })
+        }
+        try save(state)
+    }
+
     public func ledgerEntries() throws -> [LedgerEntry] {
         try load().ledger.sorted {
             ($0.occurredAt, $0.createdAt) < ($1.occurredAt, $1.createdAt)

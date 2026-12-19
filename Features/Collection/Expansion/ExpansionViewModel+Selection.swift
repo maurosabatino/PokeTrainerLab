@@ -44,6 +44,7 @@ extension ExpansionViewModel {
     func exitSelectionMode() {
         isSelectionModeEnabled = false
         selectedSlotIDs = []
+        selectedSlotsByID = [:]
     }
 
     var allVisibleSelected: Bool {
@@ -52,11 +53,15 @@ extension ExpansionViewModel {
     }
 
     func selectAllVisible() {
-        selectedSlotIDs = Set(filteredSlots.map(\.id))
+        for slot in filteredSlots {
+            selectedSlotsByID[slot.id] = slot
+        }
+        selectedSlotIDs.formUnion(filteredSlots.map(\.id))
     }
 
     func deselectAll() {
         selectedSlotIDs = []
+        selectedSlotsByID = [:]
     }
 
     func toggleSelection(slotID: String) {
@@ -66,8 +71,12 @@ extension ExpansionViewModel {
 
         if selectedSlotIDs.contains(slotID) {
             selectedSlotIDs.remove(slotID)
+            selectedSlotsByID.removeValue(forKey: slotID)
         } else {
             selectedSlotIDs.insert(slotID)
+            if let slot = filteredSlots.first(where: { $0.id == slotID }) {
+                selectedSlotsByID[slotID] = slot
+            }
         }
     }
 }

@@ -303,11 +303,35 @@ struct CardScannerView: View {
                         .foregroundStyle(PTLColors.secondaryText)
                     sweepTargetPickers
                     if let session = viewModel.sweepSession, !session.items.isEmpty {
-                        Text(L10n.Deep.Sweep.queueSummary(
-                            confirmed: session.confirmedCopies,
-                            pending: session.pendingCount
-                        ))
-                        .font(.subheadline.weight(.semibold))
+                        HStack(spacing: PTLSpacing.sm) {
+                            Text(L10n.Deep.Sweep.queueSummary(
+                                confirmed: session.confirmedCopies,
+                                pending: session.pendingCount
+                            ))
+                            .font(.subheadline.weight(.semibold))
+                            if session.pendingCount > 0 {
+                                Text(L10n.Deep.Sweep.pendingBadge(
+                                    session.pendingCount
+                                ))
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(
+                                    appTheme.palette.warning.opacity(0.2),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(appTheme.palette.warning)
+                            }
+                            Spacer()
+                            Text(L10n.Deep.Sweep.page(session.currentPage))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(PTLColors.secondaryText)
+                        }
+                        if session.pendingCount > 0 {
+                            Text(L10n.Deep.Sweep.pendingPreserved)
+                                .font(.caption)
+                                .foregroundStyle(PTLColors.secondaryText)
+                        }
                         ForEach(session.items) { item in
                             sweepItemRow(item)
                         }
@@ -324,7 +348,7 @@ struct CardScannerView: View {
                             }
                             .buttonStyle(.bordered)
                         }
-                        if session.status == .completed {
+                        if session.appliedBatchID != nil {
                             Button {
                                 Task { await viewModel.undoAppliedSweepBatch() }
                             } label: {
@@ -333,7 +357,9 @@ struct CardScannerView: View {
                             }
                             .buttonStyle(.bordered)
                             .disabled(viewModel.isSaving)
-                        } else {
+                        }
+                        if session.status != .completed {
+
                             Button {
                                 Task { await viewModel.applySweepSession() }
                             } label: {
@@ -341,7 +367,9 @@ struct CardScannerView: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(viewModel.isSaving || session.confirmedItems.isEmpty)
+                            .disabled(viewModel.isSaving
+                                || (session.confirmedItems.isEmpty
+                                    && session.status != .applying))
                         }
                     } else {
                         Text(L10n.Deep.Sweep.queueEmpty)
@@ -416,6 +444,23 @@ struct CardScannerView: View {
                         Label(L10n.Deep.Sweep.duplicate, systemImage: "doc.on.doc")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(appTheme.palette.warning)
+                    }
+                    if item.isLowConfidence {
+                        Label(
+                            L10n.Deep.Sweep.lowConfidence,
+                            systemImage: "exclamationmark.triangle"
+                        )
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.warning)
+                    }
+                    if let page = item.pageNumber, let pocket = item.pocketIndex {
+                        Text(L10n.Deep.Sweep.pagePocket(page: page, pocket: pocket))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(PTLColors.secondaryText)
+                    } else if let page = item.pageNumber {
+                        Text(L10n.Deep.Sweep.page(page))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(PTLColors.secondaryText)
                     }
                 }
             }

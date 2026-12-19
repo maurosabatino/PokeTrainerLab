@@ -222,6 +222,9 @@ final class CardDetailViewModel {
         return variant.foil?.type ?? "Regular"
     }
 
+    /// Optimistic stepper: the count (and its badge) move on tap,
+    /// persistence writes the absolute target, and a failure rolls
+    /// the local count back instead of leaving a phantom copy.
     private func updateOwnership(
         for variant: PokemonCard,
         operation: OwnershipUpdateOperation
@@ -229,41 +232,41 @@ final class CardDetailViewModel {
         guard let cardOwnershipRepository else {
             return
         }
-
+        let variantID = variant.identity.variantID
+        let previous = ownershipsByVariantID[variantID]
+        let current = previous?.copiesCount ?? 0
+        let target = switch operation {
+        case .increment: current + 1
+        case .decrement: max(0, current - 1)
+        }
+        guard target != current else { return }
         isUpdatingOwnership = true
         errorMessage = nil
-
-        do {
-            let updatedOwnership: CardOwnership = switch operation {
-            case .increment:
-                try await updateCardOwnershipUseCase.increment(
-                    variantID: variant.identity.variantID,
-                    repository: cardOwnershipRepository
-                )
-
-            case .decrement:
-                try await updateCardOwnershipUseCase.decrement(
-                    variantID: variant.identity.variantID,
-                    repository: cardOwnershipRepository
-                )
-            }
-
-            if updatedOwnership.isOwned {
-                ownershipsByVariantID[updatedOwnership.variantID] = updatedOwnership
-            } else {
-                ownershipsByVariantID.removeValue(
-                    forKey: updatedOwnership.variantID
-                )
-            }
-            await trimPlacements(
-                variantID: updatedOwnership.variantID,
-                ownedCopies: updatedOwnership.copiesCount
+        if target > 0 {
+            ownershipsByVariantID[variantID] = CardOwnership(
+                variantID: variantID, copiesCount: target
             )
+        } else {
+            ownershipsByVariantID.removeValue(forKey: variantID)
+        }
+        do {
+            if target > 0 {
+                try await cardOwnershipRepository.save(CardOwnership(
+                    variantID: variantID, copiesCount: target
+                ))
+            } else {
+                try await cardOwnershipRepository.deleteOwnership(for: variantID)
+            }
+            await trimPlacements(variantID: variantID, ownedCopies: target)
         } catch {
-            logger?.error("Failed updating ownership for variant \(variant.identity.variantID): \(error)")
+            if let previous {
+                ownershipsByVariantID[variantID] = previous
+            } else {
+                ownershipsByVariantID.removeValue(forKey: variantID)
+            }
+            logger?.error("Failed updating ownership for variant \(variantID): \(error)")
             errorMessage = L10n.CardDetail.ownershipError
         }
-
         isUpdatingOwnership = false
     }
 

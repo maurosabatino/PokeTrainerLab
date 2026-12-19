@@ -286,6 +286,7 @@ private struct PriceWatchRowView: View {
 struct PriceWatchAddSection: View {
     @Environment(\.priceWatchRepository) private var repository
     @State private var thresholdText = ""
+    @State private var existingWatch: PriceWatchItem?
     @State private var saved = false
     @State private var errorMessage: String?
 
@@ -295,13 +296,32 @@ struct PriceWatchAddSection: View {
     var body: some View {
         if let repository {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                if let existingWatch {
+                    Label(
+                        L10n.PriceWatch.existing(threshold: existingWatch
+                            .thresholdEUR.formatted(.currency(code: "EUR"))),
+                        systemImage: "bell.fill"
+                    )
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(PTLColors.success)
+                }
                 HStack {
                     TextField(L10n.PriceWatch.threshold, text: $thresholdText)
                         .keyboardType(.decimalPad)
-                    Button(L10n.PriceWatch.setThreshold) {
+                    Button(existingWatch == nil
+                        ? L10n.PriceWatch.setThreshold
+                        : L10n.PriceWatch.updateThreshold) {
                         Task { await save(repository: repository) }
                     }
                     .disabled(thresholdText.isEmpty)
+                    if existingWatch != nil {
+                        Button(role: .destructive) {
+                            Task { await remove(repository: repository) }
+                        } label: {
+                            Image(systemName: "bell.slash")
+                        }
+                        .accessibilityLabel(L10n.PriceWatch.remove)
+                    }
                 }
                 if saved {
                     Label(L10n.PriceWatch.saved, systemImage: "checkmark.circle.fill")
@@ -314,6 +334,24 @@ struct PriceWatchAddSection: View {
                         .foregroundStyle(PTLColors.warning)
                 }
             }
+            .task(id: card.id) { await loadExisting(repository: repository) }
+        }
+    }
+
+    /// An existing watch is shown and edited in place: saving a new
+    /// threshold preserves its creation date and notification
+    /// guards instead of silently replacing the watch.
+    private func loadExisting(repository: PriceWatchRepository) async {
+        do {
+            existingWatch = try await repository.watchItems()
+                .first { $0.variantID == card.id }
+            if let existingWatch, thresholdText.isEmpty {
+                thresholdText = existingWatch.thresholdEUR
+                    .formatted(.number.precision(.fractionLength(0...2)))
+                    .replacingOccurrences(of: ",", with: ".")
+            }
+        } catch {
+            logger?.error("Failed loading price watch: \(error)")
         }
     }
 
@@ -324,11 +362,27 @@ struct PriceWatchAddSection: View {
             return
         }
         do {
-            try await repository.save(PriceWatchItem(card: card, thresholdEUR: threshold))
+            let item = existingWatch?.updatingThreshold(threshold)
+                ?? PriceWatchItem(card: card, thresholdEUR: threshold)
+            try await repository.save(item)
+            existingWatch = item
             saved = true
             errorMessage = nil
         } catch {
             logger?.error("Failed saving price watch: \(error)")
+            errorMessage = L10n.PriceWatch.loadError
+        }
+    }
+
+    private func remove(repository: PriceWatchRepository) async {
+        do {
+            try await repository.deleteWatchItem(variantID: card.id)
+            existingWatch = nil
+            thresholdText = ""
+            saved = false
+            errorMessage = nil
+        } catch {
+            logger?.error("Failed removing price watch: \(error)")
             errorMessage = L10n.PriceWatch.loadError
         }
     }

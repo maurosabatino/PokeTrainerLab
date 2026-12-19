@@ -13,6 +13,11 @@ struct DeepCollectionView: View {
     @State private var isAddingLedger = false
     @State private var isScannerPresented = false
     @State private var showsReturnList = false
+    @State private var locationKindFilter: StorageLocationKind?
+    @State private var locationQuery = ""
+    @State private var showsArchivedLocations = false
+    @State private var editingLocation: StorageLocation?
+    @State private var priceRange: DeepCollectionUseCase.PriceHistoryRange = .days90
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -90,8 +95,25 @@ struct DeepCollectionView: View {
             }
         }
         .sheet(isPresented: $isAddingLocation) {
-            AddStorageLocationSheet { name, kind, note in
-                Task { await viewModel.addLocation(name: name, kind: kind, note: note) }
+            StorageLocationEditorSheet(
+                location: nil, coverCandidates: viewModel.ownedSummaries
+            ) { draft in
+                Task {
+                    await viewModel.addLocation(
+                        name: draft.name, kind: draft.kind, note: draft.note,
+                        physicalPlace: draft.physicalPlace,
+                        coverVariantID: draft.coverVariantID,
+                        targetCopies: draft.targetCopies,
+                        pocketsPerPage: draft.pocketsPerPage
+                    )
+                }
+            }
+        }
+        .sheet(item: $editingLocation) { location in
+            StorageLocationEditorSheet(
+                location: location, coverCandidates: viewModel.ownedSummaries
+            ) { draft in
+                Task { await viewModel.updateLocation(draft) }
             }
         }
         .sheet(isPresented: $isAddingLedger) {
@@ -148,34 +170,73 @@ struct DeepCollectionView: View {
 
     private var locationsSection: some View {
         Section(L10n.Deep.Locations.title) {
-            if viewModel.activeLocations.isEmpty {
-                Text(L10n.Deep.Locations.empty)
+            Picker(L10n.Deep.Locations.kind, selection: $locationKindFilter) {
+                Text(L10n.Deep.Locations.filterAll).tag(StorageLocationKind?.none)
+                ForEach(StorageLocationKind.allCases, id: \.self) { kind in
+                    Text(L10n.Deep.Locations.kindLabel(kind)).tag(Optional(kind))
+                }
+            }
+            .pickerStyle(.segmented)
+            TextField(L10n.Deep.Locations.search, text: $locationQuery)
+                .autocorrectionDisabled()
+            Toggle(L10n.Deep.Locations.showArchived, isOn: $showsArchivedLocations)
+                .font(.subheadline)
+            let visible = viewModel.filteredLocations(
+                kind: locationKindFilter, query: locationQuery,
+                includeArchived: showsArchivedLocations
+            )
+            if visible.isEmpty {
+                Text(viewModel.locations.isEmpty
+                    ? L10n.Deep.Locations.empty : L10n.Deep.Locations.noResults)
                     .font(.subheadline)
                     .foregroundStyle(PTLColors.secondaryText)
-            }
-            ForEach(viewModel.activeLocations) { location in
-                HStack(spacing: PTLSpacing.sm) {
-                    Image(systemName: icon(for: location.kind))
-                        .foregroundStyle(appTheme.palette.accent)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: location.name)
-                            .font(.subheadline.weight(.semibold))
-                        Text(verbatim: locationSubtitle(location))
-                            .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+            } else {
+                LazyVGrid(
+                    columns: [GridItem(.flexible()), GridItem(.flexible())],
+                    spacing: PTLSpacing.md
+                ) {
+                    ForEach(visible) { location in
+                        NavigationLink {
+                            StorageLocationDetailView(
+                                viewModel: viewModel, locationID: location.id
+                            )
+                        } label: {
+                            locationCell(location)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button {
+                                editingLocation = location
+                            } label: {
+                                Label(L10n.Deep.Locations.edit, systemImage: "pencil")
+                            }
+                            if location.isArchived {
+                                Button {
+                                    Task {
+                                        await viewModel.unarchiveLocation(location)
+                                    }
+                                } label: {
+                                    Label(
+                                        L10n.Deep.Locations.unarchive,
+                                        systemImage: "arrow.uturn.backward"
+                                    )
+                                }
+                            } else {
+                                Button(role: .destructive) {
+                                    Task {
+                                        await viewModel.archiveLocation(location)
+                                    }
+                                } label: {
+                                    Label(
+                                        L10n.Deep.Locations.archive,
+                                        systemImage: "archivebox"
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Spacer()
-                    Text(L10n.Deep.Locations.copies(viewModel.copiesInLocation(location.id)))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(PTLColors.secondaryText)
                 }
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        Task { await viewModel.archiveLocation(location) }
-                    } label: {
-                        Label(L10n.Deep.Locations.archive, systemImage: "archivebox")
-                    }
-                }
+                .padding(.vertical, PTLSpacing.xs)
             }
             Button {
                 isAddingLocation = true
@@ -183,6 +244,93 @@ struct DeepCollectionView: View {
                 Label(L10n.Deep.Locations.add, systemImage: "plus.circle")
             }
         }
+    }
+
+    private func locationCell(_ location: StorageLocation) -> some View {
+        let summary = viewModel.summary(for: location)
+        return VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            ZStack(alignment: .topTrailing) {
+                if let cover = viewModel.coverSummary(for: location),
+                   let url = cover.images.front {
+                    CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
+                        switch phase {
+                        case let .success(image):
+                            image.resizable().scaledToFill()
+                        default:
+                            locationPlaceholder(location)
+                        }
+                    }
+                    .frame(height: 96)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                } else {
+                    locationPlaceholder(location)
+                        .frame(height: 96)
+                        .frame(maxWidth: .infinity)
+                }
+                if let fraction = summary?.targetFraction {
+                    miniRing(fraction: fraction)
+                        .padding(PTLSpacing.xs)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.md))
+            Text(verbatim: location.name)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+            Text(verbatim: locationSubtitle(location))
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+                .lineLimit(1)
+            Text(L10n.Deep.Locations.copies(summary?.copies ?? 0))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(PTLColors.secondaryText)
+            if let target = location.targetCopies {
+                Text(L10n.Deep.Locations.targetProgress(
+                    copies: summary?.copies ?? 0, target: target
+                ))
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(PTLColors.secondaryText)
+            }
+            if location.isArchived {
+                Label(L10n.Deep.Locations.archived, systemImage: "archivebox")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(appTheme.palette.warning)
+            }
+        }
+        .padding(PTLSpacing.sm)
+        .background(
+            appTheme.palette.surface,
+            in: RoundedRectangle(cornerRadius: PTLCornerRadius.md)
+        )
+        .opacity(location.isArchived ? 0.6 : 1)
+    }
+
+    private func locationPlaceholder(_ location: StorageLocation) -> some View {
+        ZStack {
+            appTheme.palette.surfaceMuted
+            Image(systemName: icon(for: location.kind))
+                .font(.title)
+                .foregroundStyle(appTheme.palette.accent)
+        }
+    }
+
+    private func miniRing(fraction: Double) -> some View {
+        ZStack {
+            Circle()
+                .stroke(appTheme.palette.surfaceMuted, lineWidth: 4)
+            Circle()
+                .trim(from: 0, to: CGFloat(min(max(fraction, 0), 1)))
+                .stroke(
+                    appTheme.palette.accent,
+                    style: StrokeStyle(lineWidth: 4, lineCap: .round)
+                )
+                .rotationEffect(Angle(degrees: -90))
+            Text(fraction, format: .percent.precision(.integerLength(0...0)))
+                .font(.caption2.weight(.bold).monospacedDigit())
+        }
+        .frame(width: 40, height: 40)
+        .padding(2)
+        .background(appTheme.palette.surface, in: Circle())
     }
 
     private func icon(for kind: StorageLocationKind) -> String {
@@ -195,8 +343,10 @@ struct DeepCollectionView: View {
     }
 
     private func locationSubtitle(_ location: StorageLocation) -> String {
-        let kind = L10n.Deep.Locations.kindLabel(location.kind)
-        return location.note.isEmpty ? kind : "\(kind) · \(location.note)"
+        var parts = [L10n.Deep.Locations.kindLabel(location.kind)]
+        if !location.physicalPlace.isEmpty { parts.append(location.physicalPlace) }
+        if !location.note.isEmpty { parts.append(location.note) }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: Pull / return
@@ -396,6 +546,71 @@ struct DeepCollectionView: View {
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
             }
+            Picker(L10n.Deep.Prices.range, selection: $priceRange) {
+                ForEach(
+                    DeepCollectionUseCase.PriceHistoryRange.allCases, id: \.self
+                ) { range in
+                    Text(L10n.Deep.Prices.rangeLabel(range)).tag(range)
+                }
+            }
+            .pickerStyle(.segmented)
+            ForEach(viewModel.priceSeries(range: priceRange).prefix(8)) { series in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: viewModel.cardName(variantID: series.variantID))
+                        .font(.subheadline.weight(.semibold))
+                    Text(verbatim: L10n.Deep.Prices.sourceLabel(series.source)
+                        + " · " + series.currencyCode)
+                        .font(.caption)
+                        .foregroundStyle(PTLColors.secondaryText)
+                    if let minimum = series.minimum, let maximum = series.maximum {
+                        Text(L10n.Deep.Prices.stats(
+                            min: minimum.formatted(
+                                .currency(code: series.currencyCode)
+                            ),
+                            max: maximum.formatted(
+                                .currency(code: series.currencyCode)
+                            ),
+                            change: (series.change ?? 0).formatted(
+                                .currency(code: series.currencyCode)
+                            )
+                        ))
+                        .font(.caption.monospacedDigit())
+                    }
+                    Text(L10n.Deep.Prices.seriesPoints(series.points.count))
+                        .font(.caption2)
+                        .foregroundStyle(PTLColors.secondaryText)
+                }
+            }
+            ForEach(viewModel.costVsValue) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.Deep.Prices.costVsValue)
+                        .font(.subheadline.weight(.semibold))
+                    LabeledContent(L10n.Deep.Prices.netCost) {
+                        Text(row.netCost, format: .currency(code: row.currencyCode))
+                            .monospacedDigit()
+                    }
+                    LabeledContent(L10n.Deep.Prices.currentValue) {
+                        Text(
+                            row.currentValue,
+                            format: .currency(code: row.currencyCode)
+                        )
+                        .monospacedDigit()
+                    }
+                    LabeledContent(L10n.Deep.Prices.delta) {
+                        Text(row.delta, format: .currency(code: row.currencyCode))
+                            .monospacedDigit()
+                            .foregroundStyle(row.delta >= 0
+                                ? appTheme.palette.successText
+                                : appTheme.palette.danger)
+                    }
+                    if !row.isComplete {
+                        Text(L10n.Deep.Prices.partial)
+                            .font(.caption2)
+                            .foregroundStyle(PTLColors.secondaryText)
+                    }
+                }
+                .font(.subheadline)
+            }
             Button {
                 Task { await viewModel.captureStoredPrices() }
             } label: {
@@ -442,25 +657,206 @@ struct DeepCollectionView: View {
 
 // MARK: - Sheets
 
-private struct AddStorageLocationSheet: View {
+private struct StorageLocationDetailView: View {
+    @Environment(\.appTheme) private var appTheme
+    @Bindable var viewModel: DeepCollectionViewModel
+    let locationID: UUID
+    @State private var isEditing = false
+
+    private var location: StorageLocation? {
+        viewModel.locations.first { $0.id == locationID }
+    }
+
+    var body: some View {
+        Group {
+            if let location {
+                List {
+                    Section {
+                        if let cover = viewModel.coverSummary(for: location),
+                           let url = cover.images.front {
+                            CachedAsyncImage(url: url, bucket: .detail) { phase in
+                                switch phase {
+                                case let .success(image):
+                                    image.resizable().scaledToFit()
+                                default:
+                                    Image(systemName: "book.closed")
+                                        .font(.largeTitle)
+                                        .foregroundStyle(appTheme.palette.accent)
+                                }
+                            }
+                            .frame(maxHeight: 220)
+                        }
+                        LabeledContent(L10n.Deep.Locations.kind) {
+                            Text(L10n.Deep.Locations.kindLabel(location.kind))
+                        }
+                        if !location.physicalPlace.isEmpty {
+                            LabeledContent(L10n.Deep.Locations.physicalPlace) {
+                                Text(verbatim: location.physicalPlace)
+                            }
+                        }
+                        if !location.note.isEmpty {
+                            LabeledContent(L10n.Deep.Locations.note) {
+                                Text(verbatim: location.note)
+                            }
+                        }
+                        if let summary = viewModel.summary(for: location) {
+                            LabeledContent(L10n.Deep.Locations.contents) {
+                                Text(verbatim: L10n.Deep.Locations.copies(summary.copies)
+                                    + " · "
+                                    + L10n.Deep.Locations.distinct(
+                                        summary.distinctPrintings
+                                    ))
+                                .monospacedDigit()
+                            }
+                            if let fraction = summary.targetFraction,
+                               let target = location.targetCopies {
+                                VStack(spacing: PTLSpacing.xs) {
+                                    PTLProgressRing(
+                                        progress: fraction,
+                                        title: L10n.Deep.Locations.targetCopies,
+                                        subtitle: L10n.Deep.Locations.targetProgress(
+                                            copies: summary.copies, target: target
+                                        )
+                                    )
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                        if location.isArchived {
+                            Label(
+                                L10n.Deep.Locations.archived,
+                                systemImage: "archivebox"
+                            )
+                            .foregroundStyle(appTheme.palette.warning)
+                        }
+                    }
+                    Section(L10n.Deep.Locations.contents) {
+                        let contents = viewModel.placements(in: location.id)
+                        if contents.isEmpty {
+                            Text(L10n.Deep.Locations.empty)
+                                .foregroundStyle(PTLColors.secondaryText)
+                        }
+                        ForEach(contents) { placement in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(verbatim: viewModel.cardName(
+                                        variantID: placement.variantID
+                                    ))
+                                    .font(.subheadline)
+                                    if !placement.positionLabel.isEmpty {
+                                        Text(verbatim: placement.positionLabel)
+                                            .font(.caption)
+                                            .foregroundStyle(PTLColors.secondaryText)
+                                    }
+                                }
+                                Spacer()
+                                Text(verbatim: "×\(placement.quantity)")
+                                    .font(.subheadline.monospacedDigit())
+                            }
+                        }
+                    }
+                    Section {
+                        Button {
+                            isEditing = true
+                        } label: {
+                            Label(L10n.Deep.Locations.edit, systemImage: "pencil")
+                        }
+                        if location.isArchived {
+                            Button {
+                                Task {
+                                    await viewModel.unarchiveLocation(location)
+                                }
+                            } label: {
+                                Label(
+                                    L10n.Deep.Locations.unarchive,
+                                    systemImage: "arrow.uturn.backward"
+                                )
+                            }
+                        } else {
+                            Button(role: .destructive) {
+                                Task { await viewModel.archiveLocation(location) }
+                            } label: {
+                                Label(
+                                    L10n.Deep.Locations.archive,
+                                    systemImage: "archivebox"
+                                )
+                            }
+                        }
+                    }
+                }
+                .navigationTitle(location.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .sheet(isPresented: $isEditing) {
+                    StorageLocationEditorSheet(
+                        location: location,
+                        coverCandidates: viewModel.ownedSummaries
+                    ) { draft in
+                        Task { await viewModel.updateLocation(draft) }
+                    }
+                }
+            } else {
+                PTLStateView(PTLStateContent(
+                    kind: .empty, title: L10n.Deep.Locations.title,
+                    message: L10n.Deep.Locations.noResults,
+                    systemImage: "tray"
+                ))
+            }
+        }
+    }
+}
+
+private struct StorageLocationEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var kind: StorageLocationKind = .binder
-    @State private var note = ""
-    let onSave: (String, StorageLocationKind, String) -> Void
+    @State private var draft: StorageLocation
+    @State private var targetText: String
+    @State private var pocketsText: String
+    let coverCandidates: [CardSummary]
+    let onSave: (StorageLocation) -> Void
+
+    init(
+        location: StorageLocation?,
+        coverCandidates: [CardSummary],
+        onSave: @escaping (StorageLocation) -> Void
+    ) {
+        let initial = location ?? StorageLocation(name: "")
+        _draft = State(initialValue: initial)
+        _targetText = State(
+            initialValue: initial.targetCopies.map(String.init) ?? ""
+        )
+        _pocketsText = State(
+            initialValue: initial.pocketsPerPage.map(String.init) ?? ""
+        )
+        self.coverCandidates = coverCandidates
+        self.onSave = onSave
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField(L10n.Deep.Locations.name, text: $name)
-                Picker(L10n.Deep.Locations.kind, selection: $kind) {
+                TextField(L10n.Deep.Locations.name, text: $draft.name)
+                Picker(L10n.Deep.Locations.kind, selection: $draft.kind) {
                     ForEach(StorageLocationKind.allCases, id: \.self) { kind in
                         Text(L10n.Deep.Locations.kindLabel(kind)).tag(kind)
                     }
                 }
-                TextField(L10n.Deep.Locations.note, text: $note)
+                TextField(
+                    L10n.Deep.Locations.physicalPlace, text: $draft.physicalPlace
+                )
+                TextField(L10n.Deep.Locations.note, text: $draft.note)
+                Picker(L10n.Deep.Locations.cover, selection: $draft.coverVariantID) {
+                    Text(L10n.Deep.Locations.coverNone).tag(String?.none)
+                    ForEach(coverCandidates, id: \.identity.variantID) { summary in
+                        Text(verbatim: summary.name)
+                            .tag(Optional(summary.identity.variantID))
+                    }
+                }
+                TextField(L10n.Deep.Locations.targetCopies, text: $targetText)
+                    .keyboardType(.numberPad)
+                TextField(L10n.Deep.Locations.pocketsPerPage, text: $pocketsText)
+                    .keyboardType(.numberPad)
             }
-            .navigationTitle(L10n.Deep.Locations.add)
+            .navigationTitle(draft.name.isEmpty
+                ? L10n.Deep.Locations.add : L10n.Deep.Locations.edit)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -468,10 +864,17 @@ private struct AddStorageLocationSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.Common.done) {
-                        onSave(name, kind, note)
+                        var saved = draft
+                        saved.targetCopies = Int(targetText)
+                            .flatMap { $0 > 0 ? $0 : nil }
+                        saved.pocketsPerPage = Int(pocketsText)
+                            .flatMap { $0 > 0 ? $0 : nil }
+                        onSave(saved)
                         dismiss()
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(
+                        draft.name.trimmingCharacters(in: .whitespaces).isEmpty
+                    )
                 }
             }
         }

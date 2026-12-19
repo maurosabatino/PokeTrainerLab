@@ -18,6 +18,11 @@ extension L10n {
         static let saved = String(localized: "prices.watch.saved")
         static let invalidThreshold = String(localized: "prices.watch.invalid_threshold")
         static let loadError = String(localized: "prices.watch.load_error")
+        static let updateThreshold = String(localized: "prices.watch.update_threshold")
+
+        static func existing(threshold: String) -> String {
+            String(format: String(localized: "prices.watch.existing"), threshold)
+        }
 
         static func cachedPrice(_ price: String) -> String {
             String(format: String(localized: "prices.watch.cached_price"), price)

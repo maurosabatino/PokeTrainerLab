@@ -312,4 +312,232 @@ final class DeepCollectionTests: XCTestCase {
             try DeepCollectionMerge.merged(local: local, incoming: conflict)
         )
     }
+
+    // MARK: v1.1 fixes
+
+    func test_binderLegacyDecodeAndSummaryFilters() throws {
+        let legacy = """
+        {"id":"\(binderA.uuidString)","name":"Binder A","kind":"binder",
+         "note":"","sortOrder":0,"updatedAt":0}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        let decoded = try decoder.decode(
+            StorageLocation.self, from: Data(legacy.utf8)
+        )
+        XCTAssertEqual(decoded.physicalPlace, "")
+        XCTAssertNil(decoded.coverVariantID)
+        XCTAssertNil(decoded.targetCopies)
+        XCTAssertNil(decoded.pocketsPerPage)
+
+        var binder = decoded
+        binder.physicalPlace = "scaffale studio"
+        binder.targetCopies = 4
+        binder.pocketsPerPage = 9
+        var archived = StorageLocation(name: "Vecchio", sortOrder: 1)
+        archived.archivedAt = now
+        let summaries = useCase.locationSummaries(
+            locations: [binder, archived],
+            placements: [CopyPlacement(
+                variantID: "v1", locationID: binderA, quantity: 2
+            )]
+        )
+        XCTAssertEqual(summaries.first?.copies, 2)
+        XCTAssertEqual(summaries.first?.targetFraction, 0.5)
+        XCTAssertEqual(
+            useCase.filteredLocations([binder, archived], query: "scaffale")
+                .map(\.id),
+            [binderA]
+        )
+        XCTAssertEqual(
+            useCase.filteredLocations([binder, archived]).count, 1
+        )
+        XCTAssertEqual(
+            useCase.filteredLocations(
+                [binder, archived], includeArchived: true
+            ).count,
+            2
+        )
+    }
+
+    func test_priceSeriesHomogeneousRangesNoInterpolation() {
+        func snapshot(
+            _ id: String, _ source: PriceSnapshotSource,
+            _ amount: Double, daysAgo: Double, currency: String = "EUR"
+        ) -> PriceSnapshot {
+            PriceSnapshot(
+                id: id, variantID: "v1", source: source, amount: amount,
+                currencyCode: currency,
+                capturedAt: now.addingTimeInterval(-daysAgo * 86_400)
+            )
+        }
+        let snapshots = [
+            snapshot("a", .tcgdexCardmarket, 10, daysAgo: 100),
+            snapshot("b", .tcgdexCardmarket, 12, daysAgo: 10),
+            snapshot("c", .tcgdexCardmarket, 15, daysAgo: 1),
+            snapshot("d", .cardTraderZero, 11, daysAgo: 1),
+            snapshot("e", .tcgdexTCGplayer, 20, daysAgo: 1, currency: "USD")
+        ]
+        let series90 = useCase.priceSeries(
+            snapshots: snapshots, variantID: "v1", range: .days90, now: now
+        )
+        XCTAssertEqual(series90.count, 3)
+        let cardmarket = series90.first { $0.source == .tcgdexCardmarket }
+        XCTAssertEqual(cardmarket?.points.map(\.amount), [12, 15])
+        XCTAssertEqual(cardmarket?.change, 3)
+        XCTAssertEqual(cardmarket?.minimum, 12)
+        let series30 = useCase.priceSeries(
+            snapshots: snapshots, variantID: "v1", range: .days30, now: now
+        )
+        XCTAssertEqual(
+            series30.first { $0.source == .tcgdexCardmarket }?.points.count, 2
+        )
+        XCTAssertEqual(
+            useCase.priceSeries(
+                snapshots: snapshots, variantID: "v1", range: .all, now: now
+            ).first { $0.source == .tcgdexCardmarket }?.points.count,
+            3
+        )
+    }
+
+    func test_costVsValueDeclaresPartialCoverage() {
+        let ledger = [
+            LedgerEntry(
+                variantID: "v1", kind: .purchase, quantity: 2,
+                unitPrice: 5, currencyCode: "EUR"
+            ),
+            LedgerEntry(
+                variantID: "v1", kind: .sale, quantity: 1,
+                unitPrice: 8, currencyCode: "EUR"
+            ),
+            LedgerEntry(variantID: "v2", kind: .giftIn, quantity: 1,
+                        currencyCode: "EUR")
+        ]
+        let rows = useCase.costVsValue(
+            ledger: ledger,
+            ownerships: [CardOwnership(variantID: "v1", copiesCount: 1)],
+            snapshots: [PriceSnapshot(
+                id: "s", variantID: "v1", source: .tcgdexCardmarket,
+                amount: 15, currencyCode: "EUR", capturedAt: now
+            )]
+        )
+        XCTAssertEqual(rows.first?.netCost, 2)
+        XCTAssertEqual(rows.first?.currentValue, 15)
+        XCTAssertEqual(rows.first?.delta, 13)
+        XCTAssertEqual(rows.first?.isComplete, false)
+    }
+
+    func test_sweepPocketConfidencePendingPreservedIdempotentPlan() {
+        var session = SweepScanSession(
+            locationID: binderA, ledgerKind: .purchase
+        )
+        for index in 0..<10 {
+            session = useCase.enqueueing(
+                session: session,
+                item: SweepScanItem(
+                    variantID: "v\(index)", displayName: "Carta \(index)",
+                    confidenceRawValue: index == 0 ? 1 : 4
+                ),
+                now: now, pocketsPerPage: 9
+            )
+        }
+        XCTAssertEqual(session.items.first?.pageNumber, 1)
+        XCTAssertEqual(session.items.first?.pocketIndex, 1)
+        XCTAssertEqual(session.items.first?.isLowConfidence, true)
+        XCTAssertEqual(session.items.last?.pageNumber, 2)
+        XCTAssertEqual(session.items.last?.pocketIndex, 1)
+        XCTAssertEqual(session.currentPage, 2)
+
+        let first = session.items[0]
+        session = useCase.settingSweepItem(
+            session: session, itemID: first.id, status: .confirmed, now: now
+        )
+        let planA = useCase.sweepApplyPlan(session: session)
+        let planB = useCase.sweepApplyPlan(session: session)
+        XCTAssertEqual(planA.batchID, planB.batchID)
+        XCTAssertEqual(planA.ledgerEntries, planB.ledgerEntries)
+        XCTAssertEqual(planA.placements, planB.placements)
+        XCTAssertEqual(
+            planA.placements.first?.positionLabel, "pagina 1 tasca 1"
+        )
+
+        let applied = useCase.sessionAfterSweepApply(
+            session: session, batchID: planA.batchID,
+            ownershipBaseline: ["v0": 0], placementsBaseline: [], now: now
+        )
+        XCTAssertEqual(applied.pendingCount, 9)
+        XCTAssertEqual(applied.appliedItems.count, 1)
+        XCTAssertEqual(applied.status, .active)
+        let undone = useCase.sessionAfterSweepUndo(session: applied, now: now)
+        XCTAssertEqual(undone.confirmedItems.count, 1)
+        XCTAssertEqual(undone.pendingCount, 9)
+        XCTAssertNil(undone.appliedBatchID)
+
+        let undo = useCase.sweepUndoPlan(
+            batchEntries: planA.ledgerEntries,
+            alreadyReversedEntryIDs: Set(planA.ledgerEntries.map(\.id)),
+            now: now
+        )
+        XCTAssertTrue(undo.reversals.isEmpty)
+        XCTAssertTrue(undo.ownershipDeltas.isEmpty)
+    }
+
+    func test_sweepLegacyItemAndSessionDecode() throws {
+        let legacy = """
+        {"id":"\(UUID().uuidString)","createdAt":0,"updatedAt":0,
+         "status":"active","positionLabel":"",
+         "items":[{"id":"\(UUID().uuidString)","variantID":"v1",
+         "displayName":"Carta","quantity":1,"status":"pending"}]}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        let session = try decoder.decode(
+            SweepScanSession.self, from: Data(legacy.utf8)
+        )
+        XCTAssertEqual(session.items.first?.sightings, 1)
+        XCTAssertNil(session.items.first?.confidenceRawValue)
+        XCTAssertEqual(session.currentPage, 1)
+        XCTAssertTrue(session.appliedItems.isEmpty)
+    }
+
+    func test_bulkRemovalTargetsOwnedVariant() {
+        let ownerships = [
+            CardOwnership(variantID: "regular", copiesCount: 0),
+            CardOwnership(variantID: "reverse", copiesCount: 2)
+        ]
+        XCTAssertEqual(
+            useCase.bulkTargetVariantID(
+                slotVariantIDs: ["regular", "reverse"],
+                representativeVariantID: "regular",
+                ownerships: ownerships, delta: -1
+            ),
+            "reverse"
+        )
+        XCTAssertEqual(
+            useCase.bulkTargetVariantID(
+                slotVariantIDs: ["regular", "reverse"],
+                representativeVariantID: "regular",
+                ownerships: ownerships, delta: 1
+            ),
+            "regular"
+        )
+        XCTAssertNil(useCase.bulkTargetVariantID(
+            slotVariantIDs: ["regular"],
+            representativeVariantID: "regular",
+            ownerships: [], delta: -1
+        ))
+    }
+
+    func test_watchThresholdUpdatePreservesGuards() {
+        var watch = PriceWatchItem(
+            variantID: "v1", cardName: "Carta", setCode: "OBF",
+            collectorNumber: "1", language: .appDefault,
+            hasStoredPricingSource: true, thresholdEUR: 10,
+            createdAt: now, lastNotifiedPriceEUR: 9
+        )
+        watch = watch.updatingThreshold(8)
+        XCTAssertEqual(watch.thresholdEUR, 8)
+        XCTAssertEqual(watch.createdAt, now)
+        XCTAssertEqual(watch.lastNotifiedPriceEUR, 9)
+    }
 }

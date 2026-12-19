@@ -27,6 +27,29 @@ extension L10n {
             static let move = String(localized: "deep.locations.move")
             static let unassign = String(localized: "deep.locations.unassign")
             static let whereIsIt = String(localized: "deep.locations.where")
+            static let physicalPlace = String(localized: "deep.locations.physical_place")
+            static let cover = String(localized: "deep.locations.cover")
+            static let coverNone = String(localized: "deep.locations.cover_none")
+            static let targetCopies = String(localized: "deep.locations.target_copies")
+            static let pocketsPerPage = String(localized: "deep.locations.pockets_per_page")
+            static let edit = String(localized: "deep.locations.edit")
+            static let unarchive = String(localized: "deep.locations.unarchive")
+            static let filterAll = String(localized: "deep.locations.filter_all")
+            static let showArchived = String(localized: "deep.locations.show_archived")
+            static let search = String(localized: "deep.locations.search")
+            static let noResults = String(localized: "deep.locations.no_results")
+            static let contents = String(localized: "deep.locations.contents")
+
+            static func distinct(_ count: Int) -> String {
+                String(format: String(localized: "deep.locations.distinct"), Int64(count))
+            }
+
+            static func targetProgress(copies: Int, target: Int) -> String {
+                String(
+                    format: String(localized: "deep.locations.target_progress"),
+                    Int64(copies), Int64(target)
+                )
+            }
             static let overAssigned = String(localized: "deep.locations.over_assigned")
 
             static func copies(_ count: Int) -> String {
@@ -84,6 +107,7 @@ extension L10n {
             static let reconciled = String(localized: "deep.ledger.reconciled")
             static let alignAll = String(localized: "deep.ledger.align_all")
             static let insufficient = String(localized: "deep.ledger.insufficient")
+            static let addForCard = String(localized: "deep.ledger.add_for_card")
 
             static func discrepancy(owned: Int, ledger: Int) -> String {
                 String(
@@ -113,6 +137,40 @@ extension L10n {
             static let capture = String(localized: "deep.prices.capture")
             static let captureNote = String(localized: "deep.prices.capture_note")
             static let cardTraderCacheNote = String(localized: "deep.prices.cardtrader_cache")
+            static let range = String(localized: "deep.prices.range")
+            static let range30 = String(localized: "deep.prices.range_30")
+            static let range90 = String(localized: "deep.prices.range_90")
+            static let range365 = String(localized: "deep.prices.range_365")
+            static let rangeAll = String(localized: "deep.prices.range_all")
+            static let costVsValue = String(localized: "deep.prices.cost_vs_value")
+            static let netCost = String(localized: "deep.prices.net_cost")
+            static let currentValue = String(localized: "deep.prices.current_value")
+            static let delta = String(localized: "deep.prices.delta")
+            static let partial = String(localized: "deep.prices.partial")
+
+            static func stats(min: String, max: String, change: String) -> String {
+                String(
+                    format: String(localized: "deep.prices.stats"), min, max, change
+                )
+            }
+
+            static func seriesPoints(_ count: Int) -> String {
+                String(
+                    format: String(localized: "deep.prices.series_points"),
+                    Int64(count)
+                )
+            }
+
+            static func rangeLabel(
+                _ range: DeepCollectionUseCase.PriceHistoryRange
+            ) -> String {
+                switch range {
+                case .days30: range30
+                case .days90: range90
+                case .days365: range365
+                case .all: rangeAll
+                }
+            }
 
             static func coverage(priced: Int, total: Int) -> String {
                 String(
@@ -155,6 +213,26 @@ extension L10n {
             static let noLedger = String(localized: "deep.sweep.no_ledger")
             static let applied = String(localized: "deep.sweep.applied")
             static let hint = String(localized: "deep.sweep.hint")
+            static let lowConfidence = String(localized: "deep.sweep.low_confidence")
+            static let pendingPreserved = String(localized: "deep.sweep.pending_preserved")
+
+            static func pagePocket(page: Int, pocket: Int) -> String {
+                String(
+                    format: String(localized: "deep.sweep.page_pocket"),
+                    Int64(page), Int64(pocket)
+                )
+            }
+
+            static func page(_ page: Int) -> String {
+                String(format: String(localized: "deep.sweep.page"), Int64(page))
+            }
+
+            static func pendingBadge(_ count: Int) -> String {
+                String(
+                    format: String(localized: "deep.sweep.pending_badge"),
+                    Int64(count)
+                )
+            }
 
             static func queueSummary(confirmed: Int, pending: Int) -> String {
                 String(
@@ -170,6 +248,36 @@ extension L10n {
             static let addOne = String(localized: "deep.bulk.add_one")
             static let removeOne = String(localized: "deep.bulk.remove_one")
             static let assignLocation = String(localized: "deep.bulk.assign_location")
+            static let watchlist = String(localized: "deep.bulk.watchlist")
+            static let threshold = String(localized: "deep.bulk.threshold")
+
+            static func watchlistSaved(_ count: Int) -> String {
+                String(
+                    format: String(localized: "deep.bulk.watchlist_saved"),
+                    Int64(count)
+                )
+            }
+
+            static func hiddenSelected(_ count: Int) -> String {
+                String(
+                    format: String(localized: "deep.bulk.hidden_selected"),
+                    Int64(count)
+                )
+            }
+
+            static func movedFeedback(moved: Int, skipped: Int) -> String {
+                String(
+                    format: String(localized: "deep.bulk.moved_feedback"),
+                    Int64(moved), Int64(skipped)
+                )
+            }
+
+            static func updatedFeedback(_ count: Int) -> String {
+                String(
+                    format: String(localized: "deep.bulk.updated_feedback"),
+                    Int64(count)
+                )
+            }
 
             static func selected(_ count: Int) -> String {
                 String(format: String(localized: "deep.bulk.selected"), Int64(count))
