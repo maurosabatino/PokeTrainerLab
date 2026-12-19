@@ -15,7 +15,7 @@ struct CardRuleBlockView: View {
         case let .textBox(textBox):
             TextBoxRuleView(
                 title: textBox.name,
-                subtitle: "Testo",
+                subtitle: L10n.CardDetail.text,
                 text: textBox.text,
                 showRulePill: true
             )
@@ -23,7 +23,7 @@ struct CardRuleBlockView: View {
         case let .reminder(textBox):
             TextBoxRuleView(
                 title: textBox.name,
-                subtitle: "Reminder",
+                subtitle: L10n.CardDetail.reminder,
                 text: textBox.text
             )
 

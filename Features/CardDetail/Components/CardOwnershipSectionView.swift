@@ -13,7 +13,7 @@ struct CardOwnershipSectionView: View {
     var body: some View {
         PTLSettingsSectionCard(
             systemImage: "tray.full",
-            title: "Collezione",
+            title: L10n.CardDetail.collection,
             subtitle: subtitle
         ) {
             VStack(spacing: PTLSpacing.xxs) {

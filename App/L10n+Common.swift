@@ -10,6 +10,9 @@ extension L10n {
         static let layoutGrid = String(localized: "layout.grid")
         static let done = String(localized: "common.done")
         static let reset = String(localized: "common.reset")
+        static let close = String(localized: "common.close")
+        static let view = String(localized: "common.view")
+        static let filters = String(localized: "common.filters")
         static let noResultsTitle = String(localized: "common.no_results.title")
 
         static func noResultsMessage(query: String) -> String {

@@ -16,7 +16,7 @@ struct TextBoxRuleView: View {
                         .foregroundStyle(PTLColors.primaryText)
 
                     if showRulePill {
-                        Text(verbatim: "Regola")
+                        Text(L10n.CardDetail.rule)
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(PTLColors.secondaryText)
                             .padding(.horizontal, 6)

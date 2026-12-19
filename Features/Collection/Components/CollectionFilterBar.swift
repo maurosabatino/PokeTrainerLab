@@ -11,10 +11,10 @@ struct CollectionFilterBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.md) {
-            filterSection(title: "Tipo carta") {
+            filterSection(title: L10n.Collection.filterCardType) {
                 HStack(spacing: PTLSpacing.xs) {
                     PTLChip(
-                        title: "Tutte",
+                        title: L10n.Collection.filterAll,
                         isSelected: selectedCardType == nil
                     ) {
                         onSelectCardType(nil)
@@ -28,7 +28,7 @@ struct CollectionFilterBar: View {
                     }
 
                     PTLChip(
-                        title: "Trainer",
+                        title: L10n.Collection.filterTrainer,
                         isSelected: selectedCardType == .trainer
                     ) {
                         onSelectCardType(.trainer)
@@ -43,21 +43,21 @@ struct CollectionFilterBar: View {
                 }
             }
 
-            filterSection(title: "Trainer") {
+            filterSection(title: L10n.Collection.filterTrainer) {
                 HStack(spacing: PTLSpacing.xs) {
-                    tagChip(title: "Aiuto", tag: .supporter)
-                    tagChip(title: "Strumento", tag: .item)
-                    tagChip(title: "Stadio", tag: .stadium)
-                    tagChip(title: "Oggetto Pokémon", tag: .tool)
+                    tagChip(title: L10n.Collection.filterSupporter, tag: .supporter)
+                    tagChip(title: L10n.Collection.filterItem, tag: .item)
+                    tagChip(title: L10n.Collection.filterStadium, tag: .stadium)
+                    tagChip(title: L10n.Collection.filterTool, tag: .tool)
                 }
             }
 
-            filterSection(title: "Gioco") {
+            filterSection(title: L10n.Collection.filterGameplay) {
                 HStack(spacing: PTLSpacing.xs) {
-                    tagChip(title: "Abilità", tag: .hasAbility)
-                    tagChip(title: "Mosse", tag: .hasAttack)
-                    tagChip(title: "Danno alto", tag: .highDamage)
-                    tagChip(title: "Ritirata 0", tag: .freeRetreat)
+                    tagChip(title: L10n.Collection.filterAbility, tag: .hasAbility)
+                    tagChip(title: L10n.Collection.filterAttacks, tag: .hasAttack)
+                    tagChip(title: L10n.Collection.filterHighDamage, tag: .highDamage)
+                    tagChip(title: L10n.Collection.filterFreeRetreat, tag: .freeRetreat)
                 }
             }
         }

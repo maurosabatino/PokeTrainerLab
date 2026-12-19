@@ -32,7 +32,7 @@ struct ExpansionViewOptionsSheet: View {
                 .padding(.bottom, PTLSpacing.xl)
             }
             .background(PTLColors.appBackground)
-            .navigationTitle("Vista")
+            .navigationTitle(L10n.Common.view)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -40,7 +40,7 @@ struct ExpansionViewOptionsSheet: View {
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fine") {
+                    Button(L10n.Common.done) {
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -54,7 +54,7 @@ struct ExpansionViewOptionsSheet: View {
     @ViewBuilder
     private var resetButton: some View {
         if activeFiltersCount > 0 {
-            Button("Reset") {
+            Button(L10n.Common.reset) {
                 onResetFilters()
             }
         }
@@ -63,11 +63,11 @@ struct ExpansionViewOptionsSheet: View {
     private var viewSection: some View {
         PTLSettingsSectionCard(
             systemImage: "eye",
-            title: "Vista",
-            subtitle: "Scegli come leggere il raccoglitore di questa espansione."
+            title: L10n.Common.view,
+            subtitle: L10n.Collection.optionsViewSubtitle
         ) {
             Picker(
-                "Vista",
+                L10n.Common.view,
                 selection: Binding(
                     get: { selectedDisplayMode },
                     set: { onSelectDisplayMode($0) }
@@ -85,11 +85,11 @@ struct ExpansionViewOptionsSheet: View {
     private var sortSection: some View {
         PTLSettingsSectionCard(
             systemImage: "list.bullet",
-            title: "Ordinamento",
-            subtitle: "Scegli come ordinare le carte nella griglia."
+            title: L10n.Collection.sort,
+            subtitle: L10n.Collection.optionsSortSubtitle
         ) {
             Picker(
-                "Ordinamento",
+                L10n.Collection.sort,
                 selection: Binding(
                     get: { selectedSortMode },
                     set: { onSelectSortMode($0) }
@@ -123,7 +123,7 @@ struct ExpansionViewOptionsSheet: View {
     private var filtersSection: some View {
         PTLSettingsSectionCard(
             systemImage: "line.3.horizontal.decrease",
-            title: "Filtri",
+            title: L10n.Common.filters,
             subtitle: filtersSubtitle
         ) {
             CollectionFilterBar(
@@ -138,14 +138,14 @@ struct ExpansionViewOptionsSheet: View {
 
     private var filtersSubtitle: String {
         guard activeFiltersCount > 0 else {
-            return "Raffina per tipo carta, trainer e caratteristiche di gioco."
+            return L10n.Collection.optionsFiltersSubtitle
         }
 
         if activeFiltersCount == 1 {
-            return "1 filtro attivo"
+            return L10n.Collection.optionsActiveFilter
         }
 
-        return "\(activeFiltersCount) filtri attivi"
+        return L10n.Collection.optionsActiveFilters(activeFiltersCount)
     }
 }
 

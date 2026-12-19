@@ -55,12 +55,12 @@ struct ExpansionView: View {
             .searchable(
                 text: Bindable(viewModel).searchText,
                 placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Cerca carte, mosse, abilità..."
+                prompt: L10n.Collection.expansionSearchPrompt
             )
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if viewModel.isSelectionModeEnabled {
-                        Button("Annulla") {
+                        Button(L10n.Common.cancel) {
                             viewModel.exitSelectionMode()
                         }
                     }
@@ -293,7 +293,7 @@ struct ExpansionView: View {
 
     private var summaryText: String {
         if viewModel.isLoading, viewModel.filteredSlots.isEmpty {
-            return "Preparazione carte..."
+            return L10n.Collection.preparingCards
         }
 
         switch viewModel.displayMode {

@@ -6,7 +6,7 @@ struct AbilityRuleView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: "Abilità")
+            Text(L10n.CardDetail.ability)
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

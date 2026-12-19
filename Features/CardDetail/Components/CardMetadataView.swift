@@ -9,26 +9,26 @@ struct CardMetadataView: View {
             Text(L10n.CardDetail.metadataTitle)
                 .font(.headline)
 
-            metadataRow(title: "Tipo", value: card.cardType.localizedName)
-            metadataRow(title: "Lingua", value: card.language.identifier)
-            metadataRow(title: "Set", value: card.setCode)
-            metadataRow(title: "Numero", value: card.collectorNumber.full)
+            metadataRow(title: L10n.CardDetail.type, value: card.cardType.localizedName)
+            metadataRow(title: L10n.CardDetail.language, value: card.language.identifier)
+            metadataRow(title: L10n.CardDetail.set, value: card.setCode)
+            metadataRow(title: L10n.CardDetail.number, value: card.collectorNumber.full)
 
             if let regulationMark = card.regulationMark {
-                metadataRow(title: "Regulation mark", value: regulationMark)
+                metadataRow(title: L10n.CardDetail.regulationMark, value: regulationMark)
             }
 
             if let rarity = card.rarity {
-                metadataRow(title: "Rarità", value: rarity.designation)
+                metadataRow(title: L10n.CardDetail.rarity, value: rarity.designation)
             }
 
             if let foil = card.foil {
-                metadataRow(title: "Foil", value: foil.type)
+                metadataRow(title: L10n.CardDetail.foil, value: foil.type)
             }
 
             if !card.ruleIdentity.marks.isEmpty {
                 metadataRow(
-                    title: "Rule marks",
+                    title: L10n.CardDetail.ruleMarks,
                     value: card.ruleIdentity.marks
                         .map(\.localizedName)
                         .sorted()
@@ -38,7 +38,7 @@ struct CardMetadataView: View {
 
             if !card.sourceMetadata.rawTags.isEmpty {
                 metadataRow(
-                    title: "Source tags",
+                    title: L10n.CardDetail.sourceTags,
                     value: card.sourceMetadata.rawTags.joined(separator: ", ")
                 )
             }

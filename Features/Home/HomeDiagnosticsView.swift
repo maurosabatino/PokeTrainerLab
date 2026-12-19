@@ -37,7 +37,7 @@ struct HomeDiagnosticsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Chiudi") {
+                    Button(L10n.Common.close) {
                         dismiss()
                     }
                 }

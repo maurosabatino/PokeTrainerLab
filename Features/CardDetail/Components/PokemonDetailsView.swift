@@ -10,26 +10,26 @@ struct PokemonDetailsView: View {
                 .font(.headline)
 
             if let stage = details.stage {
-                row(title: "Stage", value: stage)
+                row(title: L10n.CardDetail.stage, value: stage)
             }
 
             if let hp = details.hp {
-                row(title: "HP", value: String(hp))
+                row(title: L10n.CardDetail.hp, value: String(hp))
             }
 
             if !details.types.isEmpty {
                 row(
-                    title: "Tipo",
+                    title: L10n.CardDetail.type,
                     value: details.types.map(\.displayName).joined(separator: ", ")
                 )
             }
 
             if let weakness = details.weakness {
-                row(title: "Debolezza", value: weaknessDisplayText(weakness))
+                row(title: L10n.CardDetail.weakness, value: weaknessDisplayText(weakness))
             }
 
             if let retreatCost = details.retreatCost {
-                row(title: "Ritirata", value: String(retreatCost))
+                row(title: L10n.CardDetail.retreat, value: String(retreatCost))
             }
         }
         .padding()

@@ -7,6 +7,28 @@ extension L10n {
         static let loadError = String(localized: "collection.load_error")
         static let searchPrompt = String(localized: "collection.search_prompt")
         static let sort = String(localized: "collection.sort")
+        static let optionsViewSubtitle = String(localized: "collection.options.view_subtitle")
+        static let optionsSortSubtitle = String(localized: "collection.options.sort_subtitle")
+        static let optionsFiltersSubtitle = String(localized: "collection.options.filters_subtitle")
+        static let optionsActiveFilter = String(localized: "collection.options.active_filter")
+        static let expansionSearchPrompt = String(localized: "collection.expansion.search_prompt")
+        static let preparingCards = String(localized: "collection.expansion.preparing_cards")
+        static let filterCardType = String(localized: "collection.filter.card_type")
+        static let filterAll = String(localized: "collection.filter.all")
+        static let filterTrainer = String(localized: "collection.filter.trainer")
+        static let filterSupporter = String(localized: "collection.filter.supporter")
+        static let filterItem = String(localized: "collection.filter.item")
+        static let filterStadium = String(localized: "collection.filter.stadium")
+        static let filterTool = String(localized: "collection.filter.tool")
+        static let filterGameplay = String(localized: "collection.filter.gameplay")
+        static let filterAbility = String(localized: "collection.filter.ability")
+        static let filterAttacks = String(localized: "collection.filter.attacks")
+        static let filterHighDamage = String(localized: "collection.filter.high_damage")
+        static let filterFreeRetreat = String(localized: "collection.filter.free_retreat")
+
+        static func optionsActiveFilters(_ count: Int) -> String {
+            String(format: String(localized: "collection.options.active_filters"), Int64(count))
+        }
 
         enum State {
             static let loadExpansionsError = String(localized: "collection.state.load_expansions_error")
