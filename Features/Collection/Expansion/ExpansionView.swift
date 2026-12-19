@@ -24,7 +24,9 @@ struct ExpansionView: View {
         deckRepository: DeckRepository? = nil,
         syncOrchestrator: (any CardSyncService)? = nil,
         preferencesStore: ExpansionViewPreferencesStore? = nil,
-        logger: AppLogger? = nil
+        logger: AppLogger? = nil,
+        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
+        offlineDownloads: OfflineDownloadManager? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
@@ -40,7 +42,9 @@ struct ExpansionView: View {
                 deckRepository: deckRepository,
                 syncOrchestrator: syncOrchestrator,
                 preferencesStore: preferencesStore,
-                logger: logger
+                logger: logger,
+                imagePrefetch: imagePrefetch,
+                offlineDownloads: offlineDownloads
             )
         )
     }
@@ -118,6 +122,8 @@ struct ExpansionView: View {
             .task {
                 await viewModel.load()
                 await viewModel.refreshOwnership()
+                // Open set only; cancelled automatically when leaving it.
+                await viewModel.prefetchOpenSetImages()
             }
     }
 
@@ -237,7 +243,47 @@ struct ExpansionView: View {
                 }
             }
             .padding(.horizontal, PTLSpacing.xs)
+
+            offlineImagesSection
         }
+    }
+
+    @ViewBuilder
+    private var offlineImagesSection: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            if let progress = viewModel.imagePrefetchProgress, progress.total > 0 {
+                HStack(spacing: PTLSpacing.sm) {
+                    PTLInlineLoadingText(text: L10n.Collection.Expansion.prefetchingImages)
+                    Spacer()
+                    Text(verbatim: "\(progress.completed)/\(progress.total)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(PTLColors.secondaryText)
+                }
+                ProgressView(value: progress.fraction)
+                    .tint(PTLColors.accent(for: appTheme))
+            }
+            if viewModel.canManageOfflineImages {
+                Toggle(
+                    L10n.Collection.Expansion.offlineImagesToggle,
+                    isOn: Binding(
+                        get: { viewModel.isCardImageOptedIn },
+                        set: { viewModel.setCardImageOptIn($0) }
+                    )
+                )
+                .font(.subheadline)
+                Text(L10n.Collection.Expansion.offlineImagesEstimate(
+                    ByteCountFormatter.string(
+                        fromByteCount: viewModel.estimatedOfflineImageBytes, countStyle: .file
+                    )
+                ))
+                .font(.caption)
+                .foregroundStyle(PTLColors.secondaryText)
+                Text(L10n.Collection.Expansion.offlineImagesNote)
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+        }
+        .padding(.horizontal, PTLSpacing.xs)
     }
 
     private var summaryText: String {

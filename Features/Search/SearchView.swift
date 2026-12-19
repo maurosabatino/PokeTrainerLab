@@ -14,6 +14,8 @@ struct SearchView: View {
     private let personalEventRepository: PersonalEventRepository?
     private let personalEventReminderScheduler: (any EventReminderScheduler)?
     private let userProfileRepository: (any UserProfileRepository)?
+    private let imagePrefetch: (any BackgroundImagePrefetching)?
+    private let offlineDownloads: OfflineDownloadManager?
     private let logger: AppLogger?
 
     init(
@@ -25,7 +27,9 @@ struct SearchView: View {
         banListRepository: (any BanListRepository)? = nil,
         personalEventRepository: PersonalEventRepository? = nil,
         personalEventReminderScheduler: (any EventReminderScheduler)? = nil,
-        logger: AppLogger? = nil
+        logger: AppLogger? = nil,
+        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
+        offlineDownloads: OfflineDownloadManager? = nil
     ) {
         _viewModel = State(
             initialValue: SearchViewModel(
@@ -44,6 +48,8 @@ struct SearchView: View {
         self.personalEventRepository = personalEventRepository
         self.personalEventReminderScheduler = personalEventReminderScheduler
         self.userProfileRepository = userProfileRepository
+        self.imagePrefetch = imagePrefetch
+        self.offlineDownloads = offlineDownloads
         self.logger = logger
     }
 
@@ -225,7 +231,9 @@ struct SearchView: View {
                                 cardRepository: cardRepository,
                                 cardOwnershipRepository: cardOwnershipRepository,
                                 deckRepository: deckRepository,
-                                logger: logger
+                                logger: logger,
+                                imagePrefetch: imagePrefetch,
+                                offlineDownloads: offlineDownloads
                             )
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {

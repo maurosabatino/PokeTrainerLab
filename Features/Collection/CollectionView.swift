@@ -15,6 +15,8 @@ struct CollectionView: View {
     private let deckRepository: DeckRepository?
     private let syncOrchestrator: (any CardSyncService)?
     private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator?
+    private let imagePrefetch: (any BackgroundImagePrefetching)?
+    private let offlineDownloads: OfflineDownloadManager?
     private let language: CardLanguage
 
     init(
@@ -27,6 +29,8 @@ struct CollectionView: View {
         imagePrefetchCoordinator: ImagePrefetchCoordinator,
         syncOrchestrator: (any CardSyncService)? = nil,
         backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator? = nil,
+        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
+        offlineDownloads: OfflineDownloadManager? = nil,
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
@@ -37,6 +41,8 @@ struct CollectionView: View {
         self.imagePrefetchCoordinator = imagePrefetchCoordinator
         self.syncOrchestrator = syncOrchestrator
         self.backgroundCardSyncCoordinator = backgroundCardSyncCoordinator
+        self.imagePrefetch = imagePrefetch
+        self.offlineDownloads = offlineDownloads
         self.language = language
         self.logger = logger
 
@@ -166,7 +172,7 @@ struct CollectionView: View {
             if let progress = backgroundCardSyncCoordinator?.progress {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     HStack {
-                        PTLInlineLoadingText(text: progress.isDownloadingImages ? L10n.Offline.images : L10n.Offline.information)
+                        PTLInlineLoadingText(text: phaseLabel(progress.phase))
                         Spacer()
                         Text(L10n.Collection.State.setsProgress(completed: progress.completed, total: progress.total))
                             .font(.caption)
@@ -197,6 +203,14 @@ struct CollectionView: View {
                 }
                 .padding(.top, PTLSpacing.xxs)
             }
+        }
+    }
+
+    private func phaseLabel(_ phase: BackgroundCardSyncCoordinator.Progress.Phase) -> String {
+        switch phase {
+        case .cardData: L10n.Offline.information
+        case .setBranding: L10n.Offline.branding
+        case .cardImages: L10n.Offline.images
         }
     }
 
@@ -234,7 +248,9 @@ struct CollectionView: View {
                                     deckRepository: deckRepository,
                                     syncOrchestrator: syncOrchestrator,
                                     preferencesStore: expansionViewPreferencesStore,
-                                    logger: logger
+                                    logger: logger,
+                                    imagePrefetch: imagePrefetch,
+                                    offlineDownloads: offlineDownloads
                                 )
                             } label: {
                                 CollectionSetCardView(summary: summary)

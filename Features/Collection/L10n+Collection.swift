@@ -57,6 +57,13 @@ extension L10n {
             static let noCardsMessage = String(localized: "collection.expansion.no_cards_message")
             static let downloadingCards = String(localized: "collection.expansion.downloading_cards")
             static let add = String(localized: "collection.expansion.add")
+            static let offlineImagesToggle = String(localized: "collection.expansion.offline_images_toggle")
+            static let offlineImagesNote = String(localized: "collection.expansion.offline_images_note")
+            static let prefetchingImages = String(localized: "collection.expansion.prefetching_images")
+
+            static func offlineImagesEstimate(_ size: String) -> String {
+                String(format: String(localized: "collection.expansion.offline_images_estimate"), size)
+            }
 
             static func inDecks(_ copies: Int) -> String {
                 String(format: String(localized: "collection.expansion.in_decks"), Int64(copies))

@@ -20,6 +20,9 @@ final class ExpansionViewModel {
     var isSelectionModeEnabled = false
     var selectedSlotIDs: Set<String> = []
     private(set) var isApplyingBulkOwnership = false
+    /// Open-set artwork prefetch progress; nil when idle or finished.
+    private(set) var imagePrefetchProgress: ImagePrefetchProgress?
+    private(set) var isCardImageOptedIn: Bool
 
     var displayMode: CollectionDisplayMode = .regular {
         didSet {
@@ -86,6 +89,16 @@ final class ExpansionViewModel {
     private let preferencesStore: ExpansionViewPreferencesStore?
     private let logger: AppLogger?
     private let addCardsToCollectionUseCase: AddCardsToCollectionUseCase
+    private let imagePrefetch: (any BackgroundImagePrefetching)?
+    private let offlineDownloads: OfflineDownloadManager?
+
+    var canManageOfflineImages: Bool { offlineDownloads != nil }
+
+    /// Planning estimate for the opt-in toggle, from the larger of the
+    /// persisted cards and the set's declared total.
+    var estimatedOfflineImageBytes: Int64 {
+        ImageDownloadPolicy.estimatedCardImageBytes(cardCount: max(allCards.count, set.totalCount))
+    }
 
     private(set) var isDownloadingCards = false
 
@@ -106,7 +119,9 @@ final class ExpansionViewModel {
         buildSlotOwnershipSummaryUseCase: CardSlotOwnershipSummaryUseCase = CardSlotOwnershipSummaryUseCase(),
         preferencesStore: ExpansionViewPreferencesStore? = nil,
         logger: AppLogger? = nil,
-        addCardsToCollectionUseCase: AddCardsToCollectionUseCase = AddCardsToCollectionUseCase()
+        addCardsToCollectionUseCase: AddCardsToCollectionUseCase = AddCardsToCollectionUseCase(),
+        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
+        offlineDownloads: OfflineDownloadManager? = nil
     ) {
         self.set = set
         self.cardRepository = cardRepository
@@ -124,6 +139,9 @@ final class ExpansionViewModel {
         self.preferencesStore = preferencesStore
         self.logger = logger
         self.addCardsToCollectionUseCase = addCardsToCollectionUseCase
+        self.imagePrefetch = imagePrefetch
+        self.offlineDownloads = offlineDownloads
+        isCardImageOptedIn = offlineDownloads?.checkpoints.isCardImageOptedIn(set) ?? false
 
         let preferences = preferencesStore?.load() ?? .default
         displayMode = preferences.displayMode
@@ -182,6 +200,29 @@ final class ExpansionViewModel {
         }
 
         isLoading = false
+    }
+
+    /// Prefetches artwork for this open set only (max 4 concurrent, cached
+    /// images skipped). The view's `.task` owns cancellation: leaving the
+    /// set or opening another one stops adding downloads; visible cards
+    /// keep loading on demand through `CachedAsyncImage` either way.
+    func prefetchOpenSetImages() async {
+        guard let imagePrefetch, !allCards.isEmpty else { return }
+        let request = ImagePrefetchRequest(sets: [set], kind: .cardImages, maxConcurrent: 4)
+        let result = await imagePrefetch.execute(request: request, language: set.language) { [weak self] value in
+            Task { @MainActor in
+                self?.imagePrefetchProgress = value
+            }
+        }
+        imagePrefetchProgress = nil
+        if result.failed > 0, !Task.isCancelled {
+            logger?.warning("Open-set image prefetch for \(set.code): \(result.failed) failures")
+        }
+    }
+
+    func setCardImageOptIn(_ enabled: Bool) {
+        isCardImageOptedIn = enabled
+        Task { await offlineDownloads?.setCardImageOptIn(enabled, for: set) }
     }
 
     var canRetrySync: Bool {
