@@ -194,3 +194,24 @@ holographic shine from two sources, resolved per printing by
 
 Malie asks projects using the data for a credits shout-out (not a
 legal requirement); Settings → Legal → Credits carries it.
+
+### Metal rendering (fullscreen only)
+
+The same layers render through Metal stitchable shaders
+(`CardHolographicShaders.metal`, glue in `CardHolographicMetal.swift`)
+when a Metal device exists and Reduce Motion is off: iridescence
+masked by the real Malie foil alpha (`colorEffect`), tilt-lit relief
+from the etching layer (`layerEffect`, 2pt sample offset), and a
+differentiated procedural pattern shader (reverse frame, holo
+artwork, cosmos sparkle, cracked-ice voronoi, Poké/Master Ball,
+stamp seal, etched lines) with deterministic hash sparkle when no
+foil layer exists. Light band and hue phase follow the normalized
+tilt. Performance contract: shaders run only on the single
+fullscreen card, never in grids/cells; the 30fps timeline runs only
+while the tilt is moving in the foreground and pauses when the card
+is still or the scene leaves `.active`; Low Power Mode or serious
+thermal pressure caps sparkle density and stops the timeline
+(`.reduced`). Reduce Motion or no Metal device falls back to the
+exact pre-Metal SwiftUI layer stack (`.legacy`). Policy and uniforms
+are pure values in `CardFullscreenViewerModel.swift`
+(`CardMetalShinePolicy`, `CardMetalShineUniforms`) with tests.

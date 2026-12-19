@@ -14,6 +14,8 @@ struct CardDetailFullscreenSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isShineAnimating = false
     @State private var selection: CardFullscreenSelection
     @State private var transform = CardFullscreenTransform()
     @State private var gravityBaseline: CardGravityVector?
@@ -37,6 +39,32 @@ struct CardDetailFullscreenSheet: View {
     }
 
     private var option: CardFullscreenVariantOption { options[selection.index] }
+
+    /// Coarse tilt bucket so the shine activity window restarts on
+    /// real movement, not on every CoreMotion sample.
+    private var tiltActivityKey: Int {
+        Int(transform.tiltXDegrees * 2) * 100 + Int(transform.tiltYDegrees * 2)
+    }
+
+    /// Reduce Motion and missing Metal both resolve to `.legacy`:
+    /// the exact pre-Metal SwiftUI layer stack below.
+    private var metalQuality: CardMetalShineQuality {
+        if reduceMotion { return .legacy }
+        return CardMetalShineAvailability.currentQuality
+    }
+
+    private func metalContext(live: CardFullscreenTransform) -> CardMetalShineContext {
+        let quality = metalQuality
+        return CardMetalShineContext(
+            quality: quality,
+            uniforms: CardMetalShineUniforms(transform: live, pattern: option.shinePattern),
+            isAnimated: CardMetalShinePolicy.shouldAnimate(
+                quality: quality,
+                isSceneActive: scenePhase == .active,
+                isCardMoving: isShineAnimating || isDragging
+            )
+        )
+    }
     private var card: PokemonCard { option.card }
 
     var body: some View {
@@ -63,6 +91,16 @@ struct CardDetailFullscreenSheet: View {
             }
         }
         .sensoryFeedback(.selection, trigger: selection.index)
+        // Metal timeline runs only while the tilt is actually moving:
+        // each tilt bucket change restarts a short activity window,
+        // then the shader freezes on a static frame (zero GPU cost).
+        .task(id: tiltActivityKey) {
+            isShineAnimating = true
+            try? await Task.sleep(for: .seconds(1.2))
+            if !Task.isCancelled {
+                isShineAnimating = false
+            }
+        }
     }
 
     // MARK: - Toolbar (native Liquid Glass, separate items)
@@ -192,9 +230,13 @@ struct CardDetailFullscreenSheet: View {
                     PTLColors.surfaceMuted
                 }
             }
-            shineLayer(live: live, cardSize: cardSize)
-            foilMaskLayer(live: live)
-            etchLayer(live: live)
+            if metalQuality == .legacy {
+                shineLayer(live: live, cardSize: cardSize)
+                foilMaskLayer(live: live)
+                etchLayer(live: live)
+            } else {
+                metalShineLayers(live: live)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard))
         .shadow(color: PTLColors.overlayShadow, radius: 24, y: 12)
@@ -202,7 +244,30 @@ struct CardDetailFullscreenSheet: View {
         .transition(.opacity)
     }
 
-    /// Procedural pattern per printing type. Masks are geometric
+    /// Metal shine stack, fullscreen card only: real Malie foil
+    /// mask and etch relief when present, differentiated procedural
+    /// pattern shader otherwise (etch-only cards keep the pattern
+    /// under the etching, exactly like the legacy stack).
+    @ViewBuilder
+    private func metalShineLayers(live: CardFullscreenTransform) -> some View {
+        let context = metalContext(live: live)
+        if context.uniforms.intensity > 0, card.images.foil == nil {
+            CardMetalPatternShineView(pattern: option.shinePattern, context: context)
+                .blendMode(.screen)
+        }
+        if let foilURL = card.images.foil, option.shinePattern != .none {
+            CardMetalFoilShineView(url: foilURL, context: context)
+        }
+        if let etchURL = card.images.etch {
+            CardMetalEtchShineView(
+                url: etchURL,
+                context: context,
+                opacity: 0.18 + live.shineOpacity(pattern: .etchedFullArt, reduceMotion: false) * 0.6
+            )
+        }
+    }
+
+    /// Procedural pattern per printing type (legacy fallback). Masks are geometric
     /// approximations (TCGDex ships no artwork/foil mask): artwork
     /// window for holo/cosmos, frame band for reverse, seal corner
     /// for stamps, full-card texture for etched/ball/ice patterns.

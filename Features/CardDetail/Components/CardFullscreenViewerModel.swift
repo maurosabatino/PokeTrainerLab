@@ -405,3 +405,80 @@ struct CardFullscreenSelection: Equatable, Sendable {
         return translation.width < 0 ? 1 : -1
     }
 }
+
+extension CardShinePattern {
+    /// Index consumed by `ptlHolographicPattern` in
+    /// CardHolographicShaders.metal. Keep in sync with the shader's
+    /// pattern table; tests pin every case to a distinct index.
+    var shaderIndex: Int {
+        switch self {
+        case .none: 0
+        case .subtleSheen: 1
+        case .reverseFrame: 2
+        case .holoArtwork: 3
+        case .cosmos: 4
+        case .crackedIce: 5
+        case .pokeBall: 6
+        case .masterBall: 7
+        case .stampSeal: 8
+        case .etchedFullArt: 9
+        }
+    }
+}
+
+/// Metal shine quality for the fullscreen viewer. `.legacy` is the
+/// pre-Metal SwiftUI layer stack, kept as the exact fallback for
+/// Reduce Motion and for devices without a Metal device; `.reduced`
+/// keeps the shader but caps sparkle density and stops the timeline
+/// under Low Power Mode or serious thermal pressure.
+enum CardMetalShineQuality: Equatable, Sendable {
+    case legacy
+    case reduced
+    case full
+
+    /// Timeline animation is a full-quality-only luxury: reduced
+    /// quality renders one static shader frame per tilt change.
+    var allowsTimelineAnimation: Bool { self == .full }
+
+    /// Sparkle density uniform for the shader (1 full, 0 reduced).
+    var shaderQualityValue: Double { self == .full ? 1 : 0 }
+}
+
+enum CardMetalShinePolicy {
+    static func quality(
+        reduceMotion: Bool,
+        metalAvailable: Bool,
+        lowPowerMode: Bool,
+        thermalPressure: Bool
+    ) -> CardMetalShineQuality {
+        if reduceMotion || !metalAvailable { return .legacy }
+        if lowPowerMode || thermalPressure { return .reduced }
+        return .full
+    }
+
+    /// Timeline runs only while the card is actually moving in the
+    /// foreground; a still card costs zero shader frames.
+    static func shouldAnimate(
+        quality: CardMetalShineQuality,
+        isSceneActive: Bool,
+        isCardMoving: Bool
+    ) -> Bool {
+        quality.allowsTimelineAnimation && isSceneActive && isCardMoving
+    }
+}
+
+/// Normalized shader uniforms derived from the live transform.
+/// Tilt x is rotation around Y, y around X, both clamped to
+/// -1...1; intensity is the peak overlay opacity, clamped 0...1.
+struct CardMetalShineUniforms: Equatable, Sendable {
+    let tiltX: Double
+    let tiltY: Double
+    let intensity: Double
+
+    init(transform: CardFullscreenTransform, pattern: CardShinePattern) {
+        let maxTilt = CardFullscreenTransform.maxTiltDegrees
+        tiltX = min(1, max(-1, transform.tiltYDegrees / maxTilt))
+        tiltY = min(1, max(-1, transform.tiltXDegrees / maxTilt))
+        intensity = min(1, max(0, transform.shineOpacity(pattern: pattern, reduceMotion: false)))
+    }
+}

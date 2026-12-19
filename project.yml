@@ -39,6 +39,7 @@ targets:
         embed: true
       - sdk: BackgroundTasks.framework
       - sdk: CoreMotion.framework
+      - sdk: Metal.framework
       - sdk: VisionKit.framework
       - sdk: AppIntents.framework
       - sdk: ActivityKit.framework

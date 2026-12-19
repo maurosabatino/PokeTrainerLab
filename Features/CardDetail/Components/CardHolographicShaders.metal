@@ -1,0 +1,192 @@
+// CardHolographicShaders.metal
+// Metal holographic shine for the fullscreen card viewer only.
+// SwiftUI stitchable shaders: never used in grids or list cells.
+//   ptlHolographicPattern  colorEffect  procedural pattern per variant
+//   ptlHolographicFoilMask colorEffect  iridescence through the real
+//                                       Malie foil layer (alpha mask)
+//   ptlEtchRelief          layerEffect  tilt-lit relief from the real
+//                                       Malie etching layer
+// Uniforms: tilt is normalized (-1...1, x = around Y, y = around X),
+// intensity is the peak overlay opacity, quality 1 = full sparkle
+// density, 0 = reduced (low power / thermal cap). Sparkle is a
+// deterministic cell hash: same card, same stars, every frame.
+
+#include <metal_stdlib>
+#include <SwiftUI/SwiftUI_Metal.h>
+using namespace metal;
+
+static float ptlHash(float2 cell) {
+    return fract(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+}
+
+// Cosine palette in the Studio pulito iridescence family
+// (cyan -> violet -> magenta -> amber -> mint), phase driven by
+// position + tilt so the hue travels as the card moves.
+static float3 ptlIridescence(float phase) {
+    float3 a = float3(0.62, 0.62, 0.68);
+    float3 b = float3(0.38, 0.38, 0.34);
+    float3 c = float3(1.0, 1.0, 1.0);
+    float3 d = float3(0.58, 0.72, 0.88);
+    return a + b * cos(6.28318 * (c * phase + d));
+}
+
+// Smooth rounded-box mask in normalized card space (SDF based).
+static float ptlRoundedBox(float2 uv, float2 center, float2 halfSize, float radius, float aspect) {
+    float2 p = float2((uv.x - center.x) * aspect, uv.y - center.y);
+    float2 q = abs(p) - float2(halfSize.x * aspect, halfSize.y) + radius;
+    float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+    return smoothstep(0.004, -0.004, dist);
+}
+
+// Approximate artwork window, matching the legacy procedural mask.
+static float ptlArtworkMask(float2 uv, float aspect) {
+    return ptlRoundedBox(uv, float2(0.5, 0.32), float2(0.42, 0.21), 0.03, aspect);
+}
+
+// Deterministic sparkle: one jittered glint per cell, twinkle phase
+// from the cell hash plus tilt/time so glints answer the light.
+static float ptlSparkle(float2 uv, float aspect, float density, float phase) {
+    float2 p = float2(uv.x * aspect, uv.y) * density;
+    float2 cell = floor(p);
+    float2 local = fract(p);
+    float seed = ptlHash(cell);
+    float2 glint = float2(ptlHash(cell + 17.0), ptlHash(cell + 43.0)) * 0.7 + 0.15;
+    float dist = length(local - glint);
+    float core = smoothstep(0.10, 0.0, dist);
+    float twinkle = pow(0.5 + 0.5 * sin(phase * 6.28318 + seed * 39.0), 6.0);
+    return core * twinkle * step(0.55, seed);
+}
+
+// Voronoi F2-F1 edge for cracked-ice shards.
+static float ptlVoronoiEdge(float2 uv, float aspect, float scale) {
+    float2 p = float2(uv.x * aspect, uv.y) * scale;
+    float2 cell = floor(p);
+    float2 local = fract(p);
+    float f1 = 8.0;
+    float f2 = 8.0;
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            float2 neighbor = float2(float(i), float(j));
+            float2 point = float2(
+                ptlHash(cell + neighbor),
+                ptlHash(cell + neighbor + 71.0)
+            );
+            float dist = length(neighbor + point - local);
+            if (dist < f1) {
+                f2 = f1;
+                f1 = dist;
+            } else if (dist < f2) {
+                f2 = dist;
+            }
+        }
+    }
+    return smoothstep(0.06, 0.0, f2 - f1);
+}
+
+// Poké Ball / Master Ball repeating motif: ring, band and hub.
+static float ptlBallPattern(float2 uv, float aspect) {
+    float diameter = aspect / 5.0;
+    float2 p = float2(uv.x * aspect, uv.y);
+    float row = floor(p.y / (diameter * 0.92));
+    p.x += fmod(row, 2.0) * diameter * 0.5;
+    float2 cell = float2(
+        fmod(p.x, diameter) - diameter * 0.5,
+        fmod(p.y, diameter * 0.92) - diameter * 0.46
+    );
+    float radius = length(cell);
+    float ring = smoothstep(0.006, 0.002, abs(radius - diameter * 0.48));
+    float band = smoothstep(0.004, 0.001, abs(cell.y)) * step(radius, diameter * 0.48);
+    float hub = smoothstep(diameter * 0.10, diameter * 0.06, radius);
+    return max(ring, max(band, hub));
+}
+
+// Stamp seal: double ring in the lower-right, as the legacy layer.
+static float ptlStampSeal(float2 uv, float aspect) {
+    float2 p = float2((uv.x - 0.78) * aspect, uv.y - 0.62);
+    float radius = length(p);
+    float outer = smoothstep(0.005, 0.002, abs(radius - 0.12));
+    float inner = smoothstep(0.004, 0.001, abs(radius - 0.095));
+    float disc = smoothstep(0.05, 0.02, radius) * 0.6;
+    return max(outer, max(inner, disc));
+}
+
+// Pattern indices mirror CardShinePattern.shaderIndex in Swift.
+// Returns mask in x and extra detail (lines/stars) in y.
+static float2 ptlPattern(float pattern, float2 uv, float aspect, float quality, float phase) {
+    float density = quality > 0.5 ? 46.0 : 26.0;
+    if (pattern < 1.5) {           // subtleSheen
+        return float2(1.0, 0.0);
+    } else if (pattern < 2.5) {    // reverseFrame
+        return float2(1.0 - ptlArtworkMask(uv, aspect), 0.0);
+    } else if (pattern < 3.5) {    // holoArtwork
+        return float2(ptlArtworkMask(uv, aspect), 0.0);
+    } else if (pattern < 4.5) {    // cosmos
+        float mask = ptlArtworkMask(uv, aspect);
+        return float2(mask, ptlSparkle(uv, aspect, density * 0.8, phase) * mask);
+    } else if (pattern < 5.5) {    // crackedIce
+        return float2(1.0, ptlVoronoiEdge(uv, aspect, 7.0));
+    } else if (pattern < 7.5) {    // pokeBall / masterBall
+        return float2(ptlBallPattern(uv, aspect), 0.0);
+    } else if (pattern < 8.5) {    // stampSeal
+        return float2(ptlStampSeal(uv, aspect), 0.0);
+    }                              // etchedFullArt
+    float lines = 0.5 + 0.5 * sin((uv.x * aspect + uv.y) * 220.0);
+    return float2(1.0, lines * 0.35);
+}
+
+// Shared holographic lighting: hue travels with tilt, a soft light
+// band sweeps across, sparkle answers the same phase.
+static half4 ptlHolographic(float2 uv, float aspect, float2 tilt, float intensity,
+                            float mask, float detail, float time, float quality) {
+    float bandCenter = tilt.x * 0.42 + tilt.y * 0.18;
+    float along = dot(uv - 0.5, normalize(float2(0.82, 0.57)));
+    float band = exp(-pow(along - bandCenter, 2.0) / 0.045);
+    float phase = dot(uv, float2(1.35, 0.85)) + tilt.x * 0.85 - tilt.y * 0.45 + time * 0.02;
+    float3 rgb = ptlIridescence(phase);
+    float density = quality > 0.5 ? 46.0 : 26.0;
+    float sparkle = ptlSparkle(uv, aspect, density, phase + time * 0.05);
+    float light = 0.38 + 0.72 * band + detail * 0.55;
+    float alpha = clamp(mask * intensity * (light + sparkle * 0.8), 0.0, 1.0);
+    float3 lit = rgb * light + sparkle * 0.9 + detail * 0.35;
+    return half4(half3(lit * alpha), half(alpha));
+}
+
+[[ stitchable ]]
+half4 ptlHolographicPattern(float2 position, half4 color, float4 bounds, float2 tilt,
+                            float intensity, float pattern, float time, float quality) {
+    float2 uv = (position - bounds.xy) / max(bounds.zw, float2(1.0));
+    float aspect = bounds.z / max(bounds.w, 1.0);
+    float phase = tilt.x * 0.85 - tilt.y * 0.45 + time * 0.02;
+    float2 shape = ptlPattern(pattern, uv, aspect, quality, phase);
+    return ptlHolographic(uv, aspect, tilt, intensity, shape.x, shape.y, time, quality);
+}
+
+// The view under this effect is the Malie foil layer through
+// luminanceToAlpha, so color.a is the real foil mask.
+[[ stitchable ]]
+half4 ptlHolographicFoilMask(float2 position, half4 color, float4 bounds, float2 tilt,
+                             float intensity, float time, float quality) {
+    float2 uv = (position - bounds.xy) / max(bounds.zw, float2(1.0));
+    float aspect = bounds.z / max(bounds.w, 1.0);
+    return ptlHolographic(uv, aspect, tilt, intensity, float(color.a), 0.0, time, quality);
+}
+
+// Etching relief: neighbour samples give a pseudo-normal, lit from
+// the tilt direction so etched lines catch light as the card moves.
+[[ stitchable ]]
+half4 ptlEtchRelief(float2 position, SwiftUI::Layer layer,
+                    float2 tilt, float intensity) {
+    half4 center = layer.sample(position);
+    if (center.a <= 0.001h) {
+        return center;
+    }
+    float step = 1.5;
+    float lumC = dot(float3(center.rgb), float3(0.333));
+    float lumX = dot(float3(layer.sample(position + float2(step, 0.0)).rgb), float3(0.333));
+    float lumY = dot(float3(layer.sample(position + float2(0.0, step)).rgb), float3(0.333));
+    float2 gradient = float2(lumX - lumC, lumY - lumC);
+    float2 lightDir = normalize(float2(0.6, -0.8) + tilt * 1.4);
+    float shade = clamp(1.0 + dot(gradient, lightDir) * 6.0 * intensity, 0.55, 1.7);
+    float3 rgb = min(float3(center.rgb) * shade, float3(center.a));
+    return half4(half3(rgb), center.a);
+}

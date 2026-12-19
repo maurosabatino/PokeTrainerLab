@@ -264,4 +264,88 @@ final class CardFullscreenViewerTests: XCTestCase {
             .none
         )
     }
+
+    // MARK: - Metal shine policy
+
+    func test_metalQualityFallbacksToLegacy() {
+        // Reduce Motion and missing Metal keep the pre-Metal stack.
+        XCTAssertEqual(
+            CardMetalShinePolicy.quality(
+                reduceMotion: true, metalAvailable: true, lowPowerMode: false, thermalPressure: false
+            ),
+            .legacy
+        )
+        XCTAssertEqual(
+            CardMetalShinePolicy.quality(
+                reduceMotion: false, metalAvailable: false, lowPowerMode: false, thermalPressure: false
+            ),
+            .legacy
+        )
+        // Low Power Mode and thermal pressure cap quality, not features.
+        XCTAssertEqual(
+            CardMetalShinePolicy.quality(
+                reduceMotion: false, metalAvailable: true, lowPowerMode: true, thermalPressure: false
+            ),
+            .reduced
+        )
+        XCTAssertEqual(
+            CardMetalShinePolicy.quality(
+                reduceMotion: false, metalAvailable: true, lowPowerMode: false, thermalPressure: true
+            ),
+            .reduced
+        )
+        XCTAssertEqual(
+            CardMetalShinePolicy.quality(
+                reduceMotion: false, metalAvailable: true, lowPowerMode: false, thermalPressure: false
+            ),
+            .full
+        )
+    }
+
+    func test_metalTimelineOnlyWhenMovingInForegroundAtFullQuality() {
+        XCTAssertTrue(CardMetalShinePolicy.shouldAnimate(
+            quality: .full, isSceneActive: true, isCardMoving: true
+        ))
+        XCTAssertFalse(CardMetalShinePolicy.shouldAnimate(
+            quality: .full, isSceneActive: true, isCardMoving: false
+        ))
+        XCTAssertFalse(CardMetalShinePolicy.shouldAnimate(
+            quality: .full, isSceneActive: false, isCardMoving: true
+        ))
+        XCTAssertFalse(CardMetalShinePolicy.shouldAnimate(
+            quality: .reduced, isSceneActive: true, isCardMoving: true
+        ))
+        XCTAssertFalse(CardMetalShinePolicy.shouldAnimate(
+            quality: .legacy, isSceneActive: true, isCardMoving: true
+        ))
+    }
+
+    func test_shaderPatternIndicesDistinctAndStable() {
+        let patterns: [CardShinePattern] = [
+            .none, .subtleSheen, .reverseFrame, .holoArtwork, .cosmos,
+            .crackedIce, .pokeBall, .masterBall, .stampSeal, .etchedFullArt
+        ]
+        XCTAssertEqual(Set(patterns.map(\.shaderIndex)).count, patterns.count)
+        XCTAssertEqual(CardShinePattern.none.shaderIndex, 0)
+        XCTAssertEqual(CardShinePattern.cosmos.shaderIndex, 4)
+        XCTAssertEqual(CardShinePattern.etchedFullArt.shaderIndex, 9)
+    }
+
+    func test_metalUniformsNormalizedAndClamped() {
+        var transform = CardFullscreenTransform()
+        let flat = CardMetalShineUniforms(transform: transform, pattern: .cosmos)
+        XCTAssertEqual(flat.tiltX, 0, accuracy: 0.001)
+        XCTAssertEqual(flat.tiltY, 0, accuracy: 0.001)
+        XCTAssertGreaterThan(flat.intensity, 0)
+        XCTAssertLessThanOrEqual(flat.intensity, 1)
+
+        transform.applyDragTilt(translation: CGSize(width: 10_000, height: -10_000))
+        let tilted = CardMetalShineUniforms(transform: transform, pattern: .cosmos)
+        XCTAssertEqual(tilted.tiltX, 1, accuracy: 0.001)
+        XCTAssertEqual(tilted.tiltY, 1, accuracy: 0.001)
+        XCTAssertGreaterThan(tilted.intensity, flat.intensity)
+
+        let none = CardMetalShineUniforms(transform: transform, pattern: .none)
+        XCTAssertEqual(none.intensity, 0, accuracy: 0.001)
+    }
 }

@@ -435,6 +435,8 @@ Features:
     Components/CardPricingSection.swift: marketplace prices, variants, dates, refresh and offline states
     Components/CardDetailFullscreenSheet.swift: fullscreen viewer, Pocket Tilt + Immersive Zoom
     Components/CardFullscreenViewerModel.swift: pure zoom/pan/tilt/shine/selection math
+    Components/CardHolographicMetal.swift: Metal shine views, quality/availability, timeline policy glue
+    Components/CardHolographicShaders.metal: stitchable holographic pattern/foil-mask/etch-relief shaders
     Components/CardMetadataView.swift: set + collector number + rarity
     Components/PokemonDetailsView.swift: hp, retreat, weaknesses
     Components/TrainerDetailsView.swift: trainer subtype + rules
