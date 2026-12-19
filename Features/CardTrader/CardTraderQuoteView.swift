@@ -167,6 +167,7 @@ struct CardTraderQuoteView: View {
 /// deck detail gap section. Totals always travel with their caveats:
 /// unpriced/partial/ambiguous counts and the cache/no-delivery note.
 struct CardTraderDeckCostView: View {
+    @State private var calculationID: UUID?
     let outcome: CardTraderDeckCostOutcome?
     let isLoading: Bool
     let errorMessage: String?
@@ -191,7 +192,7 @@ struct CardTraderDeckCostView: View {
                     .foregroundStyle(PTLColors.secondaryText)
             }
             Button {
-                Task { await onCalculate() }
+                calculationID = UUID()
             } label: {
                 Label(
                     L10n.CardTrader.deckCostButton,
@@ -205,6 +206,10 @@ struct CardTraderDeckCostView: View {
                     .font(.footnote)
                     .foregroundStyle(PTLColors.warning)
             }
+        }
+        .task(id: calculationID) {
+            guard calculationID != nil else { return }
+            await onCalculate()
         }
     }
 

@@ -24,10 +24,10 @@ final class DeckDetailViewModel {
 
     /// Catalog search state for the add-card sheet (slice 3.3). Reuses the
     /// same index + filter pipeline as the Search feature.
-    var searchText = "" {
-        didSet { updateSearchResults() }
-    }
+    var searchText = ""
     private(set) var searchResults: [PokemonCard] = []
+    private(set) var isLoadingSearchCatalog = false
+    private(set) var searchErrorMessage: String?
 
     var isSearchActive: Bool {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -60,7 +60,8 @@ final class DeckDetailViewModel {
     }
 
     private var catalog: [PokemonCard] = []
-    private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
+    @ObservationIgnored private var searchCatalog: [PokemonCard] = []
+    @ObservationIgnored private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
     private var ownerships: [CardOwnership] = []
     /// Outstanding card loans (v1.3), loaded by the view from the
     /// league-day store so gap analysis counts what is in hand.
@@ -132,7 +133,9 @@ final class DeckDetailViewModel {
                     .map { CardTraderCardReference(card: $0) }
             )
         }
-        cardTraderCostOutcome = await service.deckCost(lines: lines)
+        let outcome = await service.deckCost(lines: lines)
+        guard !Task.isCancelled else { return }
+        cardTraderCostOutcome = outcome
     }
 
     private func representativeCard(for gap: CardGap) -> PokemonCard? {
@@ -145,35 +148,32 @@ final class DeckDetailViewModel {
     }
 
     func load(loans: [CardLoan] = []) async {
+        guard !isLoading else { return }
         self.loans = loans
         isLoading = true
         errorMessage = nil
+        defer { isLoading = false }
 
         do {
-            async let catalogTask = cardRepository.cards()
-            async let ownershipsTask = cardOwnershipRepository?.ownerships() ?? []
-
-            let loadedCatalog = try await catalogTask
-            let loadedOwnerships = try await ownershipsTask
-
-            catalog = loadedCatalog
-            ownerships = loadedOwnerships
-            cardsByVariantID = Dictionary(loadedCatalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let indexUseCase = buildCardSearchIndexUseCase
-            // Same pattern as SearchViewModel: index building escapes the
-            // main actor so a large catalog does not block the UI.
-            searchIndex = await Task.detached(priority: .utility) {
-                indexUseCase.execute(cards: loadedCatalog)
-            }.value
+            async let relevantCards = cardRepository.cards(
+                variantIDs: Set(deck.cards.map(\.variantID)),
+                deckLimitIDs: Set(deck.cards.map(\.deckLimitID)),
+                functionalCardIDs: Set(deck.cards.map(\.functionalCardID))
+            )
+            async let loadedOwnerships = cardOwnershipRepository?.ownerships() ?? []
+            let snapshot = try await (relevantCards, loadedOwnerships)
+            try Task.checkCancellation()
+            catalog = snapshot.0
+            ownerships = snapshot.1
+            cardsByVariantID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             refreshDerivedState()
-            updateSearchResults()
             simulateHand()
+        } catch is CancellationError {
+            return
         } catch {
-            logger?.error("Failed loading catalog for deck \(deck.id): \(error)")
+            logger?.error("Failed loading cards for deck \(deck.id): \(error)")
             errorMessage = L10n.Decks.Detail.loadError
         }
-
-        isLoading = false
     }
 
     /// One selectable entry per `deckLimitID`, most copies first.
@@ -276,6 +276,16 @@ final class DeckDetailViewModel {
         isSavingEdit = true
         defer { isSavingEdit = false }
         do {
+            let additionalCards: [PokemonCard]
+            if case let .add(card) = edit,
+               cardsByVariantID[card.id] == nil || !deck.cards.contains(where: { $0.deckLimitID == card.identity.deckLimitID }) {
+                additionalCards = try await cardRepository.cards(
+                    variantIDs: [card.id], deckLimitIDs: [card.identity.deckLimitID],
+                    functionalCardIDs: [card.identity.functionalCardID]
+                ) + [card]
+            } else {
+                additionalCards = []
+            }
             let result = try await editDeckCardsUseCase.execute(
                 deck: deck,
                 edit: edit,
@@ -285,6 +295,10 @@ final class DeckDetailViewModel {
             switch result {
             case let .updated(updatedDeck):
                 deck = updatedDeck
+                for card in additionalCards where cardsByVariantID[card.id] == nil {
+                    cardsByVariantID[card.id] = card
+                    catalog.append(card)
+                }
                 editMessage = nil
                 refreshDerivedState()
                 simulateHand()
@@ -298,21 +312,6 @@ final class DeckDetailViewModel {
             logger?.error("Failed saving deck edit for deck \(deck.id): \(error)")
             editMessage = L10n.Decks.Builder.saveFailed
         }
-    }
-
-    // MARK: - Catalog search
-
-    private func updateSearchResults() {
-        guard isSearchActive, !searchIndex.isEmpty else {
-            searchResults = []
-            return
-        }
-        let filter = CardFilter(query: searchText)
-        let filterUseCase = FilterCardsUseCase(banLists: banListRepository?.banLists ?? .empty)
-        let matches = filterUseCase.execute(cards: catalog, index: searchIndex, filter: filter)
-        // The sheet is a picker, not a browser: cap the rows and let the
-        // user refine the query instead of scrolling the whole catalog.
-        searchResults = Array(matches.prefix(50))
     }
 
     private func refreshDerivedState() {
@@ -369,4 +368,51 @@ struct DeckProbabilityOption: Identifiable, Hashable {
     let copies: Int
 
     var id: String { deckLimitID }
+}
+
+extension DeckDetailViewModel {
+    // MARK: - Catalog search
+
+    func loadSearchCatalog() async {
+        guard searchCatalog.isEmpty, !isLoadingSearchCatalog else { return }
+        isLoadingSearchCatalog = true
+        searchErrorMessage = nil
+        defer { isLoadingSearchCatalog = false }
+        do {
+            let cards = try await cardRepository.cards()
+            let index = try await buildCardSearchIndexUseCase.buildCancellable(cards: cards)
+            try Task.checkCancellation()
+            searchCatalog = cards
+            searchIndex = index
+            await updateSearchResults(debounce: false)
+        } catch is CancellationError {
+            return
+        } catch {
+            logger?.error("Failed loading deck card search: \(error)")
+            searchErrorMessage = L10n.Decks.Detail.loadError
+        }
+    }
+
+    func updateSearchResults(debounce: Bool = true) async {
+        let query = searchText
+        guard isSearchActive, !searchIndex.isEmpty else {
+            searchResults = []
+            return
+        }
+        if debounce {
+            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+        }
+        let output = await Self.search(
+            cards: searchCatalog, index: searchIndex, query: query,
+            banLists: banListRepository?.banLists ?? .empty
+        )
+        guard !Task.isCancelled, query == searchText, let output else { return }
+        searchResults = output.cards
+    }
+
+    private nonisolated static func search(
+        cards: [PokemonCard], index: [PokemonCard.ID: CardSearchIndex], query: String, banLists: FormatBanLists
+    ) async -> FilterCardsUseCase.Output? {
+        FilterCardsUseCase(banLists: banLists).execute(cards: cards, index: index, filter: CardFilter(query: query), limit: 50)
+    }
 }

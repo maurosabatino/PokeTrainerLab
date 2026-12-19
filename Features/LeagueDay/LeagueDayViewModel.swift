@@ -16,7 +16,13 @@ final class LeagueDayViewModel {
     private(set) var decks: [Deck] = []
     private(set) var variants: [DeckVariant] = []
     private(set) var events: [PersonalEvent] = []
-    private(set) var cardSummaries: [CardSummary] = []
+    private struct CardSearchEntry: Sendable {
+        let card: CardSummary
+        let foldedName: String
+    }
+
+    private var cardSearchIndex: [CardSearchEntry] = []
+    var cardSearchIndexCount: Int { cardSearchIndex.count }
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     /// A round result is saved locally but could not be written to the
@@ -138,15 +144,20 @@ final class LeagueDayViewModel {
 
     /// Catalog search for the loan card picker, over the lightweight
     /// summaries. One row per printing; empty query, no rows.
-    func searchCards(query: String) -> [CardSummary] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).normalizedForSearch
+    func searchCards(query: String) async -> [CardSummary] {
+        let needle = query.normalizedForSearch
         guard needle.count >= 2 else { return [] }
+        return await Self.filterCards(cardSearchIndex, needle: needle)
+    }
+
+    private nonisolated static func filterCards(_ index: [CardSearchEntry], needle: String) async -> [CardSummary] {
         var seen: Set<String> = []
         var results: [CardSummary] = []
-        for summary in cardSummaries where summary.name.normalizedForSearch.contains(needle) {
-            guard seen.insert(summary.id).inserted else { continue }
-            results.append(summary)
-            if results.count >= 30 { break }
+        for (offset, item) in index.enumerated() {
+            if offset.isMultiple(of: 512), Task.isCancelled { return [] }
+            guard item.foldedName.contains(needle), seen.insert(item.card.id).inserted else { continue }
+            results.append(item.card)
+            if results.count == 30 { break }
         }
         return results.sorted { $0.name < $1.name }
     }
@@ -175,12 +186,24 @@ final class LeagueDayViewModel {
 
     /// Summaries load lazily: only the loan editor needs the catalog.
     func loadCardSummaries() async {
-        guard cardSummaries.isEmpty, let cardRepository else { return }
+        guard cardSearchIndex.isEmpty, let cardRepository else { return }
         do {
-            cardSummaries = try await cardRepository.cardSummaries()
+            let cards = try await cardRepository.cardSummaries()
+            let index = try await Self.makeCardIndex(cards)
+            try Task.checkCancellation()
+            cardSearchIndex = index
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Failed loading catalog summaries for loans: \(error)")
             errorMessage = L10n.LeagueDay.loadError
+        }
+    }
+
+    private nonisolated static func makeCardIndex(_ cards: [CardSummary]) async throws -> [CardSearchEntry] {
+        try cards.enumerated().map { index, card in
+            if index.isMultiple(of: 512) { try Task.checkCancellation() }
+            return CardSearchEntry(card: card, foldedName: card.name.normalizedForSearch)
         }
     }
 

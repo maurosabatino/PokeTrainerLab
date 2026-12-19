@@ -132,7 +132,7 @@ struct ShoppingListView: View {
 
     private func itemRow(_ line: PurchasePlanLine) -> some View {
         let item = line.item
-        HStack(spacing: PTLSpacing.md) {
+        return HStack(spacing: PTLSpacing.md) {
             cardArtwork(for: item)
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 Text(item.name)

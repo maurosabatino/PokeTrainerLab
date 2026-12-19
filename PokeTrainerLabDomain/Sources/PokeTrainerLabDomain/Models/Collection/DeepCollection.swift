@@ -459,6 +459,7 @@ public protocol DeepCollectionRepository: Sendable {
     /// Replaces every placement of one printing (empty = all
     /// unassigned). Other printings are untouched.
     func savePlacements(_ placements: [CopyPlacement], for variantID: String) async throws
+    func savePlacements(_ byVariantID: [String: [CopyPlacement]]) async throws
     func ledgerEntries() async throws -> [LedgerEntry]
     func appendLedger(_ entries: [LedgerEntry]) async throws
     func priceSnapshots() async throws -> [PriceSnapshot]
@@ -472,6 +473,14 @@ public protocol DeepCollectionRepository: Sendable {
     /// Merge (never blind replace): ledger/snapshots union by id,
     /// locations/placements/sessions last-writer-wins by `updatedAt`.
     func mergeDeepCollectionBackup(_ backup: DeepCollectionBackup) async throws
+}
+
+public extension DeepCollectionRepository {
+    func savePlacements(_ byVariantID: [String: [CopyPlacement]]) async throws {
+        for variantID in byVariantID.keys.sorted() {
+            try await savePlacements(byVariantID[variantID] ?? [], for: variantID)
+        }
+    }
 }
 
 /// In-memory implementation for previews and tests; same

@@ -256,10 +256,8 @@ final class BackupExportViewModel {
             let summaries = try await cardRepository.cardSummaries(
                 variantIDs: ownerships.filter { $0.copiesCount > 0 }.map(\.variantID)
             )
-            let result = BackupSerializer.collectionCSV(summaries: summaries, ownerships: ownerships)
-            collectionExportURL = try writeTemporaryFile(
-                named: "poketrainerlab-collezione.csv", contents: Data(result.csv.utf8)
-            )
+            let result = try await Self.exportCollection(summaries: summaries, ownerships: ownerships)
+            collectionExportURL = result.url
             statusMessage = result.skipped > 0
                 ? L10n.Settings.Backup.collectionExportedSkipping(result.skipped)
                 : L10n.Settings.Backup.collectionExported
@@ -270,44 +268,22 @@ final class BackupExportViewModel {
         await run {
             backupExportURL = nil
             let decks = try await deckRepository.decks()
-            var notes: [DeckNote] = []
-            if let deckNoteRepository {
-                for deck in decks {
-                    if let note = try await deckNoteRepository.note(for: deck.id) {
-                        notes.append(note)
-                    }
-                }
-            }
+            let notes = try await deckNoteRepository?.notes(for: decks.map(\.id)) ?? []
             let backup = UserDataBackup(
                 exportedAt: Date(), decks: decks, profile: userProfileRepository.load(), deckNotes: notes,
-                ownership: try await cardOwnershipRepository.ownerships().sorted { $0.variantID < $1.variantID },
+                ownership: try await Self.orderedOwnership(from: cardOwnershipRepository),
                 competition: try await competitionRepository?.competitionBackup(),
                 deepCollection: try await deepCollectionRepository?.deepCollectionBackup()
             )
-            backupExportURL = try writeTemporaryFile(
-                named: "poketrainerlab-backup.json", contents: BackupSerializer.backupJSON(backup)
-            )
+            backupExportURL = try await Self.exportBackup(backup)
             statusMessage = L10n.Settings.Backup.backupExported
         }
     }
 
     func restoreBackup(from url: URL) async {
         await run {
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer {
-                if accessed {
-                    url.stopAccessingSecurityScopedResource()
-                }
-            }
-            // Size-check from metadata before loading the file into memory:
-            // decodeBackup's cap alone runs after the whole file is read.
-            if let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-               fileSize > BackupSerializer.maxBackupBytes {
-                throw BackupSerializer.BackupError.fileTooLarge(
-                    limitBytes: BackupSerializer.maxBackupBytes
-                )
-            }
-            let backup = try BackupSerializer.decodeBackup(Data(contentsOf: url))
+            let backup = try await Self.readBackup(from: url)
+            try Task.checkCancellation()
             let notes = backup.deckNotes ?? []
             if !notes.isEmpty, deckNoteRepository == nil {
                 throw BackupSerializer.BackupError.deckNotesUnavailable
@@ -359,13 +335,59 @@ final class BackupExportViewModel {
         errorMessage = nil
         do {
             try await operation()
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Backup operation failed: \(error)")
             errorMessage = L10n.Settings.Backup.operationError
         }
     }
 
-    private func writeTemporaryFile(named name: String, contents: Data) throws -> URL {
+    private nonisolated static func orderedOwnership(from repository: CardOwnershipRepository) async throws -> [CardOwnership] {
+        let ownerships = try await repository.ownerships()
+        try Task.checkCancellation()
+        return ownerships.sorted { $0.variantID < $1.variantID }
+    }
+
+    private nonisolated static func exportCollection(
+        summaries: [CardSummary], ownerships: [CardOwnership]
+    ) async throws -> (url: URL, skipped: Int) {
+        let result = BackupSerializer.collectionCSV(summaries: summaries, ownerships: ownerships)
+        try Task.checkCancellation()
+        let url = try writeTemporaryFile(named: "poketrainerlab-collezione.csv", contents: Data(result.csv.utf8))
+        return (url, result.skipped)
+    }
+
+    private nonisolated static func exportBackup(_ backup: UserDataBackup) async throws -> URL {
+        let interval = PerformanceSignpost.begin("Backup.Encode")
+        defer { PerformanceSignpost.end("Backup.Encode", interval) }
+        let data = try BackupSerializer.backupJSON(backup)
+        try Task.checkCancellation()
+        return try writeTemporaryFile(named: "poketrainerlab-backup.json", contents: data)
+    }
+
+    private nonisolated static func readBackup(from url: URL) async throws -> UserDataBackup {
+        let interval = PerformanceSignpost.begin("Backup.Decode")
+        defer { PerformanceSignpost.end("Backup.Decode", interval) }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        // Size-check from metadata before loading the file into memory:
+        // decodeBackup's cap alone runs after the whole file is read.
+        if let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           fileSize > BackupSerializer.maxBackupBytes {
+            throw BackupSerializer.BackupError.fileTooLarge(
+                limitBytes: BackupSerializer.maxBackupBytes
+            )
+        }
+        try Task.checkCancellation()
+        return try BackupSerializer.decodeBackup(Data(contentsOf: url))
+    }
+
+    private nonisolated static func writeTemporaryFile(named name: String, contents: Data) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         try contents.write(to: url, options: .atomic)
         return url

@@ -39,11 +39,14 @@ final class CatalogHealthViewModel {
         isWorking = true
         defer { isWorking = false }
         do {
-            report = CatalogHealthUseCase().execute(.init(
-                cards: try await cardRepository.cards(),
-                ownerships: try await cardOwnershipRepository.ownerships()
-            ))
+            async let cards = cardRepository.cards()
+            async let ownerships = cardOwnershipRepository.ownerships()
+            let snapshot = try await Self.buildReport(cards: cards, ownerships: ownerships)
+            try Task.checkCancellation()
+            report = snapshot
             errorMessage = nil
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Catalog health load failed: \(error)")
             errorMessage = L10n.Common.errorTitle
@@ -55,30 +58,40 @@ final class CatalogHealthViewModel {
         isWorking = true
         defer { isWorking = false }
         do {
-            let cards = try await cardRepository.cards()
-            let ownerships = try await cardOwnershipRepository.ownerships()
-            let plan = OwnershipRepairUseCase().plan(cards: cards, ownerships: ownerships)
-            for row in plan.saves {
-                try await cardOwnershipRepository.save(row)
-            }
-            for variantID in plan.deletions {
-                try await cardOwnershipRepository.deleteOwnership(for: variantID)
-            }
+            async let cardsTask = cardRepository.cards()
+            async let ownershipTask = cardOwnershipRepository.ownerships()
+            let (cards, ownerships) = try await (cardsTask, ownershipTask)
+            let plan = await Self.buildRepairPlan(cards: cards, ownerships: ownerships)
+            try Task.checkCancellation()
+            try await cardOwnershipRepository.saveAll(plan.saves)
+            try await cardOwnershipRepository.deleteOwnerships(for: plan.deletions)
             repairDone = true
-            report = CatalogHealthUseCase().execute(.init(
-                cards: cards,
-                ownerships: try await cardOwnershipRepository.ownerships()
-            ))
+            report = try await Self.buildReport(cards: cards, ownerships: cardOwnershipRepository.ownerships())
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Ownership repair failed: \(error)")
             errorMessage = L10n.Common.errorTitle
         }
     }
+    private nonisolated static func buildReport(cards: [PokemonCard], ownerships: [CardOwnership]) async -> CatalogHealthReport {
+        let interval = PerformanceSignpost.begin("Catalog.Health")
+        defer { PerformanceSignpost.end("Catalog.Health", interval) }
+        return CatalogHealthUseCase().execute(.init(cards: cards, ownerships: ownerships))
+    }
+
+    private nonisolated static func buildRepairPlan(
+        cards: [PokemonCard], ownerships: [CardOwnership]
+    ) async -> OwnershipRepairUseCase.Plan {
+        OwnershipRepairUseCase().plan(cards: cards, ownerships: ownerships)
+    }
+
 }
 
 struct CatalogHealthSection: View {
     @State private var viewModel: CatalogHealthViewModel
     @State private var showRepairConfirmation = false
+    @State private var request: UUID?
 
     init(
         cardRepository: CardRepository,
@@ -93,7 +106,9 @@ struct CatalogHealthSection: View {
     }
 
     var body: some View {
-        Section(L10n.Settings.Debug.catalogHealth) {
+        Section {
+            Button(L10n.Settings.Debug.catalogHealth, systemImage: "stethoscope") { request = UUID() }
+                .disabled(viewModel.isWorking)
             if let report = viewModel.report {
                 LabeledContent(
                     L10n.Settings.Debug.duplicateCards,
@@ -133,7 +148,10 @@ struct CatalogHealthSection: View {
                     .foregroundStyle(PTLColors.warning)
             }
         }
-        .task { await viewModel.load() }
+        .task(id: request) {
+            guard request != nil else { return }
+            await viewModel.load()
+        }
         .confirmationDialog(
             L10n.Settings.Debug.repairOwnership,
             isPresented: $showRepairConfirmation

@@ -108,44 +108,47 @@ final class SearchViewModel {
         errorMessage = nil
 
         do {
+            async let sets = loadSets()
+            async let global = loadGlobalSections()
             let cards = try await cardRepository.cards()
-            let useCase = buildCardSearchIndexUseCase
-            // Must escape @MainActor to build the index on a background thread.
-            // A plain Task {} would inherit MainActor isolation and block the UI.
-            let indexState = PerformanceSignpost.begin("SearchIndexBuild")
-            let built = await Task.detached(priority: .utility) {
-                (
-                    index: useCase.execute(cards: cards),
-                    species: BuildPokedexUseCase().execute(
-                        BuildPokedexUseCase.Input(cards: cards)
-                    ).species
-                )
-            }.value
-            PerformanceSignpost.end("SearchIndexBuild", indexState)
+            let built = try await Self.buildIndexes(
+                cards: cards, useCase: buildCardSearchIndexUseCase, sets: sets, global: global
+            )
+            try Task.checkCancellation()
             allCards = cards
-            searchIndex = built.index
-            let sets = await loadSets()
-            let global = await loadGlobalSections()
-            // Folding deck/event/set names happens here, once, detached —
-            // never per keystroke and never on the main actor.
-            let species = built.species
-            let indexes = await Task.detached(priority: .utility) {
-                (
-                    cardSets: FilterCardSetsUseCase.Index(sets: sets),
-                    global: GlobalSearchUseCase.Index(
-                        decks: global.decks, species: species, events: global.events
-                    )
-                )
-            }.value
-            cardSetIndex = indexes.cardSets
-            globalIndex = indexes.global
+            searchIndex = built.cards
+            cardSetIndex = built.sets
+            globalIndex = built.global
             await updateResults(debounce: false)
+        } catch is CancellationError {
+            // Search disappeared before the index was ready.
         } catch {
             logger?.error("Failed loading search catalog: \(error)")
             errorMessage = L10n.Search.loadError
         }
 
         isLoading = false
+    }
+
+    private struct Indexes: Sendable {
+        let cards: [PokemonCard.ID: CardSearchIndex]
+        let sets: FilterCardSetsUseCase.Index
+        let global: GlobalSearchUseCase.Index
+    }
+
+    private nonisolated static func buildIndexes(
+        cards: [PokemonCard], useCase: BuildCardSearchIndexUseCase, sets: [CardSet],
+        global: LoadedGlobalSections
+    ) async throws -> Indexes {
+        let interval = PerformanceSignpost.begin("SearchIndexBuild")
+        defer { PerformanceSignpost.end("SearchIndexBuild", interval) }
+        let index = try await useCase.buildCancellable(cards: cards)
+        let species = try BuildPokedexUseCase().executeCancellable(.init(cards: cards)).species
+        return Indexes(
+            cards: index,
+            sets: .init(sets: sets),
+            global: .init(decks: global.decks, species: species, events: global.events)
+        )
     }
 
     private func loadSets() async -> [CardSet] {

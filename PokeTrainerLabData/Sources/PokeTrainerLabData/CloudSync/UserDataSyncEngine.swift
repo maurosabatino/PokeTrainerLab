@@ -228,7 +228,7 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         let suspectKinds = Set(state.suspectKinds ?? [])
         let unavailableKinds = self.unavailableKinds
 
-        let remoteRaw = try await provider.pull(since: nil)
+        let remoteRaw = try await pullRemoteSnapshot()
         try checkGeneration(passGeneration)
 
         // Validate before merge/apply. Invalid records are protected:
@@ -389,9 +389,15 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         try stateStore.save(state)
         logger?.info(
             "iCloud sync done: applied \(toApply.count), pushed \(toPush.count), "
-                + invalid \(invalidIDs.count), orphan notes \(allOrphanIDs.count), "
+                + "invalid \(invalidIDs.count), orphan notes \(allOrphanIDs.count), "
                 + "skipped \(outcome.skippedIDs.count)"
         )
+    }
+
+    private func pullRemoteSnapshot() async throws -> [SyncRecordEnvelope] {
+        let interval = PerformanceSignpost.begin("UserDataSync.Pull")
+        defer { PerformanceSignpost.end("UserDataSync.Pull", interval) }
+        return try await provider.pull(since: nil)
     }
 
     // MARK: - Collect local

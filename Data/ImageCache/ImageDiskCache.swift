@@ -337,6 +337,8 @@ actor ImagePipeline: PTLImagePipeline {
     }
 
     private func pruneToCap(protecting protectedFile: URL?) {
+        let interval = PerformanceSignpost.begin("ImageCache.Eviction")
+        defer { PerformanceSignpost.end("ImageCache.Eviction", interval) }
         let files = cachedFiles()
         var totalBytes = files.reduce(0) { $0 + $1.size }
         if totalBytes > maxDiskBytes {

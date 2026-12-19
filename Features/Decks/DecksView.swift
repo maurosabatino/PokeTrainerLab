@@ -17,7 +17,7 @@ struct DecksView: View {
     @State private var isNewDeckPresented = false
     @State private var newDeckName = ""
     @PTLStoredLayout("decks") private var layout
-    @State private var artworkCardByDeckID: [UUID: PokemonCard] = [:]
+    @State private var artworkCardByDeckID: [UUID: CardSummary] = [:]
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -328,49 +328,41 @@ struct DecksView: View {
 
     /// Reloads artwork when the grid is selected and whenever the deck
     /// set changes (decks may still be loading on first appearance).
-    private var artworkTaskID: String {
-        let decksSignature = viewModel.decks
-            .map { "\($0.id)-\($0.totalCardsCount)" }
-            .joined(separator: ",")
-        return "\(layout.rawValue)-\(decksSignature)"
+    private var artworkTaskID: [Deck]? {
+        layout == .grid ? viewModel.decks : nil
     }
 
-    /// Main-card artwork only feeds the mosaic, so the catalog lookup
-    /// runs when the grid is selected. Kept in the view because the
-    /// decks view model does not expose catalog cards; cells fall back
-    /// to the deck icon tile until (or unless) artwork resolves.
     private func loadDeckArtworkIfNeeded() async {
-        guard layout == .grid, !viewModel.decks.isEmpty else { return }
+        guard let decks = artworkTaskID, !decks.isEmpty else { return }
         do {
-            let wantedVariantIDs = Set(viewModel.decks.flatMap { $0.cards.map(\.variantID) })
-            let cards = try await cardRepository.cards()
-            let cardsByVariantID = Dictionary(
-                cards.filter { wantedVariantIDs.contains($0.id) }.map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            artworkCardByDeckID = Dictionary(
-                uniqueKeysWithValues: viewModel.decks.compactMap { deck in
-                    mainCard(for: deck, cardsByVariantID: cardsByVariantID)
-                        .map { (deck.id, $0) }
-                }
-            )
+            let result = try await Self.loadArtwork(decks: decks, repository: cardRepository)
+            guard !Task.isCancelled, artworkTaskID == decks else { return }
+            artworkCardByDeckID = result
+        } catch is CancellationError {
+            // The layout or deck list changed.
         } catch {
             logger?.error("Failed loading deck artwork for grid: \(error)")
         }
     }
 
-    /// A Pokémon first, then the highest quantity, then any section:
-    /// the card that best represents the deck at mosaic size.
-    private func mainCard(for deck: Deck, cardsByVariantID: [String: PokemonCard]) -> PokemonCard? {
-        let candidates = deck.cards
-            .sorted { lhs, rhs in
+    private nonisolated static func loadArtwork(
+        decks: [Deck], repository: CardRepository
+    ) async throws -> [UUID: CardSummary] {
+        let interval = PerformanceSignpost.begin("Decks.Artwork")
+        defer { PerformanceSignpost.end("Decks.Artwork", interval) }
+        let wanted = Set(decks.flatMap { $0.cards.map(\.variantID) })
+        let cards = try await repository.cardSummaries(variantIDs: Array(wanted))
+        try Task.checkCancellation()
+        let byID = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return Dictionary(decks.compactMap { deck in
+            let candidates = deck.cards.sorted { lhs, rhs in
                 let lhsIsPokemon = lhs.section == .pokemon
                 let rhsIsPokemon = rhs.section == .pokemon
                 if lhsIsPokemon != rhsIsPokemon { return lhsIsPokemon }
                 return lhs.quantity > rhs.quantity
-            }
-            .compactMap { cardsByVariantID[$0.variantID] }
-        return candidates.first { $0.images.front != nil } ?? candidates.first
+            }.compactMap { byID[$0.variantID] }
+            return (candidates.first { $0.images.front != nil } ?? candidates.first).map { (deck.id, $0) }
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     private func deckInformation(_ deck: Deck) -> some View {

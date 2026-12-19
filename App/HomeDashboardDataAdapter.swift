@@ -13,38 +13,35 @@ struct HomeDashboardDataAdapter: HomeDashboardDataProviding {
 
     func aggregates(language: CardLanguage) async throws -> HomeDashboardAggregates {
         let identifier = language.identifier
-        async let byLanguage = database.cardCountByLanguage()
+        let interval = PerformanceSignpost.begin("Home.Aggregates")
+        defer { PerformanceSignpost.end("Home.Aggregates", interval) }
+        async let total = database.cardCount(language: identifier)
+        async let owned = database.ownedCardCount(language: identifier)
+        async let progress = database.seriesProgressRows(language: identifier)
+        async let ownedByDeckLimit = database.ownedCopiesByDeckLimitID()
+        return try await HomeDashboardAggregates(
+            totalCards: total, ownedCards: owned,
+            seriesProgress: progress.map {
+                HomeSeriesProgressRow(seriesID: $0.seriesID, totalCards: $0.totalCards, ownedCards: $0.ownedCards)
+            },
+            ownedCopiesByDeckLimitID: ownedByDeckLimit
+        )
+    }
+
+    func diagnostics(language: CardLanguage) async throws -> HomeDashboardDiagnostics {
+        let identifier = language.identifier
         async let byProvider = database.cardCountByProvider(language: identifier)
         async let seriesCount = database.seriesCount()
         async let setsCount = database.setsCount(language: identifier)
-        async let diagnosticRows = database.diagnosticSetRows(language: identifier)
-        async let ownedCards = database.ownedCardCount(language: identifier)
-        async let seriesProgress = database.seriesProgressRows(language: identifier)
-        async let featuredSetCode = database.featuredSetCode(language: identifier)
-        async let ownedByDeckLimit = database.ownedCopiesByDeckLimitID()
-
-        let cardsByLanguage = try await byLanguage
-        return HomeDashboardAggregates(
-            cardsByLanguage: cardsByLanguage,
-            cardsByProvider: try await byProvider,
-            seriesCount: try await seriesCount,
-            setsCount: try await setsCount,
-            diagnosticSetRows: try await diagnosticRows.map {
-                HomeDiagnosticSetRow(
-                    setCode: $0.setCode, setName: $0.setName, abbreviation: $0.abbreviation,
-                    seriesID: $0.seriesID, expectedCount: $0.expectedCount,
-                    actualCount: $0.actualCount, hasLogo: $0.hasLogo, hasSymbol: $0.hasSymbol
-                )
-            },
-            totalCards: cardsByLanguage[identifier] ?? 0,
-            ownedCards: try await ownedCards,
-            seriesProgress: try await seriesProgress.map {
-                HomeSeriesProgressRow(
-                    seriesID: $0.seriesID, totalCards: $0.totalCards, ownedCards: $0.ownedCards
-                )
-            },
-            featuredSetCode: try await featuredSetCode,
-            ownedCopiesByDeckLimitID: try await ownedByDeckLimit
+        async let cardsCount = database.cardCount(language: identifier)
+        let rows = try await database.diagnosticSetRows(language: identifier)
+        try Task.checkCancellation()
+        return try await HomeDashboardDiagnostics(
+            seriesCount: seriesCount, setsCount: setsCount, cardsCount: cardsCount,
+            cardsByProvider: byProvider, setsWithLogoCount: rows.filter(\.hasLogo).count,
+            setsWithSymbolCount: rows.filter(\.hasSymbol).count,
+            setsWithZeroCardsCount: rows.filter { $0.actualCount == 0 }.count,
+            setsWithCountMismatchCount: rows.filter { $0.expectedCount > 0 && $0.actualCount != $0.expectedCount }.count
         )
     }
 }

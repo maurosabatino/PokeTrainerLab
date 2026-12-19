@@ -2,6 +2,8 @@ import Foundation
 
 public protocol CardRepository: Sendable {
     func cards() async throws -> [PokemonCard]
+    func cards(language: CardLanguage) async throws -> [PokemonCard]
+    func cards(variantIDs: Set<String>, deckLimitIDs: Set<String>, functionalCardIDs: Set<String>) async throws -> [PokemonCard]
     func cards(set: CardSet) async throws -> [PokemonCard]
     /// Deterministic lookup by composite identity `(id, language)`: the same
     /// card id can exist once per language, so language is never optional.
@@ -18,6 +20,8 @@ public protocol CardRepository: Sendable {
     /// payloads) for list/artwork/identity needs. Same rows, same
     /// order as `cards()`; only the per-card payload shrinks.
     func cardSummaries() async throws -> [CardSummary]
+    /// Lightweight projection restricted to one set and its language.
+    func cardSummaries(set: CardSet) async throws -> [CardSummary]
     /// Lightweight projection restricted to one language.
     func cardSummaries(language: CardLanguage) async throws -> [CardSummary]
     /// Lightweight projection for exactly these variant IDs, in any
@@ -31,12 +35,28 @@ public protocol CardRepository: Sendable {
 }
 
 public extension CardRepository {
+    func cards(language: CardLanguage) async throws -> [PokemonCard] {
+        try await cards().filter { $0.language == language }
+    }
+
+    func cards(variantIDs: Set<String>, deckLimitIDs: Set<String>, functionalCardIDs: Set<String>) async throws -> [PokemonCard] {
+        guard !variantIDs.isEmpty || !deckLimitIDs.isEmpty || !functionalCardIDs.isEmpty else { return [] }
+        return try await cards().filter {
+            variantIDs.contains($0.id) || deckLimitIDs.contains($0.identity.deckLimitID)
+                || functionalCardIDs.contains($0.identity.functionalCardID)
+        }
+    }
+
     /// Default for mocks/previews and any repository without a real
     /// projection query: derives summaries from `cards()`, so
     /// behaviour is identical and only the storage-backed
     /// implementation gets the cheaper query.
     func cardSummaries() async throws -> [CardSummary] {
         try await cards().map(CardSummary.init(card:))
+    }
+
+    func cardSummaries(set: CardSet) async throws -> [CardSummary] {
+        try await cards(set: set).map(CardSummary.init(card:))
     }
 
     func cardSummaries(language: CardLanguage) async throws -> [CardSummary] {
@@ -61,6 +81,7 @@ public protocol CardSetRepository: Sendable {
 
 public protocol CardOwnershipRepository: Sendable {
     func ownerships() async throws -> [CardOwnership]
+    func ownerships(for variantIDs: Set<String>) async throws -> [CardOwnership]
     func ownership(for variantID: String) async throws -> CardOwnership?
     func save(_ ownership: CardOwnership) async throws
     /// Batch save for restore/iCloud apply: one storage transaction
@@ -75,6 +96,11 @@ public protocol CardOwnershipRepository: Sendable {
 }
 
 public extension CardOwnershipRepository {
+    func ownerships(for variantIDs: Set<String>) async throws -> [CardOwnership] {
+        guard !variantIDs.isEmpty else { return [] }
+        return try await ownerships().filter { variantIDs.contains($0.variantID) }
+    }
+
     func saveAll(_ ownerships: [CardOwnership]) async throws {
         for ownership in ownerships {
             try await save(ownership)

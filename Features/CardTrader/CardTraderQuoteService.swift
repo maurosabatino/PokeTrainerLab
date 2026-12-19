@@ -88,6 +88,7 @@ struct CardTraderQuoteService {
         var notFound = 0
         var failed = 0
         for line in lines {
+            guard !Task.isCancelled else { break }
             var quote: CardTraderQuote?
             if let reference = line.reference {
                 do {
@@ -102,6 +103,7 @@ struct CardTraderQuoteService {
                         failed += 1
                     }
                 } catch {
+                    guard !Task.isCancelled else { break }
                     workspace.logger.warning(
                         "CardTrader deck cost line failed: \(type(of: error))"
                     )

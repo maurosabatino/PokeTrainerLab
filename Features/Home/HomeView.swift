@@ -22,6 +22,7 @@ struct HomeView: View {
     private let logger: AppLogger?
     private let onOpenCollection: () -> Void
     private let onOpenDecks: () -> Void
+    private let onLocalSnapshotLoaded: () -> Void
     private let onImportCollection: () -> Void
 
     init(
@@ -33,7 +34,8 @@ struct HomeView: View {
         logger: AppLogger? = nil,
         onOpenCollection: @escaping () -> Void = {},
         onOpenDecks: @escaping () -> Void = {},
-        onImportCollection: @escaping () -> Void = {}
+        onImportCollection: @escaping () -> Void = {},
+        onLocalSnapshotLoaded: @escaping () -> Void = {}
     ) {
         _viewModel = State(initialValue: HomeViewModel(
             cardRepository: cardRepository, deckRepository: deckRepository,
@@ -44,6 +46,7 @@ struct HomeView: View {
         self.onOpenCollection = onOpenCollection
         self.onOpenDecks = onOpenDecks
         self.onImportCollection = onImportCollection
+        self.onLocalSnapshotLoaded = onLocalSnapshotLoaded
     }
 
     var body: some View {
@@ -95,7 +98,12 @@ struct HomeView: View {
     private func loadAll() async {
         async let home: Void = viewModel.load()
         async let dashboard: Void = dashboardViewModel.load(dashboardLoadRequest)
-        _ = await (home, dashboard)
+        await home
+        if !Task.isCancelled {
+            PerformanceSignpost.event("Home.LocalSnapshotReady")
+            onLocalSnapshotLoaded()
+        }
+        await dashboard
     }
 
     private var dashboardLoadRequest: HomeDashboardViewModel.LoadRequest {

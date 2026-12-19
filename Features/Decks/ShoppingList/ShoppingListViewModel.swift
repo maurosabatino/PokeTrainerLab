@@ -74,8 +74,13 @@ final class ShoppingListViewModel {
         }
     }
 
+    @ObservationIgnored private var loadGeneration = UUID()
+
     func load(loans: [CardLoan] = []) async {
+        let generation = UUID()
+        loadGeneration = generation
         isLoading = true
+        defer { if loadGeneration == generation { isLoading = false } }
         errorMessage = nil
 
         do {
@@ -94,6 +99,7 @@ final class ShoppingListViewModel {
                     + loans.map(\.variantID)
             ))
             let summaries = try await cardRepository.cardSummaries(variantIDs: wantedVariantIDs)
+            guard !Task.isCancelled, loadGeneration == generation else { return }
             let summariesByVariantID = Dictionary(
                 summaries.map { ($0.id, $0) },
                 uniquingKeysWith: { first, _ in first }
@@ -105,17 +111,19 @@ final class ShoppingListViewModel {
                 summariesByVariantID: summariesByVariantID,
                 loans: loans
             )
-            representativeCardsByDeckLimitID = try await representativeCards(
-                decks: decks,
-                summariesByVariantID: summariesByVariantID
-            )
-            pricingByDeckLimitID = await loadCachedPricing()
+            let representatives = try await representativeCards(decks: decks, summariesByVariantID: summariesByVariantID)
+            guard !Task.isCancelled, loadGeneration == generation else { return }
+            representativeCardsByDeckLimitID = representatives
+            pricingByDeckLimitID = [:]
+            isLoading = false
+            let pricing = await loadCachedPricing(items: shoppingList.items, representatives: representatives)
+            guard !Task.isCancelled, loadGeneration == generation else { return }
+            pricingByDeckLimitID = pricing
         } catch {
+            guard !Task.isCancelled, loadGeneration == generation else { return }
             logger?.error("Failed loading shopping list: \(error)")
             errorMessage = L10n.Decks.Shopping.loadError
         }
-
-        isLoading = false
     }
 
     var hasCardTrader: Bool { cardTraderWorkspace != nil }
@@ -141,7 +149,9 @@ final class ShoppingListViewModel {
                     .map { CardTraderCardReference(card: $0) }
             )
         }
-        cardTraderCostOutcome = await service.deckCost(lines: lines)
+        let outcome = await service.deckCost(lines: lines)
+        guard !Task.isCancelled else { return }
+        cardTraderCostOutcome = outcome
     }
 
     func exportText() -> String {
@@ -157,11 +167,14 @@ final class ShoppingListViewModel {
 
     /// Cached pricing for each missing card's representative printing.
     /// Failures leave the card unpriced instead of failing the screen.
-    private func loadCachedPricing() async -> [String: CardPricing] {
+    private func loadCachedPricing(
+        items: [ShoppingListItem], representatives: [String: PokemonCard]
+    ) async -> [String: CardPricing] {
         guard let pricingProvider else { return [:] }
         var result: [String: CardPricing] = [:]
-        for item in shoppingList.items {
-            guard let card = representativeCardsByDeckLimitID[item.deckLimitID],
+        for item in items {
+            guard !Task.isCancelled else { break }
+            guard let card = representatives[item.deckLimitID],
                   card.sourceMetadata.provider == .tcgDex else { continue }
             let remoteID = "\(card.setCode)-\(card.collectorNumber.numerator)"
             do {

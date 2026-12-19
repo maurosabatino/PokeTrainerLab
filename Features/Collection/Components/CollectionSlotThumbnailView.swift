@@ -139,14 +139,27 @@ struct CollectionSlotThumbnailView: View {
 }
 
 struct CardThumbnailImageView: View {
-    let card: PokemonCard
-    /// Decode bucket: grid/row cells keep the thumbnail default; the
-    /// card-detail hero opts into `.detail`.
-    var bucket: PTLImageDisplayBucket = .thumbnail
+    private let frontURL: URL?
+    private let collectorNumber: String
+    private let bucket: PTLImageDisplayBucket
+
+    init(card: PokemonCard, bucket: PTLImageDisplayBucket = .thumbnail) {
+        self.init(frontURL: card.images.front, collectorNumber: card.collectorNumber.numerator, bucket: bucket)
+    }
+
+    init(card: CardSummary) {
+        self.init(frontURL: card.images.front, collectorNumber: card.collectorNumber.numerator, bucket: .thumbnail)
+    }
+
+    private init(frontURL: URL?, collectorNumber: String, bucket: PTLImageDisplayBucket) {
+        self.frontURL = frontURL
+        self.collectorNumber = collectorNumber
+        self.bucket = bucket
+    }
 
     var body: some View {
         Group {
-            if let url = card.images.front {
+            if let url = frontURL {
                 CachedAsyncImage(url: url, bucket: bucket) { phase in
                     switch phase {
                     case .empty:
@@ -176,7 +189,7 @@ struct CardThumbnailImageView: View {
             .fill(PTLColors.cardSlotPlaceholderBackground)
             .overlay {
                 VStack(spacing: PTLSpacing.xs) {
-                    Text(card.collectorNumber.numerator)
+                    Text(collectorNumber)
                         .font(.title3.weight(.bold))
                         .foregroundStyle(PTLColors.cardSlotPlaceholderText)
 

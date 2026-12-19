@@ -212,6 +212,7 @@ struct CardLoanEditorView: View {
 
     @State private var direction: CardLoanDirection
     @State private var searchText = ""
+    @State private var results: [CardSummary] = []
     @State private var selectedCard: CardSummary?
     @State private var quantity: Int
     @State private var returnedQuantity: Int
@@ -299,7 +300,18 @@ struct CardLoanEditorView: View {
                     .disabled(!canSave)
                 }
             }
-            .task { await viewModel.loadCardSummaries() }
+            .task {
+                if loan == nil { await viewModel.loadCardSummaries() }
+            }
+            .task(id: "\(viewModel.cardSearchIndexCount):\(searchText)") {
+                let query = searchText
+                results = []
+                guard query.normalizedForSearch.count >= 2 else { return }
+                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+                let matches = await viewModel.searchCards(query: query)
+                guard !Task.isCancelled, query == searchText else { return }
+                results = matches
+            }
         }
     }
 
@@ -322,7 +334,7 @@ struct CardLoanEditorView: View {
             } else {
                 TextField(L10n.LeagueDay.searchCard, text: $searchText)
                     .autocorrectionDisabled()
-                ForEach(viewModel.searchCards(query: searchText)) { card in
+                ForEach(results) { card in
                     Button {
                         selectedCard = card
                     } label: {

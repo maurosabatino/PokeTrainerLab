@@ -32,6 +32,7 @@ public extension DeckRepository {
 }
 
 public protocol DeckNoteRepository: Sendable {
+    func notes(for deckIDs: [Deck.ID]) async throws -> [DeckNote]
     func note(for deckID: Deck.ID) async throws -> DeckNote?
     func save(_ note: DeckNote) async throws
     /// Batch save, one archive rewrite for the whole batch. Every
@@ -45,6 +46,15 @@ public protocol DeckNoteRepository: Sendable {
 }
 
 public extension DeckNoteRepository {
+    func notes(for deckIDs: [Deck.ID]) async throws -> [DeckNote] {
+        var result: [DeckNote] = []
+        for id in deckIDs {
+            try Task.checkCancellation()
+            if let note = try await note(for: id) { result.append(note) }
+        }
+        return result
+    }
+
     func saveAll(_ notes: [DeckNote]) async throws {
         for note in notes {
             try await save(note)

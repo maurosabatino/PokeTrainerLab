@@ -81,6 +81,13 @@ final class OwnershipUseCaseTests: XCTestCase {
         XCTAssertEqual(summary.ownedRegularSlotsCount, 1)
         XCTAssertEqual(summary.totalRegularSlotsCount, 1)
         XCTAssertEqual(summary.regularCompletionRatio, 1.0)
+
+        let projected = [CardSummary(card: card)]
+        XCTAssertEqual(BuildExpansionMetadataUseCase().execute(set: set, summaries: projected), metadata)
+        XCTAssertEqual(
+            BuildExpansionOwnershipSummaryUseCase().execute(set: set, ownedCards: projected, metadata: metadata),
+            summary
+        )
     }
 
     // Regression 2026-12-19: sets rendered `0 / 0` after a complete

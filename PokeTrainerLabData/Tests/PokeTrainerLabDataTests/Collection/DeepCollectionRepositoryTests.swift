@@ -54,6 +54,22 @@ final class DeepCollectionRepositoryTests: XCTestCase {
         }
     }
 
+    func test_batchPlacementReplacementClearsRequestedRowsAndKeepsUnrelatedRows() async throws {
+        let (repository, url) = try makeRepository()
+        let location = StorageLocation(name: "Binder", kind: .binder)
+        try await repository.saveLocation(location)
+        let old = CopyPlacement(variantID: "old", locationID: location.id, quantity: 1)
+        let kept = CopyPlacement(variantID: "kept", locationID: location.id, quantity: 2)
+        try await repository.savePlacements(["old": [old], "kept": [kept]])
+
+        let added = CopyPlacement(variantID: "added", locationID: location.id, quantity: 3)
+        try await repository.savePlacements(["old": [], "added": [added]])
+
+        let reopened = FileDeepCollectionRepository(fileURL: url)
+        let stored = try await reopened.placements()
+        XCTAssertEqual(Set(stored), [kept, added])
+    }
+
     func test_sweepSessionResumesAndBackupMerges() async throws {
         let (repository, url) = try makeRepository()
         let session = SweepScanSession(items: [

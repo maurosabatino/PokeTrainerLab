@@ -39,3 +39,4 @@ fastlane/test_output
 .env.*
 *.p12
 *.mobileprovision
+graphify-out

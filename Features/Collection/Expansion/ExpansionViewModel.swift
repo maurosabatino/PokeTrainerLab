@@ -168,13 +168,10 @@ final class ExpansionViewModel {
         }
         isLoading = true
         errorMessage = nil
+        defer { isLoading = false }
 
         do {
-            async let cardsTask = cardRepository.cards(set: set)
-            async let ownershipsTask = cardOwnershipRepository?.ownerships() ?? []
-
-            var cards = try await cardsTask
-            let ownerships = try await ownershipsTask
+            var cards = try await cardRepository.cards(set: set)
 
             // On-demand sync: if this set has no cards persisted yet, fetch them
             // from upstream before showing the empty state. Mirrors the original
@@ -191,13 +188,21 @@ final class ExpansionViewModel {
                 }
             }
 
-            allCards = cards
+            let loadedCards = cards
+            async let index = buildCardSearchIndexUseCase.buildCancellable(cards: loadedCards)
+            let variantIDs = Set(loadedCards.map(\.identity.variantID))
+            let ownerships = try await cardOwnershipRepository?.ownerships(for: variantIDs) ?? []
+            let loadedIndex = try await index
+            try Task.checkCancellation()
+            allCards = loadedCards
             ownershipsByVariantID = ownerships.dictionaryByVariantID()
-            cardSearchIndex = buildCardSearchIndexUseCase.execute(cards: cards)
+            cardSearchIndex = loadedIndex
 
             rebuildExpansionOwnershipSummary()
             await loadCompetitiveRelevance()
             applyFilters()
+        } catch is CancellationError {
+            isDownloadingCards = false
         } catch {
             logger?.error("Failed loading expansion \(set.code): \(error)")
 
@@ -209,8 +214,6 @@ final class ExpansionViewModel {
             errorMessage = L10n.Collection.Expansion.loadError
             isDownloadingCards = false
         }
-
-        isLoading = false
     }
 
     /// Prefetches artwork for this open set only (max 4 concurrent, cached
@@ -222,12 +225,11 @@ final class ExpansionViewModel {
         let request = ImagePrefetchRequest(sets: [set], kind: .cardImages, maxConcurrent: 4)
         let result = await imagePrefetch.execute(request: request, language: set.language) { [weak self] value in
             Task { @MainActor in
-                // Publish at most once per integer percent: a tick per
-                // image re-evaluates the whole grid body (audit 2026-12-19).
+                // Coalesce updates for the progress indicator.
                 guard let self else { return }
-                let current = imagePrefetchProgress.map { Int($0 * 100) }
-                if current != Int(value * 100) {
-                    imagePrefetchProgress = value
+                let current = self.imagePrefetchProgress.map { Int($0.fraction * 100) }
+                if current != Int(value.fraction * 100) {
+                    self.imagePrefetchProgress = value
                 }
             }
         }
@@ -308,17 +310,17 @@ final class ExpansionViewModel {
                 for: changed.filter { $0.copiesCount == 0 }.map(\.variantID)
             )
             if delta < 0, let deepRepository {
-                let placements = try await deepRepository.placements()
-                for row in changed {
-                    let trimmed = deepUseCase.trimmedToOwned(
-                        placements: placements.filter { $0.variantID == row.variantID },
+                let placements = Dictionary(grouping: try await deepRepository.placements(), by: \.variantID)
+                let trimmed = Dictionary(changed.map { row in
+                    (row.variantID, deepUseCase.trimmedToOwned(
+                        placements: placements[row.variantID] ?? [],
                         variantID: row.variantID, ownedCopies: row.copiesCount
-                    )
-                    try await deepRepository.savePlacements(trimmed, for: row.variantID)
-                }
+                    ))
+                }, uniquingKeysWith: { _, latest in latest })
+                try await deepRepository.savePlacements(trimmed)
             }
-            ownershipsByVariantID = try await cardOwnershipRepository.ownerships()
-                .dictionaryByVariantID()
+            let ids = Set(allCards.map(\.identity.variantID))
+            ownershipsByVariantID = try await cardOwnershipRepository.ownerships(for: ids).dictionaryByVariantID()
             rebuildExpansionOwnershipSummary()
             applyFilters()
             exitSelectionMode()
@@ -339,10 +341,11 @@ final class ExpansionViewModel {
         isApplyingBulkOwnership = true
         defer { isApplyingBulkOwnership = false }
         do {
-            let placements = try await deepRepository.placements()
+            let placements = Dictionary(grouping: try await deepRepository.placements(), by: \.variantID)
+            var replacements: [String: [CopyPlacement]] = [:]
             for variantID in selectedVariantIDs {
                 let owned = ownershipsByVariantID[variantID]?.copiesCount ?? 0
-                let own = placements.filter { $0.variantID == variantID }
+                let own = placements[variantID] ?? []
                 let unassigned = deepUseCase.unassignedCopies(
                     placements: own, variantID: variantID, ownedCopies: owned
                 )
@@ -351,8 +354,9 @@ final class ExpansionViewModel {
                     placements: own, variantID: variantID, ownedCopies: owned,
                     locationID: locationID, quantity: unassigned
                 )
-                try await deepRepository.savePlacements(updated, for: variantID)
+                replacements[variantID] = updated
             }
+            try await deepRepository.savePlacements(replacements)
             exitSelectionMode()
         } catch {
             logger?.error("Failed bulk assign for set \(set.code): \(error)")
@@ -385,12 +389,15 @@ final class ExpansionViewModel {
         }
 
         do {
-            let ownerships = try await cardOwnershipRepository.ownerships()
-
+            let ids = Set(allCards.map(\.identity.variantID))
+            let ownerships = try await cardOwnershipRepository.ownerships(for: ids)
+            try Task.checkCancellation()
             ownershipsByVariantID = ownerships.dictionaryByVariantID()
 
             rebuildExpansionOwnershipSummary()
             rebuildSlotOwnershipSummaries()
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Failed refreshing ownership for set \(set.code): \(error)")
             errorMessage = L10n.Collection.Expansion.updateError

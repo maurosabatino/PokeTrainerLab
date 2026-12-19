@@ -85,7 +85,8 @@ targets:
         script: |
           export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
           if command -v swiftlint >/dev/null 2>&1; then
-            swiftlint
+            # Keep IDE diagnostics visible while make lint enforces their configured severity.
+            swiftlint --lenient
           else
             echo "warning: SwiftLint not installed. Run 'brew install swiftlint'."
           fi

@@ -1,12 +1,9 @@
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
-
 struct ExpansionView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.deepCollectionRepository) private var deepCollectionRepository
-    /// Defaults to the mosaic so the screen keeps its current
-    /// presentation; the row list is opt-in from the toolbar toggle.
     @PTLStoredLayout("expansionCards", default: .grid) private var layout
     @State private var viewModel: ExpansionViewModel
     @State private var isViewOptionsPresented = false
@@ -158,10 +155,12 @@ struct ExpansionView: View {
                     ToolbarItem(placement: .bottomBar) {
                         Menu {
                             ForEach(viewModel.bulkLocations) { location in
-                                Button(verbatim: location.name) {
+                                Button {
                                     Task {
                                         await viewModel.assignSelectedToLocation(location.id)
                                     }
+                                } label: {
+                                    Text(verbatim: location.name)
                                 }
                             }
                         } label: {
@@ -174,18 +173,25 @@ struct ExpansionView: View {
                     }
                 }
             }
+            .navigationDestination(for: ExpansionCardRoute.self) { route in
+                CardDetailView(
+                    cardID: route.slot.representativeCard.id,
+                    cardLanguage: route.slot.representativeCard.language,
+                    variants: route.slot.variants,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    logger: logger
+                )
+            }
             .task {
                 viewModel.configure(deepRepository: deepCollectionRepository)
                 await viewModel.load()
-                await viewModel.refreshOwnership()
                 await viewModel.loadBulkLocations()
-                // Open set only; cancelled automatically when leaving it.
                 await viewModel.prefetchOpenSetImages()
             }
     }
 
-    /// Plain symbol, no custom badge bubble: the glass toolbar button
-    /// supplies the circle and the filled variant marks active filters.
     private var viewOptionsToolbarIcon: some View {
         Image(
             systemName: viewModel.activeFiltersCount > 0
@@ -299,17 +305,7 @@ struct ExpansionView: View {
     @ViewBuilder
     private var offlineImagesSection: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            if let progress = viewModel.imagePrefetchProgress, progress.total > 0 {
-                HStack(spacing: PTLSpacing.sm) {
-                    PTLInlineLoadingText(text: L10n.Collection.Expansion.prefetchingImages)
-                    Spacer()
-                    Text(verbatim: "\(progress.completed)/\(progress.total)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(PTLColors.secondaryText)
-                }
-                ProgressView(value: progress.fraction)
-                    .tint(PTLColors.accent(for: appTheme))
-            }
+            ExpansionImagePrefetchProgress(viewModel: viewModel)
             if viewModel.canManageOfflineImages {
                 Toggle(
                     L10n.Collection.Expansion.offlineImagesToggle,
@@ -358,15 +354,74 @@ struct ExpansionView: View {
         }
     }
 
+    private var cardsContent: some View {
+        ExpansionCardsGrid(
+            layout: layout,
+            slots: viewModel.filteredSlots,
+            ownershipBySlotID: viewModel.slotOwnershipSummariesByID,
+            relevanceByDeckLimitID: viewModel.relevanceByDeckLimitID,
+            isSelecting: viewModel.isSelectionModeEnabled,
+            selectedSlotIDs: viewModel.selectedSlotIDs,
+            onSelect: { viewModel.toggleSelection(slotID: $0) },
+            onBeginSelection: {
+                viewModel.enterSelectionMode()
+                viewModel.toggleSelection(slotID: $0)
+            }
+        )
+    }
+}
+
+private struct ExpansionImagePrefetchProgress: View {
+    @Environment(\.appTheme) private var appTheme
+    let viewModel: ExpansionViewModel
+
+    var body: some View {
+        if let progress = viewModel.imagePrefetchProgress, progress.total > 0 {
+            HStack(spacing: PTLSpacing.sm) {
+                PTLInlineLoadingText(text: L10n.Collection.Expansion.prefetchingImages)
+                Spacer()
+                Text(verbatim: "\(progress.completed)/\(progress.total)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+            ProgressView(value: progress.fraction)
+                .tint(PTLColors.accent(for: appTheme))
+        }
+    }
+}
+
+private struct ExpansionCardRoute: Hashable {
+    let slot: CardCollectionSlot
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.slot.identity == rhs.slot.identity
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(slot.identity)
+    }
+}
+
+private struct ExpansionCardsGrid: View {
+    @Environment(\.appTheme) private var appTheme
+    let layout: PTLCollectionLayout
+    let slots: [CardCollectionSlot]
+    let ownershipBySlotID: [String: CardCollectionSlotOwnershipSummary]
+    let relevanceByDeckLimitID: [String: CompetitiveRelevance]
+    let isSelecting: Bool
+    let selectedSlotIDs: Set<String>
+    let onSelect: (String) -> Void
+    let onBeginSelection: (String) -> Void
+
     private func slotThumbnail(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
         CollectionSlotThumbnailView(
             slot: slot,
-            ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
+            ownershipSummary: ownershipBySlotID[slot.id],
             isSelectionModeEnabled: isSelection,
-            isSelected: isSelection && viewModel.selectedSlotIDs.contains(slot.id)
+            isSelected: isSelection && selectedSlotIDs.contains(slot.id)
         )
         .overlay(alignment: .topLeading) {
-            if let relevance = viewModel.relevance(for: slot.representativeCard) {
+            if let relevance = relevanceByDeckLimitID[slot.representativeCard.identity.deckLimitID] {
                 Label(
                     L10n.Collection.Expansion.inDecks(relevance.requiredCopies),
                     systemImage: "square.stack.3d.up.fill"
@@ -387,22 +442,14 @@ struct ExpansionView: View {
         }
     }
 
-    /// Mosaic (default) is the fixed 3-column grid; list is one row
-    /// per slot. One lazy grid for both presentations, the
-    /// Collection/Decks pattern: toggling only changes the columns and
-    /// the cell content, so scroll position and cell identity survive
-    /// instead of the branch swap destroying both (performance audit
-    /// 2026-12-19). Selection and navigation wrap both presentations
-    /// through `slotCell`, so they behave identically (no price is
-    /// available on the slot cell in either layout).
-    private var cardsContent: some View {
+    var body: some View {
         LazyVGrid(
             columns: layout == .grid
                 ? PTLCollectionLayout.gridColumns
                 : [GridItem(.flexible())],
             spacing: layout == .grid ? PTLSpacing.md : PTLSpacing.sm
         ) {
-            ForEach(viewModel.filteredSlots) { slot in
+            ForEach(slots) { slot in
                 slotCell(slot)
             }
         }
@@ -410,33 +457,22 @@ struct ExpansionView: View {
 
     @ViewBuilder
     private func slotCell(_ slot: CardCollectionSlot) -> some View {
-        if viewModel.isSelectionModeEnabled {
+        if isSelecting {
             Button {
-                viewModel.toggleSelection(slotID: slot.id)
+                onSelect(slot.id)
             } label: {
                 slotContent(slot, isSelection: true)
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: viewModel.selectedSlotIDs.contains(slot.id))
+            .sensoryFeedback(.selection, trigger: selectedSlotIDs.contains(slot.id))
         } else {
-            NavigationLink {
-                CardDetailView(
-                    cardID: slot.representativeCard.id,
-                    cardLanguage: slot.representativeCard.language,
-                    variants: slot.variants,
-                    cardRepository: cardRepository,
-                    cardOwnershipRepository: cardOwnershipRepository,
-                    deckRepository: deckRepository,
-                    logger: logger
-                )
-            } label: {
+            NavigationLink(value: ExpansionCardRoute(slot: slot)) {
                 slotContent(slot, isSelection: false)
             }
             .buttonStyle(.plain)
             .contextMenu {
                 Button {
-                    viewModel.enterSelectionMode()
-                    viewModel.toggleSelection(slotID: slot.id)
+                    onBeginSelection(slot.id)
                 } label: {
                     Label(
                         L10n.Collection.selectCardsAccessibility,
@@ -446,7 +482,6 @@ struct ExpansionView: View {
             }
         }
     }
-
     @ViewBuilder
     private func slotContent(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
         switch layout {
@@ -455,10 +490,10 @@ struct ExpansionView: View {
         case .list:
             ExpansionCardRowView(
                 slot: slot,
-                ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
-                relevance: viewModel.relevance(for: slot.representativeCard),
+                ownershipSummary: ownershipBySlotID[slot.id],
+                relevance: relevanceByDeckLimitID[slot.representativeCard.identity.deckLimitID],
                 isSelectionModeEnabled: isSelection,
-                isSelected: isSelection && viewModel.selectedSlotIDs.contains(slot.id)
+                isSelected: isSelection && selectedSlotIDs.contains(slot.id)
             )
         }
     }

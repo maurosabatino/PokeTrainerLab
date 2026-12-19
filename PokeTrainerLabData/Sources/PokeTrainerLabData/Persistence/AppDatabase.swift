@@ -90,6 +90,12 @@ public final class AppDatabase: @unchecked Sendable {
         public let hasSymbol: Bool
     }
 
+    public func cardCount(language: String) async throws -> Int {
+        try await dbWriter.read {
+            try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM pokemon_card WHERE language = ?", arguments: [language]) ?? 0
+        }
+    }
+
     public func cardCountByLanguage() async throws -> [String: Int] {
         try await dbWriter.read { db in
             let rows = try Row.fetchAll(

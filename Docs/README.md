@@ -6,6 +6,7 @@
 
 - [Product Vision](product/vision.md) - what Poké TrainerLab is, who it serves, and what it optimizes for.
 - [Architecture Overview](architecture/overview.md) - SwiftUI, MVVM, dependency container, repositories, persistence, dataset, and sync direction.
+- [Manuale di performance](architecture/performance.md) - concorrenza, cataloghi grandi, audit dei flussi e verifica con Instruments.
 - [Feature Slice](architecture/feature-slice.md) - required implementation pattern for each feature.
 - [Headroom Spike](architecture/headroom-spike.md) - optional evaluation of context compression for long agent tool output.
 - [Frontend Roadmap](tasks/frontend-roadmap.md) - milestone-level roadmap for the app UI and local data path.

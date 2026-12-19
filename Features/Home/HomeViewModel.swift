@@ -53,16 +53,8 @@ final class HomeViewModel {
     // MARK: - Database Diagnostics (Original Home data)
 
     private(set) var currentLanguage: String = ""
-    private(set) var seriesCount: Int = 0
-    private(set) var setsCount: Int = 0
-    private(set) var cardsCount: Int = 0
-    private(set) var cardsByLanguage: [(String, Int)] = []
-    private(set) var cardsByProvider: [(String, Int)] = []
-    private(set) var setsWithLogoCount: Int = 0
-    private(set) var setsWithSymbolCount: Int = 0
-    private(set) var setsWithZeroCardsCount: Int = 0
-    private(set) var setsWithCountMismatchCount: Int = 0
-    private(set) var diagnosticSetRows: [HomeDiagnosticSetRow] = []
+    private(set) var diagnostics: HomeDashboardDiagnostics?
+    private(set) var diagnosticsErrorMessage: String?
 
     private(set) var errorMessage: String?
     private(set) var isLoading = false
@@ -93,6 +85,7 @@ final class HomeViewModel {
     }
 
     func load(now: Date = Date()) async {
+        guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
 
@@ -108,8 +101,10 @@ final class HomeViewModel {
             async let decksTask = deckRepository.decks()
 
             let aggregates = try await aggregatesTask
-            let decks = try await decksTask
+            try Task.checkCancellation()
             applyAggregates(aggregates)
+            let decks = try await decksTask
+            try Task.checkCancellation()
             activeDeckValidationFormat = profile.competitiveFormat
             try await loadActiveDeck(
                 decks: decks,
@@ -117,6 +112,8 @@ final class HomeViewModel {
                 ownedCopiesByDeckLimitID: aggregates.ownedCopiesByDeckLimitID
             )
             errorMessage = nil
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Home loading failed: \(error)")
             errorMessage = String(describing: error)
@@ -124,12 +121,6 @@ final class HomeViewModel {
     }
 
     private func applyAggregates(_ aggregates: HomeDashboardAggregates) {
-        cardsByLanguage = aggregates.cardsByLanguage.sorted { $0.key < $1.key }
-        cardsByProvider = aggregates.cardsByProvider.sorted { $0.key < $1.key }
-        seriesCount = aggregates.seriesCount
-        setsCount = aggregates.setsCount
-        cardsCount = aggregates.totalCards
-        diagnosticSetRows = aggregates.diagnosticSetRows
         totalCardsCount = aggregates.totalCards
         totalOwnedCardsCount = aggregates.ownedCards
         overallProgress = totalCardsCount > 0
@@ -146,14 +137,24 @@ final class HomeViewModel {
                 if $0.progress != $1.progress { return $0.progress > $1.progress }
                 return $0.name < $1.name
             }
-        setsWithLogoCount = diagnosticSetRows.filter(\.hasLogo).count
-        setsWithSymbolCount = diagnosticSetRows.filter(\.hasSymbol).count
-        setsWithZeroCardsCount = diagnosticSetRows.filter { $0.actualCount == 0 }.count
-        setsWithCountMismatchCount = diagnosticSetRows.filter {
-            $0.expectedCount > 0 && $0.actualCount != $0.expectedCount
-        }.count
+
     }
 
+    func loadDiagnostics() async {
+        diagnostics = nil
+        diagnosticsErrorMessage = nil
+        let language = userProfileRepository.load().cardLanguage
+        do {
+            let snapshot = try await dashboardData.diagnostics(language: language)
+            try Task.checkCancellation()
+            diagnostics = snapshot
+        } catch is CancellationError {
+            return
+        } catch {
+            logger?.error("Home diagnostics failed: \(error)")
+            diagnosticsErrorMessage = L10n.Common.errorTitle
+        }
+    }
 
     private func loadActiveDeck(
         decks: [Deck],
