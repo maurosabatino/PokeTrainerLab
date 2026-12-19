@@ -270,7 +270,10 @@ struct AppDependencyContainer {
     }
 
     func makeCollectionImportRepository() -> any CollectionImportRepository {
-        GRDBCollectionImportRepository(database: database, syncOrchestrator: makeSyncOrchestrator(), logger: logger)
+        GRDBCollectionImportRepository(
+            database: database, syncOrchestrator: makeSyncOrchestrator(),
+            deepCollectionRepository: deepCollectionRepository, logger: logger
+        )
     }
 
     // MARK: - Use-case factories

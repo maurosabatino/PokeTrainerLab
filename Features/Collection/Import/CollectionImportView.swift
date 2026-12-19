@@ -87,7 +87,16 @@ struct CollectionImportView: View {
             Section(L10n.CollectionImport.preview) {
                 LabeledContent(L10n.CollectionImport.printings, value: plan.ownerships.count.formatted())
                 LabeledContent(L10n.CollectionImport.copies, value: plan.copiesCount.formatted())
-                LabeledContent(L10n.CollectionImport.skipped, value: plan.skippedRows.formatted())
+                LabeledContent(L10n.CollectionImport.totalRows, value: plan.totalRows.formatted())
+                LabeledContent(L10n.CollectionImport.zeroQuantity, value: plan.zeroQuantityRows.formatted())
+                LabeledContent(
+                    L10n.CollectionImport.nonCollection, value: plan.nonCollectionRows.formatted()
+                )
+                LabeledContent(L10n.CollectionImport.ledgerEntries, value: plan.ledgerEntries.count.formatted())
+                LabeledContent(
+                    L10n.CollectionImport.syntheticVariants,
+                    value: plan.syntheticVariantIDs.count.formatted()
+                )
                 LabeledContent(L10n.CollectionImport.unresolved, value: plan.issues.count.formatted())
                 if viewModel.didImport {
                     Label(L10n.CollectionImport.success, systemImage: "checkmark.circle.fill")
@@ -105,8 +114,8 @@ struct CollectionImportView: View {
                 }
             }
             if !plan.cards.isEmpty {
-                Section(L10n.CollectionImport.printings) {
-                    ForEach(plan.cards) { card in
+                Section {
+                    ForEach(Array(plan.cards.prefix(100))) { card in
                         HStack {
                             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                                 Text(card.name)
@@ -124,6 +133,8 @@ struct CollectionImportView: View {
                                 .monospacedDigit()
                         }
                     }
+                } header: {
+                    Text(verbatim: "\(L10n.CollectionImport.printings) · \(plan.cards.count.formatted())")
                 }
             }
             if !plan.issues.isEmpty {
@@ -132,6 +143,10 @@ struct CollectionImportView: View {
                         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                             Text(verbatim: "\(issue.line) · \(issue.name)")
                             Text(reason(issue.reason)).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                            if !issue.detail.isEmpty {
+                                Text(verbatim: issue.detail).font(.caption2)
+                                    .foregroundStyle(PTLColors.secondaryText)
+                            }
                         }
                     }
                 } header: { Text(L10n.CollectionImport.unresolved) }
@@ -145,6 +160,7 @@ struct CollectionImportView: View {
         case .invalidRow: L10n.CollectionImport.invalidRow
         case .unsupportedLanguage: L10n.CollectionImport.unsupportedLanguage
         case .cardNotFound: L10n.CollectionImport.cardNotFound
+        case .variantNotFound: L10n.CollectionImport.variantNotFound
         }
     }
 }

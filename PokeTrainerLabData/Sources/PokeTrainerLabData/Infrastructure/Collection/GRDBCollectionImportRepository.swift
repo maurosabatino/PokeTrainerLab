@@ -5,11 +5,17 @@ import PokeTrainerLabDomain
 public actor GRDBCollectionImportRepository: CollectionImportRepository {
     private let database: AppDatabase
     private let syncOrchestrator: SyncOrchestrator?
+    private let deepCollectionRepository: (any DeepCollectionRepository)?
     private let logger: AppLogger?
 
-    public init(database: AppDatabase, syncOrchestrator: SyncOrchestrator? = nil, logger: AppLogger? = nil) {
+    public init(
+        database: AppDatabase, syncOrchestrator: SyncOrchestrator? = nil,
+        deepCollectionRepository: (any DeepCollectionRepository)? = nil,
+        logger: AppLogger? = nil
+    ) {
         self.database = database
         self.syncOrchestrator = syncOrchestrator
+        self.deepCollectionRepository = deepCollectionRepository
         self.logger = logger
     }
 
@@ -17,7 +23,7 @@ public actor GRDBCollectionImportRepository: CollectionImportRepository {
         let resolver = ResolveCollectionImportUseCase()
         var cards = try await database.cardRepository.cards()
         let initial = resolver.execute(parsed, cards: cards, internationalLanguage: internationalLanguage)
-        let missingLines = Set(initial.issues.filter { $0.reason == .cardNotFound }.map(\.line))
+        let missingLines = Set(initial.issues.filter { $0.reason == .cardNotFound || $0.reason == .variantNotFound }.map(\.line))
         struct MissingSet: Hashable { let code: String
             let language: CardLanguage
         }
@@ -50,11 +56,24 @@ public actor GRDBCollectionImportRepository: CollectionImportRepository {
             cards = try await database.cardRepository.cards()
         }
         try Task.checkCancellation()
-        return resolver.execute(parsed, cards: cards, internationalLanguage: internationalLanguage)
+        // After a sync attempt, finishes TCGDex still has no row for
+        // (stamps/promos) become declared synthetic printings rather
+        // than lost ownership.
+        return resolver.execute(
+            parsed, cards: cards, internationalLanguage: internationalLanguage,
+            allowSyntheticVariants: true
+        )
     }
 
     public func apply(_ plan: CollectionImportPlan) async throws {
         try Task.checkCancellation()
+        // Deltas are read before the write so the ledger records
+        // only copies this import actually adds.
+        var deltas: [String: Int] = [:]
+        for imported in plan.ownerships {
+            let current = try await database.cardOwnershipRepository.ownership(for: imported.variantID)
+            deltas[imported.variantID] = max(0, imported.copiesCount - (current?.copiesCount ?? 0))
+        }
         try await database.dbWriter.write { db in
             for card in plan.cards {
                 try RecordMappers.record(from: card).upsert(db)
@@ -72,6 +91,32 @@ public actor GRDBCollectionImportRepository: CollectionImportRepository {
                 try CardOwnershipRecord(
                     variantID: imported.variantID, copiesCount: copiesCount, updatedAt: updatedAt
                 ).upsert(db)
+            }
+        }
+        // Ledger lives in the deep-collection archive, outside the
+        // GRDB transaction: deterministic entry ids make a retry
+        // after a partial failure idempotent.
+        if let deepCollectionRepository, !plan.ledgerEntries.isEmpty {
+            var remaining = deltas
+            var entries: [LedgerEntry] = []
+            for template in plan.ledgerEntries {
+                let available = remaining[template.variantID, default: 0]
+                let quantity = min(available, template.quantity)
+                guard quantity > 0 else { continue }
+                remaining[template.variantID] = available - quantity
+                entries.append(LedgerEntry(
+                    id: template.id, variantID: template.variantID, kind: template.kind,
+                    quantity: quantity, unitPrice: template.unitPrice,
+                    currencyCode: template.currencyCode, source: template.source,
+                    occurredAt: template.occurredAt, createdAt: template.createdAt,
+                    note: template.note
+                ))
+            }
+            if !entries.isEmpty {
+                let known = Set(try await deepCollectionRepository.ledgerEntries().map(\.id))
+                try await deepCollectionRepository.appendLedger(
+                    entries.filter { !known.contains($0.id) }
+                )
             }
         }
     }

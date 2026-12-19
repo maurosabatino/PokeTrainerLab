@@ -3282,6 +3282,88 @@
         }
       }
     },
+    "collection_import.ledgerEntries" : {
+
+      "extractionState" : "manual",
+
+      "localizations" : {
+
+        "de" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Ledger-Einträge (Anfangssaldo)"
+
+          }
+
+        },
+
+        "en" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Ledger entries (opening balance)"
+
+          }
+
+        },
+
+        "es" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Movimientos del ledger (saldo inicial)"
+
+          }
+
+        },
+
+        "fr" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Écritures du ledger (solde initial)"
+
+          }
+
+        },
+
+        "it" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Movimenti ledger (saldo iniziale)"
+
+          }
+
+        },
+
+        "pt" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Movimentos do ledger (saldo inicial)"
+
+          }
+
+        }
+
+      }
+
+    },
+
     "collection_import.language" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3364,6 +3446,88 @@
         }
       }
     },
+    "collection_import.nonCollection" : {
+
+      "extractionState" : "manual",
+
+      "localizations" : {
+
+        "de" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Andere Dex-Listen (nicht importiert)"
+
+          }
+
+        },
+
+        "en" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Other Dex lists (not imported)"
+
+          }
+
+        },
+
+        "es" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Otras listas de Dex (no importadas)"
+
+          }
+
+        },
+
+        "fr" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Autres listes Dex (non importées)"
+
+          }
+
+        },
+
+        "it" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Altre liste Dex (non importate)"
+
+          }
+
+        },
+
+        "pt" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Outras listas Dex (não importadas)"
+
+          }
+
+        }
+
+      }
+
+    },
+
     "collection_import.preview" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3610,6 +3774,88 @@
         }
       }
     },
+    "collection_import.syntheticVariants" : {
+
+      "extractionState" : "manual",
+
+      "localizations" : {
+
+        "de" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Lokal erstellte Varianten"
+
+          }
+
+        },
+
+        "en" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variants created locally"
+
+          }
+
+        },
+
+        "es" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variantes creadas localmente"
+
+          }
+
+        },
+
+        "fr" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variantes créées localement"
+
+          }
+
+        },
+
+        "it" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Varianti create localmente"
+
+          }
+
+        },
+
+        "pt" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variantes criadas localmente"
+
+          }
+
+        }
+
+      }
+
+    },
+
     "collection_import.title" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3651,6 +3897,88 @@
         }
       }
     },
+    "collection_import.totalRows" : {
+
+      "extractionState" : "manual",
+
+      "localizations" : {
+
+        "de" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Zeilen in der Datei"
+
+          }
+
+        },
+
+        "en" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Rows in file"
+
+          }
+
+        },
+
+        "es" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Filas en el archivo"
+
+          }
+
+        },
+
+        "fr" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Lignes dans le fichier"
+
+          }
+
+        },
+
+        "it" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Righe nel file"
+
+          }
+
+        },
+
+        "pt" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Linhas no arquivo"
+
+          }
+
+        }
+
+      }
+
+    },
+
     "collection_import.unresolved" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3774,6 +4102,170 @@
         }
       }
     },
+    "collection_import.variantNotFound" : {
+
+      "extractionState" : "manual",
+
+      "localizations" : {
+
+        "de" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variante nicht im Katalog gefunden"
+
+          }
+
+        },
+
+        "en" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variant not found in catalog"
+
+          }
+
+        },
+
+        "es" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variante no encontrada en el catálogo"
+
+          }
+
+        },
+
+        "fr" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variante introuvable dans le catalogue"
+
+          }
+
+        },
+
+        "it" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variante non trovata nel catalogo"
+
+          }
+
+        },
+
+        "pt" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Variante não encontrada no catálogo"
+
+          }
+
+        }
+
+      }
+
+    },
+
+    "collection_import.zeroQuantity" : {
+
+      "extractionState" : "manual",
+
+      "localizations" : {
+
+        "de" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Zeilen mit Menge null (ignoriert)"
+
+          }
+
+        },
+
+        "en" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Zero-quantity rows (ignored)"
+
+          }
+
+        },
+
+        "es" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Filas con cantidad cero (ignoradas)"
+
+          }
+
+        },
+
+        "fr" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Lignes avec quantité zéro (ignorées)"
+
+          }
+
+        },
+
+        "it" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Righe con quantità zero (ignorate)"
+
+          }
+
+        },
+
+        "pt" : {
+
+          "stringUnit" : {
+
+            "state" : "translated",
+
+            "value" : "Linhas com quantidade zero (ignoradas)"
+
+          }
+
+        }
+
+      }
+
+    },
+
     "collection_import.working" : {
       "extractionState" : "stale",
       "localizations" : {

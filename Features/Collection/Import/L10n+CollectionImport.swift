@@ -19,6 +19,12 @@ extension L10n {
         static let invalidRow = String(localized: "collection_import.invalidRow")
         static let unsupportedLanguage = String(localized: "collection_import.unsupportedLanguage")
         static let cardNotFound = String(localized: "collection_import.cardNotFound")
+        static let variantNotFound = String(localized: "collection_import.variantNotFound")
+        static let totalRows = String(localized: "collection_import.totalRows")
+        static let zeroQuantity = String(localized: "collection_import.zeroQuantity")
+        static let nonCollection = String(localized: "collection_import.nonCollection")
+        static let ledgerEntries = String(localized: "collection_import.ledgerEntries")
+        static let syntheticVariants = String(localized: "collection_import.syntheticVariants")
         static let readError = String(localized: "collection_import.readError")
         static let saveError = String(localized: "collection_import.saveError")
     }

@@ -35,6 +35,30 @@ final class CollectionImportRepositoryTests: XCTestCase {
         XCTAssertEqual(cards.filter { $0.foil?.isReverse == true }.count, 1)
     }
 
+    func test_applyRecordsDexPriceLedgerOnceForImportedDeltaOnly() async throws {
+        let database = try AppDatabase.inMemory()
+        let card = try fixtureCard()
+        try await GRDBCardRepository(database: database).upsert([card])
+        let deep = InMemoryDeepCollectionRepository()
+        let importer = GRDBCollectionImportRepository(database: database, deepCollectionRepository: deep)
+        let priced = [
+            "Type;Category;Locale;Series;Set;Id;Number;Name;Variant;Rarity;Illustrator;Quantity;Price;Note 1",
+            "collection;La Mia Collezione;International;Scarlet & Violet;Scarlet & Violet;sv1-1;1/198;Pineco;"
+                + "Normal;Common;—;3;0,03\u{00A0}€;binder"
+        ].joined(separator: "\n")
+        let plan = try await importer.prepare(
+            ParseCollectionCSVUseCase().execute(priced), internationalLanguage: .english
+        )
+        XCTAssertEqual(plan.ledgerEntries.count, 1)
+        try await importer.apply(plan)
+        try await importer.apply(plan)
+        let ledger = try await deep.ledgerEntries()
+        XCTAssertEqual(ledger.count, 1)
+        XCTAssertEqual(ledger.first?.quantity, 3)
+        XCTAssertEqual(ledger.first?.unitPrice, 0.03)
+        XCTAssertEqual(ledger.first?.source, "Dex CSV")
+    }
+
     func test_applyRollsBackAllCardsAndOwnershipOnWriteFailure() async throws {
         let database = try AppDatabase.inMemory()
         let plan = try ResolveCollectionImportUseCase().execute(

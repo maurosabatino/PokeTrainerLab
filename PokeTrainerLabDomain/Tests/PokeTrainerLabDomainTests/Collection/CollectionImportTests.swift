@@ -14,7 +14,10 @@ final class CollectionImportTests: XCTestCase {
         """)
         XCTAssertEqual(parsed.rows.count, 1)
         XCTAssertEqual(parsed.rows.first?.quantity, 3)
-        XCTAssertEqual(parsed.skippedRows, 2)
+        XCTAssertEqual(parsed.skippedRows, 0)
+        XCTAssertEqual(parsed.zeroQuantityRows, 1)
+        XCTAssertEqual(parsed.nonCollectionRows, 1)
+        XCTAssertEqual(parsed.totalRows, 4)
         XCTAssertEqual(parsed.issues.first?.line, 5)
         XCTAssertEqual(parsed.issues.first?.reason, .invalidRow)
     }
@@ -44,7 +47,9 @@ final class CollectionImportTests: XCTestCase {
         collection;International;set1-1;1/100;Bulbasaur;Quick Ball Holo;4
         """)
         let card = TestCardFactory.make()
-        let plan = ResolveCollectionImportUseCase().execute(parsed, cards: [card], internationalLanguage: .english)
+        let plan = ResolveCollectionImportUseCase().execute(
+            parsed, cards: [card], internationalLanguage: .english, allowSyntheticVariants: true
+        )
         XCTAssertTrue(plan.issues.isEmpty)
         XCTAssertEqual(plan.ownerships.count, 3)
         XCTAssertEqual(plan.copiesCount, 10)
@@ -65,6 +70,71 @@ final class CollectionImportTests: XCTestCase {
         let plan = ResolveCollectionImportUseCase().execute(parsed, cards: [TestCardFactory.make()], internationalLanguage: .english)
         XCTAssertTrue(plan.ownerships.isEmpty)
         XCTAssertEqual(plan.issues.map(\.reason), [.unsupportedLanguage, .cardNotFound, .cardNotFound])
+    }
+
+    /// Reduced fixture with the real Dex export shape (UTF-16 is
+    /// covered by the loader test): full header, Dex set codes,
+    /// localized price, notes, a wishlist row and a Japanese row.
+    func test_realDexShapeMapsSetsVariantsPriceNotesAndDeclaresRest() throws {
+        let fullHeader = "Type;Category;Locale;Series;Set;Id;Number;Name;Variant;"
+            + "Rarity;Illustrator;Quantity;Price;Note 1;Note 2;Note 3;Note 4;Note 5"
+        let rows = [
+            "collection;La Mia Collezione;International;Scarlet & Violet;Obsidian Flames;sv3-198;198/197;"
+                + "Gloom;Holo;Illustration Rare;Masako Tomii;2;11,57\u{00A0}€;binder A;;;;",
+            "collection;La Mia Collezione;International;Mega Evolution;Mega Evolution;me1-1;1/132;Bulbasaur;"
+                + "Reverse Holo;Common;HYOGONOSUKE;1;0,10\u{00A0}€;;;;;",
+            "collection;La Mia Collezione;International;Mega Evolution;30th Celebration;me55-154;154/128;"
+                + "Gengar ex;Holo;Special Illustration Rare;—;1;49,41\u{00A0}€;;;;;",
+            "collection;La Mia Collezione;International;Scarlet & Violet;Black Bolt;sv105b-1;1/86;Genesect;"
+                + "Poké Ball Holo;Common;—;1;—;;;;;",
+            "standard;Da comprare;International;Scarlet & Violet;151;sv35-168;168/165;Charmander;Holo;"
+                + "Illustration Rare;miki kudo;1;81,53\u{00A0}€;;;;;",
+            "collection;La Mia Collezione;Japanese;Scarlet & Violet;Pokémon Card 151;jpn_sv2a-170;170/165;"
+                + "Squirtle;Holo;Illustration Rare;Mitsuhiro Arita;1;23,18\u{00A0}€;;;;;",
+            "collection;La Mia Collezione;International;Scarlet & Violet;Obsidian Flames;sv3-1;1/197;Oddish;"
+                + "Normal;Common;—;0;0,03\u{00A0}€;;;;;"
+        ]
+        let parsed = try ParseCollectionCSVUseCase().execute(
+            ([fullHeader] + rows).joined(separator: "\n")
+        )
+        XCTAssertEqual(parsed.totalRows, 7)
+        XCTAssertEqual(parsed.rows.count, 5)
+        XCTAssertEqual(parsed.nonCollectionRows, 1)
+        XCTAssertEqual(parsed.zeroQuantityRows, 1)
+        XCTAssertEqual(parsed.rows.first?.priceEUR, 11.57)
+        XCTAssertEqual(parsed.rows.first?.notes, ["binder A"])
+        let resolver = ResolveCollectionImportUseCase()
+        XCTAssertEqual(resolver.setCode(for: parsed.rows[0]), "sv03")
+        XCTAssertEqual(resolver.setCode(for: parsed.rows[1]), "me01")
+        XCTAssertEqual(resolver.setCode(for: parsed.rows[2]), "30th")
+        XCTAssertEqual(resolver.setCode(for: parsed.rows[3]), "sv10.5b")
+        func card(_ id: String, _ set: String, _ number: String, _ foil: CardFoil?) -> PokemonCard {
+            TestCardFactory.make(.init(
+                id: id, setCode: set, collectorNumberFull: number,
+                collectorNumberNumerator: String(number.split(separator: "/").first ?? ""),
+                foil: foil
+            ))
+        }
+        let cards = [
+            card("sv03-198_en-US", "sv03", "198/197", CardFoil(type: "holo")),
+            card("me01-001_en-US", "me01", "1/132", nil),
+            card("me01-001_en-US__reverse", "me01", "1/132", CardFoil(type: "reverse", mask: "reverse")),
+            card("30th-154_en-US", "30th", "154/128", CardFoil(type: "holo")),
+            card("sv10.5b-001_en-US", "sv10.5b", "1/86", nil),
+            card(
+                "sv10.5b-001_en-US__reverse+foil-poke-ball", "sv10.5b", "1/86",
+                CardFoil(type: "reverse+foil-poke-ball", mask: "reverse")
+            )
+        ]
+        let plan = resolver.execute(parsed, cards: cards, internationalLanguage: .english)
+        XCTAssertEqual(plan.ownerships.count, 4)
+        XCTAssertEqual(plan.copiesCount, 5)
+        XCTAssertEqual(plan.issues.map(\.reason), [.unsupportedLanguage])
+        XCTAssertTrue(plan.syntheticVariantIDs.isEmpty)
+        XCTAssertEqual(plan.ledgerEntries.count, 4)
+        XCTAssertEqual(plan.ledgerValueEUR, 11.57 * 2 + 0.10 + 49.41, accuracy: 0.001)
+        let again = resolver.execute(parsed, cards: cards, internationalLanguage: .english)
+        XCTAssertEqual(plan.ledgerEntries.map(\.id), again.ledgerEntries.map(\.id))
     }
 
     func test_internationalUsesSelectedLanguageWithoutChangingExplicitLocales() {
