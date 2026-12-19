@@ -43,6 +43,7 @@ actor ImageDiskCache {
             let config = URLSessionConfiguration.default
             config.timeoutIntervalForRequest = 15
             config.timeoutIntervalForResource = 30
+            config.urlCache = nil
             return URLSession(configuration: config)
         }()
     ) {
@@ -57,7 +58,7 @@ actor ImageDiskCache {
             return image
         }
         let file = cacheFile(for: url)
-        if let data = try? Data(contentsOf: file), let image = decodedImage(data) {
+        if let image = await Self.decodeFromDisk(file) {
             // Disk read counts as use for LRU ordering. Memory hits do
             // not touch the file: grid scrolling would otherwise turn
             // into a stream of metadata writes on this actor.
@@ -87,7 +88,7 @@ actor ImageDiskCache {
         if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
             throw ImageCacheError.invalidResponse
         }
-        guard let image = decodedImage(data) else {
+        guard let image = Self.decodedImage(data) else {
             throw ImageCacheError.invalidImageData
         }
         try data.write(to: file, options: .atomic)
@@ -96,9 +97,21 @@ actor ImageDiskCache {
         return image
     }
 
+    /// Disk-only prefetch: download, validate the image header, write.
+    /// No full decode and no memory-cache insertion, so background
+    /// prefetch never evicts visible cells or burns CPU on pixels
+    /// nobody is looking at yet (performance audit 2026-12-19).
     func prefetch(url: URL) async -> Bool {
+        let file = cacheFile(for: url)
+        if FileManager.default.fileExists(atPath: file.path) { return true }
         do {
-            _ = try await image(for: url)
+            let (data, response) = try await session.data(from: url)
+            if let response = response as? HTTPURLResponse, !(200 ..< 300).contains(response.statusCode) {
+                return false
+            }
+            guard Self.isDecodableImage(data) else { return false }
+            try data.write(to: file, options: .atomic)
+            noteWrite(bytes: Int64(data.count), protecting: file)
             return true
         } catch {
             return false
@@ -150,6 +163,8 @@ actor ImageDiskCache {
     }
 
     func clearCache() throws {
+        for task in inFlight.values { task.cancel() }
+        inFlight.removeAll()
         memoryCache.removeAllObjects()
         let files = try FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
@@ -229,8 +244,22 @@ actor ImageDiskCache {
         )
     }
 
+    /// Disk read + decode off this actor, so a visible cell never queues
+    /// behind a background decode (performance audit 2026-12-19).
+    private nonisolated static func decodeFromDisk(_ file: URL) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            return decodedImage(data)
+        }.value
+    }
+
+    private nonisolated static func isDecodableImage(_ data: Data) -> Bool {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return false }
+        return CGImageSourceGetCount(source) > 0
+    }
+
     /// Decode outside the main actor and bound oversized artwork before SwiftUI displays it.
-    private func decodedImage(_ data: Data) -> UIImage? {
+    private nonisolated static func decodedImage(_ data: Data) -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true,

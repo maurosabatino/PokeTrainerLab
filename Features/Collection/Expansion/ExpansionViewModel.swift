@@ -211,7 +211,13 @@ final class ExpansionViewModel {
         let request = ImagePrefetchRequest(sets: [set], kind: .cardImages, maxConcurrent: 4)
         let result = await imagePrefetch.execute(request: request, language: set.language) { [weak self] value in
             Task { @MainActor in
-                self?.imagePrefetchProgress = value
+                // Publish at most once per integer percent: a tick per
+                // image re-evaluates the whole grid body (audit 2026-12-19).
+                guard let self else { return }
+                let current = imagePrefetchProgress.map { Int($0 * 100) }
+                if current != Int(value * 100) {
+                    imagePrefetchProgress = value
+                }
             }
         }
         imagePrefetchProgress = nil

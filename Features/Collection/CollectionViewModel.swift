@@ -49,6 +49,7 @@ final class CollectionViewModel {
     private var ownershipBySetID: [CardSet.ID: ExpansionOwnershipSummary] = [:]
     @ObservationIgnored private nonisolated(unsafe) var preloadTask: Task<Void, Never>?
     @ObservationIgnored private nonisolated(unsafe) var ownershipTask: Task<Void, Never>?
+    @ObservationIgnored private var summaryRefreshTask: Task<Void, Never>?
 
     init(
         cardRepository: CardRepository,
@@ -108,11 +109,34 @@ final class CollectionViewModel {
     }
 
     var totalSetsCount: Int {
-        groupedSummaries.flatMap(\.1).count
+        groupedSummaries.reduce(0) { $0 + $1.1.count }
     }
 
     var filteredSetsCount: Int {
-        filteredGroupedSummaries.flatMap(\.1).count
+        filteredGroupedSummaries.reduce(0) { $0 + $1.1.count }
+    }
+
+    /// Coalesces summary rebuilds during metadata/ownership preload:
+    /// hundreds of sets arrive one by one and rebuilding + sorting the
+    /// whole list per arrival is O(n^2) on the MainActor (audit
+    /// 2026-12-19). Publishes at most every 250 ms; callers flush at
+    /// the end so the final state is never delayed.
+    private func scheduleSummaryRefresh() {
+        guard summaryRefreshTask == nil else { return }
+        summaryRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, !Task.isCancelled else { return }
+            summaryRefreshTask = nil
+            groupedSummaries = makeGroupedSummaries(from: seriesWithSets)
+            applyFilters()
+        }
+    }
+
+    private func flushSummaryRefresh() {
+        summaryRefreshTask?.cancel()
+        summaryRefreshTask = nil
+        groupedSummaries = makeGroupedSummaries(from: seriesWithSets)
+        applyFilters()
     }
 
     private func startMetadataPreload(for sets: [CardSet]) {
@@ -134,6 +158,7 @@ final class CollectionViewModel {
 
             metadataFailuresCount = result.failures.count
             isPreloadingMetadata = false
+            flushSummaryRefresh()
 
             if !result.failures.isEmpty {
                 logger?.warning("Expansion metadata preload completed with \(result.failures.count) failures")
@@ -191,12 +216,12 @@ final class CollectionViewModel {
                         guard !Task.isCancelled else { return }
                         if let summary {
                             self.ownershipBySetID[setID] = summary
-                            self.groupedSummaries = self.makeGroupedSummaries(from: self.seriesWithSets)
-                            self.applyFilters()
+                            self.scheduleSummaryRefresh()
                         }
                         enqueueNext(group: &group)
                     }
                 }
+                flushSummaryRefresh()
             } catch {
                 logger?.warning("Failed loading ownerships for collection overview: \(error)")
             }
@@ -206,8 +231,7 @@ final class CollectionViewModel {
     private func upsertMetadata(_ metadata: ExpansionComputedMetadata) {
         metadataBySetID[metadata.setID] = metadata
         metadataLoadedCount = metadataBySetID.count
-        groupedSummaries = makeGroupedSummaries(from: seriesWithSets)
-        applyFilters()
+        scheduleSummaryRefresh()
     }
 
     private func makeGroupedSummaries(from seriesWithSets: [(Series, [CardSet])]) -> [(Series, [CollectionSetSummary])] {

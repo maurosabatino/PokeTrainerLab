@@ -16,9 +16,10 @@ final class PokedexViewModel {
     }
 
     /// Generations present in the loaded catalog, for the filter chips.
-    var availableGenerations: [Int] {
-        PokedexGeneration.availableGenerations(dexIDs: catalog?.species.map(\.dexID) ?? [])
-    }
+    /// Stored at load: the view reads this several times per render and
+    /// recomputing map+Set+sort over ~1k species each time is waste
+    /// (performance audit 2026-12-19).
+    private(set) var availableGenerations: [Int] = []
 
     private(set) var catalog: PokedexCatalog?
     /// Filtered species, computed once per debounced query instead of on
@@ -100,6 +101,9 @@ final class PokedexViewModel {
                 useCase.execute(input)
             }.value
             PerformanceSignpost.end("PokedexBuild", state)
+            availableGenerations = PokedexGeneration.availableGenerations(
+                dexIDs: catalog?.species.map(\.dexID) ?? []
+            )
             applyFilter(query: searchText)
         } catch {
             logger?.error("Failed loading Pokédex catalog: \(error)")

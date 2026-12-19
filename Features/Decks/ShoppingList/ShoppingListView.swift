@@ -71,8 +71,9 @@ struct ShoppingListView: View {
             )
             .padding(.top, PTLSpacing.xxl)
         } else {
+            let plan = viewModel.purchasePlan
             summaryHeader
-            purchasePlanHeader
+            purchasePlanHeader(plan: plan)
             if viewModel.hasCardTrader {
                 CardTraderDeckCostView(
                     outcome: viewModel.cardTraderCostOutcome,
@@ -89,7 +90,7 @@ struct ShoppingListView: View {
             }
             if layout == .grid {
                 LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLSpacing.sm) {
-                    ForEach(viewModel.purchasePlan.lines) { line in
+                    ForEach(plan.lines) { line in
                         ShoppingListGridCell(
                             line: line,
                             card: viewModel.representativeCard(for: line.item)
@@ -97,7 +98,7 @@ struct ShoppingListView: View {
                     }
                 }
             } else {
-                ForEach(viewModel.purchasePlan.lines) { line in
+                ForEach(plan.lines) { line in
                     itemRow(line)
                 }
             }
@@ -149,9 +150,8 @@ struct ShoppingListView: View {
         .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
     }
 
-    private var purchasePlanHeader: some View {
-        let plan = viewModel.purchasePlan
-        return VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+    private func purchasePlanHeader(plan: PurchasePlan) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             Text(L10n.Decks.Shopping.planTitle)
                 .font(.headline)
                 .foregroundStyle(PTLColors.primaryText)
