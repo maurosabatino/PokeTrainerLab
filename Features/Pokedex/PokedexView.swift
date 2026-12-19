@@ -178,7 +178,11 @@ struct PokedexView: View {
 
     private func speciesRow(_ species: PokedexSpecies) -> some View {
         HStack(spacing: PTLSpacing.md) {
-            PokedexArtworkView(artwork: species.artwork, fallbackCard: species.representativeCard)
+            PokedexArtworkView(
+                artwork: species.artwork,
+                presentation: .lightweight,
+                fallbackCard: species.representativeCard
+            )
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: "\(L10n.Pokedex.dexNumberLabel(species.dexID)) · \(species.displayName)")

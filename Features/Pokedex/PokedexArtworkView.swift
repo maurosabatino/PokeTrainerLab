@@ -2,29 +2,35 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 
-/// Species artwork with the declared fallback chain: official artwork,
-/// then the classic front sprite, then the TCGDex card image from the
-/// local catalog, then a neutral placeholder (offline with nothing
-/// cached). Each step loads through `CachedAsyncImage`, so only cells
-/// SwiftUI actually renders fetch an image, and the disk cache serves
-/// repeats. The sprite/card steps mount only if the previous image
-/// actually fails, never speculatively.
+/// Species imagery with the declared fallback chain for its
+/// presentation: lightweight surfaces (list, evolution) load the small
+/// front sprite first, detailed surfaces (hero, forms) the official
+/// artwork first; then the other image, then the TCGDex card image
+/// from the local catalog, then a neutral placeholder (offline with
+/// nothing cached). Each step loads through `CachedAsyncImage`, so
+/// only cells SwiftUI actually renders fetch an image, and the disk
+/// cache serves repeats. Later steps mount only if the previous image
+/// actually fails, never speculatively — list cells never download
+/// the heavy official artwork unless the sprite is missing.
 struct PokedexArtworkView: View {
     @Environment(\.appTheme) private var appTheme
 
     let artwork: PokedexArtwork
+    var presentation: PokedexArtworkPresentation = .detailed
     /// Last-resort TCGDex card image (representative printing).
     var fallbackCard: PokemonCard?
     /// VoiceOver label, e.g. "Artwork di Charizard"; nil hides the
     /// image when the surrounding row already names the species.
     var accessibilityLabel: String?
 
+    private var urlChain: [URL] { artwork.urlChain(for: presentation) }
+
     var body: some View {
         Group {
-            if let url = artwork.officialArtworkURL {
-                remoteImage(url: url) { spriteOrCard }
+            if let url = urlChain.first {
+                remoteImage(url: url) { secondOrCard }
             } else {
-                spriteOrCard
+                cardOrPlaceholder
             }
         }
         .accessibilityElement(children: .ignore)
@@ -33,9 +39,9 @@ struct PokedexArtworkView: View {
     }
 
     @ViewBuilder
-    private var spriteOrCard: some View {
-        if let url = artwork.frontSpriteURL {
-            remoteImage(url: url) { cardOrPlaceholder }
+    private var secondOrCard: some View {
+        if urlChain.count > 1 {
+            remoteImage(url: urlChain[1]) { cardOrPlaceholder }
         } else {
             cardOrPlaceholder
         }

@@ -94,6 +94,7 @@ struct PokedexSpeciesDetailView: View {
         HStack(alignment: .center, spacing: PTLSpacing.md) {
             PokedexArtworkView(
                 artwork: enrichment?.artwork ?? species.artwork,
+                presentation: .detailed,
                 fallbackCard: species.representativeCard,
                 accessibilityLabel: L10n.Pokedex.artworkAccessibility(name: displayName)
             )

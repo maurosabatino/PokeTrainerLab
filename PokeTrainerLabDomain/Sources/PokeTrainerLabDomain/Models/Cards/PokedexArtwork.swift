@@ -16,6 +16,29 @@ public struct PokedexArtwork: Sendable, Hashable, Codable {
 
     public var preferredURL: URL? { officialArtworkURL ?? frontSpriteURL }
     public var isEmpty: Bool { preferredURL == nil }
+
+    /// Ordered remote-image fallback chain for a presentation. List and
+    /// evolution cells use the lightweight classic sprite first (small
+    /// PNG, cheap to download and cache); the detail hero and forms use
+    /// the official artwork first. The other image stays as fallback,
+    /// deduplicated, before the UI's TCGDex card / placeholder step.
+    public func urlChain(for presentation: PokedexArtworkPresentation) -> [URL] {
+        let ordered: [URL?] = switch presentation {
+        case .lightweight: [frontSpriteURL, officialArtworkURL]
+        case .detailed: [officialArtworkURL, frontSpriteURL]
+        }
+        var seen: Set<URL> = []
+        return ordered.compactMap { $0 }.filter { seen.insert($0).inserted }
+    }
+}
+
+/// How species imagery is presented: `lightweight` for dense surfaces
+/// (species list, evolution chips) where the small front sprite keeps
+/// downloads and the image cache light; `detailed` for the species
+/// hero and form rows, where the official artwork is the point.
+public enum PokedexArtworkPresentation: Sendable, Hashable {
+    case lightweight
+    case detailed
 }
 
 /// Deterministic artwork URLs in the PokéAPI sprites repository.

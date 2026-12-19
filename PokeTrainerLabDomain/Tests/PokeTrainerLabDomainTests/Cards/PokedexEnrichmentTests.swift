@@ -136,6 +136,37 @@ final class PokedexEnrichmentTests: XCTestCase {
         XCTAssertTrue(PokedexArtwork(officialArtworkURL: nil, frontSpriteURL: nil).isEmpty)
     }
 
+    func test_artworkURLChain_lightweightSpriteFirstDetailedArtworkFirst() {
+        let artwork = PokedexArtworkURLs.artwork(pokemonID: 6)
+        XCTAssertEqual(
+            artwork.urlChain(for: .lightweight).map(\.absoluteString),
+            [
+                "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png",
+                "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/6.png"
+            ]
+        )
+        XCTAssertEqual(
+            artwork.urlChain(for: .detailed),
+            Array(artwork.urlChain(for: .lightweight).reversed())
+        )
+        // Missing sprite degrades to artwork alone; identical URLs dedupe.
+        let sprite = PokedexArtworkURLs.frontSprite(pokemonID: 6)
+        XCTAssertEqual(
+            PokedexArtwork(officialArtworkURL: sprite, frontSpriteURL: nil)
+                .urlChain(for: .lightweight),
+            [sprite].compactMap { $0 }
+        )
+        XCTAssertEqual(
+            PokedexArtwork(officialArtworkURL: sprite, frontSpriteURL: sprite)
+                .urlChain(for: .detailed).count,
+            1
+        )
+        XCTAssertTrue(
+            PokedexArtwork(officialArtworkURL: nil, frontSpriteURL: nil)
+                .urlChain(for: .lightweight).isEmpty
+        )
+    }
+
     func test_speciesArtworkAndGeneration_derivedFromDexID() {
         let species = PokedexSpecies(
             dexID: 906, displayName: "Sprigatito", searchableNames: ["Sprigatito"], printings: []

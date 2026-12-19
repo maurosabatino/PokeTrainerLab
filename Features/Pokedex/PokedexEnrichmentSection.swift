@@ -247,6 +247,7 @@ struct PokedexEnrichmentSection: View {
         HStack(spacing: PTLSpacing.sm) {
             PokedexArtworkView(
                 artwork: node.artwork,
+                presentation: .lightweight,
                 fallbackCard: catalogEntry?.representativeCard
             )
             .frame(width: 48, height: 48)
@@ -295,7 +296,7 @@ struct PokedexEnrichmentSection: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                     ForEach(enrichment.varieties) { variety in
                         HStack(spacing: PTLSpacing.sm) {
-                            PokedexArtworkView(artwork: variety.displayArtwork)
+                            PokedexArtworkView(artwork: variety.displayArtwork, presentation: .detailed)
                                 .frame(width: 44, height: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(variety.displayLabel(speciesSlug: enrichment.slug)
