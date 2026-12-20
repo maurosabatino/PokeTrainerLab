@@ -362,14 +362,19 @@ struct GRDBCardPricingRepository: CardPricingRepository {
         }
     }
 
-    /// Rows for exactly these variants (sync delta check): loading the
-    /// whole language to compare one set would cost more than the writes
-    /// it saves. Callers pass one set's variants, well under SQLite's
-    /// bound-parameter limit.
+    /// Fetch only requested price rows, within SQLite’s bind limit.
     func pricing(variantIDs: [String]) async throws -> [CardPricing] {
-        guard !variantIDs.isEmpty else { return [] }
+        let ids = Array(Set(variantIDs))
+        guard !ids.isEmpty else { return [] }
         return try await database.dbWriter.read { db in
-            try CardPricingRecord.fetchAll(db, keys: variantIDs).map(RecordMappers.domain(from:))
+            var results: [CardPricing] = []
+            for offset in stride(from: 0, to: ids.count, by: 500) {
+                try Task.checkCancellation()
+                let chunk = Array(ids[offset ..< min(offset + 500, ids.count)])
+                let rows = try CardPricingRecord.fetchAll(db, keys: chunk)
+                results.append(contentsOf: rows.map(RecordMappers.domain(from:)))
+            }
+            return results
         }
     }
 }

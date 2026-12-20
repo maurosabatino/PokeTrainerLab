@@ -15,7 +15,7 @@ import PokeTrainerLabDomain
 /// two languages is two entries (different artwork/name rows), while
 /// foil variants of one printing are separate entries that the
 /// grouped presentation folds back together.
-struct MyCollectionEntry: Identifiable, Hashable {
+struct MyCollectionEntry: Identifiable, Hashable, Sendable {
     let summary: CardSummary
     let copies: Int
     /// Last ownership write (`CardOwnership.updatedAt`): the closest
@@ -50,10 +50,15 @@ struct MyCollectionEntry: Identifiable, Hashable {
     /// (name, collector number, illustrator, set), so "gengar 154"
     /// and "5ban gengar" both narrow instead of widening.
     func matches(query: String) -> Bool {
-        let tokens = query.normalizedForSearch
-            .split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !tokens.isEmpty else { return true }
-        return tokens.allSatisfy { token in
+        matches(tokens: Self.searchTokens(query))
+    }
+
+    static func searchTokens(_ query: String) -> [String] {
+        query.normalizedForSearch.split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
+    func matches(tokens: [String]) -> Bool {
+        tokens.allSatisfy { token in
             foldedFields.contains { $0.contains(token) }
         }
     }
@@ -71,14 +76,14 @@ struct MyCollectionEntry: Identifiable, Hashable {
     }
 }
 
-enum MyCollectionGrouping: CaseIterable {
+enum MyCollectionGrouping: CaseIterable, Sendable {
     /// Foil/finish variants of one printing fold into one tile.
     case grouped
     /// Every owned variant is its own tile.
     case separate
 }
 
-enum MyCollectionSort: CaseIterable {
+enum MyCollectionSort: CaseIterable, Sendable {
     case price
     case dateAdded
     case set
@@ -94,21 +99,21 @@ enum MyCollectionSort: CaseIterable {
     }
 }
 
-enum MyCollectionFinishFilter: CaseIterable {
+enum MyCollectionFinishFilter: CaseIterable, Sendable {
     case all
     case regular
     case foil
     case reverse
 }
 
-enum MyCollectionCopiesFilter: CaseIterable {
+enum MyCollectionCopiesFilter: CaseIterable, Sendable {
     case all
     case single
     case multiple
     case playset
 }
 
-enum MyCollectionPriceFilter: CaseIterable {
+enum MyCollectionPriceFilter: CaseIterable, Sendable {
     case all
     case priced
     case unpriced
@@ -128,7 +133,7 @@ enum MyCollectionPriceFilter: CaseIterable {
     }
 }
 
-struct MyCollectionFilters: Equatable {
+struct MyCollectionFilters: Equatable, Sendable {
     var setCode: String?
     var rarity: String?
     var cardType: CardType?
@@ -173,32 +178,31 @@ struct MyCollectionFilters: Equatable {
 
 /// One tile/row: a single entry when variants are separate, or every
 /// finish variant of one printing when grouped.
-struct MyCollectionDisplayItem: Identifiable, Hashable {
+struct MyCollectionDisplayItem: Identifiable, Hashable, Sendable {
     let entries: [MyCollectionEntry]
+    let representative: MyCollectionEntry
+    let id: String
+    let totalCopies: Int
+    let priceEUR: Double?
+    let updatedAt: Date?
+    let sortName: String
+    var variantCount: Int { entries.count }
 
-    /// Regular finish first, then the stable foil priority, so the
-    /// tile artwork is the plain printing when it is owned.
-    var representative: MyCollectionEntry {
-        entries.min { lhs, rhs in
+    init(entries: [MyCollectionEntry]) {
+        self.entries = entries
+        let first = entries.min { lhs, rhs in
             let lhsPriority = lhs.summary.foil?.sortPriority ?? 0
             let rhsPriority = rhs.summary.foil?.sortPriority ?? 0
             if lhsPriority != rhsPriority { return lhsPriority < rhsPriority }
             return lhs.id < rhs.id
         } ?? entries[0]
+        representative = first
+        id = entries.count == 1 ? first.id : "group|\(first.id)"
+        totalCopies = entries.reduce(0) { $0 + $1.copies }
+        priceEUR = entries.compactMap(\.priceEUR).max()
+        updatedAt = entries.compactMap(\.updatedAt).max()
+        sortName = first.summary.name.normalizedForSearch
     }
-
-    var id: String {
-        entries.count == 1 ? entries[0].id : "group|\(representative.id)"
-    }
-
-    var totalCopies: Int { entries.reduce(0) { $0 + $1.copies } }
-    var variantCount: Int { entries.count }
-
-    /// Most valuable owned variant; nil when no variant is priced.
-    var priceEUR: Double? { entries.compactMap(\.priceEUR).max() }
-
-    /// Newest ownership write across the folded variants.
-    var updatedAt: Date? { entries.compactMap(\.updatedAt).max() }
 
     var estimatedValueEUR: Double {
         entries.reduce(0) { $0 + ($1.priceEUR ?? 0) * Double($1.copies) }
@@ -313,17 +317,35 @@ enum MyCollectionLogic {
         sort: MyCollectionSort,
         ascending: Bool
     ) -> [MyCollectionDisplayItem] {
-        let filtered = entries.filter {
-            $0.matches(query: query) && filters.matches($0)
+        (try? computeDisplayItems(
+            entries: entries, query: query, filters: filters, grouping: grouping,
+            sort: sort, ascending: ascending, checkCancellation: {}
+        )) ?? []
+    }
+
+    static func computeDisplayItems(
+        entries: [MyCollectionEntry], query: String, filters: MyCollectionFilters,
+        grouping: MyCollectionGrouping, sort: MyCollectionSort, ascending: Bool,
+        checkCancellation: () throws -> Void
+    ) throws -> [MyCollectionDisplayItem] {
+        let tokens = MyCollectionEntry.searchTokens(query)
+        var filtered: [MyCollectionEntry] = []
+        for (index, entry) in entries.enumerated() {
+            if index.isMultiple(of: 128) { try checkCancellation() }
+            if entry.matches(tokens: tokens) && filters.matches(entry) { filtered.append(entry) }
         }
         let items: [MyCollectionDisplayItem]
         switch grouping {
         case .separate:
-            items = filtered.map { MyCollectionDisplayItem(entries: [$0]) }
+            items = try filtered.enumerated().map { index, entry in
+                if index.isMultiple(of: 128) { try checkCancellation() }
+                return MyCollectionDisplayItem(entries: [entry])
+            }
         case .grouped:
             var groups: [String: [MyCollectionEntry]] = [:]
             var order: [String] = []
-            for entry in filtered {
+            for (index, entry) in filtered.enumerated() {
+                if index.isMultiple(of: 128) { try checkCancellation() }
                 let summary = entry.summary
                 let key = [
                     summary.language.identifier,
@@ -334,11 +356,17 @@ enum MyCollectionLogic {
                 if groups[key] == nil { order.append(key) }
                 groups[key, default: []].append(entry)
             }
-            items = order.compactMap { key in
-                groups[key].map { MyCollectionDisplayItem(entries: $0) }
+            items = try order.enumerated().compactMap { index, key in
+                if index.isMultiple(of: 128) { try checkCancellation() }
+                return groups[key].map { MyCollectionDisplayItem(entries: $0) }
             }
         }
-        return items.sorted { isOrderedBefore($0, $1, sort: sort, ascending: ascending) }
+        var comparisons = 0
+        return try items.sorted { lhs, rhs in
+            comparisons += 1
+            if comparisons.isMultiple(of: 128) { try checkCancellation() }
+            return isOrderedBefore(lhs, rhs, sort: sort, ascending: ascending)
+        }
     }
 
     static func page(
@@ -415,8 +443,8 @@ enum MyCollectionLogic {
     private static func nameOrder(
         _ lhs: MyCollectionDisplayItem, _ rhs: MyCollectionDisplayItem
     ) -> Int {
-        let lhsName = lhs.representative.summary.name.normalizedForSearch
-        let rhsName = rhs.representative.summary.name.normalizedForSearch
+        let lhsName = lhs.sortName
+        let rhsName = rhs.sortName
         if lhsName != rhsName { return lhsName < rhsName ? -1 : 1 }
         return 0
     }

@@ -6,8 +6,7 @@ import PokeTrainerLabDomain
 ///
 /// Data path (performance budget): ownership rows first (only what
 /// the user owns), then `cardSummaries(variantIDs:)` in batches of
-/// 500 for exactly those printings, then cached pricing per distinct
-/// owned language. The full catalog is never loaded. Search, filters,
+/// 500 for exactly those printings, then cached prices for their IDs. The full catalog is never loaded. Search, filters,
 /// grouping and sorting run in memory over the owned entries; the
 /// view renders a paginated prefix (`MyCollectionLogic.pageSize`)
 /// in a lazy grid/stack.
@@ -22,27 +21,31 @@ final class MyCollectionViewModel {
     private(set) var errorMessage: String?
 
     var searchText = "" {
-        didSet { recompute() }
+        didSet { if searchText != oldValue { scheduleRecompute(debounce: true) } }
     }
 
     var filters = MyCollectionFilters() {
-        didSet { recompute() }
+        didSet { if filters != oldValue { scheduleRecompute() } }
     }
 
     var grouping: MyCollectionGrouping = .grouped {
-        didSet { recompute() }
+        didSet { if grouping != oldValue { scheduleRecompute() } }
     }
 
     var sort: MyCollectionSort = .dateAdded {
         didSet {
             guard oldValue != sort else { return }
-            ascending = sort.defaultAscending
-            recompute()
+            let direction = sort.defaultAscending
+            if ascending == direction {
+                scheduleRecompute()
+            } else {
+                ascending = direction
+            }
         }
     }
 
     var ascending = MyCollectionSort.dateAdded.defaultAscending {
-        didSet { recompute() }
+        didSet { if ascending != oldValue { scheduleRecompute() } }
     }
 
     private let cardRepository: CardRepository
@@ -53,6 +56,7 @@ final class MyCollectionViewModel {
     private let priceEvaluator = EvaluatePriceWatchUseCase()
 
     @ObservationIgnored private var loadGeneration = UUID()
+    @ObservationIgnored private var displayTask: Task<Void, Never>?
 
     init(
         cardRepository: CardRepository,
@@ -81,8 +85,8 @@ final class MyCollectionViewModel {
     private(set) var estimatedValueEUR = 0.0
     private(set) var filteredCopies = 0
 
-    var visibleItems: [MyCollectionDisplayItem] {
-        MyCollectionLogic.page(items: displayItems, visibleCount: visibleCount)
+    var visibleItems: ArraySlice<MyCollectionDisplayItem> {
+        displayItems.prefix(visibleCount)
     }
 
     var hasMorePages: Bool { visibleCount < displayItems.count }
@@ -149,20 +153,26 @@ final class MyCollectionViewModel {
                 guard isCurrent(generation) else { return }
             }
 
-            let prices = await loadPrices(
-                languages: Set(summaries.map(\.language))
-            )
+            let priceRows = await loadPrices(variantIDs: summaries.map(\.id))
             guard isCurrent(generation) else { return }
 
-            entries = MyCollectionLogic.buildEntries(
-                ownerships: ownerships,
-                summaries: summaries,
-                priceEURByKey: prices,
+            let prepared = try await Self.prepareEntries(
+                ownerships: ownerships, summaries: summaries, prices: priceRows,
                 preferredLanguage: preferredLanguage
             )
+            guard isCurrent(generation) else { return }
+            entries = prepared.entries
+            totalCopies = prepared.copies
+            pricedCopies = prepared.pricedCopies
+            estimatedValueEUR = prepared.value
+            let task = scheduleRecompute()
+            await withTaskCancellationHandler {
+                await task.value
+            } onCancel: {
+                task.cancel()
+            }
+            guard isCurrent(generation) else { return }
             hasLoadedOnce = true
-            recomputeTotals()
-            recompute()
         } catch is CancellationError {
             return
         } catch {
@@ -173,33 +183,64 @@ final class MyCollectionViewModel {
         }
     }
 
-    /// Cached prices only, one batch read per owned language. A
-    /// pricing failure degrades to "no price" instead of failing the
-    /// whole screen: artwork and copies are the point here.
-    private func loadPrices(
-        languages: Set<CardLanguage>
-    ) async -> [String: Double] {
-        guard let cardPricingRepository else { return [:] }
-        var prices: [String: Double] = [:]
-        for language in languages.sorted() {
-            do {
-                let pricing = try await cardPricingRepository.pricing(language: language)
-                for entry in pricing {
-                    guard let price = priceEvaluator.cachedPriceEUR(pricing: entry) else {
-                        continue
-                    }
-                    prices["\(entry.variantID)|\(entry.language.identifier)"] = price
-                    if prices[entry.variantID] == nil {
-                        prices[entry.variantID] = price
-                    }
-                }
-            } catch {
-                logger?.warning(
-                    "My collection pricing load failed for \(language.identifier): \(error)"
-                )
-            }
+    private func loadPrices(variantIDs: [String]) async -> [CardPricing] {
+        guard let cardPricingRepository, !variantIDs.isEmpty else { return [] }
+        let interval = PerformanceSignpost.begin("MyCollectionCachedPrices")
+        defer { PerformanceSignpost.end("MyCollectionCachedPrices", interval) }
+        do {
+            return try await cardPricingRepository.pricing(variantIDs: variantIDs)
+        } catch is CancellationError {
+            return []
+        } catch {
+            logger?.warning("My collection pricing load failed: \(error)")
+            return []
         }
-        return prices
+    }
+
+    private struct PreparedEntries: Sendable {
+        let entries: [MyCollectionEntry]
+        let copies: Int
+        let pricedCopies: Int
+        let value: Double
+    }
+
+    private nonisolated static func prepareEntries(
+        ownerships: [CardOwnership], summaries: [CardSummary],
+        prices: [CardPricing], preferredLanguage: CardLanguage
+    ) async throws -> PreparedEntries {
+        let worker = Task.detached(priority: .userInitiated) {
+            let interval = PerformanceSignpost.begin("MyCollectionBuild")
+            defer { PerformanceSignpost.end("MyCollectionBuild", interval) }
+            var pricesByKey: [String: Double] = [:]
+            let evaluator = EvaluatePriceWatchUseCase()
+            for row in prices {
+                try Task.checkCancellation()
+                guard let price = evaluator.cachedPriceEUR(pricing: row) else { continue }
+                pricesByKey["\(row.variantID)|\(row.language.identifier)"] = price
+                pricesByKey[row.variantID] = price
+            }
+            let entries = MyCollectionLogic.buildEntries(
+                ownerships: ownerships, summaries: summaries,
+                priceEURByKey: pricesByKey, preferredLanguage: preferredLanguage
+            )
+            try Task.checkCancellation()
+            var copies = 0
+            var pricedCopies = 0
+            var value = 0.0
+            for entry in entries {
+                copies += entry.copies
+                if let price = entry.priceEUR {
+                    pricedCopies += entry.copies
+                    value += price * Double(entry.copies)
+                }
+            }
+            return PreparedEntries(entries: entries, copies: copies, pricedCopies: pricedCopies, value: value)
+        }
+        return try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
     }
 
     private func isCurrent(_ generation: UUID) -> Bool {
@@ -218,32 +259,55 @@ final class MyCollectionViewModel {
 
     /// Called when a tile near the end of the visible page appears.
     func loadMoreIfNeeded(currentItemID: String) {
-        guard hasMorePages,
-              let index = visibleItems.firstIndex(where: { $0.id == currentItemID }),
-              index >= visibleItems.count - 12 else { return }
+        guard hasMorePages else { return }
+        let end = min(visibleCount, displayItems.count)
+        let tail = displayItems[max(0, end - 12) ..< end]
+        guard tail.contains(where: { $0.id == currentItemID }) else { return }
         visibleCount += MyCollectionLogic.pageSize
     }
 
-    private func recomputeTotals() {
-        totalCopies = entries.reduce(0) { $0 + $1.copies }
-        pricedCopies = entries
-            .filter { $0.priceEUR != nil }
-            .reduce(0) { $0 + $1.copies }
-        estimatedValueEUR = entries.reduce(0) {
-            $0 + ($1.priceEUR ?? 0) * Double($1.copies)
+    @discardableResult
+    private func scheduleRecompute(debounce: Bool = false) -> Task<Void, Never> {
+        displayTask?.cancel()
+        let (entries, query, filters, grouping, sort, ascending) = (
+            entries, searchText, filters, grouping, sort, ascending
+        )
+        let task = Task { [weak self] in
+            do {
+                if debounce { try await Task.sleep(for: .milliseconds(150)) }
+                try Task.checkCancellation()
+                let worker = Task.detached(priority: .userInitiated) {
+                    let interval = PerformanceSignpost.begin("MyCollectionFilter")
+                    defer { PerformanceSignpost.end("MyCollectionFilter", interval) }
+                    let items = try MyCollectionLogic.computeDisplayItems(
+                        entries: entries, query: query, filters: filters, grouping: grouping,
+                        sort: sort, ascending: ascending, checkCancellation: { try Task.checkCancellation() }
+                    )
+                    return (items, items.reduce(0) { $0 + $1.totalCopies })
+                }
+                let (items, copies) = try await withTaskCancellationHandler {
+                    try await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
+                guard let self, !Task.isCancelled else { return }
+                visibleCount = MyCollectionLogic.pageSize
+                displayItems = items
+                filteredCopies = copies
+            } catch {
+                // Both the debounce and the pure worker only throw cancellation.
+            }
         }
+        displayTask = task
+        return task
     }
 
-    private func recompute() {
-        visibleCount = MyCollectionLogic.pageSize
-        displayItems = MyCollectionLogic.displayItems(
-            entries: entries,
-            query: searchText,
-            filters: filters,
-            grouping: grouping,
-            sort: sort,
-            ascending: ascending
-        )
-        filteredCopies = displayItems.reduce(0) { $0 + $1.totalCopies }
+    /// Await the latest scheduled filter without assuming a debounce duration.
+    func waitForDisplayUpdate() async {
+        await displayTask?.value
+    }
+
+    func cancelDisplayWork() {
+        displayTask?.cancel()
     }
 }

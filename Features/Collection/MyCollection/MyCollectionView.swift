@@ -59,6 +59,7 @@ struct MyCollectionView: View {
                 MyCollectionFiltersSheet(viewModel: viewModel)
             }
             .task { await viewModel.load() }
+            .onDisappear { viewModel.cancelDisplayWork() }
             .refreshable { await viewModel.load() }
     }
 

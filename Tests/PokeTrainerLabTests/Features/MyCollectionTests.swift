@@ -194,8 +194,8 @@ final class MyCollectionTests: XCTestCase {
     }
 
     func testPaginationPrefix() {
-        let many = (0 ..< 130).map {
-            entry(summary(id: "c\($0)", name: "Card \($0)", number: "\($0)", numeric: $0))
+        let many = (0 ..< 130).map { (index: Int) in
+            entry(summary(id: "c\(index)", name: "Card \(index)", number: "\(index)", numeric: index))
         }
         let all = items(many)
         XCTAssertEqual(
@@ -242,7 +242,7 @@ final class MyCollectionTests: XCTestCase {
     private final class CallLog: @unchecked Sendable {
         var summaryBatchSizes: [Int] = []
         var fullCatalogCalls = 0
-        var pricingLanguages: [String] = []
+        var pricingBatches: [[String]] = []
     }
 
     private struct CardStub: CardRepository {
@@ -293,11 +293,16 @@ final class MyCollectionTests: XCTestCase {
     private struct PricingStub: CardPricingRepository {
         let log: CallLog
         func pricing(for _: String) async throws -> CardPricing? { nil }
-        func pricing(language: CardLanguage) async throws -> [CardPricing] {
-            log.pricingLanguages.append(language.identifier)
+        func pricing(language _: CardLanguage) async throws -> [CardPricing] {
+            XCTFail("Should not load complete language pricing")
+            return []
+        }
+        func pricing(variantIDs: [String]) async throws -> [CardPricing] {
+            log.pricingBatches.append(variantIDs)
+            guard variantIDs.contains("g1") else { return [] }
             return [
                 CardPricing(
-                    variantID: "g1", language: language, sourceProvider: .tcgDex,
+                    variantID: "g1", language: .appDefault, sourceProvider: .tcgDex,
                     entries: [
                         CardPriceEntry(
                             market: .cardmarket, currencyCode: "EUR", low: 44.10
@@ -313,8 +318,8 @@ final class MyCollectionTests: XCTestCase {
     func testViewModelLoadsOwnedBatchOnlyAndPaginates() async {
         let log = CallLog()
         let summaries = [summary(id: "g1")]
-            + (0 ..< 130).map {
-                summary(id: "c\($0)", name: "Card \($0)", number: "\($0)", numeric: $0)
+            + (0 ..< 130).map { (index: Int) in
+                summary(id: "c\(index)", name: "Card \(index)", number: "\(index)", numeric: index)
             }
         let ownerships = summaries.map {
             CardOwnership(variantID: $0.id, copiesCount: 1)
@@ -332,7 +337,7 @@ final class MyCollectionTests: XCTestCase {
         XCTAssertEqual(viewModel.totalPrintings, 131)
         XCTAssertEqual(log.fullCatalogCalls, 0)
         XCTAssertEqual(log.summaryBatchSizes, [131])
-        XCTAssertEqual(log.pricingLanguages, ["it-IT"])
+        XCTAssertEqual(log.pricingBatches.map { Set($0) }, [Set(ownerships.map(\.variantID))])
         XCTAssertEqual(
             viewModel.entries.first { $0.variantID == "g1" }?.priceEUR, 44.10
         )
@@ -345,9 +350,14 @@ final class MyCollectionTests: XCTestCase {
         XCTAssertEqual(viewModel.visibleItems.count, 120)
 
         viewModel.searchText = "5ban"
+        await viewModel.waitForDisplayUpdate()
         XCTAssertEqual(viewModel.displayItems.count, 131)
+
+        viewModel.searchText = "no-such-card"
         viewModel.searchText = "gengar"
+        await viewModel.waitForDisplayUpdate()
         XCTAssertEqual(viewModel.displayItems.count, 1)
         XCTAssertEqual(viewModel.visibleItems.count, 1)
+        XCTAssertEqual(viewModel.visibleItems.first?.representative.variantID, "g1")
     }
 }

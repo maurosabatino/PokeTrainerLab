@@ -142,7 +142,7 @@ final class PokedexSnapshotTests: XCTestCase {
         XCTAssertNil(store.load(language: .english))
     }
 
-    func testViewModelShowsSnapshotInstantlyThenRefreshReplacesAndResaves() async throws {
+    func testViewModelRefreshReplacesAndResavesSnapshot() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
         try store.save(PokedexSnapshot(catalog: makeCatalog(), language: .english))
@@ -158,13 +158,9 @@ final class PokedexSnapshotTests: XCTestCase {
             snapshotStore: store
         )
 
-        // Instant, before any load: snapshot counts, no printings.
-        XCTAssertTrue(model.isShowingSnapshot)
+        // Initialization does not synchronously publish a disk snapshot.
+        XCTAssertNil(model.catalog)
         XCTAssertFalse(model.hasLoadedFreshCatalog)
-        XCTAssertEqual(model.visibleSpecies.map(\.dexID), [1])
-        XCTAssertEqual(model.visibleSpecies.first?.printingsCount, 2)
-        XCTAssertEqual(model.visibleSpecies.first?.ownedCopies, 3)
-        XCTAssertEqual(model.visibleSpecies.first?.isSummaryOnly, true)
 
         await model.load()
 
@@ -182,7 +178,7 @@ final class PokedexSnapshotTests: XCTestCase {
         XCTAssertEqual(resaved.species.first?.ownedCopies, 5)
     }
 
-    func testViewModelIgnoresStaleLanguageSnapshot() throws {
+    func testViewModelIgnoresStaleLanguageSnapshot() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
         try store.save(PokedexSnapshot(catalog: makeCatalog(), language: .english))
@@ -192,7 +188,9 @@ final class PokedexSnapshotTests: XCTestCase {
             preferredLanguage: .appDefault,
             snapshotStore: store
         )
-        XCTAssertNil(model.catalog)
+        await model.load()
+
+        XCTAssertTrue(model.hasLoadedFreshCatalog)
         XCTAssertFalse(model.isShowingSnapshot)
         XCTAssertTrue(model.visibleSpecies.isEmpty)
     }

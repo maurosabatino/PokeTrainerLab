@@ -17,6 +17,19 @@ public actor TCGDexCardPricingProvider: CardPricingProvider {
         try await repository.pricing(for: "\(cardID)_\(language.identifier)")
     }
 
+    public func cachedPricing(for items: [PriceWatchItem]) async throws -> [String: CardPricing] {
+        let lookups = items.filter(\.hasStoredPricingSource).map {
+            (variantID: $0.variantID, priceID: "\($0.pricingRemoteID)_\($0.language.identifier)")
+        }
+        let prices = try await repository.pricing(variantIDs: lookups.map { $0.priceID })
+        let byPriceID = Dictionary(prices.map { ($0.variantID, $0) }, uniquingKeysWith: { first, _ in first })
+        var result: [String: CardPricing] = [:]
+        for lookup in lookups {
+            result[lookup.variantID] = byPriceID[lookup.priceID]
+        }
+        return result
+    }
+
     public func refreshPricing(cardID: String, language: CardLanguage) async throws -> CardPricing? {
         // Japanese cards exist only in the ja catalog; pricing detail
         // must route there instead of the English canonical copy.

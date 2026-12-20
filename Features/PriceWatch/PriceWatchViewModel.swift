@@ -371,16 +371,14 @@ final class PriceWatchViewModel {
 
     private func loadCachedPricing() async {
         guard let pricingProvider else { return }
-        for item in items where item.hasStoredPricingSource {
-            do {
-                if let pricing = try await pricingProvider.cachedPricing(
-                    cardID: item.pricingRemoteID, language: item.language
-                ) {
-                    pricingByVariantID[item.variantID] = pricing
-                }
-            } catch {
-                logger?.warning("Cached pricing unavailable for \(item.variantID): \(error)")
-            }
+        do {
+            let pricing = try await pricingProvider.cachedPricing(for: items)
+            try Task.checkCancellation()
+            pricingByVariantID = pricing
+        } catch is CancellationError {
+            return
+        } catch {
+            logger?.warning("Cached watchlist pricing unavailable: \(error)")
         }
     }
 

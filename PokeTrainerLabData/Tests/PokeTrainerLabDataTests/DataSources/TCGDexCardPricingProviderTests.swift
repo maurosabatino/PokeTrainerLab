@@ -20,6 +20,27 @@ final class TCGDexCardPricingProviderTests: XCTestCase {
         XCTAssertEqual(standard.average30, 3.48)
     }
 
+    func test_cachedBatchMapsLocalizedSnapshotsToWatchedVariantsWithoutNetwork() async throws {
+        let database = try AppDatabase.inMemory()
+        let client = PricingHTTPStub(data: Data())
+        let provider = TCGDexCardPricingProvider(repository: database.cardPricingRepository, httpClient: client)
+        let italian = CardLanguage(identifier: "it-IT")
+        let price = CardPricing(variantID: "sv01-001_it-IT", language: italian, sourceProvider: .tcgDex, entries: [])
+        try await database.cardPricingRepository.save([price])
+        let watch = PriceWatchItem(
+            variantID: "sv01-001_it-IT__reverse", cardName: "Watched", setCode: "sv01",
+            collectorNumber: "001", language: italian, hasStoredPricingSource: true, thresholdEUR: 10
+        )
+        let otherLanguage = PriceWatchItem(
+            variantID: "sv01-001_en-US", cardName: "Watched", setCode: "sv01",
+            collectorNumber: "001", language: .english, hasStoredPricingSource: true, thresholdEUR: 10
+        )
+        let result = try await provider.cachedPricing(for: [watch, otherLanguage])
+        let requests = await client.requests
+        XCTAssertEqual(result, [watch.variantID: price])
+        XCTAssertTrue(requests.isEmpty)
+    }
+
     func test_failedRefreshPreservesCachedPrices() async throws {
         let database = try AppDatabase.inMemory()
         let old = CardPricing(

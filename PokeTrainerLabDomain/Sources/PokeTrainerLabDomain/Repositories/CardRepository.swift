@@ -117,5 +117,18 @@ public extension CardOwnershipRepository {
 public protocol CardPricingRepository: Sendable {
     func pricing(for variantID: String) async throws -> CardPricing?
     func pricing(language: CardLanguage) async throws -> [CardPricing]
+    func pricing(variantIDs: [String]) async throws -> [CardPricing]
     func save(_ pricing: [CardPricing]) async throws
+}
+
+public extension CardPricingRepository {
+    func pricing(variantIDs: [String]) async throws -> [CardPricing] {
+        var seen = Set<String>()
+        var result: [CardPricing] = []
+        for id in variantIDs where seen.insert(id).inserted {
+            try Task.checkCancellation()
+            if let price = try await pricing(for: id) { result.append(price) }
+        }
+        return result
+    }
 }

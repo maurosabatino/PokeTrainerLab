@@ -4,7 +4,7 @@ import PokeTrainerLabDomain
 /// Lightweight persisted Pokédex snapshot: one summary row per species
 /// (dex number, names, card/owned counts) plus the catalog totals, with
 /// no printings and no cards. It exists so the first Pokédex opening of
-/// a launch renders instantly instead of waiting for the full catalog
+/// a launch can render after an asynchronous disk read instead of waiting for the full catalog
 /// (preferred language + Japanese + ownership) to rebuild; the view
 /// model always refreshes in the background and re-saves, so the
 /// snapshot is a launch cache, never a source of truth.
@@ -36,6 +36,20 @@ struct PokedexSnapshot: Codable, Equatable, Sendable {
     let pokemonCardsWithoutDexID: Int
     let pokemonCardsTotal: Int
     let species: [Species]
+
+    init(
+        version: Int,
+        languageIdentifier: String?,
+        pokemonCardsWithoutDexID: Int,
+        pokemonCardsTotal: Int,
+        species: [Species]
+    ) {
+        self.version = version
+        self.languageIdentifier = languageIdentifier
+        self.pokemonCardsWithoutDexID = pokemonCardsWithoutDexID
+        self.pokemonCardsTotal = pokemonCardsTotal
+        self.species = species
+    }
 
     init(catalog: PokedexCatalog, language: CardLanguage?) {
         version = Self.currentVersion

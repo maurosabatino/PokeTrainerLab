@@ -101,6 +101,21 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         XCTAssertEqual(results.map(\.id).sorted(), [englishCard.id, italianCard.id].sorted())
     }
 
+    func test_pricingBatchOnlyReturnsRequestedRowsAcrossChunks() async throws {
+        let database = try AppDatabase.inMemory()
+        let repo = database.cardPricingRepository
+        let priceRows = (0 ... 505).map {
+            CardPricing(variantID: "price-\($0)", language: italian, sourceProvider: .tcgDex, entries: [])
+        }
+        try await repo.save(priceRows)
+        let requested = Array(priceRows.dropLast().map(\.variantID))
+        let actual = try await repo.pricing(variantIDs: requested + [requested[0], "missing"])
+        XCTAssertEqual(actual.count, requested.count)
+        XCTAssertEqual(Set(actual.map(\.variantID)), Set(requested))
+        let empty = try await repo.pricing(variantIDs: [])
+        XCTAssertTrue(empty.isEmpty)
+    }
+
     func test_ownershipSaveAllAndDeleteBatch_roundTrip() async throws {
         let database = try AppDatabase.inMemory()
         let repo = database.cardOwnershipRepository

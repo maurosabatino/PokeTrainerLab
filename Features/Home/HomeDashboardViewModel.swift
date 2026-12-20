@@ -12,7 +12,7 @@ import PokeTrainerLabDomain
 final class HomeDashboardViewModel {
     /// Typed load request, mirroring `HomeCompetitionOverviewViewModel`:
     /// dependencies arrive as data from the view's environment.
-    struct LoadRequest {
+    struct LoadRequest: Sendable {
         let personalEventRepository: PersonalEventRepository?
         let matchRepository: (any MatchRecordRepository)?
         let priceWatchRepository: (any PriceWatchRepository)?
@@ -34,9 +34,10 @@ final class HomeDashboardViewModel {
         isLoading = true
         defer { isLoading = false }
 
-        let events = await loadEvents(request)
-        let matches = await loadMatches(request)
-        let watch = await loadWatchlist(request)
+        async let pendingEvents = loadEvents(request)
+        async let pendingMatches = loadMatches(request)
+        async let pendingWatch = loadWatchlist(request)
+        let (events, matches, watch) = await (pendingEvents, pendingMatches, pendingWatch)
         guard !Task.isCancelled else { return }
         summary = HomeDashboardBuilder.build(HomeDashboardInput(
             events: events,
@@ -112,20 +113,14 @@ final class HomeDashboardViewModel {
         }
         var result = WatchlistResult(count: items.count)
         guard let pricingProvider = request.pricingProvider else { return result }
-        var pricingByVariantID: [String: CardPricing] = [:]
-        for item in items where item.hasStoredPricingSource {
-            do {
-                if let pricing = try await pricingProvider.cachedPricing(
-                    cardID: item.pricingRemoteID, language: item.language
-                ) {
-                    pricingByVariantID[item.variantID] = pricing
-                }
-            } catch is CancellationError {
-                return result
-            } catch {
-                request.logger?.warning("Home cached pricing load failed: \(error)")
-                return result
-            }
+        let pricingByVariantID: [String: CardPricing]
+        do {
+            pricingByVariantID = try await pricingProvider.cachedPricing(for: items)
+        } catch is CancellationError {
+            return result
+        } catch {
+            request.logger?.warning("Home cached pricing load failed: \(error)")
+            return result
         }
         result.alerts = watchEvaluator.execute(
             items: items, pricingByVariantID: pricingByVariantID,
