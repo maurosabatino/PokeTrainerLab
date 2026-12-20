@@ -273,6 +273,24 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(attack.damage?.rawValue, "10")
     }
 
+    func test_mapCard_missingImageDerivesEnglishAssetForPromoSet() throws {
+        // Real `mep` payload shape (2026-12-20): no `image` in it/en, while
+        // the English CDN asset exists at the canonical me/mep path.
+        let json = Data("""
+        {"id":"mep-001","localId":"001","name":"Meganium","category":"Pokemon",
+         "set":{"id":"mep","name":"MEP Black Star Promos"}}
+        """.utf8)
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: json)
+
+        let card = try XCTUnwrap(TCGDexMapper.mapCard(
+            englishDetail: dto, localizedDetail: dto,
+            language: italian, fallbackSetCode: "mep", fallbackSetAbbreviation: "MEP"
+        ))
+
+        XCTAssertEqual(card.images.front?.absoluteString, "https://assets.tcgdex.net/en/me/mep/001/high.webp")
+        XCTAssertNil(TCGDexMapper.derivedImageBase(setCode: "sv2a", localId: "170", language: .japanese))
+    }
+
     func test_mapCard_trainerMapsSubtypeAndEffectTextBox() throws {
         let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: FixtureLoader.data("tcgdex_card_sv01-169_en"))
 

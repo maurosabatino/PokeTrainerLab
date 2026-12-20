@@ -285,7 +285,13 @@ enum TCGDexMapper {
 
         // Image: prefer the localized URL (language-scoped path, e.g. /it/sv/sv10/001)
         // and fall back to the English URL only when the localized one is absent.
+        // Some sets (verified `mep`, 2026-12-20) publish no `image` field in
+        // any language while the English asset exists on the CDN at the
+        // canonical path, so derive it; a genuine miss stays a placeholder
+        // and failures are not negatively cached. Japanese sets are a
+        // separate catalog and never fall back to an English printing.
         let imageBase = localizedDetail.image?.nonEmpty ?? englishDetail.image?.nonEmpty
+            ?? derivedImageBase(setCode: setCode, localId: englishDetail.localId, language: language)
 
         return PokemonCard(
             id: identity.variantID,
@@ -546,6 +552,15 @@ enum TCGDexMapper {
     /// HTML if accessed as-is; appending `.webp` gives the actual image file.
     /// Card images use a different format (`/high.webp` subpath) and must NOT
     /// go through this helper.
+    /// Canonical English CDN path for a card whose payload carries no
+    /// `image` (see `makeCard`). Nil for the Japanese catalog and for
+    /// payloads without a collector number to build the path from.
+    static func derivedImageBase(setCode: String, localId: String?, language: CardLanguage) -> String? {
+        guard !language.identifier.hasPrefix("ja"), let localId = localId?.nonEmpty else { return nil }
+        let seriesID = deriveSeriesID(fromSetID: setCode)
+        return "https://assets.tcgdex.net/en/\(seriesID)/\(setCode)/\(localId)"
+    }
+
     static func appendWebPIfNeeded(_ urlString: String) -> String {
         let known = [".webp", ".png", ".jpg", ".jpeg"]
         guard !known.contains(where: urlString.hasSuffix) else { return urlString }

@@ -99,6 +99,10 @@ final class OfflineDownloadState {
     }
 
     private func signature(_ set: CardSet) -> String {
-        "\(set.hash)|\(set.recordsCount)|\(set.totalCount)|variants2"
+        // `mep` rows synced before the derived-image fallback carry no
+        // artwork URL; bump only that set so it re-syncs once instead of
+        // invalidating every checkpoint in the catalog.
+        let marker = set.code == "mep" ? "variants2-images3" : "variants2"
+        return "\(set.hash)|\(set.recordsCount)|\(set.totalCount)|\(marker)"
     }
 }
