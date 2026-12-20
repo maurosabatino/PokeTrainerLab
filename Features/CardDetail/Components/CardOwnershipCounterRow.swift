@@ -52,7 +52,7 @@ struct CardOwnershipCounterRow: View {
                         .accessibilityLabel(L10n.Common.loading)
                 }
             }
-            .tint(appTheme.palette.accent(for: appTheme))
+            .tint(appTheme.palette.accent)
         }
         .padding(.vertical, PTLSpacing.xs)
         .sensoryFeedback(.impact(weight: .light), trigger: copiesCount)

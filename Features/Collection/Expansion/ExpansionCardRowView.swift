@@ -50,7 +50,7 @@ struct ExpansionCardRowView: View {
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
-                    .background(appTheme.palette.accent(for: appTheme), in: Capsule())
+                    .background(appTheme.palette.accent, in: Capsule())
                     .foregroundStyle(appTheme.palette.onAccent)
                 }
             }

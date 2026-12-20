@@ -198,7 +198,7 @@ struct DeckImportView: View {
         }
         .labelStyle(.titleAndIcon)
         .buttonBorderShape(.capsule)
-        .tint(appTheme.palette.accent(for: appTheme))
+        .tint(appTheme.palette.accent)
     }
 
     @ViewBuilder

@@ -376,7 +376,7 @@ private struct CollectionOverviewHeader: View {
                             .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     ProgressView(value: progress.fraction)
-                        .tint(appTheme.palette.accent(for: appTheme))
+                        .tint(appTheme.palette.accent)
                 }
                 .padding(.top, PTLSpacing.xxs)
             }
@@ -391,7 +391,7 @@ private struct CollectionOverviewHeader: View {
                             .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     ProgressView(value: progress.fraction)
-                        .tint(appTheme.palette.accent(for: appTheme))
+                        .tint(appTheme.palette.accent)
                 }
                 .padding(.top, PTLSpacing.xxs)
             }

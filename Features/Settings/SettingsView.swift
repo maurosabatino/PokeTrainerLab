@@ -320,7 +320,7 @@ struct SettingsView: View {
             }
             ProgressView()
                 .progressViewStyle(.linear)
-                .tint(appTheme.palette.accent(for: appTheme))
+                .tint(appTheme.palette.accent)
         }
         .padding(.vertical, PTLSpacing.xxs)
     }

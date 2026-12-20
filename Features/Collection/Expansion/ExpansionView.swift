@@ -364,7 +364,7 @@ struct ExpansionView: View {
                 ProgressView()
                     .progressViewStyle(.linear)
                     .frame(maxWidth: 280)
-                    .tint(appTheme.palette.accent(for: appTheme))
+                    .tint(appTheme.palette.accent)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, PTLSpacing.xl)
@@ -559,7 +559,7 @@ private struct ExpansionCardsGrid: View {
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
-                .background(appTheme.palette.accent(for: appTheme), in: Capsule())
+                .background(appTheme.palette.accent, in: Capsule())
                 .foregroundStyle(appTheme.palette.onAccent)
                 .padding(PTLCardGridLayout.badgeInset)
                 .accessibilityLabel(

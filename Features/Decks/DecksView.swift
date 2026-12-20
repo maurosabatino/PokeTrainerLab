@@ -269,7 +269,7 @@ struct DecksView: View {
                 isImportPresented = true
             }
             .buttonStyle(.bordered)
-            .tint(appTheme.palette.accent(for: appTheme))
+            .tint(appTheme.palette.accent)
             .frame(minHeight: 44)
         }
     }

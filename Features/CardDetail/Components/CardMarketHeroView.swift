@@ -532,7 +532,7 @@ struct CardMarketHeroView<WatchContent: View>: View {
                         ))
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(
-                            change <= 0 ? appTheme.palette.successTextText : appTheme.palette.danger
+                            change <= 0 ? appTheme.palette.successText : appTheme.palette.danger
                         )
                     }
                     Text(verbatim: last.capturedAt.formatted(

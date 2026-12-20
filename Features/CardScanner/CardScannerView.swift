@@ -211,7 +211,7 @@ struct CardScannerView: View {
                 Spacer()
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(appTheme.palette.accent(for: appTheme))
+                        .foregroundStyle(appTheme.palette.accent)
                         .accessibilityLabel(L10n.Common.Accessibility.selected)
                 }
             }
@@ -220,7 +220,7 @@ struct CardScannerView: View {
             .overlay {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 18)
-                        .stroke(appTheme.palette.accent(for: appTheme), lineWidth: 2)
+                        .stroke(appTheme.palette.accent, lineWidth: 2)
                 }
             }
         }
