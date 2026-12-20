@@ -6,7 +6,9 @@ import PokeTrainerLabDomain
 /// Single-language by design: each call fetches one language. To populate
 /// the canonical identity fields (`deckLimitID`, `functionalCardID`, etc.) the
 /// English copy of every card is fetched in parallel with the requested
-/// localised copy and the two are zipped at the mapper boundary. That keeps
+/// localised copy and the two are zipped at the mapper boundary. The
+/// Japanese catalog is separate (its sets do not exist in English), so
+/// for Japanese the Japanese copy itself is canonical. That keeps
 /// the per-language API simple while guaranteeing canonical identity
 /// correctness, which is what enables ownership-per-language but
 /// validation-per-deck-limit.
@@ -166,10 +168,13 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         onProgress: (@Sendable (Int, Int) -> Void)?
     ) async throws -> SyncFetchOutcome<[PokemonCard]> {
         try Task.checkCancellation()
-        // 1. English set detail — authoritative card ID list + canonical set data.
-        //    Always English so identity fields (deckLimitID, functionalCardID) stay
-        //    stable regardless of the requested language.
-        let englishSet = try await englishSetDetail(setCode: setCode)
+        // 1. Canonical set detail — authoritative card ID list + set data.
+        //    English for the international catalog, so identity fields
+        //    (deckLimitID, functionalCardID) stay stable across languages;
+        //    Japanese for the separate Japanese catalog, whose sets
+        //    (e.g. SV1V) do not exist in English at all.
+        let canonical = canonicalLanguage(for: language)
+        let englishSet = try await setDetail(setCode: setCode, language: canonical)
         let cardIDs = (englishSet.cards ?? []).compactMap { $0.id?.nonEmptyOrNil }
         guard !cardIDs.isEmpty else {
             if max(englishSet.cardCount?.official ?? 0, englishSet.cardCount?.total ?? 0) > 0 {
@@ -184,10 +189,10 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         //    Failures are aggregated: obtained cards are returned as an explicit
         //    partial result so the caller can persist them without marking the
         //    set complete.
-        let totalRequests = cardIDs.count * (language == .english ? 1 : 2)
+        let totalRequests = cardIDs.count * (language == canonical ? 1 : 2)
         let englishCount = cardIDs.count
         let englishBatch = try await detailFetcher.fetchCardDetails(
-            cardIDs: cardIDs, setCode: setCode, language: .english
+            cardIDs: cardIDs, setCode: setCode, language: canonical
         ) { completed in
             onProgress?(completed, totalRequests)
         }
@@ -195,6 +200,7 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         // 3. Per-card localized details (see `localizedDetails`).
         let localized = try await localizedDetails(LocalizedRequest(
             cardIDs: cardIDs, setCode: setCode, language: language,
+            canonicalLanguage: canonical,
             englishValues: englishBatch.values,
             progress: ProgressContext(englishCount: englishCount, totalRequests: totalRequests, onProgress: onProgress)
         ))
@@ -236,8 +242,10 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
             return cached
         }
 
-        let cardIDs = try await fetchEnglishCardIDs(setCode: setCode)
-        let batch = try await detailFetcher.fetchCardDetails(cardIDs: cardIDs, setCode: setCode, language: .english)
+        let cardIDs = try await fetchCanonicalCardIDs(setCode: setCode, language: language)
+        let batch = try await detailFetcher.fetchCardDetails(
+            cardIDs: cardIDs, setCode: setCode, language: canonicalLanguage(for: language)
+        )
         guard batch.failures.isEmpty else {
             // Pricing has no coverage channel of its own: surface the gap as a
             // throw so the orchestrator logs/records it as best-effort partial
@@ -258,22 +266,28 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
 
     // MARK: - Private
 
-    private func fetchEnglishCardIDs(setCode: String) async throws -> [String] {
-        let englishSet = try await englishSetDetail(setCode: setCode)
-        return (englishSet.cards ?? []).compactMap { $0.id?.nonEmptyOrNil }
+    /// Canonical identity language: English for the international
+    /// catalog, Japanese for the separate Japanese catalog.
+    private func canonicalLanguage(for language: CardLanguage) -> CardLanguage {
+        language == .japanese ? .japanese : .english
     }
 
-    /// English set detail: authoritative card ID list + canonical set data.
-    private func englishSetDetail(setCode: String) async throws -> TCGDexSetDetailDTO {
-        guard let englishSetURL = endpointBuilder.setDetailURL(language: .english, setCode: setCode) else {
-            throw CardDataSourceError.unsupportedLanguage(.english)
+    private func fetchCanonicalCardIDs(setCode: String, language: CardLanguage) async throws -> [String] {
+        let set = try await setDetail(setCode: setCode, language: canonicalLanguage(for: language))
+        return (set.cards ?? []).compactMap { $0.id?.nonEmptyOrNil }
+    }
+
+    /// Canonical set detail: authoritative card ID list + set data.
+    private func setDetail(setCode: String, language: CardLanguage) async throws -> TCGDexSetDetailDTO {
+        guard let url = endpointBuilder.setDetailURL(language: language, setCode: setCode) else {
+            throw CardDataSourceError.unsupportedLanguage(language)
         }
-        let englishSetData = try await httpClient.data(from: englishSetURL)
+        let data = try await httpClient.data(from: url)
         do {
-            return try decoder.decode(TCGDexSetDetailDTO.self, from: englishSetData)
+            return try decoder.decode(TCGDexSetDetailDTO.self, from: data)
         } catch {
             throw CardDataSourceError.malformedResponse(
-                detail: "set detail \(setCode) en: \(error.localizedDescription)"
+                detail: "set detail \(setCode) \(language.identifier): \(error.localizedDescription)"
             )
         }
     }
@@ -298,6 +312,7 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
         let cardIDs: [String]
         let setCode: String
         let language: CardLanguage
+        let canonicalLanguage: CardLanguage
         let englishValues: [String: TCGDexCardDetailDTO]
         let progress: ProgressContext
     }
@@ -314,7 +329,7 @@ public actor TCGDexCardDataSource: CardDataSource, CardPricingDataSource, CardDa
     /// any other failure is required partial, so the set stays retryable
     /// instead of being checkpointed as complete.
     private func localizedDetails(_ request: LocalizedRequest) async throws -> LocalizedOutcome {
-        if request.language == .english {
+        if request.language == request.canonicalLanguage {
             return LocalizedOutcome(details: request.englishValues, coverage: [])
         }
         let progress = request.progress

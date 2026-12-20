@@ -294,9 +294,12 @@ final class ExpansionViewModel {
             return
         }
         let partial = result.partialCoverage.first { $0.scope == .cards } ?? result.partialCoverage.first
+        // A top-level failure (e.g. set detail unreachable) carries no
+        // coverage row: fall back to the set's declared total instead
+        // of reporting a meaningless "0 of 0".
         syncWarningMessage = L10n.Collection.Expansion.partialSync(
             obtained: partial?.obtainedCount ?? 0,
-            expected: partial?.expectedCount ?? 0
+            expected: max(partial?.expectedCount ?? 0, set.totalCount)
         )
         logger?.warning(
             "Partial sync for \(set.code): failures=\(result.failures.count) "

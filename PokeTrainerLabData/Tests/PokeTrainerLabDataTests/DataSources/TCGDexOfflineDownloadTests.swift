@@ -22,6 +22,29 @@ final class TCGDexOfflineDownloadTests: XCTestCase {
         XCTAssertEqual(recorder.values.map(\.1), [2, 2])
     }
 
+    /// Japanese sets exist only in the ja catalog (SV1V has no English
+    /// printing): fetchCards must route canonical identity through ja,
+    /// never through en, and make a single detail pass.
+    func test_japaneseSetFetchesThroughJapaneseCatalogOnly() async throws {
+        let detail = Data(#"""
+        {"id":"SV1V-001","localId":"001","name":"クヌギダマ","category":"Pokemon",
+         "image":"https://assets.tcgdex.net/ja/SV/SV1V/001",
+         "set":{"id":"SV1V","name":"バイオレットex"},
+         "variants":{"normal":true,"reverse":false,"holo":false}}
+        """#.utf8)
+        let client = OfflineHTTPStub(responses: [
+            "/v2/ja/sets/SV1V": .data(setPayload(ids: ["SV1V-001"])),
+            "/v2/ja/cards/SV1V-001": .data(detail)
+        ])
+        let outcome = try await TCGDexCardDataSource(httpClient: client)
+            .fetchCards(setCode: "SV1V", language: .japanese)
+        XCTAssertEqual(outcome.value.count, 1)
+        XCTAssertTrue(outcome.isComplete)
+        XCTAssertEqual(outcome.value.first?.language, .japanese)
+        XCTAssertEqual(outcome.value.first?.setCode, "SV1V")
+        XCTAssertEqual(outcome.value.first?.name, "クヌギダマ")
+    }
+
     func test_missingEnglishCardReturnsExplicitPartialSet() async throws {
         let client = try OfflineHTTPStub(responses: [
             "/v2/en/sets/sv01": .data(setPayload(ids: ["sv01-001", "sv01-002"])),
