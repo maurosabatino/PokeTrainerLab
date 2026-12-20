@@ -106,32 +106,59 @@ final class DeepCollectionViewModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            locations = try await deepRepository.locations()
-            placements = try await deepRepository.placements()
-            ledger = try await deepRepository.ledgerEntries()
-            snapshots = try await deepRepository.priceSnapshots()
-            sessions = try await deepRepository.sweepSessions()
-            ownerships = try await cardOwnershipRepository?.ownerships() ?? []
-            decks = (try await deckRepository?.decks() ?? [])
-                .sorted { $0.name < $1.name }
+            async let archive = deepRepository.deepCollectionBackup()
+            async let localOwnership = cardOwnershipRepository?.ownerships() ?? []
+            async let localDecks = deckRepository?.decks() ?? []
+            let snapshot = try await Self.prepareSnapshot(
+                archive: archive, ownerships: localOwnership, decks: localDecks, repository: cardRepository
+            )
+            try Task.checkCancellation()
+            locations = snapshot.archive.locations
+            placements = snapshot.archive.placements
+            ledger = snapshot.archive.ledger
+            snapshots = snapshot.archive.priceSnapshots
+            sessions = snapshot.archive.sweepSessions
+            ownerships = snapshot.ownerships
+            decks = snapshot.decks
+            summariesByVariantID = snapshot.summaries
             if selectedDeckID == nil { selectedDeckID = decks.first?.id }
-            let variantIDs = Set(ownerships.map(\.variantID))
-                .union(ledger.map(\.variantID))
-                .union(placements.map(\.variantID))
-                .union(decks.flatMap { $0.cards.map(\.variantID) })
-                .union(locations.compactMap(\.coverVariantID))
-            let summaries = try await cardRepository.cardSummaries(
-                variantIDs: Array(variantIDs)
-            )
-            summariesByVariantID = Dictionary(
-                summaries.map { ($0.identity.variantID, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
             errorMessage = nil
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Deep collection load failed: \(error)")
             errorMessage = L10n.Deep.loadError
         }
+    }
+
+    private struct Snapshot: Sendable {
+        let archive: DeepCollectionBackup
+        let ownerships: [CardOwnership]
+        let decks: [Deck]
+        let summaries: [String: CardSummary]
+    }
+
+    private nonisolated static func prepareSnapshot(
+        archive: DeepCollectionBackup, ownerships: [CardOwnership], decks: [Deck], repository: CardRepository
+    ) async throws -> Snapshot {
+        let interval = PerformanceSignpost.begin("DeepCollection.Snapshot")
+        defer { PerformanceSignpost.end("DeepCollection.Snapshot", interval) }
+        var sorted = archive
+        sorted.locations.sort { ($0.sortOrder, $0.name.lowercased()) < ($1.sortOrder, $1.name.lowercased()) }
+        sorted.ledger.sort { ($0.occurredAt, $0.createdAt) < ($1.occurredAt, $1.createdAt) }
+        sorted.priceSnapshots.sort { $0.capturedAt < $1.capturedAt }
+        sorted.sweepSessions.sort { $0.updatedAt > $1.updatedAt }
+        let ids = Set(ownerships.map(\.variantID))
+            .union(archive.ledger.map(\.variantID))
+            .union(archive.placements.map(\.variantID))
+            .union(archive.locations.compactMap(\.coverVariantID))
+            .union(decks.flatMap { $0.cards.map(\.variantID) })
+        try Task.checkCancellation()
+        let summaries = try await repository.cardSummaries(variantIDs: Array(ids))
+        return Snapshot(
+            archive: sorted, ownerships: ownerships, decks: decks.sorted { $0.name < $1.name },
+            summaries: Dictionary(summaries.map { ($0.identity.variantID, $0) }, uniquingKeysWith: { first, _ in first })
+        )
     }
 
     func cardName(variantID: String) -> String {

@@ -47,6 +47,7 @@ struct RootView: View {
     let offlineDownloads: OfflineDownloadManager
     let onResyncRequested: () -> Void
     let onLanguageChanged: () -> Void
+    var onHomeReady: () -> Void = {}
 
     var body: some View {
         tabs
@@ -253,7 +254,8 @@ struct RootView: View {
             logger: dependencyContainer.logger,
             onOpenCollection: { selectedTab = .collection },
             onOpenDecks: { selectedTab = .decks },
-            onImportCollection: { isCollectionImportPresented = true }
+            onImportCollection: { isCollectionImportPresented = true },
+            onLocalSnapshotLoaded: onHomeReady
         )
     }
 

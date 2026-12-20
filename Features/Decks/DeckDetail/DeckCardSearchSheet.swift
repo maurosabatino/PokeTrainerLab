@@ -21,6 +21,8 @@ struct DeckCardSearchSheet: View {
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: L10n.Decks.Builder.searchPrompt
                 )
+                .task { await viewModel.loadSearchCatalog() }
+                .task(id: viewModel.searchText) { await viewModel.updateSearchResults() }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.Decks.Builder.done) {
@@ -34,8 +36,11 @@ struct DeckCardSearchSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        if viewModel.isLoading {
+        if viewModel.isLoadingSearchCatalog || viewModel.isLoading {
             PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let error = viewModel.searchErrorMessage {
+            PTLStateView(PTLStateContent(kind: .error, title: L10n.Common.errorTitle, message: error))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !viewModel.isSearchActive {
             PTLStateView(

@@ -667,8 +667,8 @@ extension DeepCollectionRepository {
     public func savePlacementsBatch(
         _ placementsByVariantID: [String: [CopyPlacement]]
     ) async throws {
-        for (variantID, placements) in placementsByVariantID {
-            try await savePlacements(placements, for: variantID)
+        for variantID in placementsByVariantID.keys.sorted() {
+            try await savePlacements(placementsByVariantID[variantID] ?? [], for: variantID)
         }
     }
 }

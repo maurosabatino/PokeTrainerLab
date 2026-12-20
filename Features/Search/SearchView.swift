@@ -4,6 +4,7 @@ import PokeTrainerLabDesignSystem
 
 struct SearchView: View {
     @Environment(\.appTheme) private var appTheme
+    @State private var hasRequestedSearch = false
     @State private var viewModel: SearchViewModel
     @State private var isFiltersPresented = false
     @State private var isScannerPresented = false
@@ -118,7 +119,12 @@ struct SearchView: View {
                         onResetFilters: viewModel.resetFilters
                     )
                 }
-                .task { await viewModel.load() }
+                .onChange(of: viewModel.isSearchActive, initial: true) { _, isActive in
+                    if isActive { hasRequestedSearch = true }
+                }
+                .task(id: hasRequestedSearch) {
+                    if hasRequestedSearch { await viewModel.load() }
+                }
                 .task(id: viewModel.criteria) { await viewModel.updateResults() }
                 .task(id: layout) { await loadOwnedCopiesIfNeeded() }
         }
@@ -142,16 +148,18 @@ struct SearchView: View {
                   viewModel.globalResults.isEmpty {
             // While the debounce/computation runs, empty means "not yet",
             // not "no match": never flash the no-results state per key.
-            if viewModel.isSearching {
-                PTLStateView(PTLStateContent(kind: .loading, title: L10n.Search.loadingCards))
-            } else {
-                PTLStateView(
-                    PTLStateContent(
-                        kind: .noResults,
-                        title: L10n.Common.noResultsTitle,
-                        message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+            Group {
+                if viewModel.isSearching {
+                    PTLStateView(PTLStateContent(kind: .loading, title: L10n.Search.loadingCards))
+                } else {
+                    PTLStateView(
+                        PTLStateContent(
+                            kind: .noResults,
+                            title: L10n.Common.noResultsTitle,
+                            message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+                        )
                     )
-                )
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(appTheme.palette.background)

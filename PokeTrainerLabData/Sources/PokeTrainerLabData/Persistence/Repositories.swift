@@ -53,10 +53,9 @@ struct GRDBCardSetRepository: CardSetRepository {
                 .filter(Column("language") == language.identifier)
                 .order(Column("sort_order").asc)
                 .fetchAll(db)
+            let setsBySeriesID = Dictionary(grouping: setRecords, by: \.seriesID)
             return seriesRecords.compactMap { seriesRecord -> (Series, [CardSet])? in
-                let matchingSets = setRecords
-                    .filter { $0.seriesID == seriesRecord.id }
-                    .map(RecordMappers.domain(from:))
+                let matchingSets = (setsBySeriesID[seriesRecord.id] ?? []).map(RecordMappers.domain(from:))
                 return matchingSets.isEmpty ? nil : (RecordMappers.domain(from: seriesRecord), matchingSets)
             }
         }
@@ -79,6 +78,32 @@ struct GRDBCardRepository: CardRepository {
     func cards() async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
             try cardResolver.resolve(PokemonCardRecord.fetchAll(db), in: db)
+        }
+    }
+
+    func cards(language: CardLanguage) async throws -> [PokemonCard] {
+        try await database.dbWriter.read { db in
+            let records = try PokemonCardRecord.filter(Column("language") == language.identifier).fetchAll(db)
+            return try cardResolver.resolve(records, in: db)
+        }
+    }
+
+    func cards(variantIDs: Set<String>, deckLimitIDs: Set<String>, functionalCardIDs: Set<String>) async throws -> [PokemonCard] {
+        guard !variantIDs.isEmpty || !deckLimitIDs.isEmpty || !functionalCardIDs.isEmpty else { return [] }
+        return try await database.dbWriter.read { db in
+            var records: [PokemonCardRecord] = []
+            var seen: [String: Set<String>] = [:]
+            for (column, values) in [("id", variantIDs), ("deck_limit_id", deckLimitIDs), ("functional_card_id", functionalCardIDs)] {
+                let keys = Array(values)
+                for offset in stride(from: 0, to: keys.count, by: 500) {
+                    let chunk = Array(keys[offset ..< min(offset + 500, keys.count)])
+                    let matches = try PokemonCardRecord.filter(chunk.contains(Column(column))).fetchAll(db)
+                    for record in matches where seen[record.id, default: []].insert(record.language).inserted {
+                        records.append(record)
+                    }
+                }
+            }
+            return try cardResolver.resolve(records, in: db)
         }
     }
 
@@ -182,6 +207,16 @@ struct GRDBCardRepository: CardRepository {
         }
     }
 
+    func cardSummaries(set: CardSet) async throws -> [CardSummary] {
+        try await database.dbWriter.read { db in
+            try PokemonCardSummaryRecord.fetchAll(
+                db,
+                sql: "SELECT \(Self.summaryColumns) FROM pokemon_card WHERE set_code = ? AND language = ?",
+                arguments: [set.code, set.language.identifier]
+            ).map(RecordMappers.summary(from:))
+        }
+    }
+
     func cardSummaries(language: CardLanguage) async throws -> [CardSummary] {
         try await database.dbWriter.read { db in
             try PokemonCardSummaryRecord.fetchAll(
@@ -244,6 +279,20 @@ struct GRDBCardOwnershipRepository: CardOwnershipRepository {
     func ownerships() async throws -> [CardOwnership] {
         try await database.dbWriter.read { db in
             try CardOwnershipRecord.fetchAll(db).map(RecordMappers.domain(from:))
+        }
+    }
+
+    func ownerships(for variantIDs: Set<String>) async throws -> [CardOwnership] {
+        guard !variantIDs.isEmpty else { return [] }
+        let ids = Array(variantIDs)
+        return try await database.dbWriter.read { db in
+            var ownerships: [CardOwnership] = []
+            for offset in stride(from: 0, to: ids.count, by: 500) {
+                let chunk = Array(ids[offset ..< min(offset + 500, ids.count)])
+                let records = try CardOwnershipRecord.filter(chunk.contains(Column("variant_id"))).fetchAll(db)
+                ownerships.append(contentsOf: records.map(RecordMappers.domain(from:)))
+            }
+            return ownerships
         }
     }
 

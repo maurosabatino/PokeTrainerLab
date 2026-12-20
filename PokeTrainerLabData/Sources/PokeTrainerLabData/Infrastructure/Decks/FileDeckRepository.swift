@@ -53,13 +53,13 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
     }
 
     public func save(_ deck: Deck) async throws {
-        try saveAll([deck])
+        try await saveAll([deck])
     }
 
     /// One load, one rewrite for the whole batch. Restore/iCloud
     /// apply used to reload and rewrite the entire archive (plus
     /// `.bak`) per deck: O(n²) in archive size.
-    public func saveAll(_ decks: [Deck]) throws {
+    public func saveAll(_ decks: [Deck]) async throws {
         guard !decks.isEmpty else { return }
         let envelope = try loadEnvelope()
         try saveEnvelope(DeckStorageEnvelope(
@@ -69,10 +69,10 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
     }
 
     public func delete(id: Deck.ID) async throws {
-        try deleteAll(ids: [id])
+        try await deleteAll(ids: [id])
     }
 
-    public func deleteAll(ids: [Deck.ID]) throws {
+    public func deleteAll(ids: [Deck.ID]) async throws {
         guard !ids.isEmpty else { return }
         let envelope = try loadEnvelope()
         let deleted = Set(ids)
@@ -82,17 +82,24 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
         ))
     }
 
+    public func notes(for deckIDs: [Deck.ID]) async throws -> [DeckNote] {
+        guard !deckIDs.isEmpty else { return [] }
+        let notes = try loadEnvelope().notes ?? []
+        let byID = Dictionary(notes.map { ($0.deckID, $0) }, uniquingKeysWith: { first, _ in first })
+        return deckIDs.compactMap { byID[$0] }
+    }
+
     public func note(for deckID: Deck.ID) async throws -> DeckNote? {
         try loadEnvelope().notes?.first { $0.deckID == deckID }
     }
 
     public func save(_ note: DeckNote) async throws {
-        try saveAll([note])
+        try await saveAll([note])
     }
 
     /// Validates every note's deck before writing, so a bad note
     /// cannot leave a half-restored batch behind.
-    public func saveAll(_ notes: [DeckNote]) throws {
+    public func saveAll(_ notes: [DeckNote]) async throws {
         guard !notes.isEmpty else { return }
         let envelope = try loadEnvelope()
         let deckIDs = Set(envelope.decks.map(\.id))
@@ -108,10 +115,10 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
     }
 
     public func delete(for deckID: Deck.ID) async throws {
-        try deleteAll(for: [deckID])
+        try await deleteAll(for: [deckID])
     }
 
-    public func deleteAll(for deckIDs: [Deck.ID]) throws {
+    public func deleteAll(for deckIDs: [Deck.ID]) async throws {
         guard !deckIDs.isEmpty else { return }
         let envelope = try loadEnvelope()
         let deleted = Set(deckIDs)

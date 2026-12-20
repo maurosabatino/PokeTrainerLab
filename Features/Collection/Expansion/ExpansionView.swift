@@ -1,7 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
-
 struct ExpansionView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.deepCollectionRepository) private var deepCollectionRepository
@@ -61,74 +60,7 @@ struct ExpansionView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: L10n.Collection.expansionSearchPrompt
             )
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if viewModel.isSelectionModeEnabled {
-                        Button(L10n.Common.cancel) {
-                            viewModel.exitSelectionMode()
-                        }
-                    }
-                }
-
-                if viewModel.isSelectionModeEnabled {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text(L10n.Deep.Bulk.selected(
-                                viewModel.selectedSlotIDs.count
-                            ))
-                            .font(.headline)
-                            .foregroundStyle(PTLColors.secondaryText)
-                            if viewModel.hiddenSelectedCount > 0 {
-                                Text(L10n.Deep.Bulk.hiddenSelected(
-                                    viewModel.hiddenSelectedCount
-                                ))
-                                .font(.caption2)
-                                .foregroundStyle(appTheme.palette.warning)
-                            }
-                        }
-                    }
-                } else {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            isViewOptionsPresented = true
-                        } label: {
-                            viewOptionsToolbarIcon
-                        }
-                        .accessibilityLabel(L10n.Collection.viewOptionsAccessibility)
-                    }
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                    ToolbarItem(placement: .topBarTrailing) {
-                        AppOverflowMenu {
-                            PTLLayoutPicker(
-                                layout: $layout,
-                                viewLabel: L10n.Common.view,
-                                listLabel: L10n.Common.layoutList,
-                                gridLabel: L10n.Common.layoutGrid
-                            )
-                            Menu {
-                                Button(L10n.Common.all) {
-                                    viewModel.ownedLanguageFilter = nil
-                                }
-                                ForEach(CardLanguage.ownedCopyLanguages, id: \.identifier) { language in
-                                    Button(verbatim: language.shortCode) {
-                                        viewModel.ownedLanguageFilter = language
-                                    }
-                                }
-                            } label: {
-                                Label(L10n.CardDetail.ownedLanguage, systemImage: "globe")
-                            }
-                            Button {
-                                viewModel.enterSelectionMode()
-                            } label: {
-                                Label(
-                                    L10n.Collection.selectCardsAccessibility,
-                                    systemImage: "checkmark.circle"
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            .toolbar { navigationToolbar }
             .sheet(isPresented: $isViewOptionsPresented) {
                 ExpansionViewOptionsSheet(
                     selectedDisplayMode: viewModel.displayMode,
@@ -146,83 +78,8 @@ struct ExpansionView: View {
                 )
             }
             .toolbar {
-                if viewModel.isSelectionModeEnabled {
-                    ToolbarItem(placement: .bottomBar) {
-                        Button(viewModel.allVisibleSelected
-                            ? L10n.Deep.Bulk.deselectAll
-                            : L10n.Deep.Bulk.selectAll) {
-                            if viewModel.allVisibleSelected {
-                                viewModel.deselectAll()
-                            } else {
-                                viewModel.selectAllVisible()
-                            }
-                        }
-                    }
-                    ToolbarSpacer(.flexible, placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) {
-                        Menu {
-                            ForEach(CardLanguage.ownedCopyLanguages, id: \.identifier) { language in
-                                Button(verbatim: language.shortCode) {
-                                    viewModel.bulkLanguage = language
-                                }
-                            }
-                        } label: {
-                            Text(verbatim: (viewModel.bulkLanguage ?? viewModel.set.language).shortCode)
-                        }
-                        .accessibilityLabel(L10n.CardDetail.ownedLanguage)
-                    }
-                    ToolbarSpacer(.fixed, placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) {
-                        Button {
-                            Task { await viewModel.applyBulkOwnershipDelta(-1) }
-                        } label: {
-                            Image(systemName: "minus.circle")
-                        }
-                        .accessibilityLabel(L10n.Deep.Bulk.removeOne)
-                        .disabled(viewModel.selectedSlotIDs.isEmpty
-                            || viewModel.isApplyingBulkOwnership)
-                    }
-                    ToolbarSpacer(.fixed, placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) {
-                        Button {
-                            Task { await viewModel.applyBulkOwnershipDelta(1) }
-                        } label: {
-                            Image(systemName: "plus.circle")
-                        }
-                        .accessibilityLabel(L10n.Deep.Bulk.addOne)
-                        .disabled(viewModel.selectedSlotIDs.isEmpty
-                            || viewModel.isApplyingBulkOwnership)
-                    }
-                    ToolbarSpacer(.fixed, placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) {
-                        Menu {
-                            ForEach(viewModel.bulkLocations) { location in
-                                Button(verbatim: location.name) {
-                                    Task {
-                                        await viewModel.assignSelectedToLocation(location.id)
-                                    }
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "tray.full")
-                        }
-                        .accessibilityLabel(L10n.Deep.Bulk.assignLocation)
-                        .disabled(viewModel.selectedSlotIDs.isEmpty
-                            || viewModel.bulkLocations.isEmpty
-                            || viewModel.isApplyingBulkOwnership)
-                    }
-                    ToolbarSpacer(.fixed, placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) {
-                        Button {
-                            isWatchlistThresholdPresented = true
-                        } label: {
-                            Image(systemName: "bell.badge")
-                        }
-                        .accessibilityLabel(L10n.Deep.Bulk.watchlist)
-                        .disabled(viewModel.selectedSlotIDs.isEmpty
-                            || viewModel.isApplyingBulkOwnership)
-                    }
-                }
+                selectionToolbar
+                watchlistToolbar
             }
             .alert(
                 L10n.Deep.Bulk.watchlist,
@@ -246,21 +103,191 @@ struct ExpansionView: View {
                     watchlistThresholdText.replacingOccurrences(of: ",", with: ".")
                 ) == nil)
             }
+            .navigationDestination(for: ExpansionCardRoute.self) { route in
+                CardDetailView(
+                    cardID: route.slot.representativeCard.id,
+                    cardLanguage: route.slot.representativeCard.language,
+                    variants: route.slot.variants,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    logger: logger
+                )
+            }
             .task {
                 viewModel.configure(
                     deepRepository: deepCollectionRepository,
                     priceWatchRepository: priceWatchRepository
                 )
                 await viewModel.load()
-                await viewModel.refreshOwnership()
                 await viewModel.loadBulkLocations()
-                // Open set only; cancelled automatically when leaving it.
                 await viewModel.prefetchOpenSetImages()
             }
     }
 
-    /// Plain symbol, no custom badge bubble: the glass toolbar button
-    /// supplies the circle and the filled variant marks active filters.
+    @ToolbarContentBuilder
+    private var navigationToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            if viewModel.isSelectionModeEnabled {
+                Button(L10n.Common.cancel) {
+                    viewModel.exitSelectionMode()
+                }
+            }
+        }
+
+        if viewModel.isSelectionModeEnabled {
+            ToolbarItem(placement: .topBarTrailing) {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(L10n.Deep.Bulk.selected(
+                        viewModel.selectedSlotIDs.count
+                    ))
+                    .font(.headline)
+                    .foregroundStyle(PTLColors.secondaryText)
+                    if viewModel.hiddenSelectedCount > 0 {
+                        Text(L10n.Deep.Bulk.hiddenSelected(
+                            viewModel.hiddenSelectedCount
+                        ))
+                        .font(.caption2)
+                        .foregroundStyle(appTheme.palette.warning)
+                    }
+                }
+            }
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    isViewOptionsPresented = true
+                } label: {
+                    viewOptionsToolbarIcon
+                }
+                .accessibilityLabel(L10n.Collection.viewOptionsAccessibility)
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                AppOverflowMenu {
+                    PTLLayoutPicker(
+                        layout: $layout,
+                        viewLabel: L10n.Common.view,
+                        listLabel: L10n.Common.layoutList,
+                        gridLabel: L10n.Common.layoutGrid
+                    )
+                    Menu {
+                        Button(L10n.Common.all) {
+                            viewModel.ownedLanguageFilter = nil
+                        }
+                        ForEach(CardLanguage.ownedCopyLanguages, id: \.identifier) { language in
+                            Button {
+                                viewModel.ownedLanguageFilter = language
+                            } label: {
+                                Text(verbatim: language.shortCode)
+                            }
+                        }
+                    } label: {
+                        Label(L10n.CardDetail.ownedLanguage, systemImage: "globe")
+                    }
+                    Button {
+                        viewModel.enterSelectionMode()
+                    } label: {
+                        Label(
+                            L10n.Collection.selectCardsAccessibility,
+                            systemImage: "checkmark.circle"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var selectionToolbar: some ToolbarContent {
+        if viewModel.isSelectionModeEnabled {
+            ToolbarItem(placement: .bottomBar) {
+                Button(viewModel.allVisibleSelected
+                    ? L10n.Deep.Bulk.deselectAll
+                    : L10n.Deep.Bulk.selectAll) {
+                    if viewModel.allVisibleSelected {
+                        viewModel.deselectAll()
+                    } else {
+                        viewModel.selectAllVisible()
+                    }
+                }
+            }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Menu {
+                    ForEach(CardLanguage.ownedCopyLanguages, id: \.identifier) { language in
+                        Button {
+                            viewModel.bulkLanguage = language
+                        } label: {
+                            Text(verbatim: language.shortCode)
+                        }
+                    }
+                } label: {
+                    Text(verbatim: (viewModel.bulkLanguage ?? viewModel.set.language).shortCode)
+                }
+                .accessibilityLabel(L10n.CardDetail.ownedLanguage)
+            }
+            ToolbarSpacer(.fixed, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Button {
+                    Task { await viewModel.applyBulkOwnershipDelta(-1) }
+                } label: {
+                    Image(systemName: "minus.circle")
+                }
+                .accessibilityLabel(L10n.Deep.Bulk.removeOne)
+                .disabled(viewModel.selectedSlotIDs.isEmpty
+                    || viewModel.isApplyingBulkOwnership)
+            }
+            ToolbarSpacer(.fixed, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Button {
+                    Task { await viewModel.applyBulkOwnershipDelta(1) }
+                } label: {
+                    Image(systemName: "plus.circle")
+                }
+                .accessibilityLabel(L10n.Deep.Bulk.addOne)
+                .disabled(viewModel.selectedSlotIDs.isEmpty
+                    || viewModel.isApplyingBulkOwnership)
+            }
+            ToolbarSpacer(.fixed, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Menu {
+                    ForEach(viewModel.bulkLocations) { location in
+                        Button {
+                            Task {
+                                await viewModel.assignSelectedToLocation(location.id)
+                            }
+                        } label: {
+                            Text(verbatim: location.name)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "tray.full")
+                }
+                .accessibilityLabel(L10n.Deep.Bulk.assignLocation)
+                .disabled(viewModel.selectedSlotIDs.isEmpty
+                    || viewModel.bulkLocations.isEmpty
+                    || viewModel.isApplyingBulkOwnership)
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var watchlistToolbar: some ToolbarContent {
+        if viewModel.isSelectionModeEnabled {
+            ToolbarSpacer(.fixed, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Button {
+                    isWatchlistThresholdPresented = true
+                } label: {
+                    Image(systemName: "bell.badge")
+                }
+                .accessibilityLabel(L10n.Deep.Bulk.watchlist)
+                .disabled(viewModel.selectedSlotIDs.isEmpty
+                    || viewModel.isApplyingBulkOwnership)
+            }
+        }
+    }
+
     private var viewOptionsToolbarIcon: some View {
         Image(
             systemName: viewModel.activeFiltersCount > 0
@@ -379,17 +406,7 @@ struct ExpansionView: View {
     @ViewBuilder
     private var offlineImagesSection: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            if let progress = viewModel.imagePrefetchProgress, progress.total > 0 {
-                HStack(spacing: PTLSpacing.sm) {
-                    PTLInlineLoadingText(text: L10n.Collection.Expansion.prefetchingImages)
-                    Spacer()
-                    Text(verbatim: "\(progress.completed)/\(progress.total)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(PTLColors.secondaryText)
-                }
-                ProgressView(value: progress.fraction)
-                    .tint(PTLColors.accent(for: appTheme))
-            }
+            ExpansionImagePrefetchProgress(viewModel: viewModel)
             if viewModel.canManageOfflineImages {
                 Toggle(
                     L10n.Collection.Expansion.offlineImagesToggle,
@@ -438,15 +455,74 @@ struct ExpansionView: View {
         }
     }
 
+    private var cardsContent: some View {
+        ExpansionCardsGrid(
+            layout: layout,
+            slots: viewModel.filteredSlots,
+            ownershipBySlotID: viewModel.slotOwnershipSummariesByID,
+            relevanceByDeckLimitID: viewModel.relevanceByDeckLimitID,
+            isSelecting: viewModel.isSelectionModeEnabled,
+            selectedSlotIDs: viewModel.selectedSlotIDs,
+            onSelect: { viewModel.toggleSelection(slotID: $0) },
+            onBeginSelection: {
+                viewModel.enterSelectionMode()
+                viewModel.toggleSelection(slotID: $0)
+            }
+        )
+    }
+}
+
+private struct ExpansionImagePrefetchProgress: View {
+    @Environment(\.appTheme) private var appTheme
+    let viewModel: ExpansionViewModel
+
+    var body: some View {
+        if let progress = viewModel.imagePrefetchProgress, progress.total > 0 {
+            HStack(spacing: PTLSpacing.sm) {
+                PTLInlineLoadingText(text: L10n.Collection.Expansion.prefetchingImages)
+                Spacer()
+                Text(verbatim: "\(progress.completed)/\(progress.total)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(PTLColors.secondaryText)
+            }
+            ProgressView(value: progress.fraction)
+                .tint(PTLColors.accent(for: appTheme))
+        }
+    }
+}
+
+private struct ExpansionCardRoute: Hashable {
+    let slot: CardCollectionSlot
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.slot.identity == rhs.slot.identity
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(slot.identity)
+    }
+}
+
+private struct ExpansionCardsGrid: View {
+    @Environment(\.appTheme) private var appTheme
+    let layout: PTLCollectionLayout
+    let slots: [CardCollectionSlot]
+    let ownershipBySlotID: [String: CardCollectionSlotOwnershipSummary]
+    let relevanceByDeckLimitID: [String: CompetitiveRelevance]
+    let isSelecting: Bool
+    let selectedSlotIDs: Set<String>
+    let onSelect: (String) -> Void
+    let onBeginSelection: (String) -> Void
+
     private func slotThumbnail(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
         CollectionSlotThumbnailView(
             slot: slot,
-            ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
+            ownershipSummary: ownershipBySlotID[slot.id],
             isSelectionModeEnabled: isSelection,
-            isSelected: isSelection && viewModel.selectedSlotIDs.contains(slot.id)
+            isSelected: isSelection && selectedSlotIDs.contains(slot.id)
         )
         .overlay(alignment: .topLeading) {
-            if let relevance = viewModel.relevance(for: slot.representativeCard) {
+            if let relevance = relevanceByDeckLimitID[slot.representativeCard.identity.deckLimitID] {
                 Label(
                     L10n.Collection.Expansion.inDecks(relevance.requiredCopies),
                     systemImage: "square.stack.3d.up.fill"
@@ -467,22 +543,14 @@ struct ExpansionView: View {
         }
     }
 
-    /// Mosaic (default) is the fixed 3-column grid; list is one row
-    /// per slot. One lazy grid for both presentations, the
-    /// Collection/Decks pattern: toggling only changes the columns and
-    /// the cell content, so scroll position and cell identity survive
-    /// instead of the branch swap destroying both (performance audit
-    /// 2026-12-19). Selection and navigation wrap both presentations
-    /// through `slotCell`, so they behave identically (no price is
-    /// available on the slot cell in either layout).
-    private var cardsContent: some View {
+    var body: some View {
         LazyVGrid(
             columns: layout == .grid
                 ? PTLCollectionLayout.gridColumns
                 : [GridItem(.flexible())],
             spacing: layout == .grid ? PTLSpacing.md : PTLSpacing.sm
         ) {
-            ForEach(viewModel.filteredSlots) { slot in
+            ForEach(slots) { slot in
                 slotCell(slot)
             }
         }
@@ -490,33 +558,22 @@ struct ExpansionView: View {
 
     @ViewBuilder
     private func slotCell(_ slot: CardCollectionSlot) -> some View {
-        if viewModel.isSelectionModeEnabled {
+        if isSelecting {
             Button {
-                viewModel.toggleSelection(slotID: slot.id)
+                onSelect(slot.id)
             } label: {
                 slotContent(slot, isSelection: true)
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: viewModel.selectedSlotIDs.contains(slot.id))
+            .sensoryFeedback(.selection, trigger: selectedSlotIDs.contains(slot.id))
         } else {
-            NavigationLink {
-                CardDetailView(
-                    cardID: slot.representativeCard.id,
-                    cardLanguage: slot.representativeCard.language,
-                    variants: slot.variants,
-                    cardRepository: cardRepository,
-                    cardOwnershipRepository: cardOwnershipRepository,
-                    deckRepository: deckRepository,
-                    logger: logger
-                )
-            } label: {
+            NavigationLink(value: ExpansionCardRoute(slot: slot)) {
                 slotContent(slot, isSelection: false)
             }
             .buttonStyle(.plain)
             .contextMenu {
                 Button {
-                    viewModel.enterSelectionMode()
-                    viewModel.toggleSelection(slotID: slot.id)
+                    onBeginSelection(slot.id)
                 } label: {
                     Label(
                         L10n.Collection.selectCardsAccessibility,
@@ -526,7 +583,6 @@ struct ExpansionView: View {
             }
         }
     }
-
     @ViewBuilder
     private func slotContent(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
         switch layout {
@@ -535,10 +591,10 @@ struct ExpansionView: View {
         case .list:
             ExpansionCardRowView(
                 slot: slot,
-                ownershipSummary: viewModel.slotOwnershipSummariesByID[slot.id],
-                relevance: viewModel.relevance(for: slot.representativeCard),
+                ownershipSummary: ownershipBySlotID[slot.id],
+                relevance: relevanceByDeckLimitID[slot.representativeCard.identity.deckLimitID],
                 isSelectionModeEnabled: isSelection,
-                isSelected: isSelection && viewModel.selectedSlotIDs.contains(slot.id)
+                isSelected: isSelection && selectedSlotIDs.contains(slot.id)
             )
         }
     }

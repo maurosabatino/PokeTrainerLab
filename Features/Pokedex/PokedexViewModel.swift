@@ -89,22 +89,19 @@ final class PokedexViewModel {
         isLoading = true
         errorMessage = nil
         do {
-            let cards = try await cardRepository.cards()
-            let ownedCopies = await loadOwnedCopies()
-            let input = BuildPokedexUseCase.Input(
-                cards: cardsInPreferredLanguage(cards),
-                ownedCopiesByVariantID: ownedCopies
+            let language = preferredLanguage ?? userProfileRepository?.load().cardLanguage
+            let built = try await Self.buildCatalog(
+                repository: cardRepository, ownershipRepository: cardOwnershipRepository,
+                language: language, useCase: buildUseCase, logger: logger
             )
-            let useCase = buildUseCase
-            let state = PerformanceSignpost.begin("PokedexBuild")
-            catalog = await Task.detached(priority: .utility) {
-                useCase.execute(input)
-            }.value
-            PerformanceSignpost.end("PokedexBuild", state)
+            try Task.checkCancellation()
+            catalog = built
             availableGenerations = PokedexGeneration.availableGenerations(
                 dexIDs: catalog?.species.map(\.dexID) ?? []
             )
             applyFilter(query: searchText)
+        } catch is CancellationError {
+            // Leaving the screen cancels its load.
         } catch {
             logger?.error("Failed loading Pokédex catalog: \(error)")
             errorMessage = L10n.Pokedex.loadError
@@ -112,24 +109,42 @@ final class PokedexViewModel {
         isLoading = false
     }
 
-    /// The catalog can hold several languages; the Pokédex shows the card
-    /// language chosen in the profile when present, everything otherwise.
-    private func cardsInPreferredLanguage(_ cards: [PokemonCard]) -> [PokemonCard] {
-        guard let language = preferredLanguage ?? userProfileRepository?.load().cardLanguage else { return cards }
-        let preferred = cards.filter { $0.language == language || $0.language == .japanese }
-        return preferred.isEmpty ? cards : preferred
+    private nonisolated static func buildCatalog(
+        repository: CardRepository, ownershipRepository: CardOwnershipRepository?, language: CardLanguage?,
+        useCase: BuildPokedexUseCase, logger: AppLogger?
+    ) async throws -> PokedexCatalog {
+        let interval = PerformanceSignpost.begin("PokedexBuild")
+        defer { PerformanceSignpost.end("PokedexBuild", interval) }
+        async let ownership = loadOwnedCopies(repository: ownershipRepository, logger: logger)
+        var cards: [PokemonCard] = []
+        if let language {
+            cards = try await repository.cards(language: language)
+            if language != .japanese {
+                cards += try await repository.cards(language: .japanese)
+            }
+        }
+        if cards.isEmpty {
+            try Task.checkCancellation()
+            cards = try await repository.cards()
+        }
+        let copies = await ownership
+        try Task.checkCancellation()
+        return try useCase.executeCancellable(.init(cards: cards, ownedCopiesByVariantID: copies))
     }
 
-    private func loadOwnedCopies() async -> [String: Int] {
-        guard let cardOwnershipRepository else { return [:] }
+    private nonisolated static func loadOwnedCopies(
+        repository: CardOwnershipRepository?, logger: AppLogger?
+    ) async -> [String: Int] {
+        guard let repository else { return [:] }
         do {
-            let ownerships = try await cardOwnershipRepository.ownerships()
+            let ownerships = try await repository.ownerships()
             return Dictionary(
                 ownerships.map { ($0.variantID, max(0, $0.copiesCount)) },
                 uniquingKeysWith: { $0.saturatedAdding($1) }
             )
+        } catch is CancellationError {
+            return [:]
         } catch {
-            // Ownership is decoration here; species still load, logged.
             logger?.warning("Failed loading ownership for Pokédex: \(error)")
             return [:]
         }

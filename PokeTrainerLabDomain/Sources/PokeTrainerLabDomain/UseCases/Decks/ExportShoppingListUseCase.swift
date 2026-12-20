@@ -24,7 +24,7 @@ public struct ExportShoppingListUseCase: Sendable {
         representativeSummariesByDeckLimitID: [String: CardSummary]
     ) -> String {
         let representativeCardsByDeckLimitID = representativeSummariesByDeckLimitID
-        shoppingList.items
+        return shoppingList.items
             .map { item in
                 guard let card = representativeCardsByDeckLimitID[item.deckLimitID] else {
                     return "\(item.missing) \(item.name)"

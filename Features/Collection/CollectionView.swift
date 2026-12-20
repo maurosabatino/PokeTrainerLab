@@ -70,6 +70,19 @@ struct CollectionView: View {
             }
             .navigationTitle(L10n.Appearance.collection)
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: CardSet.self) { set in
+                ExpansionView(
+                    set: set,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    syncOrchestrator: syncOrchestrator,
+                    preferencesStore: expansionViewPreferencesStore,
+                    logger: logger,
+                    imagePrefetch: imagePrefetch,
+                    offlineDownloads: offlineDownloads
+                )
+            }
             .searchable(
                 text: Bindable(viewModel).searchText,
                 placement: .automatic,
@@ -166,8 +179,12 @@ struct CollectionView: View {
 
     private var content: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
-                header
+            VStack(alignment: .leading, spacing: PTLSpacing.md) {
+                CollectionOverviewHeader(
+                    viewModel: viewModel,
+                    syncCoordinator: backgroundCardSyncCoordinator,
+                    imagePrefetchCoordinator: imagePrefetchCoordinator
+                )
 
                 if let errorMessage = viewModel.errorMessage, viewModel.groupedSummaries.isEmpty {
                     PTLStateView(
@@ -190,7 +207,9 @@ struct CollectionView: View {
                     )
                     .padding(.top, PTLSpacing.lg)
                 } else {
-                    setsList
+                    setsList.onAppear {
+                        PerformanceSignpost.event("Collection.GridAppeared")
+                    }
                 }
             }
             .padding()
@@ -206,23 +225,64 @@ struct CollectionView: View {
         }
     }
 
-    private var header: some View {
+    /// List keeps the current presentation (single column, adaptive
+    /// tiles in the album theme); grid is the fixed 3-column mosaic.
+    private var setsColumns: [GridItem] {
+        switch layout {
+        case .grid:
+            PTLCollectionLayout.gridColumns
+        case .list:
+            appTheme == .album
+                ? [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)]
+                : [GridItem(.flexible())]
+        }
+    }
+
+    private var setsList: some View {
+        LazyVGrid(columns: setsColumns, spacing: PTLSpacing.md, pinnedViews: .sectionHeaders) {
+            ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
+                Section {
+                    ForEach(summaries) { summary in
+                        NavigationLink(value: summary.cardSet) {
+                            if layout == .grid {
+                                CollectionSetGridCellView(summary: summary)
+                            } else {
+                                CollectionSetCardView(summary: summary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text(series.name)
+                        .font(PTLTypography.title3)
+                        .foregroundStyle(PTLColors.primaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, PTLSpacing.xs)
+                        .background(appTheme.palette.background)
+                }
+            }
+        }
+    }
+}
+
+private struct CollectionOverviewHeader: View {
+    @Environment(\.appTheme) private var appTheme
+    let viewModel: CollectionViewModel
+    let syncCoordinator: BackgroundCardSyncCoordinator?
+    let imagePrefetchCoordinator: ImagePrefetchCoordinator
+
+    var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             Text(summaryText)
                 .font(.subheadline)
                 .foregroundStyle(PTLColors.secondaryText)
 
             if viewModel.isPreloadingMetadata {
-                PTLInlineLoadingText(
-                    text: L10n.Collection.State.metadataProgress(
-                        loaded: viewModel.metadataLoadedCount,
-                        total: viewModel.totalSetsCount
-                    )
-                )
-                .padding(.top, PTLSpacing.xxs)
+                PTLInlineLoadingText(text: L10n.Common.loading)
+                    .padding(.top, PTLSpacing.xxs)
             }
 
-            if let progress = backgroundCardSyncCoordinator?.progress {
+            if let progress = syncCoordinator?.progress {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     HStack {
                         PTLInlineLoadingText(text: phaseLabel(progress.phase))
@@ -280,58 +340,5 @@ struct CollectionView: View {
         }
 
         return L10n.Collection.State.expansionsAvailable(viewModel.totalSetsCount)
-    }
-
-    /// List keeps the current presentation (single column, adaptive
-    /// tiles in the album theme); grid is the fixed 3-column mosaic.
-    private var setsColumns: [GridItem] {
-        switch layout {
-        case .grid:
-            PTLCollectionLayout.gridColumns
-        case .list:
-            appTheme == .album
-                ? [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)]
-                : [GridItem(.flexible())]
-        }
-    }
-
-    private var setsList: some View {
-        LazyVStack(spacing: PTLSpacing.lg, pinnedViews: .sectionHeaders) {
-            ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
-                Section {
-                    LazyVGrid(columns: setsColumns, spacing: PTLSpacing.md) {
-                        ForEach(summaries) { summary in
-                            NavigationLink {
-                                ExpansionView(
-                                    set: summary.cardSet,
-                                    cardRepository: cardRepository,
-                                    cardOwnershipRepository: cardOwnershipRepository,
-                                    deckRepository: deckRepository,
-                                    syncOrchestrator: syncOrchestrator,
-                                    preferencesStore: expansionViewPreferencesStore,
-                                    logger: logger,
-                                    imagePrefetch: imagePrefetch,
-                                    offlineDownloads: offlineDownloads
-                                )
-                            } label: {
-                                if layout == .grid {
-                                    CollectionSetGridCellView(summary: summary)
-                                } else {
-                                    CollectionSetCardView(summary: summary)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                } header: {
-                    Text(series.name)
-                        .font(PTLTypography.title3)
-                        .foregroundStyle(PTLColors.primaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, PTLSpacing.xs)
-                        .background(appTheme.palette.background)
-                }
-            }
-        }
     }
 }

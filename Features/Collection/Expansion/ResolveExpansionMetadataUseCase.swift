@@ -4,7 +4,7 @@ import PokeTrainerLabDomain
 /// App-level use case that orchestrates `BuildExpansionMetadataUseCase`
 /// (Domain) with a local `ExpansionMetadataCacheStore` (infrastructure).
 /// Lives in the app target because the cache store is not a domain concept.
-struct ResolveExpansionMetadataUseCase {
+struct ResolveExpansionMetadataUseCase: Sendable {
     private let buildExpansionMetadataUseCase: BuildExpansionMetadataUseCase
     private let cacheStore: ExpansionMetadataCacheStore?
 
@@ -23,6 +23,14 @@ struct ResolveExpansionMetadataUseCase {
     func execute(set: CardSet, cards: [PokemonCard]) async throws -> ExpansionComputedMetadata {
         if let cached = try await cachedMetadata(for: set) { return cached }
         let metadata = buildExpansionMetadataUseCase.execute(set: set, cards: cards)
+        return try await cache(metadata, for: set)
+    }
+
+    func executeOnCacheMiss(set: CardSet, summaries: [CardSummary]) async throws -> ExpansionComputedMetadata {
+        try await cache(buildExpansionMetadataUseCase.execute(set: set, summaries: summaries), for: set)
+    }
+
+    private func cache(_ metadata: ExpansionComputedMetadata, for set: CardSet) async throws -> ExpansionComputedMetadata {
         // Never persist a zero-slot result for a set that upstream
         // says has cards: it was computed before the download and
         // would freeze the counter at `0 / 0`.

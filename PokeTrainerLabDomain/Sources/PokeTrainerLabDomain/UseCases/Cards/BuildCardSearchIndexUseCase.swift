@@ -11,6 +11,17 @@ public struct BuildCardSearchIndexUseCase: Sendable {
         Dictionary(cards.map { ($0.id, buildIndex(for: $0)) }, uniquingKeysWith: { first, _ in first })
     }
 
+    public func buildCancellable(cards: [PokemonCard]) async throws -> [PokemonCard.ID: CardSearchIndex] {
+        var index: [PokemonCard.ID: CardSearchIndex] = [:]
+        index.reserveCapacity(cards.count)
+        for (offset, card) in cards.enumerated() {
+            if offset.isMultiple(of: 256) { try Task.checkCancellation() }
+            if index[card.id] == nil { index[card.id] = buildIndex(for: card) }
+        }
+        try Task.checkCancellation()
+        return index
+    }
+
     public func execute(card: PokemonCard) -> CardSearchIndex {
         buildIndex(for: card)
     }

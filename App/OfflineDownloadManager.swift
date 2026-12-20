@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Observation
+import PokeTrainerLabData
 import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
@@ -29,7 +30,9 @@ final class OfflineDownloadManager {
     private(set) var errorMessage: String?
     private(set) var didComplete = false
     private(set) var cacheStats: ImageCacheStats?
-    private let container: AppDependencyContainer
+    @ObservationIgnored private var container: AppDependencyContainer?
+    @ObservationIgnored private var pendingSystemTask: BGTask?
+    private let startupLogger = ConsoleAppLogger()
     private let imageProgress: ImagePrefetchCoordinator
     let checkpoints: OfflineDownloadState
     private let scheduler: BGTaskScheduler
@@ -41,7 +44,7 @@ final class OfflineDownloadManager {
     private var registered = false
 
     init(
-        container: AppDependencyContainer, coordinator: BackgroundCardSyncCoordinator,
+        container: AppDependencyContainer? = nil, coordinator: BackgroundCardSyncCoordinator,
         imageProgress: ImagePrefetchCoordinator,
         checkpoints: OfflineDownloadState? = nil, scheduler: BGTaskScheduler = .shared
     ) {
@@ -53,6 +56,15 @@ final class OfflineDownloadManager {
         self.scheduler = scheduler
         isRequested = checkpoints.isRequested
         coordinator.onProgress = { [weak self] value in self?.report(value) }
+    }
+
+    func configure(container: AppDependencyContainer) {
+        self.container = container
+        if let pendingSystemTask {
+            self.pendingSystemTask = nil
+            pendingSystemTask.expirationHandler = nil
+            handle(pendingSystemTask)
+        }
     }
 
     func register() {
@@ -72,13 +84,13 @@ final class OfflineDownloadManager {
             }
         }
         if !success {
-            container.logger.error("Background task registration failed: \(identifier)")
+            startupLogger.error("Background task registration failed: \(identifier)")
         }
     }
 
     /// Called only from the person's download/resume button, while the app is active.
     func requestOfflineDownload() async {
-        guard !isWaitingForSystem, UIApplication.shared.applicationState == .active else { return }
+        guard let container, !isWaitingForSystem, UIApplication.shared.applicationState == .active else { return }
         let language = container.userProfileRepository.load().cardLanguage
         checkpoints.request(language: language)
         isRequested = true
@@ -108,7 +120,7 @@ final class OfflineDownloadManager {
     }
 
     func startForeground(language: CardLanguage) {
-        guard UIApplication.shared.applicationState == .active, !checkpoints.isPaused else { return }
+        guard let container, UIApplication.shared.applicationState == .active, !checkpoints.isPaused else { return }
         if let activeLanguage, activeLanguage != language {
             pause(userInitiated: false)
         }
@@ -116,7 +128,7 @@ final class OfflineDownloadManager {
         guard !isWaitingForSystem, systemTask == nil else { return }
         let id = UUID()
         foregroundRunID = id
-        let work = startWorker(language: language)
+        let work = startWorker(container: container, language: language)
         Task { [weak self] in
             let success = await work.value
             guard let self, foregroundRunID == id else { return }
@@ -161,11 +173,28 @@ final class OfflineDownloadManager {
 
     func becameActive() {
         endLease()
-        guard container.syncStateRepository.isSyncCompleted else { return }
+        guard let container, container.syncStateRepository.isSyncCompleted else { return }
         startForeground(language: container.userProfileRepository.load().cardLanguage)
     }
 
     private func handle(_ task: BGTask) {
+        guard let container else {
+            guard pendingSystemTask == nil else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            pendingSystemTask = task
+            task.expirationHandler = { [weak self] in
+                Task { @MainActor in
+                    guard let self, let pending = self.pendingSystemTask else { return }
+                    self.pendingSystemTask = nil
+                    pending.expirationHandler = nil
+                    pending.setTaskCompleted(success: false)
+                    await self.scheduleResume()
+                }
+            }
+            return
+        }
         isWaitingForSystem = false
         guard checkpoints.isRequested, container.syncStateRepository.isSyncCompleted, systemTask == nil else {
             task.setTaskCompleted(success: false)
@@ -196,7 +225,7 @@ final class OfflineDownloadManager {
             continued.progress.completedUnitCount = 0
         }
         foregroundRunID = UUID()
-        let work = startWorker(language: language)
+        let work = startWorker(container: container, language: language)
         Task { [weak self] in
             let success = await work.value
             guard let self, systemRunID == id else { return }
@@ -224,7 +253,7 @@ final class OfflineDownloadManager {
     }
 
     func refreshCacheStats() async {
-        guard let pipeline = container.imagePipeline else {
+        guard let container, let pipeline = container.imagePipeline else {
             cacheStats = nil
             return
         }
@@ -240,11 +269,11 @@ final class OfflineDownloadManager {
     }
 
     func clearImageCache() async throws {
-        try await container.imagePipeline?.clearCache()
+        try await container?.imagePipeline?.clearCache()
         await refreshCacheStats()
     }
 
-    private func startWorker(language: CardLanguage) -> Task<Bool, Never> {
+    private func startWorker(container: AppDependencyContainer, language: CardLanguage) -> Task<Bool, Never> {
         // No image pipeline (e.g. bundled previews) must not block the data
         // payload: branding/artwork phases simply skip.
         coordinator.start(BackgroundDownloadConfiguration(
@@ -297,7 +326,7 @@ final class OfflineDownloadManager {
                 scheduler.cancel(taskRequestWithIdentifier: Self.resumeIdentifier)
             }
         } catch {
-            container.logger.warning("Background resume request failed: \(error)")
+            (container?.logger ?? startupLogger).warning("Background resume request failed: \(error)")
             errorMessage = L10n.Offline.scheduledFallback
         }
     }

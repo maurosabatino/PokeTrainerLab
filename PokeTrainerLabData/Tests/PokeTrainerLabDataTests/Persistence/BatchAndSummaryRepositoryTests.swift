@@ -62,6 +62,13 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         let italianOnly = try await repo.cardSummaries(language: italian)
         XCTAssertEqual(italianOnly.map(\.id), [italianCard.id])
 
+        let italianSet = CardSet(
+            id: "sv10_it-IT", code: italianCard.setCode, name: "Test", abbreviation: "TST",
+            language: italian, recordsCount: 1, resourcePath: "", hash: "", seriesID: "sv", sortOrder: 0
+        )
+        let setSummaries = try await repo.cardSummaries(set: italianSet)
+        XCTAssertEqual(setSummaries, [CardSummary(card: italianCard)])
+
         let targeted = try await repo.cardSummaries(
             variantIDs: [italianCard.id, "missing_en-US"]
         )
@@ -72,6 +79,25 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
 
         let languages = try await repo.catalogLanguages()
         XCTAssertEqual(Set(languages), [english, italian])
+    }
+
+    func test_targetedCardReadsKeepReprintsAndLanguageBoundaries() async throws {
+        let database = try AppDatabase.inMemory()
+        let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let englishCard = makeCard(id: "sv10-001_en-US", name: "Bulbasaur", language: english)
+        let italianCard = makeCard(id: "sv10-001_it-IT", name: "Bulbasaur IT", language: italian)
+        let otherCard = makeCard(id: "sv10-002_en-US", name: "Ivysaur", language: english)
+        try await repo.upsert([englishCard, italianCard, otherCard])
+
+        let italianResults = try await repo.cards(language: italian)
+        XCTAssertEqual(italianResults.map(\.id), [italianCard.id])
+
+        let results = try await repo.cards(
+            variantIDs: [englishCard.id],
+            deckLimitIDs: [englishCard.identity.deckLimitID, italianCard.identity.deckLimitID],
+            functionalCardIDs: [englishCard.identity.functionalCardID]
+        )
+        XCTAssertEqual(results.map(\.id).sorted(), [englishCard.id, italianCard.id].sorted())
     }
 
     func test_ownershipSaveAllAndDeleteBatch_roundTrip() async throws {
@@ -88,6 +114,11 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
             Dictionary(uniqueKeysWithValues: stored.map { ($0.variantID, $0.copiesCount) }),
             ["a": 3, "b": 2]
         )
+
+        let targeted = try await repo.ownerships(for: ["b", "missing"])
+        XCTAssertEqual(targeted.map(\.variantID), ["b"])
+        let empty = try await repo.ownerships(for: [])
+        XCTAssertTrue(empty.isEmpty)
 
         try await repo.deleteOwnerships(for: ["a", "missing"])
         stored = try await repo.ownerships()
@@ -123,6 +154,8 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         XCTAssertNil(appliedNote)
 
         try await repository.saveAll([note])
+        let batchNotes = try await repository.notes(for: [beta.id, alpha.id, UUID()])
+        XCTAssertEqual(batchNotes, [note])
         let storedNote = try await repository.note(for: alpha.id)
         XCTAssertEqual(storedNote, note)
 

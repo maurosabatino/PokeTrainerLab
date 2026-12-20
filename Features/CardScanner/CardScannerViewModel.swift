@@ -166,11 +166,9 @@ final class CardScannerViewModel {
         // whole catalog on the main thread for every OCR frame. The index
         // is precomputed, so this is a bucket lookup plus scoring.
         let matchState = PerformanceSignpost.begin("ScannerMatch")
-        let found = await Task.detached(priority: .userInitiated) {
-            matcher.execute(request: request, index: matchIndex)
-        }.value
+        let found = await Self.matchFrame(request: request, index: matchIndex, using: matcher)
         PerformanceSignpost.end("ScannerMatch", matchState)
-        guard generation == recognitionGeneration, phase == .scanning else { return }
+        guard !Task.isCancelled, generation == recognitionGeneration, phase == .scanning else { return }
         guard let top = found.first else {
             candidateMatches = []
             pendingTopMatchID = nil
@@ -578,6 +576,13 @@ final class CardScannerViewModel {
             logger?.error("Sweep discard failed: \(error)")
             errorMessage = L10n.Deep.saveError
         }
+    }
+
+    private nonisolated static func matchFrame(
+        request: ScannedCardMatchRequest, index: ScannedCardIndex, using matcher: MatchScannedCardUseCase
+    ) async -> [ScannedCardMatch] {
+        guard !Task.isCancelled else { return [] }
+        return matcher.execute(request: request, index: index)
     }
 
     // MARK: - Manual fallback

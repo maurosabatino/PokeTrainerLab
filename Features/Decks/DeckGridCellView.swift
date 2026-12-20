@@ -10,7 +10,7 @@ struct DeckGridCellView: View {
     @Environment(\.appTheme) private var appTheme
 
     let deck: Deck
-    let artworkCard: PokemonCard?
+    let artworkCard: CardSummary?
 
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {

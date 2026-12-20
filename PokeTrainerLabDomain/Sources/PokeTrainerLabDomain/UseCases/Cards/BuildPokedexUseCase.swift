@@ -17,10 +17,21 @@ public struct BuildPokedexUseCase: Sendable {
     public init() {}
 
     public func execute(_ input: Input) -> PokedexCatalog {
+        build(input, shouldCancel: false) ?? PokedexCatalog(species: [], pokemonCardsWithoutDexID: 0, pokemonCardsTotal: 0)
+    }
+
+    public func executeCancellable(_ input: Input) throws -> PokedexCatalog {
+        guard let catalog = build(input, shouldCancel: true) else { throw CancellationError() }
+        return catalog
+    }
+
+    private func build(_ input: Input, shouldCancel: Bool) -> PokedexCatalog? {
         var cardsByDexID: [Int: [PokemonCard]] = [:]
         var withoutDexID = 0
         var pokemonTotal = 0
-        for card in input.cards where card.cardType == .pokemon {
+        for (index, card) in input.cards.enumerated() {
+            if shouldCancel, index.isMultiple(of: 512), Task.isCancelled { return nil }
+            guard card.cardType == .pokemon else { continue }
             pokemonTotal += 1
             let dexIDs = card.pokemonDetails?.dexIDs ?? []
             guard !dexIDs.isEmpty else {
@@ -32,8 +43,10 @@ public struct BuildPokedexUseCase: Sendable {
                 cardsByDexID[dexID, default: []].append(card)
             }
         }
-        let species = cardsByDexID.keys.sorted().map { dexID in
-            makeSpecies(dexID: dexID, cards: cardsByDexID[dexID] ?? [], input: input)
+        var species: [PokedexSpecies] = []
+        for dexID in cardsByDexID.keys.sorted() {
+            if shouldCancel, Task.isCancelled { return nil }
+            species.append(makeSpecies(dexID: dexID, cards: cardsByDexID[dexID] ?? [], input: input))
         }
         return PokedexCatalog(
             species: species,

@@ -350,8 +350,10 @@ struct CardDeepCollectionSection: View {
                     Spacer()
                     Menu {
                         ForEach(variants) { variant in
-                            Button(verbatim: variantTitle(variant)) {
+                            Button {
                                 ledgerVariant = variant
+                            } label: {
+                                Text(verbatim: variantTitle(variant))
                             }
                         }
                     } label: {

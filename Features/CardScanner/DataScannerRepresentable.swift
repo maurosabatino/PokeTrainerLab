@@ -44,7 +44,7 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
             }
         } else if !isActive, controller.isScanning {
             controller.stopScanning()
-            context.coordinator.recognizedItems = []
+            context.coordinator.stopRecognition()
         }
     }
 
@@ -52,12 +52,21 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
         if controller.isScanning {
             controller.stopScanning()
         }
+        coordinator.stopRecognition()
         controller.delegate = nil
     }
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
         weak var viewModel: CardScannerViewModel?
         var recognizedItems: [RecognizedItem] = []
+        private struct Frame {
+            let lines: [String]
+            let force: Bool
+        }
+
+        private var pendingFrame: Frame?
+        private var recognitionTask: Task<Void, Never>?
+        private var recognitionRun = UUID()
 
         init(viewModel: CardScannerViewModel) {
             self.viewModel = viewModel
@@ -96,14 +105,32 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
             forward(items: recognizedItems.isEmpty ? [item] : recognizedItems, force: true)
         }
 
+        func stopRecognition() {
+            recognizedItems = []
+            pendingFrame = nil
+            recognitionRun = UUID()
+            recognitionTask?.cancel()
+            recognitionTask = nil
+        }
+
         private func forward(items: [RecognizedItem], force: Bool) {
             let lines = items.compactMap { item -> String? in
                 guard case let .text(text) = item else { return nil }
                 return text.transcript
             }
-            guard !lines.isEmpty else { return }
-            Task { @MainActor [weak viewModel] in
-                await viewModel?.handleRecognizedLines(lines, force: force)
+            guard !lines.isEmpty, force || pendingFrame?.force != true else { return }
+            pendingFrame = Frame(lines: lines, force: force)
+            guard recognitionTask == nil else { return }
+            let run = UUID()
+            recognitionRun = run
+            recognitionTask = Task { @MainActor [weak self] in
+                defer {
+                    if self?.recognitionRun == run { self?.recognitionTask = nil }
+                }
+                while !Task.isCancelled, let frame = self?.pendingFrame, let model = self?.viewModel {
+                    self?.pendingFrame = nil
+                    await model.handleRecognizedLines(frame.lines, force: frame.force)
+                }
             }
         }
     }

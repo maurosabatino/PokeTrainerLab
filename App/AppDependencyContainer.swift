@@ -107,7 +107,7 @@ struct AppDependencyContainer {
     let database: AppDatabase
     let cardDataSource: CardDataSource
 
-    init(environment: AppEnvironment = .bundled) {
+    init(environment: AppEnvironment = .bundled, preparedDatabase: PreparedDatabase? = nil) {
         let logger = ConsoleAppLogger()
         self.logger = logger
         let quoteCache = UserDefaultsCardTraderQuoteCache()
@@ -172,47 +172,9 @@ struct AppDependencyContainer {
             cardDataSource = TCGDexCardDataSource(gate: downloadGate, logger: logger)
 
         case .remoteCached:
-            let dbURL: URL
-            do {
-                let appSupport = try FileManager.default.url(
-                    for: .applicationSupportDirectory, in: .userDomainMask,
-                    appropriateFor: nil, create: true
-                )
-                let directory = appSupport.appendingPathComponent("PokeTrainerLab", isDirectory: true)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                dbURL = directory.appendingPathComponent("poketrainerlab.sqlite")
-            } catch {
-                // Degrade to a temporary database instead of crashing
-                // at launch; the real file is retried next launch.
-                logger.error("Cannot resolve application support dir, using temporary database: \(error)")
-                dbURL = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("PokeTrainerLab", isDirectory: true)
-                    .appendingPathComponent("poketrainerlab.sqlite")
-            }
-            do {
-                // `onDisk` quarantines provably corrupt files and
-                // recreates the database instead of throwing; a
-                // readable database that fails for another reason
-                // throws with the file left exactly as found.
-                database = try AppDatabase.onDisk(at: dbURL)
-                if let recovery = database.recovery {
-                    logger.warning(
-                        "AppDatabase recovered from corruption; quarantined "
-                            + "\(recovery.quarantinedFiles.map(\.path).joined(separator: ", ")); "
-                            + "ownership sync unavailable this launch"
-                    )
-                    ownershipSyncAvailable = false
-                } else {
-                    ownershipSyncAvailable = true
-                }
-            } catch {
-                logger.error(
-                    "Cannot create AppDatabase at \(dbURL.path), "
-                        + "falling back to in-memory (ownership sync unavailable): \(error)"
-                )
-                database = AppDependencyContainer.makeBundledDatabase(logger: logger)
-                ownershipSyncAvailable = false
-            }
+            let prepared = preparedDatabase ?? Self.openProductionDatabase(logger: logger)
+            database = prepared.database
+            ownershipSyncAvailable = prepared.ownershipSyncAvailable
             if let imageDir = cachesURL?.appendingPathComponent("ImageCache", isDirectory: true) {
                 imagePipeline = ImagePipeline(directory: imageDir, gate: downloadGate)
             } else {
@@ -242,13 +204,67 @@ struct AppDependencyContainer {
         )
     }
 
+    struct PreparedDatabase: Sendable {
+        let database: AppDatabase
+        let ownershipSyncAvailable: Bool
+    }
+
+    nonisolated static func prepareProductionDatabase() async -> PreparedDatabase {
+        let interval = PerformanceSignpost.begin("Startup.Database")
+        defer { PerformanceSignpost.end("Startup.Database", interval) }
+        return openProductionDatabase(logger: ConsoleAppLogger())
+    }
+
+    private nonisolated static func openProductionDatabase(logger: AppLogger) -> PreparedDatabase {
+        let dbURL: URL
+        do {
+            let appSupport = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask,
+                appropriateFor: nil, create: true
+            )
+            let directory = appSupport.appendingPathComponent("PokeTrainerLab", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            dbURL = directory.appendingPathComponent("poketrainerlab.sqlite")
+        } catch {
+            // Degrade to a temporary database instead of crashing
+            // at launch; the real file is retried next launch.
+            logger.error("Cannot resolve application support dir, using temporary database: \(error)")
+            dbURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("PokeTrainerLab", isDirectory: true)
+                .appendingPathComponent("poketrainerlab.sqlite")
+        }
+        do {
+            // `onDisk` quarantines provably corrupt files and
+            // recreates the database instead of throwing; a
+            // readable database that fails for another reason
+            // throws with the file left exactly as found.
+            let database = try AppDatabase.onDisk(at: dbURL)
+            if let recovery = database.recovery {
+                logger.warning(
+                    "AppDatabase recovered from corruption; quarantined "
+                        + "\(recovery.quarantinedFiles.map(\.path).joined(separator: ", ")); "
+                        + "ownership sync unavailable this launch"
+                )
+            }
+            return PreparedDatabase(database: database, ownershipSyncAvailable: database.recovery == nil)
+        } catch {
+            logger.error(
+                "Cannot create AppDatabase at \(dbURL.path), "
+                    + "falling back to in-memory (ownership sync unavailable): \(error)"
+            )
+            return PreparedDatabase(
+                database: makeBundledDatabase(logger: logger), ownershipSyncAvailable: false
+            )
+        }
+    }
+
     /// In-memory database for previews and as the last-resort
     /// fallback when the on-disk database cannot open. If even the
     /// in-memory store fails, a throwaway on-disk database in the
     /// temporary directory is tried before giving up: the container
     /// has no honest way to exist without a database, so only the
     /// failure of every store is a precondition failure.
-    private static func makeBundledDatabase(logger: AppLogger) -> AppDatabase {
+    private nonisolated static func makeBundledDatabase(logger: AppLogger) -> AppDatabase {
         do {
             return try AppDatabase.inMemory()
         } catch {

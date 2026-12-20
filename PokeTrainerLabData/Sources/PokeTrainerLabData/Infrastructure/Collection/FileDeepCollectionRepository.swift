@@ -91,25 +91,25 @@ public actor FileDeepCollectionRepository: DeepCollectionRepository {
     public func savePlacements(
         _ placements: [CopyPlacement], for variantID: String
     ) throws {
+        try replacePlacements([variantID: placements])
+    }
+
+    private func replacePlacements(_ byVariantID: [String: [CopyPlacement]]) throws {
+        guard !byVariantID.isEmpty else { return }
         var state = try load()
-        state.placements.removeAll { $0.variantID == variantID }
-        state.placements.append(contentsOf: placements.filter {
-            $0.variantID == variantID && $0.quantity > 0
-        })
+        state.placements.removeAll { byVariantID[$0.variantID] != nil }
+        for variantID in byVariantID.keys.sorted() {
+            state.placements.append(contentsOf: (byVariantID[variantID] ?? []).filter {
+                $0.variantID == variantID && $0.quantity > 0
+            })
+        }
         try save(state)
     }
 
     public func savePlacementsBatch(
         _ placementsByVariantID: [String: [CopyPlacement]]
     ) throws {
-        var state = try load()
-        for (variantID, placements) in placementsByVariantID {
-            state.placements.removeAll { $0.variantID == variantID }
-            state.placements.append(contentsOf: placements.filter {
-                $0.variantID == variantID && $0.quantity > 0
-            })
-        }
-        try save(state)
+        try replacePlacements(placementsByVariantID)
     }
 
     public func ledgerEntries() throws -> [LedgerEntry] {
@@ -121,17 +121,21 @@ public actor FileDeepCollectionRepository: DeepCollectionRepository {
     /// Append-only: identical replays are no-ops, a changed entry
     /// with an existing id throws and nothing is written.
     public func appendLedger(_ entries: [LedgerEntry]) throws {
+        guard !entries.isEmpty else { return }
         var state = try load()
+        let oldCount = state.ledger.count
+        var entriesByID = Dictionary(state.ledger.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for entry in entries {
-            if let existing = state.ledger.first(where: { $0.id == entry.id }) {
+            if let existing = entriesByID[entry.id] {
                 guard existing == entry else {
                     throw DeepCollectionError.appendOnlyConflict(entryID: entry.id)
                 }
             } else {
+                entriesByID[entry.id] = entry
                 state.ledger.append(entry)
             }
         }
-        try save(state)
+        if state.ledger.count != oldCount { try save(state) }
     }
 
     public func priceSnapshots() throws -> [PriceSnapshot] {

@@ -229,6 +229,14 @@ public protocol PTLImagePipeline: Sendable {
     func forgetWinner(for candidates: [URL]) async
 }
 
+/// A chain reordered winner-first, plus the winner it came from
+/// (`nil` for single-candidate chains and unremembered chains,
+/// which keep their declared order).
+private struct WinnerFirstChain {
+    let candidates: [URL]
+    let remembered: URL?
+}
+
 public extension PTLImagePipeline {
     /// Default chain-winner memory: none. The disk-backed conformer
     /// overrides these with a persistent store; the transient
@@ -307,14 +315,6 @@ public extension PTLImagePipeline {
             return true
         }
         return false
-    }
-
-    /// A chain reordered winner-first, plus the winner it came from
-    /// (`nil` for single-candidate chains and unremembered chains,
-    /// which keep their declared order).
-    private struct WinnerFirstChain {
-        let candidates: [URL]
-        let remembered: URL?
     }
 
     private func winnerFirst(_ candidates: [URL]) async -> WinnerFirstChain {
