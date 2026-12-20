@@ -96,30 +96,42 @@ extension ExpansionViewModel {
         dragSelectionBaseIDs = selectedSlotIDs
         dragSelectionBaseSlotsByID = selectedSlotsByID
         dragSelectionSelects = !selectedSlotIDs.contains(slotID)
+        // Order/index/slot caches are built once per drag: recomputing
+        // them from `filteredSlots` on every touch move made each
+        // update O(set size) plus a full selection rebuild.
+        dragSelectionOrderedIDs = filteredSlots.map(\.id)
+        dragSelectionIndexByID = Dictionary(
+            dragSelectionOrderedIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+        dragSelectionSlotsByID = Dictionary(
+            filteredSlots.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+        dragSelectionCurrentID = nil
         updateDragSelection(toSlotID: slotID)
     }
 
     func updateDragSelection(toSlotID slotID: String) {
-        guard let anchorID = dragSelectionAnchorID else {
+        guard let anchorID = dragSelectionAnchorID,
+              slotID != dragSelectionCurrentID,
+              let anchor = dragSelectionIndexByID[anchorID],
+              let current = dragSelectionIndexByID[slotID] else {
             return
         }
-        let rangeIDs = ExpansionDragSelection.rangeIDs(
-            orderedIDs: filteredSlots.map(\.id),
-            anchorID: anchorID,
-            currentID: slotID
-        )
-        guard !rangeIDs.isEmpty else {
+        dragSelectionCurrentID = slotID
+        let rangeIDs = Set(dragSelectionOrderedIDs[min(anchor, current)...max(anchor, current)])
+        let newIDs = dragSelectionSelects
+            ? dragSelectionBaseIDs.union(rangeIDs)
+            : dragSelectionBaseIDs.subtracting(rangeIDs)
+        guard newIDs != selectedSlotIDs else {
             return
         }
+        selectedSlotIDs = newIDs
+        selectedSlotsByID = dragSelectionBaseSlotsByID
         if dragSelectionSelects {
-            selectedSlotIDs = dragSelectionBaseIDs.union(rangeIDs)
-            selectedSlotsByID = dragSelectionBaseSlotsByID
-            for slot in filteredSlots where rangeIDs.contains(slot.id) {
-                selectedSlotsByID[slot.id] = slot
+            for id in rangeIDs {
+                selectedSlotsByID[id] = dragSelectionSlotsByID[id]
             }
         } else {
-            selectedSlotIDs = dragSelectionBaseIDs.subtracting(rangeIDs)
-            selectedSlotsByID = dragSelectionBaseSlotsByID
             for id in rangeIDs {
                 selectedSlotsByID.removeValue(forKey: id)
             }
@@ -131,6 +143,10 @@ extension ExpansionViewModel {
         dragSelectionBaseIDs = []
         dragSelectionBaseSlotsByID = [:]
         dragSelectionSelects = true
+        dragSelectionOrderedIDs = []
+        dragSelectionIndexByID = [:]
+        dragSelectionSlotsByID = [:]
+        dragSelectionCurrentID = nil
     }
 }
 

@@ -509,7 +509,12 @@ private struct ExpansionCardsGrid: View {
     let onDragBegin: (String) -> Void
     let onDragUpdate: (String) -> Void
     let onDragEnd: () -> Void
-    @State private var cellFrames: [String: CGRect] = [:]
+    /// Cell frames for drag hit-testing, held in a reference box so
+    /// preference updates never invalidate the grid: storing them in
+    /// `@State` fed a preference -> state -> body -> preference loop
+    /// that re-rendered every visible cell on each layout pass while
+    /// selecting, which hung the screen even in Release.
+    @State private var cellFrameBox = ExpansionCellFrameBox()
 
     private func slotThumbnail(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
         CollectionSlotThumbnailView(
@@ -554,9 +559,10 @@ private struct ExpansionCardsGrid: View {
         }
         .coordinateSpace(name: Self.gridCoordinateSpace)
         .onPreferenceChange(ExpansionCellFramePreferenceKey.self) { frames in
-            // Only tracked while selecting; visible cells only.
-            if isSelecting {
-                cellFrames = frames
+            // Only tracked while selecting; visible cells only. The
+            // box mutation does not invalidate any view.
+            if isSelecting, cellFrameBox.frames != frames {
+                cellFrameBox.frames = frames
             }
         }
         .simultaneousGesture(dragSelectionGesture, isEnabled: isSelecting)
@@ -610,7 +616,7 @@ private struct ExpansionCardsGrid: View {
     }
 
     private func slotID(at point: CGPoint) -> String? {
-        cellFrames.first { $0.value.contains(point) }?.key
+        cellFrameBox.frames.first { $0.value.contains(point) }?.key
     }
 
     @ViewBuilder
@@ -622,7 +628,6 @@ private struct ExpansionCardsGrid: View {
                 slotContent(slot, isSelection: true)
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: selectedSlotIDs.contains(slot.id))
         } else {
             Button {
                 onOpen(slot)
@@ -659,6 +664,12 @@ private struct ExpansionCardsGrid: View {
     }
 }
 
+
+/// Mutable cell-frame store deliberately outside SwiftUI observation:
+/// hit-testing reads it from the drag gesture, nothing renders from it.
+private final class ExpansionCellFrameBox {
+    var frames: [String: CGRect] = [:]
+}
 
 /// Visible cell frames in grid coordinates, reported only while
 /// selection mode is on so drag selection can hit-test swept cells

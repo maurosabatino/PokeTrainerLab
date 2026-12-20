@@ -26,10 +26,17 @@ final class ExpansionViewModel {
     /// Photos-style drag selection session, written by the selection
     /// extension: anchor slot, selection snapshot at drag start, and
     /// whether the drag selects or deselects (from the anchor state).
-    var dragSelectionAnchorID: String?
-    var dragSelectionBaseIDs: Set<String> = []
-    var dragSelectionBaseSlotsByID: [String: CardCollectionSlot] = [:]
-    var dragSelectionSelects = true
+    /// Session internals are never read by views, so they stay out of
+    /// observation: a drag fires updates at touch rate and must not
+    /// invalidate anything beyond the selection itself.
+    @ObservationIgnored var dragSelectionAnchorID: String?
+    @ObservationIgnored var dragSelectionBaseIDs: Set<String> = []
+    @ObservationIgnored var dragSelectionBaseSlotsByID: [String: CardCollectionSlot] = [:]
+    @ObservationIgnored var dragSelectionSelects = true
+    @ObservationIgnored var dragSelectionOrderedIDs: [String] = []
+    @ObservationIgnored var dragSelectionIndexByID: [String: Int] = [:]
+    @ObservationIgnored var dragSelectionSlotsByID: [String: CardCollectionSlot] = [:]
+    @ObservationIgnored var dragSelectionCurrentID: String?
     private(set) var bulkStatusMessage: String?
     private(set) var isApplyingBulkOwnership = false
     private(set) var bulkLocations: [StorageLocation] = []

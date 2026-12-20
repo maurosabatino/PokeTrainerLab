@@ -66,15 +66,12 @@ struct CollectionSlotThumbnailView: View {
                 .background(PTLColors.cardThumbnailBackground)
                 .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.md))
                 .overlay {
+                    // Selection is border + checkmark only: a filled
+                    // overlay hid the artwork under a pale wash.
                     RoundedRectangle(cornerRadius: PTLCornerRadius.md)
-                        .strokeBorder(borderColor, lineWidth: isSelected ? 2 : 1)
+                        .strokeBorder(borderColor, lineWidth: isSelected ? 3 : 1)
                 }
                 .ptlShadow(.gridCell)
-
-            if isSelectionModeEnabled {
-                RoundedRectangle(cornerRadius: PTLCornerRadius.md)
-                    .fill(isSelected ? PTLColors.selectionOverlay : Color.clear)
-            }
 
             VStack {
                 HStack {
