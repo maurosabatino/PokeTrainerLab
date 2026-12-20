@@ -23,6 +23,13 @@ final class ExpansionViewModel {
     /// before a filter/search hides the slot still applies (and is
     /// counted as hidden), instead of silently dropping out.
     var selectedSlotsByID: [String: CardCollectionSlot] = [:]
+    /// Photos-style drag selection session, written by the selection
+    /// extension: anchor slot, selection snapshot at drag start, and
+    /// whether the drag selects or deselects (from the anchor state).
+    var dragSelectionAnchorID: String?
+    var dragSelectionBaseIDs: Set<String> = []
+    var dragSelectionBaseSlotsByID: [String: CardCollectionSlot] = [:]
+    var dragSelectionSelects = true
     private(set) var bulkStatusMessage: String?
     private(set) var isApplyingBulkOwnership = false
     private(set) var bulkLocations: [StorageLocation] = []

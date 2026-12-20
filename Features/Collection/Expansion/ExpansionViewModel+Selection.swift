@@ -45,6 +45,7 @@ extension ExpansionViewModel {
         isSelectionModeEnabled = false
         selectedSlotIDs = []
         selectedSlotsByID = [:]
+        endDragSelection()
     }
 
     var allVisibleSelected: Bool {
@@ -78,5 +79,73 @@ extension ExpansionViewModel {
                 selectedSlotsByID[slotID] = slot
             }
         }
+    }
+
+    // MARK: - Photos-style drag selection
+
+    /// Starts a drag-select session anchored at `slotID`. Like Apple
+    /// Photos, dragging from an unselected cell selects the swept
+    /// range; dragging from a selected cell deselects it. The
+    /// selection at drag start is the base every update recomputes
+    /// from, so sweeping back shrinks the range instead of toggling.
+    func beginDragSelection(slotID: String) {
+        guard isSelectionModeEnabled, dragSelectionAnchorID == nil else {
+            return
+        }
+        dragSelectionAnchorID = slotID
+        dragSelectionBaseIDs = selectedSlotIDs
+        dragSelectionBaseSlotsByID = selectedSlotsByID
+        dragSelectionSelects = !selectedSlotIDs.contains(slotID)
+        updateDragSelection(toSlotID: slotID)
+    }
+
+    func updateDragSelection(toSlotID slotID: String) {
+        guard let anchorID = dragSelectionAnchorID else {
+            return
+        }
+        let rangeIDs = ExpansionDragSelection.rangeIDs(
+            orderedIDs: filteredSlots.map(\.id),
+            anchorID: anchorID,
+            currentID: slotID
+        )
+        guard !rangeIDs.isEmpty else {
+            return
+        }
+        if dragSelectionSelects {
+            selectedSlotIDs = dragSelectionBaseIDs.union(rangeIDs)
+            selectedSlotsByID = dragSelectionBaseSlotsByID
+            for slot in filteredSlots where rangeIDs.contains(slot.id) {
+                selectedSlotsByID[slot.id] = slot
+            }
+        } else {
+            selectedSlotIDs = dragSelectionBaseIDs.subtracting(rangeIDs)
+            selectedSlotsByID = dragSelectionBaseSlotsByID
+            for id in rangeIDs {
+                selectedSlotsByID.removeValue(forKey: id)
+            }
+        }
+    }
+
+    func endDragSelection() {
+        dragSelectionAnchorID = nil
+        dragSelectionBaseIDs = []
+        dragSelectionBaseSlotsByID = [:]
+        dragSelectionSelects = true
+    }
+}
+
+/// Pure range math for drag selection, kept separate for tests.
+enum ExpansionDragSelection {
+    static func rangeIDs(
+        orderedIDs: [String],
+        anchorID: String,
+        currentID: String
+    ) -> Set<String> {
+        guard let anchor = orderedIDs.firstIndex(of: anchorID),
+              let current = orderedIDs.firstIndex(of: currentID) else {
+            return []
+        }
+        let bounds = min(anchor, current)...max(anchor, current)
+        return Set(orderedIDs[bounds])
     }
 }

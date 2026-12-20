@@ -12,6 +12,7 @@ struct ExpansionView: View {
     @State private var selectedCard: ExpansionCardSelection?
     @State private var isViewOptionsPresented = false
     @State private var isWatchlistThresholdPresented = false
+    @State private var isDragSelecting = false
     @State private var watchlistThresholdText = ""
 
     private let cardRepository: CardRepository
@@ -54,6 +55,12 @@ struct ExpansionView: View {
         content
             .navigationTitle(viewModel.set.abbreviation)
             .navigationBarTitleDisplayMode(.inline)
+            // Selection mode owns horizontal swipes (drag-select like
+            // Apple Photos): hiding the back button also disables the
+            // interactive pop gesture, so a selection swipe starting
+            // near the leading edge cannot navigate back. Cancel in
+            // the toolbar is the explicit exit.
+            .navigationBarBackButtonHidden(viewModel.isSelectionModeEnabled)
             .searchable(
                 text: Bindable(viewModel).searchText,
                 placement: .navigationBarDrawer(displayMode: .always),
@@ -317,6 +324,7 @@ struct ExpansionView: View {
             }
             .padding()
         }
+        .scrollDisabled(isDragSelecting)
         .background(appTheme.palette.background)
     }
 
@@ -472,7 +480,11 @@ struct ExpansionView: View {
             onBeginSelection: {
                 viewModel.enterSelectionMode()
                 viewModel.toggleSelection(slotID: $0)
-            }
+            },
+            isDragSelecting: $isDragSelecting,
+            onDragBegin: { viewModel.beginDragSelection(slotID: $0) },
+            onDragUpdate: { viewModel.updateDragSelection(toSlotID: $0) },
+            onDragEnd: { viewModel.endDragSelection() }
         )
     }
 }
@@ -493,6 +505,11 @@ private struct ExpansionCardsGrid: View {
     let onOpen: (CardCollectionSlot) -> Void
     let onSelect: (String) -> Void
     let onBeginSelection: (String) -> Void
+    @Binding var isDragSelecting: Bool
+    let onDragBegin: (String) -> Void
+    let onDragUpdate: (String) -> Void
+    let onDragEnd: () -> Void
+    @State private var cellFrames: [String: CGRect] = [:]
 
     private func slotThumbnail(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
         CollectionSlotThumbnailView(
@@ -532,8 +549,68 @@ private struct ExpansionCardsGrid: View {
         ) {
             ForEach(slots) { slot in
                 slotCell(slot)
+                    .background(cellFrameReporter(slot.id))
             }
         }
+        .coordinateSpace(name: Self.gridCoordinateSpace)
+        .onPreferenceChange(ExpansionCellFramePreferenceKey.self) { frames in
+            // Only tracked while selecting; visible cells only.
+            if isSelecting {
+                cellFrames = frames
+            }
+        }
+        .simultaneousGesture(dragSelectionGesture, isEnabled: isSelecting)
+        .sensoryFeedback(.selection, trigger: selectedSlotIDs.count)
+    }
+
+    private static let gridCoordinateSpace = "expansionCardsGrid"
+
+    @ViewBuilder
+    private func cellFrameReporter(_ slotID: String) -> some View {
+        if isSelecting {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ExpansionCellFramePreferenceKey.self,
+                    value: [slotID: proxy.frame(in: .named(Self.gridCoordinateSpace))]
+                )
+            }
+        }
+    }
+
+    /// Photos-style swipe selection: a mostly-horizontal drag across
+    /// cells sweeps a range; a mostly-vertical drag stays a scroll.
+    /// Once active, the parent disables scrolling until the drag ends.
+    private var dragSelectionGesture: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .named(Self.gridCoordinateSpace))
+            .onChanged { value in
+                if isDragSelecting {
+                    if let slotID = slotID(at: value.location) {
+                        onDragUpdate(slotID)
+                    }
+                    return
+                }
+                let horizontal = abs(value.translation.width)
+                let vertical = abs(value.translation.height)
+                guard horizontal > 14, horizontal > vertical * 1.2,
+                      let anchorID = slotID(at: value.startLocation) else {
+                    return
+                }
+                isDragSelecting = true
+                onDragBegin(anchorID)
+                if let slotID = slotID(at: value.location) {
+                    onDragUpdate(slotID)
+                }
+            }
+            .onEnded { _ in
+                if isDragSelecting {
+                    onDragEnd()
+                }
+                isDragSelecting = false
+            }
+    }
+
+    private func slotID(at point: CGPoint) -> String? {
+        cellFrames.first { $0.value.contains(point) }?.key
     }
 
     @ViewBuilder
@@ -579,5 +656,17 @@ private struct ExpansionCardsGrid: View {
                 isSelected: isSelection && selectedSlotIDs.contains(slot.id)
             )
         }
+    }
+}
+
+
+/// Visible cell frames in grid coordinates, reported only while
+/// selection mode is on so drag selection can hit-test swept cells
+/// without tracking geometry during normal scrolling.
+private struct ExpansionCellFramePreferenceKey: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
     }
 }
