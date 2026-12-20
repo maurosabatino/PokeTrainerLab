@@ -32,8 +32,6 @@ final class ExpansionViewModel {
     var ownedLanguageFilter: CardLanguage? {
         didSet { applyFilters() }
     }
-    /// Open-set artwork prefetch progress; nil when idle or finished.
-    private(set) var imagePrefetchProgress: ImagePrefetchProgress?
     private(set) var isCardImageOptedIn: Bool
 
     var displayMode: CollectionDisplayMode = .regular {
@@ -101,7 +99,6 @@ final class ExpansionViewModel {
     private let preferencesStore: ExpansionViewPreferencesStore?
     private let logger: AppLogger?
     private let addCardsToCollectionUseCase: AddCardsToCollectionUseCase
-    private let imagePrefetch: (any BackgroundImagePrefetching)?
     private let offlineDownloads: OfflineDownloadManager?
     private var deepRepository: (any DeepCollectionRepository)?
     private var priceWatchRepository: (any PriceWatchRepository)?
@@ -135,7 +132,6 @@ final class ExpansionViewModel {
         preferencesStore: ExpansionViewPreferencesStore? = nil,
         logger: AppLogger? = nil,
         addCardsToCollectionUseCase: AddCardsToCollectionUseCase = AddCardsToCollectionUseCase(),
-        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
         offlineDownloads: OfflineDownloadManager? = nil,
         deepRepository: (any DeepCollectionRepository)? = nil
     ) {
@@ -155,7 +151,6 @@ final class ExpansionViewModel {
         self.preferencesStore = preferencesStore
         self.logger = logger
         self.addCardsToCollectionUseCase = addCardsToCollectionUseCase
-        self.imagePrefetch = imagePrefetch
         self.offlineDownloads = offlineDownloads
         self.deepRepository = deepRepository
         isCardImageOptedIn = offlineDownloads?.checkpoints.isCardImageOptedIn(set) ?? false
@@ -241,29 +236,6 @@ final class ExpansionViewModel {
             ownershipSummary = nil
             errorMessage = L10n.Collection.Expansion.loadError
             isDownloadingCards = false
-        }
-    }
-
-    /// Prefetches artwork for this open set only (max 4 concurrent, cached
-    /// images skipped). The view's `.task` owns cancellation: leaving the
-    /// set or opening another one stops adding downloads; visible cards
-    /// keep loading on demand through `CachedAsyncImage` either way.
-    func prefetchOpenSetImages() async {
-        guard let imagePrefetch, !allCards.isEmpty else { return }
-        let request = ImagePrefetchRequest(sets: [set], kind: .cardImages, maxConcurrent: 4)
-        let result = await imagePrefetch.execute(request: request, language: set.language) { [weak self] value in
-            Task { @MainActor in
-                // Coalesce updates for the progress indicator.
-                guard let self else { return }
-                let current = self.imagePrefetchProgress.map { Int($0.fraction * 100) }
-                if current != Int(value.fraction * 100) {
-                    self.imagePrefetchProgress = value
-                }
-            }
-        }
-        imagePrefetchProgress = nil
-        if result.failed > 0, !Task.isCancelled {
-            logger?.warning("Open-set image prefetch for \(set.code): \(result.failed) failures")
         }
     }
 

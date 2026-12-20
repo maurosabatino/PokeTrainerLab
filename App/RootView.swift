@@ -270,7 +270,6 @@ struct RootView: View {
             imagePrefetchCoordinator: imagePrefetchCoordinator,
             syncOrchestrator: dependencyContainer.makeCardSyncService(),
             backgroundCardSyncCoordinator: backgroundCardSyncCoordinator,
-            imagePrefetch: dependencyContainer.makeImagePrefetchUseCase(),
             offlineDownloads: offlineDownloads,
             language: dependencyContainer.userProfileRepository.load().cardLanguage,
             logger: dependencyContainer.logger
@@ -299,7 +298,6 @@ struct RootView: View {
             personalEventRepository: dependencyContainer.personalEventRepository,
             personalEventReminderScheduler: dependencyContainer.personalEventReminderScheduler,
             logger: dependencyContainer.logger,
-            imagePrefetch: dependencyContainer.makeImagePrefetchUseCase(),
             offlineDownloads: offlineDownloads,
             onClose: { isSearchPresented = false }
         )

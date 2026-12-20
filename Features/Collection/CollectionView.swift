@@ -20,7 +20,6 @@ struct CollectionView: View {
     private let deckRepository: DeckRepository?
     private let syncOrchestrator: (any CardSyncService)?
     private let backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator?
-    private let imagePrefetch: (any BackgroundImagePrefetching)?
     private let offlineDownloads: OfflineDownloadManager?
     private let language: CardLanguage
 
@@ -34,7 +33,6 @@ struct CollectionView: View {
         imagePrefetchCoordinator: ImagePrefetchCoordinator,
         syncOrchestrator: (any CardSyncService)? = nil,
         backgroundCardSyncCoordinator: BackgroundCardSyncCoordinator? = nil,
-        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
         offlineDownloads: OfflineDownloadManager? = nil,
         language: CardLanguage = .appDefault,
         logger: AppLogger? = nil
@@ -46,7 +44,6 @@ struct CollectionView: View {
         self.imagePrefetchCoordinator = imagePrefetchCoordinator
         self.syncOrchestrator = syncOrchestrator
         self.backgroundCardSyncCoordinator = backgroundCardSyncCoordinator
-        self.imagePrefetch = imagePrefetch
         self.offlineDownloads = offlineDownloads
         self.language = language
         self.logger = logger
@@ -79,7 +76,6 @@ struct CollectionView: View {
                     syncOrchestrator: syncOrchestrator,
                     preferencesStore: expansionViewPreferencesStore,
                     logger: logger,
-                    imagePrefetch: imagePrefetch,
                     offlineDownloads: offlineDownloads
                 )
             }

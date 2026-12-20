@@ -83,7 +83,7 @@ struct CardDetailView: View {
 
     private func mainLayout(card: PokemonCard) -> some View {
         ScrollView {
-            VStack(spacing: PTLSpacing.lg) {
+            LazyVStack(spacing: PTLSpacing.lg) {
                 CardDetailHeroView(
                     card: card,
                     variants: viewModel.variants,
@@ -118,38 +118,37 @@ struct CardDetailView: View {
         }
     }
 
+    @ViewBuilder
     private func unifiedContent(card: PokemonCard) -> some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.lg) {
-            sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
-            variantsContent
-            CardDeepCollectionSection(
-                deepRepository: deepCollectionRepository,
-                cardOwnershipRepository: cardOwnershipRepository,
-                variants: viewModel.variants,
-                copiesCount: viewModel.copiesCount(for:),
-                variantTitle: viewModel.variantTitle(for:),
-                logger: logger
-            )
-            PTLCardContainer {
-                DisclosureGroup(isExpanded: $rulesExpanded) {
-                    infoTabContent(card: card).padding(.top, PTLSpacing.md)
-                } label: {
-                    Label(L10n.CardDetail.rules, systemImage: "text.alignleft")
-                        .font(.headline)
-                }
+        sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
+        variantsContent
+        CardDeepCollectionSection(
+            deepRepository: deepCollectionRepository,
+            cardOwnershipRepository: cardOwnershipRepository,
+            variants: viewModel.variants,
+            copiesCount: viewModel.copiesCount(for:),
+            variantTitle: viewModel.variantTitle(for:),
+            logger: logger
+        )
+        PTLCardContainer {
+            DisclosureGroup(isExpanded: $rulesExpanded) {
+                infoTabContent(card: card).padding(.top, PTLSpacing.md)
+            } label: {
+                Label(L10n.CardDetail.rules, systemImage: "text.alignleft")
+                    .font(.headline)
             }
-            PTLCardContainer {
-                DisclosureGroup(isExpanded: $pricesExpanded) {
-                    pricingContent.padding(.top, PTLSpacing.md)
-                } label: {
-                    Label(L10n.CardDetail.pricesTitle, systemImage: "chart.line.uptrend.xyaxis")
-                        .font(.headline)
-                }
+        }
+        PTLCardContainer {
+            DisclosureGroup(isExpanded: $pricesExpanded) {
+                pricingContent.padding(.top, PTLSpacing.md)
+            } label: {
+                Label(L10n.CardDetail.pricesTitle, systemImage: "chart.line.uptrend.xyaxis")
+                    .font(.headline)
             }
-            if viewModel.showsDeckUsage {
-                sectionHeading(L10n.CardDetail.Section.decks, icon: "square.stack.3d.up")
-                decksContent
-            }
+        }
+        if viewModel.showsDeckUsage {
+            sectionHeading(L10n.CardDetail.Section.decks, icon: "square.stack.3d.up")
+            decksContent
         }
     }
 

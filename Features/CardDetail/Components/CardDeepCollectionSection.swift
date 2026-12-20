@@ -43,20 +43,37 @@ final class CardDeepCollectionViewModel {
         loadedVariantIDs = variantIDs
         guard let deepRepository else { return }
         do {
-            locations = try await deepRepository.locations()
-            let wanted = Set(variantIDs)
-            placements = try await deepRepository.placements()
-                .filter { wanted.contains($0.variantID) }
-            ledger = try await deepRepository.ledgerEntries()
-                .filter { wanted.contains($0.variantID) }
-            snapshots = try await deepRepository.priceSnapshots()
-                .filter { wanted.contains($0.variantID) }
-                .sorted { $0.capturedAt < $1.capturedAt }
+            let snapshot = try await Self.loadCardHistory(repository: deepRepository, wanted: Set(variantIDs))
+            guard !Task.isCancelled, loadedVariantIDs == variantIDs else { return }
+            locations = snapshot.locations
+            placements = snapshot.placements
+            ledger = snapshot.ledger
+            snapshots = snapshot.priceSnapshots
             errorMessage = nil
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled, loadedVariantIDs == variantIDs else { return }
             logger?.error("Card deep collection load failed: \(error)")
             errorMessage = L10n.Deep.loadError
         }
+    }
+
+    @concurrent
+    private nonisolated static func loadCardHistory(
+        repository: any DeepCollectionRepository, wanted: Set<String>
+    ) async throws -> DeepCollectionBackup {
+        let interval = PerformanceSignpost.begin("CardDetail.History")
+        defer { PerformanceSignpost.end("CardDetail.History", interval) }
+        var snapshot = try await repository.deepCollectionBackup()
+        try Task.checkCancellation()
+        snapshot.locations.sort { ($0.sortOrder, $0.name.lowercased()) < ($1.sortOrder, $1.name.lowercased()) }
+        snapshot.placements = snapshot.placements.filter { wanted.contains($0.variantID) }
+        snapshot.ledger = snapshot.ledger.filter { wanted.contains($0.variantID) }
+            .sorted { ($0.occurredAt, $0.createdAt) < ($1.occurredAt, $1.createdAt) }
+        snapshot.priceSnapshots = snapshot.priceSnapshots.filter { wanted.contains($0.variantID) }
+            .sorted { $0.capturedAt < $1.capturedAt }
+        return snapshot
     }
 
     func locationName(_ locationID: UUID) -> String {

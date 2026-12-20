@@ -9,6 +9,7 @@ struct ExpansionView: View {
     /// presentation; the row list is opt-in from the toolbar toggle.
     @PTLStoredLayout("expansionCards", default: .grid) private var layout
     @State private var viewModel: ExpansionViewModel
+    @State private var selectedCard: ExpansionCardSelection?
     @State private var isViewOptionsPresented = false
     @State private var isWatchlistThresholdPresented = false
     @State private var watchlistThresholdText = ""
@@ -27,7 +28,6 @@ struct ExpansionView: View {
         syncOrchestrator: (any CardSyncService)? = nil,
         preferencesStore: ExpansionViewPreferencesStore? = nil,
         logger: AppLogger? = nil,
-        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
         offlineDownloads: OfflineDownloadManager? = nil
     ) {
         self.cardRepository = cardRepository
@@ -45,7 +45,6 @@ struct ExpansionView: View {
                 syncOrchestrator: syncOrchestrator,
                 preferencesStore: preferencesStore,
                 logger: logger,
-                imagePrefetch: imagePrefetch,
                 offlineDownloads: offlineDownloads
             )
         )
@@ -103,16 +102,23 @@ struct ExpansionView: View {
                     watchlistThresholdText.replacingOccurrences(of: ",", with: ".")
                 ) == nil)
             }
-            .navigationDestination(for: ExpansionCardRoute.self) { route in
-                CardDetailView(
-                    cardID: route.slot.representativeCard.id,
-                    cardLanguage: route.slot.representativeCard.language,
-                    variants: route.slot.variants,
-                    cardRepository: cardRepository,
-                    cardOwnershipRepository: cardOwnershipRepository,
-                    deckRepository: deckRepository,
-                    logger: logger
-                )
+            .sheet(item: $selectedCard) { selection in
+                NavigationStack {
+                    CardDetailView(
+                        cardID: selection.slot.representativeCard.id,
+                        cardLanguage: selection.slot.representativeCard.language,
+                        variants: selection.slot.variants,
+                        cardRepository: cardRepository,
+                        cardOwnershipRepository: cardOwnershipRepository,
+                        deckRepository: deckRepository,
+                        logger: logger
+                    )
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(L10n.Common.close) { selectedCard = nil }
+                        }
+                    }
+                }
             }
             .task {
                 viewModel.configure(
@@ -121,7 +127,6 @@ struct ExpansionView: View {
                 )
                 await viewModel.load()
                 await viewModel.loadBulkLocations()
-                await viewModel.prefetchOpenSetImages()
             }
     }
 
@@ -406,7 +411,6 @@ struct ExpansionView: View {
     @ViewBuilder
     private var offlineImagesSection: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            ExpansionImagePrefetchProgress(viewModel: viewModel)
             if viewModel.canManageOfflineImages {
                 Toggle(
                     L10n.Collection.Expansion.offlineImagesToggle,
@@ -463,6 +467,7 @@ struct ExpansionView: View {
             relevanceByDeckLimitID: viewModel.relevanceByDeckLimitID,
             isSelecting: viewModel.isSelectionModeEnabled,
             selectedSlotIDs: viewModel.selectedSlotIDs,
+            onOpen: { selectedCard = ExpansionCardSelection(slot: $0) },
             onSelect: { viewModel.toggleSelection(slotID: $0) },
             onBeginSelection: {
                 viewModel.enterSelectionMode()
@@ -472,35 +477,9 @@ struct ExpansionView: View {
     }
 }
 
-private struct ExpansionImagePrefetchProgress: View {
-    @Environment(\.appTheme) private var appTheme
-    let viewModel: ExpansionViewModel
-
-    var body: some View {
-        if let progress = viewModel.imagePrefetchProgress, progress.total > 0 {
-            HStack(spacing: PTLSpacing.sm) {
-                PTLInlineLoadingText(text: L10n.Collection.Expansion.prefetchingImages)
-                Spacer()
-                Text(verbatim: "\(progress.completed)/\(progress.total)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(PTLColors.secondaryText)
-            }
-            ProgressView(value: progress.fraction)
-                .tint(PTLColors.accent(for: appTheme))
-        }
-    }
-}
-
-private struct ExpansionCardRoute: Hashable {
+private struct ExpansionCardSelection: Identifiable {
     let slot: CardCollectionSlot
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.slot.identity == rhs.slot.identity
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(slot.identity)
-    }
+    var id: CollectionSlotIdentity { slot.identity }
 }
 
 private struct ExpansionCardsGrid: View {
@@ -511,6 +490,7 @@ private struct ExpansionCardsGrid: View {
     let relevanceByDeckLimitID: [String: CompetitiveRelevance]
     let isSelecting: Bool
     let selectedSlotIDs: Set<String>
+    let onOpen: (CardCollectionSlot) -> Void
     let onSelect: (String) -> Void
     let onBeginSelection: (String) -> Void
 
@@ -567,7 +547,9 @@ private struct ExpansionCardsGrid: View {
             .buttonStyle(.plain)
             .sensoryFeedback(.selection, trigger: selectedSlotIDs.contains(slot.id))
         } else {
-            NavigationLink(value: ExpansionCardRoute(slot: slot)) {
+            Button {
+                onOpen(slot)
+            } label: {
                 slotContent(slot, isSelection: false)
             }
             .buttonStyle(.plain)

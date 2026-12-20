@@ -69,30 +69,27 @@ final class CardDetailViewModel {
         isLoading = true
         errorMessage = nil
 
+        let interval = PerformanceSignpost.begin("CardDetail.Load")
+        defer {
+            PerformanceSignpost.end("CardDetail.Load", interval)
+            isLoading = false
+        }
         do {
             let loadedCard = try await cardRepository.card(id: cardID, language: cardLanguage)
-
+            let printings = sortedVariants(knownVariants.isEmpty ? await siblingVariants(of: loadedCard) : knownVariants)
+            try Task.checkCancellation()
             card = loadedCard
-            variants = sortedVariants(
-                knownVariants.isEmpty
-                    ? await siblingVariants(of: loadedCard)
-                    : knownVariants
-            )
-
-            await loadDeckUsages(for: loadedCard)
+            variants = printings
 
             if let cardOwnershipRepository {
-                let ownerships = try await cardOwnershipRepository.ownerships()
-
-                ownershipsByVariantID = Dictionary(
-                    uniqueKeysWithValues: ownerships.map { ownership in
-                        (
-                            ownership.variantID,
-                            ownership
-                        )
-                    }
-                )
+                let ids = Set(printings.map(\.identity.variantID)).union([loadedCard.identity.variantID])
+                let ownerships = try await cardOwnershipRepository.ownerships(for: ids)
+                try Task.checkCancellation()
+                ownershipsByVariantID = ownerships.dictionaryByVariantID()
             }
+            await loadDeckUsages(for: loadedCard)
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Failed loading card detail \(cardID): \(error)")
             card = nil
@@ -101,8 +98,6 @@ final class CardDetailViewModel {
             deckUsages = []
             errorMessage = L10n.CardDetail.loadError
         }
-
-        isLoading = false
     }
 
     /// Deck usage is shown only when a deck repository was injected.

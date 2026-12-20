@@ -17,7 +17,6 @@ struct SearchView: View {
     private let personalEventRepository: PersonalEventRepository?
     private let personalEventReminderScheduler: (any EventReminderScheduler)?
     private let userProfileRepository: (any UserProfileRepository)?
-    private let imagePrefetch: (any BackgroundImagePrefetching)?
     private let offlineDownloads: OfflineDownloadManager?
     private let logger: AppLogger?
     private let onClose: (() -> Void)?
@@ -32,7 +31,6 @@ struct SearchView: View {
         personalEventRepository: PersonalEventRepository? = nil,
         personalEventReminderScheduler: (any EventReminderScheduler)? = nil,
         logger: AppLogger? = nil,
-        imagePrefetch: (any BackgroundImagePrefetching)? = nil,
         offlineDownloads: OfflineDownloadManager? = nil,
         onClose: (() -> Void)? = nil
     ) {
@@ -53,7 +51,6 @@ struct SearchView: View {
         self.personalEventRepository = personalEventRepository
         self.personalEventReminderScheduler = personalEventReminderScheduler
         self.userProfileRepository = userProfileRepository
-        self.imagePrefetch = imagePrefetch
         self.offlineDownloads = offlineDownloads
         self.logger = logger
         self.onClose = onClose
@@ -279,7 +276,6 @@ struct SearchView: View {
                                 cardOwnershipRepository: cardOwnershipRepository,
                                 deckRepository: deckRepository,
                                 logger: logger,
-                                imagePrefetch: imagePrefetch,
                                 offlineDownloads: offlineDownloads
                             )
                         } label: {
