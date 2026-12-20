@@ -25,19 +25,22 @@ struct CollectionSlotThumbnailView: View {
             cardImageContainer
 
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                // Two reserved lines: every mosaic cell is the same
+                // height and long names wrap instead of truncating.
                 Text(slot.representativeCard.name)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PTLColors.primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .lineLimit(2, reservesSpace: true)
 
                 Text(metadataText)
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
-                    .lineLimit(1)
+                    .lineLimit(1, reservesSpace: true)
+                    .minimumScaleFactor(0.8)
             }
             .padding(.horizontal, PTLSpacing.xxs)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
@@ -60,18 +63,20 @@ struct CollectionSlotThumbnailView: View {
 
     private var cardImageContainer: some View {
         ZStack {
+            // No frame or mat around the card: the artwork sits
+            // full-bleed on a layered 3D shadow, raised higher when
+            // owned. Selection alone keeps an accent border (plus
+            // the checkmark); a filled overlay hid the artwork.
             CardThumbnailImageView(card: slot.representativeCard)
                 .aspectRatio(0.716, contentMode: .fit)
-                .padding(PTLSpacing.xxs)
-                .background(PTLColors.cardThumbnailBackground)
-                .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.md))
+                .frame(maxWidth: .infinity)
                 .overlay {
-                    // Selection is border + checkmark only: a filled
-                    // overlay hid the artwork under a pale wash.
-                    RoundedRectangle(cornerRadius: PTLCornerRadius.md)
-                        .strokeBorder(borderColor, lineWidth: isSelected ? 3 : 1)
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
+                            .strokeBorder(PTLColors.selectionBorder, lineWidth: 3)
+                    }
                 }
-                .ptlShadow(.gridCell)
+                .ptlCardArtworkShadow(elevated: ownershipSummary?.isOwned == true)
 
             VStack {
                 HStack {
@@ -102,18 +107,6 @@ struct CollectionSlotThumbnailView: View {
             }
             .padding(PTLSpacing.xs)
         }
-    }
-
-    private var borderColor: Color {
-        if isSelected {
-            return PTLColors.selectionBorder
-        }
-
-        if ownershipSummary?.isOwned == true {
-            return PTLColors.success.opacity(0.55)
-        }
-
-        return PTLColors.cardThumbnailBorder
     }
 
     private var metadataText: String {

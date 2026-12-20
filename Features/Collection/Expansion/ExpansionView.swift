@@ -53,7 +53,7 @@ struct ExpansionView: View {
 
     var body: some View {
         content
-            .navigationTitle(viewModel.set.abbreviation)
+            .navigationTitle(viewModel.set.name)
             .navigationBarTitleDisplayMode(.inline)
             // Selection mode owns horizontal swipes (drag-select like
             // Apple Photos): hiding the back button also disables the
@@ -400,6 +400,12 @@ struct ExpansionView: View {
                 symbolURL: viewModel.set.symbolURL.flatMap { URL(string: $0) }
             )
 
+            if let stats = viewModel.stats {
+                ExpansionStatsHeaderView(stats: stats)
+            }
+
+            ownershipFilterSegment
+
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 Text(summaryText)
                     .font(.subheadline.weight(.semibold))
@@ -414,6 +420,31 @@ struct ExpansionView: View {
 
             offlineImagesSection
         }
+    }
+
+    /// Always-visible Tutte/Possedute/Mancanti segment, with slot
+    /// counts from the precomputed statistics when available.
+    private var ownershipFilterSegment: some View {
+        Picker(
+            L10n.Collection.Expansion.OwnershipFilter.accessibility,
+            selection: Bindable(viewModel).ownershipFilter
+        ) {
+            ForEach(ExpansionOwnershipFilter.allCases, id: \.self) { filter in
+                Text(verbatim: ownershipFilterLabel(filter)).tag(filter)
+            }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityLabel(L10n.Collection.Expansion.OwnershipFilter.accessibility)
+    }
+
+    private func ownershipFilterLabel(_ filter: ExpansionOwnershipFilter) -> String {
+        guard let stats = viewModel.stats else { return filter.label }
+        let count = switch filter {
+        case .all: stats.totalSlots
+        case .owned: stats.ownedSlots
+        case .missing: stats.missingSlots
+        }
+        return "\(filter.label) \(count)"
     }
 
     @ViewBuilder

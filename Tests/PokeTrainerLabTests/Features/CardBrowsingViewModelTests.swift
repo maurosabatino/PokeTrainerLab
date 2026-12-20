@@ -56,6 +56,69 @@ final class CardBrowsingViewModelTests: XCTestCase {
         XCTAssertEqual(model.results.map(\.name), ["Pineco"])
     }
 
+    // Slice C: single flag selector defaults to the catalog language,
+    // tracked languages stay visible, and ownership recorded on the
+    // pre-fix `__holo` phantom merges into the canonical stamped
+    // holo (summed per language, persisted, alias row deleted).
+    func test_cardDetail_languageSelectorDefaultsAndLegacyHoloOwnershipMerges() async {
+        let italian = CardLanguage(identifier: "it-IT")
+        let canonical = PokemonCard(
+            id: "30th-001_it-IT",
+            identity: CardIdentity(
+                variantID: "30th-001_it-IT", functionalCardID: "bulbasaur",
+                deckLimitID: "bulbasaur", localizedNameKey: "bulbasaur",
+                archetypeID: "bulbasaur"
+            ),
+            name: "Bulbasaur", cardType: .pokemon, language: italian,
+            setCode: "30th", collectorNumber: CollectorNumber(
+                full: "001", numerator: "001", denominator: "", numeric: 1
+            ),
+            foil: CardFoil(type: "holo+stamp-30th"),
+            sourceMetadata: CardSourceMetadata(provider: .tcgDex),
+            images: CardImages(front: nil)
+        )
+        let ownershipRepository = RecordingOwnershipRepository(rows: [
+            CardOwnership(
+                variantID: "30th-001_it-IT",
+                copiesByLanguage: [CardLanguage.english.identifier: 1]
+            ),
+            CardOwnership(
+                variantID: "30th-001_it-IT__holo",
+                copiesByLanguage: [italian.identifier: 2]
+            ),
+            CardOwnership(variantID: "30th-001_it-IT__normal+stamp-30th", copiesCount: 1)
+        ])
+        let model = CardDetailViewModel(
+            cardID: canonical.id, cardLanguage: italian,
+            variants: [canonical],
+            cardRepository: SingleCardRepository(card: canonical),
+            cardOwnershipRepository: ownershipRepository
+        )
+        await model.load()
+
+        XCTAssertEqual(model.selectedOwnershipLanguage, italian)
+        XCTAssertEqual(model.supportedOwnershipLanguages.first, italian)
+        XCTAssertTrue(model.supportedOwnershipLanguages.contains(.japanese))
+        // 2 IT (__holo) + 1 legacy unspecified (__normal+stamp) + 1 EN.
+        XCTAssertEqual(model.copiesCount(for: canonical), 4)
+        XCTAssertEqual(model.copiesCount(for: canonical, language: italian), 3)
+        XCTAssertEqual(model.trackedLanguages(for: canonical), [italian, .english])
+        let saved = await ownershipRepository.saved
+        XCTAssertEqual(saved.map(\.variantID), ["30th-001_it-IT"])
+        XCTAssertEqual(saved.first?.copiesCount, 4)
+        let deleted = await ownershipRepository.deleted
+        XCTAssertEqual(
+            Set(deleted),
+            ["30th-001_it-IT__holo", "30th-001_it-IT__normal+stamp-30th"]
+        )
+
+        model.selectOwnershipLanguage(.english)
+        XCTAssertEqual(model.selectedOwnershipLanguage, .english)
+        await model.incrementOwnership(for: canonical, language: .english)
+        XCTAssertEqual(model.copiesCount(for: canonical, language: .english), 2)
+        XCTAssertEqual(model.copiesCount(for: canonical, language: italian), 3)
+    }
+
     func test_pricingFailureKeepsCardAndCachedPricesVisible() async {
         let repository = BrowsingCardRepository()
         let model = CardDetailViewModel(
@@ -106,6 +169,47 @@ private struct BrowsingCardRepository: CardRepository {
 
     func cards(setAbbreviation _: String, collectorNumber _: String, language _: CardLanguage) async throws -> [PokemonCard] {
         [sample]
+    }
+}
+
+private struct SingleCardRepository: CardRepository {
+    let card: PokemonCard
+
+    func cards() async throws -> [PokemonCard] { [card] }
+    func cards(set _: CardSet) async throws -> [PokemonCard] { [card] }
+    func card(id _: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard { card }
+    func cards(matchingDeckLimitID _: String, language _: CardLanguage) async throws -> [PokemonCard] { [card] }
+    func cards(matchingName _: String, language _: CardLanguage) async throws -> [PokemonCard] { [card] }
+    func cards(
+        setAbbreviation _: String, collectorNumber _: String, language _: CardLanguage
+    ) async throws -> [PokemonCard] { [card] }
+}
+
+private actor RecordingOwnershipRepository: CardOwnershipRepository {
+    private var rows: [String: CardOwnership]
+    private(set) var saved: [CardOwnership] = []
+    private(set) var deleted: [String] = []
+
+    init(rows: [CardOwnership]) {
+        self.rows = Dictionary(uniqueKeysWithValues: rows.map { ($0.variantID, $0) })
+    }
+
+    func ownerships() async throws -> [CardOwnership] { Array(rows.values) }
+
+    func ownerships(for variantIDs: Set<String>) async throws -> [CardOwnership] {
+        rows.values.filter { variantIDs.contains($0.variantID) }
+    }
+
+    func ownership(for variantID: String) async throws -> CardOwnership? { rows[variantID] }
+
+    func save(_ ownership: CardOwnership) async throws {
+        rows[ownership.variantID] = ownership
+        saved.append(ownership)
+    }
+
+    func deleteOwnership(for variantID: String) async throws {
+        rows.removeValue(forKey: variantID)
+        deleted.append(variantID)
     }
 }
 

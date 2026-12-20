@@ -13,11 +13,12 @@ struct CardThumbnailView: View {
                 Text(card.name)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .lineLimit(2)
+                    .lineLimit(2, reservesSpace: true)
 
                 Text(card.collectorNumber.full)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1, reservesSpace: true)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -53,6 +54,7 @@ struct CardThumbnailView: View {
         }
         .aspectRatio(0.716, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .ptlCardArtworkShadow()
     }
 
     private var placeholder: some View {

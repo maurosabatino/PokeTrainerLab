@@ -10,6 +10,10 @@ final class ExpansionViewModel {
     private(set) var filteredSlots: [CardCollectionSlot] = []
     private(set) var slotOwnershipSummariesByID: [String: CardCollectionSlotOwnershipSummary] = [:]
     private(set) var ownershipSummary: ExpansionOwnershipSummary?
+    /// Dex-style set statistics, recomputed only when the loaded
+    /// cards or the ownership change (see
+    /// `rebuildExpansionOwnershipSummary`), never from the view.
+    private(set) var stats: ExpansionStats?
     private(set) var relevanceByDeckLimitID: [String: CompetitiveRelevance] = [:]
     private(set) var isLoading = false
     private(set) var errorMessage: String?
@@ -44,6 +48,12 @@ final class ExpansionViewModel {
     var bulkLanguage: CardLanguage?
     /// Show only slots owned in this copy language.
     var ownedLanguageFilter: CardLanguage? {
+        didSet { applyFilters() }
+    }
+    /// Visible Tutte/Possedute/Mancanti segment. A slot counts as
+    /// owned when any of its variants has copies, matching the
+    /// regular completion in the statistics header.
+    var ownershipFilter: ExpansionOwnershipFilter = .all {
         didSet { applyFilters() }
     }
     private(set) var isCardImageOptedIn: Bool
@@ -248,6 +258,7 @@ final class ExpansionViewModel {
             filteredSlots = []
             slotOwnershipSummariesByID = [:]
             ownershipSummary = nil
+            stats = nil
             errorMessage = L10n.Collection.Expansion.loadError
             isDownloadingCards = false
         }
@@ -465,7 +476,7 @@ final class ExpansionViewModel {
             ownershipsByVariantID = ownerships.dictionaryByVariantID()
 
             rebuildExpansionOwnershipSummary()
-            rebuildSlotOwnershipSummaries()
+            applyFilters()
         } catch is CancellationError {
             return
         } catch {
@@ -527,15 +538,38 @@ final class ExpansionViewModel {
                 }
             }
         }
+        switch ownershipFilter {
+        case .all:
+            break
+        case .owned:
+            filteredSlots = filteredSlots.filter { isSlotOwned($0) }
+        case .missing:
+            filteredSlots = filteredSlots.filter { !isSlotOwned($0) }
+        }
 
         rebuildSlotOwnershipSummaries()
     }
 
+    private func isSlotOwned(_ slot: CardCollectionSlot) -> Bool {
+        slot.variants.contains {
+            ownershipsByVariantID[$0.identity.variantID]?.isOwned == true
+        }
+    }
+
+    /// Single choke point for ownership-derived state: every load,
+    /// retry, bulk edit and external refresh lands here, so the
+    /// statistics are computed once per ownership change from the
+    /// already-loaded cards — no extra query, no view-body work.
     private func rebuildExpansionOwnershipSummary() {
         ownershipSummary = ownershipSummaryBuilder.expansionSummary(
             set: set,
             cards: allCards,
             ownerships: Array(ownershipsByVariantID.values)
+        )
+        stats = ExpansionStatsBuilder.build(
+            cards: allCards,
+            ownershipsByVariantID: ownershipsByVariantID,
+            summary: ownershipSummary
         )
     }
 

@@ -16,6 +16,7 @@ struct PokedexGridCellView: View {
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(appTheme.palette.textSecondary)
+                .lineLimit(1, reservesSpace: true)
             Text(species.displayName)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(appTheme.palette.textPrimary)
@@ -40,14 +41,22 @@ struct PokedexGridCellView: View {
         .accessibilityHidden(true)
     }
 
+    /// Stacked, never side by side: in a three-column mosaic the
+    /// printings chip and the ownership badge squeezed each other
+    /// into "25 st…". The chip now gets the full cell width and
+    /// wraps legibly over two reserved lines, and the ownership
+    /// row is always laid out (invisible when nothing is owned),
+    /// so every cell has exactly the same height.
     private var badges: some View {
-        HStack(spacing: PTLSpacing.xs) {
-            PTLBadge(L10n.Pokedex.printingsCount(species.printings.count))
-            if species.ownedCopies > 0 {
-                PTLOwnershipBadge(copiesCount: species.ownedCopies)
-            }
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            PTLBadge(
+                L10n.Pokedex.printingsCount(species.printings.count),
+                reservesTwoLines: true
+            )
+            PTLOwnershipBadge(copiesCount: max(1, species.ownedCopies))
+                .opacity(species.ownedCopies > 0 ? 1 : 0)
+                .accessibilityHidden(true)
         }
-        .lineLimit(1)
     }
 
     private var accessibilityLabel: String {

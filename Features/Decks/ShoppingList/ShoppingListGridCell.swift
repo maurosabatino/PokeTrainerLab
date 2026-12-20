@@ -20,8 +20,7 @@ struct ShoppingListGridCell: View {
             Text(item.name)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(PTLColors.primaryText)
-                .lineLimit(2)
-                .frame(minHeight: 36, alignment: .topLeading)
+                .lineLimit(2, reservesSpace: true)
             HStack(spacing: PTLSpacing.xs) {
                 PTLBadge(
                     "−\(item.missing)",
@@ -38,14 +37,15 @@ struct ShoppingListGridCell: View {
             Text(L10n.Decks.Shopping.ownedRequired(owned: item.owned, required: item.required))
                 .font(.caption)
                 .foregroundStyle(PTLColors.secondaryText)
-                .lineLimit(2)
+                .lineLimit(2, reservesSpace: true)
             priceLine
         }
         .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            appTheme.palette.surface,
-            in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
+        .ptlCardSurface(
+            background: appTheme.palette.surface,
+            cornerRadius: appTheme.gridCardRadius,
+            shadow: .gridCell
         )
         .overlay(alignment: .topTrailing) { marketplaceMenu }
         .contextMenu { marketplaceLinks }
@@ -68,27 +68,35 @@ struct ShoppingListGridCell: View {
         }
         .aspectRatio(0.716, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
+        .ptlCardArtworkShadow()
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder
     private var priceLine: some View {
-        if let unitPrice = line.unitPriceEUR {
-            Text(unitPrice.formatted(.currency(code: "EUR")))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
-                .lineLimit(1)
-            if let fitsBudget = line.fitsBudget {
-                Text(fitsBudget ? L10n.Decks.Shopping.fitsBudget : L10n.Decks.Shopping.overBudget)
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            if let unitPrice = line.unitPriceEUR {
+                Text(unitPrice.formatted(.currency(code: "EUR")))
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(fitsBudget ? PTLColors.accentText : PTLColors.warning)
-                    .lineLimit(1)
+                    .foregroundStyle(PTLColors.primaryText)
+                    .lineLimit(1, reservesSpace: true)
+            } else {
+                Text(L10n.Decks.Shopping.noPrice)
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+                    .lineLimit(1, reservesSpace: true)
             }
-        } else {
-            Text(L10n.Decks.Shopping.noPrice)
-                .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
-                .lineLimit(1)
+            Text(
+                (line.fitsBudget ?? true)
+                    ? L10n.Decks.Shopping.fitsBudget
+                    : L10n.Decks.Shopping.overBudget
+            )
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(
+                (line.fitsBudget ?? true) ? PTLColors.accentText : PTLColors.warning
+            )
+            .lineLimit(1, reservesSpace: true)
+            .opacity(line.fitsBudget == nil ? 0 : 1)
+            .accessibilityHidden(line.fitsBudget == nil)
         }
     }
 

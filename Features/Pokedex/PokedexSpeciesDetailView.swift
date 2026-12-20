@@ -220,34 +220,48 @@ struct PokedexSpeciesDetailView: View {
 
     private func printingCell(_ printing: PokedexPrinting) -> some View {
         let card = printing.representative
-        return VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+        // Normalized mosaic height: name reserves two lines, the
+        // variants line and the ownership footer are always laid
+        // out (invisible placeholders when absent), so linked-card
+        // cells match each other and the other mosaics.
+        return VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             CardThumbnailImageView(card: card)
                 .aspectRatio(0.716, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .ptlCardArtworkShadow(elevated: printing.ownedCopies > 0)
             Text(card.name)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(appTheme.palette.textPrimary)
-                .lineLimit(2)
+                .lineLimit(2, reservesSpace: true)
             Text(verbatim: "\(setLabel(card)) · \(card.collectorNumber.full)")
                 .font(.caption)
                 .foregroundStyle(appTheme.palette.textSecondary)
-            if printing.variants.count > 1 {
-                Text(L10n.Pokedex.variantsCount(printing.variants.count))
-                    .font(.caption)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-            }
-            if printing.ownedCopies > 0 {
-                PTLOwnershipBadge(copiesCount: printing.ownedCopies)
-            } else {
-                Text(L10n.Pokedex.notOwned)
-                    .font(.caption)
-                    .foregroundStyle(appTheme.palette.textSecondary)
+                .lineLimit(1, reservesSpace: true)
+                .minimumScaleFactor(0.8)
+            Text(L10n.Pokedex.variantsCount(max(2, printing.variants.count)))
+                .font(.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .lineLimit(1, reservesSpace: true)
+                .opacity(printing.variants.count > 1 ? 1 : 0)
+                .accessibilityHidden(printing.variants.count <= 1)
+            ZStack(alignment: .leading) {
+                PTLOwnershipBadge(copiesCount: max(1, printing.ownedCopies))
+                    .opacity(printing.ownedCopies > 0 ? 1 : 0)
+                    .accessibilityHidden(printing.ownedCopies <= 0)
+                if printing.ownedCopies <= 0 {
+                    Text(L10n.Pokedex.notOwned)
+                        .font(.caption)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .lineLimit(1)
+                }
             }
         }
         .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            appTheme.palette.surface,
-            in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
+        .ptlCardSurface(
+            background: appTheme.palette.surface,
+            cornerRadius: appTheme.gridCardRadius,
+            shadow: .gridCell
         )
         .accessibilityElement(children: .combine)
     }

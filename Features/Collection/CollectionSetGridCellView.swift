@@ -32,19 +32,21 @@ struct CollectionSetGridCellView: View {
                     in: RoundedRectangle(cornerRadius: theme.gridCardRadius)
                 )
 
+            // Reserved lines instead of a fixed minHeight: same
+            // height for every set cell, and it scales with
+            // Dynamic Type.
             VStack(alignment: .leading, spacing: 1) {
                 Text(summary.cardSet.displayName)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(PTLColors.primaryText)
-                    .lineLimit(2)
-                if let secondaryName = summary.cardSet.secondaryName {
-                    Text(verbatim: secondaryName)
-                        .font(.caption2)
-                        .foregroundStyle(PTLColors.secondaryText)
-                        .lineLimit(1)
-                }
+                    .lineLimit(2, reservesSpace: true)
+                Text(verbatim: summary.cardSet.secondaryName ?? " ")
+                    .font(.caption2)
+                    .foregroundStyle(PTLColors.secondaryText)
+                    .lineLimit(1, reservesSpace: true)
+                    .opacity(summary.cardSet.secondaryName == nil ? 0 : 1)
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
 
             Text(verbatim: "\(owned) / \(total)")
                 .font(.caption2.monospacedDigit())

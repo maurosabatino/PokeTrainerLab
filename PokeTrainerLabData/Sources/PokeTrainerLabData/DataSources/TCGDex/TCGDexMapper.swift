@@ -183,9 +183,15 @@ enum TCGDexMapper {
     }
 
     private struct VariantDescriptor {
-        let slug: String
-        let foil: CardFoil?
-        let specialness: Int
+        var type: String
+        /// Slug components after the type (subtype/stamp/foil/size).
+        let suffixParts: [String]
+        /// Detailed row carried a stamp or a foil pattern.
+        let hasStampOrFoil: Bool
+
+        var slug: String { ([type] + suffixParts).joined(separator: "+") }
+        var foil: CardFoil? { TCGDexMapper.foil(type: type, slug: slug) }
+        var specialness: Int { suffixParts.count + (type == "normal" ? 0 : 1) }
     }
 
     private static func variantDescriptors(
@@ -200,53 +206,80 @@ enum TCGDexMapper {
         for entry in detail.variantsDetailed ?? [] {
             guard let rawType = entry.type?.nonEmpty else { continue }
             let type = slugComponent(rawType)
-            var parts = [type]
+            var suffixParts: [String] = []
             if let subtype = entry.subtype?.nonEmpty {
-                parts.append("subtype-\(slugComponent(subtype))")
+                suffixParts.append("subtype-\(slugComponent(subtype))")
             }
-            for stamp in (entry.stamp ?? []).sorted() where !stamp.isEmpty {
-                parts.append("stamp-\(slugComponent(stamp))")
+            let stamps = (entry.stamp ?? []).sorted().filter { !$0.isEmpty }
+            for stamp in stamps {
+                suffixParts.append("stamp-\(slugComponent(stamp))")
             }
             if let foilPattern = entry.foil?.nonEmpty {
-                parts.append("foil-\(slugComponent(foilPattern))")
+                suffixParts.append("foil-\(slugComponent(foilPattern))")
             }
             if let size = entry.size?.nonEmpty, slugComponent(size) != "standard" {
-                parts.append("size-\(slugComponent(size))")
+                suffixParts.append("size-\(slugComponent(size))")
             }
-            let slug = parts.joined(separator: "+")
             append(VariantDescriptor(
-                slug: slug,
-                foil: foil(type: type, slug: slug),
-                specialness: parts.count - 1 + (type == "normal" ? 0 : 1)
+                type: type,
+                suffixParts: suffixParts,
+                hasStampOrFoil: !stamps.isEmpty || entry.foil?.nonEmpty != nil
             ))
         }
-        // Boolean flags fill gaps when detailed entries are absent or
-        // incomplete (e.g. reverse:true with only a normal detailed row).
         let flags = detail.variants
-        if flags?.normal == true, !descriptors.contains(where: { $0.slug == "normal" }) {
-            append(VariantDescriptor(slug: "normal", foil: nil, specialness: 0))
-        }
-        if flags?.reverse == true,
-           !descriptors.contains(where: { $0.slug == "reverse" }) {
-            append(VariantDescriptor(
-                slug: "reverse",
-                foil: CardFoil(type: "reverse", mask: "reverse"),
-                specialness: 1
-            ))
-        }
-        if flags?.holo == true, !descriptors.contains(where: { $0.slug.hasPrefix("holo") }) {
-            append(VariantDescriptor(
-                slug: "holo", foil: CardFoil(type: "holo"), specialness: 1
-            ))
+        if descriptors.contains(where: \.hasStampOrFoil) {
+            // Detailed rows with a stamp/foil already describe the real
+            // physical variants; the boolean flags describe those same
+            // rows, so they must not synthesise phantom plain variants.
+            // 30th Celebration: detailed is a single `normal` + stamp
+            // `30th` row while flags say normal+holo — that is ONE real
+            // variant, a holo with the 30th stamp. Fold the flag into
+            // the stamped/foil `normal` row instead of adding plain
+            // `normal` and plain `holo` rows beside it.
+            if flags?.holo == true, !descriptors.contains(where: { $0.type == "holo" }) {
+                for index in descriptors.indices
+                where descriptors[index].type == "normal" && descriptors[index].hasStampOrFoil {
+                    descriptors[index].type = "holo"
+                }
+            } else if flags?.reverse == true,
+                      !descriptors.contains(where: { $0.type == "reverse" }) {
+                for index in descriptors.indices
+                where descriptors[index].type == "normal" && descriptors[index].hasStampOrFoil {
+                    descriptors[index].type = "reverse"
+                }
+            }
+            // Upgrading can collide with an existing row (e.g. a real
+            // holo+stamp row beside the stamped normal one): dedupe,
+            // keeping first occurrence order for the stable sort below.
+            var deduped: [VariantDescriptor] = []
+            var dedupedSlugs: Set<String> = []
+            for descriptor in descriptors where dedupedSlugs.insert(descriptor.slug).inserted {
+                deduped.append(descriptor)
+            }
+            descriptors = deduped
+        } else {
+            // Boolean flags fill gaps when detailed entries are absent
+            // or incomplete (e.g. reverse:true with only a normal
+            // detailed row) — but only when no detailed row carries a
+            // stamp/foil (handled above).
+            if flags?.normal == true, !descriptors.contains(where: { $0.slug == "normal" }) {
+                append(VariantDescriptor(type: "normal", suffixParts: [], hasStampOrFoil: false))
+            }
+            if flags?.reverse == true,
+               !descriptors.contains(where: { $0.slug == "reverse" }) {
+                append(VariantDescriptor(type: "reverse", suffixParts: [], hasStampOrFoil: false))
+            }
+            if flags?.holo == true, !descriptors.contains(where: { $0.slug.hasPrefix("holo") }) {
+                append(VariantDescriptor(type: "holo", suffixParts: [], hasStampOrFoil: false))
+            }
         }
         if descriptors.isEmpty {
-            var slug = "normal"
-            if flags?.firstEdition == true { slug += "+stamp-1st-edition" }
-            if flags?.wPromo == true { slug += "+stamp-w-promo" }
+            var suffixParts: [String] = []
+            if flags?.firstEdition == true { suffixParts.append("stamp-1st-edition") }
+            if flags?.wPromo == true { suffixParts.append("stamp-w-promo") }
             append(VariantDescriptor(
-                slug: slug,
-                foil: slug == "normal" ? nil : CardFoil(type: slug),
-                specialness: slug == "normal" ? 0 : 2
+                type: "normal", suffixParts: suffixParts,
+                hasStampOrFoil: !suffixParts.isEmpty
             ))
         }
         // Primary first: least special, stable for equal specialness.
@@ -305,6 +338,7 @@ enum TCGDexMapper {
             regulationMark: englishDetail.regulationMark?.nonEmpty,
             collectorNumber: mapCollectorNumber(localId: englishDetail.localId, fallback: baseID),
             rarity: localizedDetail.rarity?.nonEmpty.map { CardRarity(designation: $0) },
+            illustrator: englishDetail.illustrator?.nonEmpty ?? localizedDetail.illustrator?.nonEmpty,
             foil: foil,
             ruleIdentity: buildRuleIdentity(englishDetail: englishDetail),
             sourceMetadata: CardSourceMetadata(provider: .tcgDex, rawSubtype: englishDetail.trainerType?.nonEmpty),

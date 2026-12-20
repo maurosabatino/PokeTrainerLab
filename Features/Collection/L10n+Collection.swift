@@ -90,6 +90,23 @@ extension L10n {
             static let offlineImagesNote = String(localized: "collection.expansion.offline_images_note")
             static let prefetchingImages = String(localized: "collection.expansion.prefetching_images")
 
+            enum OwnershipFilter {
+                static let owned = String(localized: "collection.expansion.ownership_filter.owned")
+                static let missing = String(localized: "collection.expansion.ownership_filter.missing")
+                static let accessibility = String(
+                    localized: "collection.expansion.ownership_filter.accessibility"
+                )
+            }
+
+            enum Stats {
+                static let title = String(localized: "collection.expansion.stats.title")
+                static let completion = String(localized: "collection.expansion.stats.completion")
+                static let copies = String(localized: "collection.expansion.stats.copies")
+                static let rarity = String(localized: "collection.expansion.stats.rarity")
+                static let types = String(localized: "collection.expansion.stats.types")
+                static let illustrators = String(localized: "collection.expansion.stats.illustrators")
+            }
+
             static func offlineImagesEstimate(_ size: String) -> String {
                 String(format: String(localized: "collection.expansion.offline_images_estimate"), size)
             }

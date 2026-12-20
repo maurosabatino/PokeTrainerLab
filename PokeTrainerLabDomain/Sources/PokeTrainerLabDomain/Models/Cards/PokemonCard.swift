@@ -15,6 +15,9 @@ public struct PokemonCard: Sendable, Hashable, Identifiable, Codable {
     public let regulationMark: String?
     public let collectorNumber: CollectorNumber
     public let rarity: CardRarity?
+    /// Illustrator credit when the catalog provides it; nil on rows
+    /// persisted before the field existed, until the set re-syncs.
+    public let illustrator: String?
     public let foil: CardFoil?
     public let ruleIdentity: CardRuleIdentity
     public let sourceMetadata: CardSourceMetadata
@@ -36,6 +39,7 @@ public struct PokemonCard: Sendable, Hashable, Identifiable, Codable {
         regulationMark: String? = nil,
         collectorNumber: CollectorNumber,
         rarity: CardRarity? = nil,
+        illustrator: String? = nil,
         foil: CardFoil? = nil,
         ruleIdentity: CardRuleIdentity = CardRuleIdentity(),
         sourceMetadata: CardSourceMetadata,
@@ -56,6 +60,7 @@ public struct PokemonCard: Sendable, Hashable, Identifiable, Codable {
         self.regulationMark = regulationMark
         self.collectorNumber = collectorNumber
         self.rarity = rarity
+        self.illustrator = illustrator
         self.foil = foil
         self.ruleIdentity = ruleIdentity
         self.sourceMetadata = sourceMetadata

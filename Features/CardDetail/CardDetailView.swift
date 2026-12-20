@@ -375,6 +375,8 @@ private extension CardDetailView {
     private var variantsContent: some View {
         PTLCardContainer {
             VStack(spacing: 0) {
+                ownershipLanguageSelector
+                Divider()
                 ForEach(Array(viewModel.variants.enumerated()), id: \.element.id) { index, variant in
                     if index > 0 {
                         Divider().padding(.leading, 68)
@@ -385,44 +387,120 @@ private extension CardDetailView {
         }
     }
 
-    private func variantRow(_ variant: PokemonCard) -> some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-        HStack(spacing: PTLSpacing.md) {
-            CardThumbnailImageView(card: variant)
-                .frame(width: 48, height: 67)
-
-            CardOwnershipCounterRow(
-                title: viewModel.variantTitle(for: variant),
-                copiesCount: viewModel.copiesCount(for: variant),
-                isUpdating: viewModel.isUpdatingOwnership,
-                onDecrement: { Task { [weak viewModel = viewModel] in await viewModel?.decrementOwnership(for: variant) } },
-                onIncrement: { Task { [weak viewModel = viewModel] in await viewModel?.incrementOwnership(for: variant) } }
-            )
+    /// Single flag selector for the whole printings section: shows
+    /// the chosen copy language (catalog/Italian by default) and
+    /// opens a menu with every other supported language. Tracked
+    /// languages carry their total copy count in the menu.
+    private var ownershipLanguageSelector: some View {
+        HStack(spacing: PTLSpacing.sm) {
+            Text(L10n.CardDetail.ownedLanguage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(PTLColors.primaryText)
+            Spacer()
+            Menu {
+                ForEach(viewModel.supportedOwnershipLanguages, id: \.identifier) { language in
+                    Button {
+                        viewModel.selectOwnershipLanguage(language)
+                    } label: {
+                        Label {
+                            Text(verbatim: languageMenuTitle(language))
+                        } icon: {
+                            if language == viewModel.selectedOwnershipLanguage {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: PTLSpacing.xs) {
+                    Text(verbatim: viewModel.selectedOwnershipLanguage.flagEmoji)
+                    Text(verbatim: viewModel.selectedOwnershipLanguage.shortCode)
+                        .font(.subheadline.weight(.semibold))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(PTLColors.primaryText)
+                .padding(.horizontal, PTLSpacing.sm)
+                .padding(.vertical, PTLSpacing.xs)
+                .background(appTheme.palette.tint, in: Capsule())
+            }
+            .accessibilityLabel(L10n.CardDetail.ownedLanguage)
+            .accessibilityValue(Text(verbatim: viewModel.selectedOwnershipLanguage.localizedName))
         }
-        // Per-language copies (en/ja/... on the same printing);
-        // Japanese-catalog cards live in their own sets instead.
-        ForEach(viewModel.ownershipLanguages(for: variant), id: \.identifier) { language in
-            HStack(spacing: PTLSpacing.sm) {
-                Text(verbatim: language.shortCode)
-                    .font(.caption.weight(.semibold))
-                    .frame(width: 48, alignment: .leading)
-                Text(L10n.CardDetail.ownedLanguage)
-                    .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+        .padding(.vertical, PTLSpacing.xs)
+    }
+
+    private func languageMenuTitle(_ language: CardLanguage) -> String {
+        let trackedCopies = viewModel.variants.reduce(0) {
+            $0 + viewModel.copiesCount(for: $1, language: language)
+        }
+        let name = "\(language.flagEmoji) \(language.localizedName) (\(language.shortCode))"
+        return trackedCopies > 0 ? "\(name) · \(trackedCopies)" : name
+    }
+
+    private func variantRow(_ variant: PokemonCard) -> some View {
+        let language = viewModel.selectedOwnershipLanguage
+        return VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            HStack(spacing: PTLSpacing.md) {
+                CardThumbnailImageView(card: variant)
+                    .frame(width: 48, height: 67)
+
+                // Stepper edits only the selected language; copies
+                // in other languages stay visible as chips below.
+                CardOwnershipCounterRow(
+                    title: viewModel.variantTitle(for: variant),
+                    copiesCount: viewModel.copiesCount(for: variant, language: language),
+                    isUpdating: viewModel.isUpdatingOwnership,
+                    onDecrement: {
+                        Task { await viewModel.decrementOwnership(for: variant, language: language) }
+                    },
+                    onIncrement: {
+                        Task { await viewModel.incrementOwnership(for: variant, language: language) }
+                    }
+                )
+            }
+            trackedLanguageChips(variant)
+        }
+        .padding(.vertical, PTLSpacing.xs)
+    }
+
+    /// Flag + count for every language with recorded copies on this
+    /// printing, so no tracked language disappears when the stepper
+    /// is switched to another one. Tapping a chip selects it.
+    @ViewBuilder
+    private func trackedLanguageChips(_ variant: PokemonCard) -> some View {
+        let tracked = viewModel.trackedLanguages(for: variant)
+        if !tracked.isEmpty {
+            HStack(spacing: PTLSpacing.xs) {
+                ForEach(tracked, id: \.identifier) { language in
+                    Button {
+                        viewModel.selectOwnershipLanguage(language)
+                    } label: {
+                        Text(verbatim: "\(language.flagEmoji) \(viewModel.copiesCount(for: variant, language: language))")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(
+                                language == viewModel.selectedOwnershipLanguage
+                                    ? appTheme.palette.accentText
+                                    : PTLColors.secondaryText
+                            )
+                            .padding(.horizontal, PTLSpacing.xs)
+                            .padding(.vertical, 2)
+                            .background(
+                                language == viewModel.selectedOwnershipLanguage
+                                    ? appTheme.palette.accentSoft
+                                    : appTheme.palette.tint,
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: language.localizedName))
+                    .accessibilityValue(
+                        Text(viewModel.copiesCount(for: variant, language: language), format: .number)
+                    )
+                }
                 Spacer()
-                Button {
-                    Task { await viewModel.decrementOwnership(for: variant, language: language) }
-                } label: { Image(systemName: "minus.circle") }
-                .disabled(viewModel.copiesCount(for: variant, language: language) == 0)
-                Text(verbatim: "\(viewModel.copiesCount(for: variant, language: language))")
-                    .font(.body.weight(.semibold)).monospacedDigit()
-                Button {
-                    Task { await viewModel.incrementOwnership(for: variant, language: language) }
-                } label: { Image(systemName: "plus.circle") }
             }
             .padding(.leading, 60)
         }
-        }
-        .padding(.vertical, PTLSpacing.xs)
     }
 }

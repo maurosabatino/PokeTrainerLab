@@ -15,6 +15,7 @@ struct DeckGridCellView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             artwork
+                .ptlCardArtworkShadow()
             Text(deck.name)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(appTheme.palette.textPrimary)
@@ -23,7 +24,7 @@ struct DeckGridCellView: View {
             Text(verbatim: "P: \(deck.pokemonCount) · T: \(deck.trainerCount) · E: \(deck.energyCount)")
                 .font(.caption)
                 .foregroundStyle(appTheme.palette.textSecondary)
-                .lineLimit(1)
+                .lineLimit(1, reservesSpace: true)
         }
         .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)

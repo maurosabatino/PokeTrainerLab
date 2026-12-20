@@ -33,4 +33,23 @@ public struct CardLanguage: Sendable, Hashable, Codable, Comparable, CustomStrin
         korean, chinese
     ]
     public var shortCode: String { String(identifier.prefix(2)).uppercased() }
+
+    /// Flag for the region subtag (`it-IT` -> 🇮🇹, `en-US` -> 🇺🇸),
+    /// derived from regional-indicator scalars so any future
+    /// supported language gets its flag without a lookup table.
+    /// Languages without a two-letter region fall back to a globe.
+    public var flagEmoji: String {
+        let region = identifier.split(separator: "-").last.map(String.init) ?? ""
+        let letters = region.uppercased().unicodeScalars.filter { ("A" ... "Z").contains(Character($0)) }
+        guard letters.count == 2 else { return "🌐" }
+        return String(String.UnicodeScalarView(letters.compactMap {
+            UnicodeScalar(0x1F1E6 + ($0.value - 65))
+        }))
+    }
+
+    /// Language name in the user's locale (`it-IT` -> "italiano"),
+    /// falling back to the short code for unknown identifiers.
+    public var localizedName: String {
+        Locale.current.localizedString(forLanguageCode: String(identifier.prefix(2))) ?? shortCode
+    }
 }

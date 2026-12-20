@@ -444,6 +444,71 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(Set(cards.map(\.identity.deckLimitID)).count, 1)
     }
 
+    // 30th Celebration: detailed is one `normal` row stamped `30th`,
+    // flags say normal+holo. That is ONE real variant (holo + stamp),
+    // not plain normal + stamped normal + plain holo phantoms. As the
+    // sole variant it keeps the legacy primary ID; ownership recorded
+    // on the old `__holo` phantom is merged back in CardDetail.
+    func test_mapCards_30thStampedNormalWithHoloFlagIsSingleHoloStampVariant() throws {
+        let json = """
+        {"id":"30th-001","localId":"001","name":"Bulbasaur","category":"Pokemon",
+         "variants":{"firstEdition":false,"holo":true,"normal":true,"reverse":false,"wPromo":false},
+         "variants_detailed":[
+          {"type":"normal","size":"standard","stamp":["30th"],"variantId":"a"}],
+         "set":{"id":"30th","name":"30th Celebration"}}
+        """
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: Data(json.utf8))
+        let cards = TCGDexMapper.mapCards(
+            englishDetail: dto, localizedDetail: dto,
+            language: italian, fallbackSetCode: "30th", fallbackSetAbbreviation: "30TH"
+        )
+        XCTAssertEqual(cards.map(\.id), ["30th-001_it-IT"])
+        XCTAssertEqual(cards.first?.foil?.type, "holo+stamp-30th")
+    }
+
+    // Same folding when a plain printing also exists: the holo flag
+    // upgrades only the stamped row, booleans add no phantom rows.
+    func test_mapCards_holoFlagUpgradesOnlyStampedRowBesidePlainNormal() throws {
+        let json = """
+        {"id":"30th-002","localId":"002","name":"Ivysaur","category":"Pokemon",
+         "variants":{"holo":true,"normal":true,"reverse":true},
+         "variants_detailed":[
+          {"type":"normal","size":"standard","variantId":"a"},
+          {"type":"normal","size":"standard","stamp":["30th"],"variantId":"b"}],
+         "set":{"id":"30th","name":"30th Celebration"}}
+        """
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: Data(json.utf8))
+        let cards = TCGDexMapper.mapCards(
+            englishDetail: dto, localizedDetail: dto,
+            language: italian, fallbackSetCode: "30th", fallbackSetAbbreviation: "30TH"
+        )
+        XCTAssertEqual(cards.map(\.id), [
+            "30th-002_it-IT",
+            "30th-002_it-IT__holo+stamp-30th"
+        ])
+        XCTAssertNil(cards[0].foil)
+        XCTAssertEqual(cards[1].foil?.type, "holo+stamp-30th")
+    }
+
+    // A foil pattern in detailed suppresses boolean synthesis too:
+    // normal/reverse flags describe the detailed row, not extra rows.
+    func test_mapCards_detailedFoilSuppressesBooleanPhantoms() throws {
+        let json = """
+        {"id":"me01-010","localId":"010","name":"Pikachu","category":"Pokemon",
+         "variants":{"holo":true,"normal":true,"reverse":true},
+         "variants_detailed":[
+          {"type":"normal","size":"standard","foil":"cosmos","variantId":"a"}],
+         "set":{"id":"me01","name":"Mega Evolution"}}
+        """
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: Data(json.utf8))
+        let cards = TCGDexMapper.mapCards(
+            englishDetail: dto, localizedDetail: dto,
+            language: english, fallbackSetCode: "me01", fallbackSetAbbreviation: "MEG"
+        )
+        XCTAssertEqual(cards.count, 1)
+        XCTAssertEqual(cards.first?.foil?.type, "holo+foil-cosmos")
+    }
+
     func test_mapCards_booleanReverseWithoutDetailedStillExpands() throws {
         let json = """
         {"id":"sv01-001","localId":"001","name":"Sprigatito","category":"Pokemon",

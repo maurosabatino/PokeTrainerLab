@@ -16,6 +16,11 @@ final class CardDetailViewModel {
     private(set) var cardTraderErrorMessage: String?
     private(set) var card: PokemonCard?
     private(set) var variants: [PokemonCard] = []
+    /// Language the ownership steppers edit. One selector for the
+    /// whole printings section, defaulting to the catalog language
+    /// (Italian for the international catalog); other tracked
+    /// languages stay visible as flag chips on each variant row.
+    private(set) var selectedOwnershipLanguage: CardLanguage
     private(set) var ownershipsByVariantID: [String: CardOwnership] = [:]
     private(set) var deckUsages: [CardDeckUsage] = []
     private(set) var isLoading = false
@@ -55,6 +60,7 @@ final class CardDetailViewModel {
     ) {
         self.cardID = cardID
         self.cardLanguage = cardLanguage
+        selectedOwnershipLanguage = cardLanguage
         knownVariants = variants
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
@@ -76,16 +82,31 @@ final class CardDetailViewModel {
         }
         do {
             let loadedCard = try await cardRepository.card(id: cardID, language: cardLanguage)
-            let printings = sortedVariants(knownVariants.isEmpty ? await siblingVariants(of: loadedCard) : knownVariants)
+            let allPrintings = knownVariants.isEmpty ? await siblingVariants(of: loadedCard) : knownVariants
+            // Drop stale phantom rows (pre-fix `__holo` /
+            // `__normal+stamp-…`) when the canonical stamped holo is
+            // the primary printing (the 30th sole-variant case);
+            // their ownership merges into it in `loadOwnerships`
+            // instead of showing duplicate steppers. A non-primary
+            // stamped holo can legitimately sit beside a real plain
+            // holo, so those rows are never dropped here.
+            let phantomIDs = Set(
+                allPrintings
+                    .filter { !$0.identity.variantID.contains("__") }
+                    .flatMap { Self.legacyAliasIDs(for: $0) }
+            )
+            let printings = sortedVariants(
+                allPrintings.filter { !phantomIDs.contains($0.identity.variantID) }
+            )
             try Task.checkCancellation()
             card = loadedCard
             variants = printings
 
             if let cardOwnershipRepository {
-                let ids = Set(printings.map(\.identity.variantID)).union([loadedCard.identity.variantID])
-                let ownerships = try await cardOwnershipRepository.ownerships(for: ids)
-                try Task.checkCancellation()
-                ownershipsByVariantID = ownerships.dictionaryByVariantID()
+                ownershipsByVariantID = try await loadOwnerships(
+                    for: printings, loadedCard: loadedCard,
+                    repository: cardOwnershipRepository
+                )
             }
             await loadDeckUsages(for: loadedCard)
         } catch is CancellationError {
@@ -206,17 +227,134 @@ final class CardDetailViewModel {
             .copies(in: language, catalogLanguage: cardLanguage) ?? 0
     }
 
-    /// Languages shown as steppers: catalog + en/ja always, plus any
-    /// language already tracked for this printing.
-    func ownershipLanguages(for variant: PokemonCard) -> [CardLanguage] {
+    func selectOwnershipLanguage(_ language: CardLanguage) {
+        selectedOwnershipLanguage = language
+    }
+
+    /// Languages offered by the flag selector: catalog first, then
+    /// every supported copy language, then any other language already
+    /// tracked on these printings (never hide recorded copies behind
+    /// an unselectable language).
+    var supportedOwnershipLanguages: [CardLanguage] {
         var seen: [CardLanguage] = []
-        let tracked = ownershipsByVariantID[variant.identity.variantID]?
-            .copiesByLanguage.keys.map { CardLanguage(identifier: $0) } ?? []
-        for language in [cardLanguage, .english, .japanese] + tracked
+        let tracked = variants.flatMap { trackedLanguages(for: $0) }
+        for language in [cardLanguage] + CardLanguage.ownedCopyLanguages + tracked
         where !seen.contains(language) {
             seen.append(language)
         }
         return seen
+    }
+
+    /// Languages with recorded copies on this printing, in selector
+    /// order. Legacy unspecified copies count as the catalog language.
+    /// Shown as flag chips so switching the stepper language never
+    /// hides copies tracked in another language.
+    func trackedLanguages(for variant: PokemonCard) -> [CardLanguage] {
+        guard let ownership = ownershipsByVariantID[variant.identity.variantID],
+              ownership.copiesCount > 0 else { return [] }
+        if ownership.copiesByLanguage.isEmpty {
+            return [cardLanguage]
+        }
+        let tracked = ownership.copiesByLanguage.keys.map { CardLanguage(identifier: $0) }
+        let ordered = ([cardLanguage] + CardLanguage.ownedCopyLanguages)
+            .filter { tracked.contains($0) }
+        return ordered + tracked.filter { !ordered.contains($0) }.sorted()
+    }
+
+    /// Ownership read with legacy phantom-variant merge.
+    ///
+    /// Before the 30th mapper fix, a stamped holo printing exploded
+    /// into plain `normal` (primary ID), `__normal+stamp-…` and
+    /// `__holo` rows, and copies may be recorded on any of them. The
+    /// canonical variant now carries the stamp in its foil type
+    /// (`holo+stamp-…`). On read, alias rows are summed per language
+    /// into the canonical ID, persisted there, and the alias rows
+    /// deleted — so `__holo` ownership is never lost and every other
+    /// surface sees the merged count from then on. A persistence
+    /// failure still shows the merged count for this session and is
+    /// logged; the alias rows then merge again on the next load.
+    private func loadOwnerships(
+        for printings: [PokemonCard],
+        loadedCard: PokemonCard,
+        repository: CardOwnershipRepository
+    ) async throws -> [String: CardOwnership] {
+        var aliasByCanonicalID: [String: [String]] = [:]
+        var ids = Set(printings.map(\.identity.variantID))
+        for variant in printings {
+            let aliases = Self.legacyAliasIDs(for: variant)
+                .filter { !ids.contains($0) }
+            guard !aliases.isEmpty else { continue }
+            aliasByCanonicalID[variant.identity.variantID] = aliases
+            ids.formUnion(aliases)
+        }
+        // The loaded card itself may be a stale phantom row; only
+        // fetch it separately when it is not an alias being merged.
+        if !aliasByCanonicalID.values.flatMap({ $0 }).contains(loadedCard.identity.variantID) {
+            ids.insert(loadedCard.identity.variantID)
+        }
+        let ownerships = try await repository.ownerships(for: ids)
+        try Task.checkCancellation()
+        var byVariantID = ownerships.dictionaryByVariantID()
+        for (canonicalID, aliases) in aliasByCanonicalID {
+            let aliasRows = aliases.compactMap { byVariantID.removeValue(forKey: $0) }
+            guard !aliasRows.isEmpty else { continue }
+            let merged = Self.mergedOwnership(
+                canonicalID: canonicalID,
+                rows: [byVariantID[canonicalID]].compactMap { $0 } + aliasRows,
+                catalogLanguage: cardLanguage
+            )
+            if merged.copiesCount > 0 {
+                byVariantID[canonicalID] = merged
+            } else {
+                byVariantID.removeValue(forKey: canonicalID)
+            }
+            do {
+                if merged.copiesCount > 0 {
+                    try await repository.save(merged)
+                }
+                try await repository.deleteOwnerships(for: aliasRows.map(\.variantID))
+            } catch {
+                logger?.error(
+                    "Failed persisting legacy variant merge for \(canonicalID): \(error)"
+                )
+            }
+        }
+        return byVariantID
+    }
+
+    /// Phantom IDs the pre-fix mapper produced for a stamped holo:
+    /// plain `__holo` and `__normal+stamp-…` beside the canonical
+    /// `holo+stamp-…` foil (which may itself be the primary ID).
+    static func legacyAliasIDs(for variant: PokemonCard) -> [String] {
+        guard let foilType = variant.foil?.type,
+              foilType.hasPrefix("holo+stamp-") else { return [] }
+        let variantID = variant.identity.variantID
+        let baseID = variantID.components(separatedBy: "__").first ?? variantID
+        let stampSuffix = String(foilType.dropFirst("holo".count))
+        return ["\(baseID)__holo", "\(baseID)__normal\(stampSuffix)"]
+            .filter { $0 != variantID }
+    }
+
+    /// Sum per language across canonical + alias rows; legacy
+    /// unspecified copies are attributed to the catalog language.
+    static func mergedOwnership(
+        canonicalID: String,
+        rows: [CardOwnership],
+        catalogLanguage: CardLanguage
+    ) -> CardOwnership {
+        var map: [String: Int] = [:]
+        for row in rows {
+            if row.copiesByLanguage.isEmpty {
+                if row.copiesCount > 0 {
+                    map[catalogLanguage.identifier, default: 0] += row.copiesCount
+                }
+            } else {
+                for (language, count) in row.copiesByLanguage {
+                    map[language, default: 0] += count
+                }
+            }
+        }
+        return CardOwnership(variantID: canonicalID, copiesByLanguage: map)
     }
 
     func copiesCount(for variant: PokemonCard) -> Int {

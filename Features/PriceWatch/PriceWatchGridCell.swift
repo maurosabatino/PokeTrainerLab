@@ -22,25 +22,25 @@ struct PriceWatchGridCell: View {
                 Text(item.cardName)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PTLColors.primaryText)
-                    .lineLimit(2)
-                    .frame(minHeight: 36, alignment: .topLeading)
+                    .lineLimit(2, reservesSpace: true)
                 Text(priceText)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(PTLColors.primaryText)
-                    .lineLimit(2)
+                    .lineLimit(2, reservesSpace: true)
                     .minimumScaleFactor(0.8)
                 Text(thresholdText)
                     .font(.caption)
                     .foregroundStyle(PTLColors.secondaryText)
-                    .lineLimit(2)
+                    .lineLimit(2, reservesSpace: true)
                     .minimumScaleFactor(0.8)
                 statusLine
             }
             .padding(PTLSpacing.sm)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                PTLColors.surfaceMuted,
-                in: RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard)
+            .ptlCardSurface(
+                background: PTLColors.surfaceMuted,
+                cornerRadius: PTLCornerRadius.gridCard,
+                shadow: .gridCell
             )
         }
         .buttonStyle(.plain)
@@ -80,6 +80,7 @@ struct PriceWatchGridCell: View {
                 }
                 .padding(PTLSpacing.xs)
             }
+            .ptlCardArtworkShadow()
     }
 
     @ViewBuilder

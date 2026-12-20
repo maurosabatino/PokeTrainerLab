@@ -20,7 +20,8 @@ struct SearchResultGridCellView: View {
             Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
                 .font(.caption)
                 .foregroundStyle(appTheme.palette.textSecondary)
-                .lineLimit(1)
+                .lineLimit(1, reservesSpace: true)
+                .minimumScaleFactor(0.8)
         }
         .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -33,6 +34,7 @@ struct SearchResultGridCellView: View {
         CardThumbnailImageView(card: card)
             .aspectRatio(0.716, contentMode: .fit)
             .frame(maxWidth: .infinity)
+            .ptlCardArtworkShadow(elevated: ownedCopies > 0)
             .overlay(alignment: .bottomTrailing) {
                 if ownedCopies > 0 {
                     PTLOwnershipBadge(copiesCount: ownedCopies)
