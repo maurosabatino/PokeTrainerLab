@@ -1,53 +1,37 @@
 import SwiftUI
 
+/// Content-shaped loading placeholder with the shared `PTLShimmer`
+/// sweep (static under Reduce Motion). Stack these for list/section
+/// loading instead of showing a spinner.
 public struct PTLSkeletonCard: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shimmerPhase: CGFloat = -1
-
+    @Environment(\.appTheme) private var appTheme
     public init() {}
 
     public var body: some View {
         PTLCardContainer(
             padding: PTLSpacing.md,
             cornerRadius: PTLCornerRadius.xl,
-            background: PTLColors.cardBackground
+            background: appTheme.palette.surface
         ) {
             HStack(spacing: PTLSpacing.md) {
                 RoundedRectangle(cornerRadius: PTLCornerRadius.md)
-                    .fill(PTLColors.unselectedChipBackground)
+                    .fill(appTheme.palette.surfaceMuted)
                     .frame(width: 48, height: 48)
 
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                     RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
-                        .fill(PTLColors.unselectedChipBackground)
+                        .fill(appTheme.palette.surfaceMuted)
                         .frame(height: 18)
 
                     RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
-                        .fill(PTLColors.unselectedChipBackground)
+                        .fill(appTheme.palette.surfaceMuted)
                         .frame(width: 160, height: 14)
                 }
 
                 Spacer()
             }
             .redacted(reason: .placeholder)
-            .overlay {
-                if !reduceMotion {
-                    LinearGradient(
-                        colors: [.clear, PTLColors.overlayText.opacity(0.18), .clear],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .offset(x: shimmerPhase * 320)
-                    .allowsHitTesting(false)
-                }
-            }
-            .clipped()
-            .task {
-                guard !reduceMotion else { return }
-                withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
-                    shimmerPhase = 1
-                }
-            }
+            .ptlShimmer()
         }
     }
 }

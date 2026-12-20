@@ -5,6 +5,7 @@ import PokeTrainerLabDesignSystem
 /// Hand-tracked local tournaments with personal standings. Entry point
 /// from Decks (next to Limitless tournaments) and from Competition.
 struct PersonalTournamentsView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: PersonalTournamentsViewModel
     @State private var isNewPresented = false
     @State private var newName = ""
@@ -18,7 +19,7 @@ struct PersonalTournamentsView: View {
             if let errorMessage = viewModel.errorMessage {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
             if viewModel.tournaments.isEmpty, !viewModel.isLoading {
@@ -39,7 +40,7 @@ struct PersonalTournamentsView: View {
                         Text(tournament.name).font(.headline)
                         Text(tournament.date, format: .dateTime.day().month().year())
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
             }
@@ -73,6 +74,7 @@ struct PersonalTournamentsView: View {
 }
 
 private struct PersonalTournamentDetailView: View {
+    @Environment(\.appTheme) private var appTheme
     let viewModel: PersonalTournamentsViewModel
     let tournamentID: UUID
 
@@ -105,13 +107,13 @@ private struct PersonalTournamentDetailView: View {
             ForEach(Array(viewModel.standings(for: tournament).enumerated()), id: \.element.id) { index, row in
                 HStack {
                     Text(verbatim: "\(index + 1).")
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                         .frame(width: 32, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.player.name).font(.subheadline.weight(.medium))
                         Text(L10n.PersonalTournaments.record(wins: row.wins, draws: row.draws, losses: row.losses))
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     Spacer()
                     Text(L10n.PersonalTournaments.points(row.points))
@@ -149,7 +151,7 @@ private struct PersonalTournamentDetailView: View {
             if tournament.players.count < 2 {
                 Text(L10n.PersonalTournaments.needPlayers)
                     .font(.footnote)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             } else {
                 Picker(L10n.PersonalTournaments.playerA, selection: $playerAID) {
                     ForEach(tournament.players) { player in
@@ -172,7 +174,7 @@ private struct PersonalTournamentDetailView: View {
                 if let pairingError {
                     Label(pairingError, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
                 Button(L10n.PersonalTournaments.addResult) {
                     Task { await submitResult(tournament) }
@@ -203,7 +205,7 @@ private struct PersonalTournamentDetailView: View {
                         ForEach(round.matches) { match in
                             Text(verbatim: matchText(match, in: tournament))
                                 .font(.footnote)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                     }
                 }

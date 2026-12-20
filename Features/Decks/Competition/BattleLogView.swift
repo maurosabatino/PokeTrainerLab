@@ -3,6 +3,7 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct BattleLogView: View {
+    @Environment(\.appTheme) private var appTheme
     private let parsed: ParsedMatchLog
     private let text: String
 
@@ -20,7 +21,7 @@ struct BattleLogView: View {
             if parsed.turns.isEmpty {
                 Section {
                     Text(L10n.Decks.Competition.unrecognizedBattleLog)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     Text(verbatim: text).textSelection(.enabled)
                 }
             } else {
@@ -58,12 +59,12 @@ struct BattleLogView: View {
             if analysis.isTruncated {
                 Label(L10n.Decks.Competition.previewTruncated, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if analysis.unrecognizedLineCount > 0 {
                 Text(L10n.Decks.Competition.previewUnrecognized(analysis.unrecognizedLineCount))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
         ForEach(analysis.players, id: \.player) { summary in
@@ -107,6 +108,7 @@ struct BattleLogView: View {
 /// explicit tap, every field stays editable, and a duplicate log blocks
 /// saving until the player opts to save anyway.
 struct BattleLogPreviewSection: View {
+    @Environment(\.appTheme) private var appTheme
     let analysis: BattleLogAnalysis
     let proposedVariantName: String?
     let isDuplicate: Bool
@@ -140,7 +142,7 @@ struct BattleLogPreviewSection: View {
                 }
             } else {
                 Text(L10n.Decks.Competition.previewUnknownPlayer)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if let proposedVariantName {
                 Text(L10n.Decks.Competition.previewVariantProposal(proposedVariantName))
@@ -148,16 +150,16 @@ struct BattleLogPreviewSection: View {
             if analysis.isTruncated {
                 Label(L10n.Decks.Competition.previewTruncated, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if analysis.unrecognizedLineCount > 0 {
                 Text(L10n.Decks.Competition.previewUnrecognized(analysis.unrecognizedLineCount))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if isDuplicate {
                 Label(L10n.Decks.Competition.previewDuplicate, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 Toggle(L10n.Decks.Competition.previewSaveAnyway, isOn: $saveAnyway)
                     .accessibilityIdentifier("battleLog.saveAnyway")
             }

@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
 struct SearchResultRowView: View {
+    @Environment(\.appTheme) private var appTheme
     let card: PokemonCard
 
     var body: some View {
@@ -12,7 +13,7 @@ struct SearchResultRowView: View {
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 Text(card.name)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                     .lineLimit(1)
 
                 HStack(spacing: PTLSpacing.xs) {
@@ -20,12 +21,12 @@ struct SearchResultRowView: View {
 
                     Text(card.collectorNumber.full)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
 
                     if let rarity = card.rarity?.designation {
                         Text(verbatim: "· \(rarity)")
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                             .lineLimit(1)
                     }
                 }
@@ -39,12 +40,12 @@ struct SearchResultRowView: View {
     private var typeIndicator: some View {
         ZStack {
             RoundedRectangle(cornerRadius: PTLCornerRadius.md)
-                .fill(card.cardType.indicatorBackground)
+                .fill(card.cardType.indicatorBackground(theme: appTheme))
                 .frame(width: 40, height: 40)
 
             Image(systemName: card.cardType.systemImage)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(card.cardType.indicatorForeground)
+                .foregroundStyle(card.cardType.indicatorForeground(theme: appTheme))
         }
     }
 }
@@ -59,21 +60,21 @@ private extension CardType {
         }
     }
 
-    var indicatorBackground: Color {
+    func indicatorBackground(theme: AppTheme) -> Color {
         switch self {
-        case .pokemon: PTLColors.binderBlue.opacity(0.15)
-        case .trainer: PTLColors.successSoft
+        case .pokemon: theme.palette.accent.opacity(0.15)
+        case .trainer: theme.palette.successSoft
         case .energy: PTLColors.amber.opacity(0.20)
-        case .unknown: PTLColors.surfaceMuted
+        case .unknown: theme.palette.surfaceMuted
         }
     }
 
-    var indicatorForeground: Color {
+    func indicatorForeground(theme: AppTheme) -> Color {
         switch self {
-        case .pokemon: PTLColors.binderBlue
-        case .trainer: PTLColors.successText
+        case .pokemon: theme.palette.accent
+        case .trainer: theme.palette.successText
         case .energy: PTLColors.amber
-        case .unknown: Color.secondary
+        case .unknown: theme.palette.textSecondary
         }
     }
 }

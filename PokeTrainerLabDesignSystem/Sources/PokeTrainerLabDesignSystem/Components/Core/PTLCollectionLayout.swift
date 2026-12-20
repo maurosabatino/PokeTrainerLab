@@ -17,10 +17,11 @@ public enum PTLCollectionLayout: String, CaseIterable, Sendable {
         self == .list ? .grid : .list
     }
 
-    /// Mosaic density chosen by the user: three columns with essential
-    /// info under the image.
+    /// Mosaic density chosen by the user: three artwork-first columns.
+    /// Spacing, margins, aspect ratio and the info overlay all come
+    /// from `PTLCardGridLayout`, the centralized grid tokens.
     public static var gridColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
+        PTLCardGridLayout.columns
     }
 
     public static func storageKey(screenID: String) -> String {

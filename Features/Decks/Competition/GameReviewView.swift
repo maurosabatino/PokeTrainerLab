@@ -136,6 +136,7 @@ final class GameReviewViewModel {
 }
 
 struct GameReviewView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: GameReviewViewModel
     @State private var showPreview = false
     private let match: MatchRecord
@@ -162,14 +163,14 @@ struct GameReviewView: View {
                 }
                 Text(L10n.Decks.Competition.Testing.Review.intro)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 if !viewModel.isConfigured {
                     Label(
                         L10n.Decks.Competition.Testing.Review.hintDisabled,
                         systemImage: "sparkles"
                     )
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             if viewModel.isConfigured {
@@ -191,7 +192,7 @@ struct GameReviewView: View {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
             if let displayedText = viewModel.displayedText {
@@ -214,7 +215,7 @@ struct GameReviewView: View {
                     systemImage: "bookmark"
                 )
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 Button(
                     L10n.Decks.Competition.Testing.Review.deleteSaved,
                     role: .destructive
@@ -272,7 +273,7 @@ struct GameReviewView: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.md) {
                     Text(L10n.Decks.Competition.Testing.Review.previewMessage)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     Text(verbatim: viewModel.prompt?.previewText ?? "")
                         .font(.caption.monospaced())
                         .textSelection(.enabled)

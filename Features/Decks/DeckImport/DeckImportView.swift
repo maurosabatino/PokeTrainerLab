@@ -64,13 +64,13 @@ struct DeckImportView: View {
                 }
 
                 if let error = viewModel.saveError {
-                    Text(error).foregroundStyle(PTLColors.warning)
+                    Text(error).foregroundStyle(appTheme.palette.warning)
                 }
 
                 if case let .error(message) = viewModel.state {
                     Section {
                         Text(message)
-                            .foregroundStyle(PTLColors.danger)
+                            .foregroundStyle(appTheme.palette.danger)
                             .font(.footnote)
                     }
                 }
@@ -132,7 +132,7 @@ struct DeckImportView: View {
             if let fileError = viewModel.fileError {
                 Label(fileError, systemImage: "exclamationmark.triangle")
                     .font(.footnote)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         } footer: {
             Text(L10n.Decks.Import.fileFooter)
@@ -158,7 +158,7 @@ struct DeckImportView: View {
             if let urlError = viewModel.urlError {
                 Label(urlError, systemImage: "exclamationmark.triangle")
                     .font(.footnote)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         } header: {
             Text(L10n.Decks.Import.urlSectionTitle)
@@ -198,7 +198,7 @@ struct DeckImportView: View {
         }
         .labelStyle(.titleAndIcon)
         .buttonBorderShape(.capsule)
-        .tint(PTLColors.accent(for: appTheme))
+        .tint(appTheme.palette.accent(for: appTheme))
     }
 
     @ViewBuilder
@@ -250,7 +250,7 @@ struct DeckImportView: View {
                 Text(verbatim: "\(deck.totalCardsCount)/60")
                     .foregroundStyle(
                         deck.totalCardsCount == 60 && deck.unresolvedImportLines.isEmpty
-                            ? PTLColors.primaryText : PTLColors.warning
+                            ? appTheme.palette.textPrimary : appTheme.palette.warning
                     )
             }
             LabeledContent(L10n.Decks.Detail.pokemon, value: "\(deck.pokemonCount)")
@@ -262,7 +262,7 @@ struct DeckImportView: View {
                     L10n.Decks.Import.unresolvedCount(deck.unresolvedImportLines.count),
                     systemImage: "exclamationmark.triangle.fill"
                 )
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
                 .font(.footnote)
             }
         }
@@ -321,11 +321,11 @@ struct DeckImportView: View {
                     .font(.subheadline)
                 Text(L10n.Decks.Import.notFoundRow(setCode: line.setCode, collectorNumber: line.collectorNumber))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
             Spacer()
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
                 .font(.caption)
         }
     }
@@ -350,7 +350,7 @@ struct DeckImportView: View {
                 ForEach(Array(diagnostics.warnings.enumerated()), id: \.offset) { entry in
                     Label(warningText(entry.element), systemImage: "exclamationmark.triangle")
                         .font(.footnote)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
         }

@@ -154,7 +154,7 @@ struct ExpansionView: View {
                         viewModel.selectedSlotIDs.count
                     ))
                     .font(.headline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     if viewModel.hiddenSelectedCount > 0 {
                         Text(L10n.Deep.Bulk.hiddenSelected(
                             viewModel.hiddenSelectedCount
@@ -344,7 +344,13 @@ struct ExpansionView: View {
                 }
                 bodyContent
             }
-            .padding()
+            // Minimal mosaic margin in grid presentation so the
+            // artwork fills the width; list keeps regular padding.
+            .padding(
+                .horizontal,
+                layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
+            )
+            .padding(.vertical, PTLSpacing.md)
         }
         .scrollDisabled(isDragSelecting)
         .background(appTheme.palette.background)
@@ -358,7 +364,7 @@ struct ExpansionView: View {
                 ProgressView()
                     .progressViewStyle(.linear)
                     .frame(maxWidth: 280)
-                    .tint(PTLColors.accent(for: appTheme))
+                    .tint(appTheme.palette.accent(for: appTheme))
             }
             .frame(maxWidth: .infinity)
             .padding(.top, PTLSpacing.xl)
@@ -394,10 +400,10 @@ struct ExpansionView: View {
     private func partialSyncBanner(message: String) -> some View {
         HStack(alignment: .top, spacing: PTLSpacing.sm) {
             Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
             Text(message)
                 .font(.footnote)
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
             Spacer()
             if viewModel.canRetrySync {
                 Button(L10n.Collection.Expansion.retrySync) {
@@ -407,7 +413,7 @@ struct ExpansionView: View {
             }
         }
         .padding(PTLSpacing.sm)
-        .background(PTLColors.warning.opacity(0.12))
+        .background(appTheme.palette.warning.opacity(0.12))
         .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.md))
         .accessibilityElement(children: .combine)
     }
@@ -425,7 +431,7 @@ struct ExpansionView: View {
             HStack(spacing: PTLSpacing.sm) {
                 Text(summaryText)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 if viewModel.isLoading, !viewModel.filteredSlots.isEmpty {
                     PTLInlineLoadingText(text: "Aggiornamento espansione...")
                 }
@@ -512,6 +518,7 @@ private struct ExpansionCardSelection: Identifiable {
 
 private struct ExpansionCardsGrid: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.ptlImagePipeline) private var imagePipeline
     let layout: PTLCollectionLayout
     let slots: [CardCollectionSlot]
     let ownershipBySlotID: [String: CardCollectionSlotOwnershipSummary]
@@ -531,6 +538,10 @@ private struct ExpansionCardsGrid: View {
     /// that re-rendered every visible cell on each layout pass while
     /// selecting, which hung the screen even in Release.
     @State private var cellFrameBox = ExpansionCellFrameBox()
+    /// Scroll-driven artwork prefetch state, in a reference box for
+    /// the same reason as `cellFrameBox`: anchor updates from cell
+    /// appearance must never invalidate the grid (slice J).
+    @State private var prefetchBox = ExpansionPrefetchBox()
 
     private func slotThumbnail(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
         CollectionSlotThumbnailView(
@@ -548,9 +559,9 @@ private struct ExpansionCardsGrid: View {
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
-                .background(PTLColors.accent(for: appTheme), in: Capsule())
-                .foregroundStyle(PTLColors.selectedSegmentText)
-                .padding(4)
+                .background(appTheme.palette.accent(for: appTheme), in: Capsule())
+                .foregroundStyle(appTheme.palette.onAccent)
+                .padding(PTLCardGridLayout.badgeInset)
                 .accessibilityLabel(
                     L10n.Collection.Expansion.inDecksAccessibility(
                         copies: relevance.requiredCopies,
@@ -566,11 +577,12 @@ private struct ExpansionCardsGrid: View {
             columns: layout == .grid
                 ? PTLCollectionLayout.gridColumns
                 : [GridItem(.flexible())],
-            spacing: layout == .grid ? PTLSpacing.md : PTLSpacing.sm
+            spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.sm
         ) {
-            ForEach(slots) { slot in
+            ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
                 slotCell(slot)
                     .background(cellFrameReporter(slot.id))
+                    .onAppear { schedulePrefetch(after: index) }
             }
         }
         .coordinateSpace(name: Self.gridCoordinateSpace)
@@ -583,6 +595,46 @@ private struct ExpansionCardsGrid: View {
         }
         .simultaneousGesture(dragSelectionGesture, isEnabled: isSelecting)
         .sensoryFeedback(.selection, trigger: selectedSlotIDs.count)
+        .onDisappear { prefetchBox.cancel() }
+    }
+
+    /// Warms artwork for the bounded window just past the furthest
+    /// materialised cell (`PTLImagePrefetchWindow`), subordinate to
+    /// visible work on every axis: debounced so a fast fling cancels
+    /// before anything starts, at most two disk-only prefetches at a
+    /// time, all at `.prefetch` priority behind visible cells in the
+    /// shared download gate, and cancelled on leaving the screen.
+    /// Never the whole set (slice J; artwork stays on-demand per
+    /// `ImageDownloadPolicy`, this only looks one window ahead of
+    /// where the user actually scrolled).
+    private func schedulePrefetch(after index: Int) {
+        let fingerprint = "\(slots.count)|\(slots.first?.id ?? "")"
+        guard prefetchBox.shouldSchedule(anchor: index, fingerprint: fingerprint) else {
+            return
+        }
+        let urls = PTLImagePrefetchWindow.urls(
+            in: slots.map { $0.representativeCard.images.front },
+            after: index
+        )
+        guard !urls.isEmpty else { return }
+        let pipeline = imagePipeline
+        prefetchBox.replace(with: Task(priority: .background) {
+            // Debounce: the next anchor update cancels this task, so
+            // prefetch only starts once scrolling settles.
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            for pairStart in stride(from: 0, to: urls.count, by: 2) {
+                guard !Task.isCancelled else { return }
+                let pair = Array(urls[pairStart ..< min(pairStart + 2, urls.count)])
+                await withTaskGroup(of: Void.self) { group in
+                    for url in pair {
+                        group.addTask {
+                            _ = await pipeline.prefetch(.prefetch(url: url))
+                        }
+                    }
+                }
+            }
+        })
     }
 
     private static let gridCoordinateSpace = "expansionCardsGrid"
@@ -680,6 +732,44 @@ private struct ExpansionCardsGrid: View {
     }
 }
 
+
+/// Prefetch anchor/task store deliberately outside SwiftUI
+/// observation: cell appearance updates it, nothing renders from it.
+/// The anchor only moves in steps, so appearing cells do not restart
+/// the debounce for every row; a fingerprint change (filter/sort)
+/// resets it, and scrolling far back up re-anchors instead of
+/// warming a segment the user already left. Only touched from view
+/// appearance callbacks, like `ExpansionCellFrameBox`.
+private final class ExpansionPrefetchBox {
+    private var anchor = -1
+    private var fingerprint = ""
+    private var task: Task<Void, Never>?
+
+    func shouldSchedule(anchor index: Int, fingerprint: String) -> Bool {
+        if fingerprint != self.fingerprint {
+            self.fingerprint = fingerprint
+            anchor = -1
+            task?.cancel()
+            task = nil
+        }
+        if index > anchor + 2 || anchor - index > PTLImagePrefetchWindow.lookahead {
+            anchor = index
+            return true
+        }
+        return false
+    }
+
+    func replace(with task: Task<Void, Never>) {
+        self.task?.cancel()
+        self.task = task
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        anchor = -1
+    }
+}
 
 /// Mutable cell-frame store deliberately outside SwiftUI observation:
 /// hit-testing reads it from the drag gesture, nothing renders from it.

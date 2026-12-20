@@ -18,6 +18,8 @@ final class HomeDashboardViewModel {
         let priceWatchRepository: (any PriceWatchRepository)?
         let pricingProvider: (any CardPricingProvider)?
         let logger: AppLogger?
+        /// Cardmarket-disabled catalogs never alert on Home either.
+        var marketplacePreferences: MarketplacePreferences = .default
     }
 
     private(set) var summary = HomeDashboardSummary.empty
@@ -126,12 +128,19 @@ final class HomeDashboardViewModel {
             }
         }
         result.alerts = watchEvaluator.execute(
-            items: items, pricingByVariantID: pricingByVariantID
+            items: items, pricingByVariantID: pricingByVariantID,
+            preferences: request.marketplacePreferences
         )
-        let pricedCount = pricingByVariantID.values
-            .filter { watchEvaluator.cachedPriceEUR(pricing: $0) != nil }
-            .count
-        result.checked = pricedCount == items.count
+        let eligibleItems = items.filter {
+            request.marketplacePreferences
+                .isEnabled(.cardmarket, for: $0.language)
+        }
+        let pricedCount = eligibleItems.filter {
+            watchEvaluator.cachedPriceEUR(
+                pricing: pricingByVariantID[$0.variantID]
+            ) != nil
+        }.count
+        result.checked = pricedCount == eligibleItems.count
         return result
     }
 }

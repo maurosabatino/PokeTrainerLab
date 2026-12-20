@@ -30,6 +30,7 @@ public struct LocalizedFallbackCardMergeStrategy: CardMergeStrategy {
             regulationMark: primary.regulationMark,
             collectorNumber: primary.collectorNumber,
             rarity: primary.rarity,
+            illustrator: primary.illustrator ?? fallback.illustrator,
             foil: primary.foil,
             ruleIdentity: primary.ruleIdentity,
             sourceMetadata: primary.sourceMetadata,

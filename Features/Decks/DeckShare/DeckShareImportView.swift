@@ -62,6 +62,7 @@ final class DeckShareImportModel {
 }
 
 struct DeckShareImportView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     @State private var model = DeckShareImportModel()
 
@@ -95,7 +96,7 @@ struct DeckShareImportView: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
-                            .foregroundStyle(PTLColors.warning)
+                            .foregroundStyle(appTheme.palette.warning)
                     }
                 }
                 if let preview = model.preview {

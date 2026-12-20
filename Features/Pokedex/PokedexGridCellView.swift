@@ -3,29 +3,36 @@ import PokeTrainerLabDomain
 import SwiftUI
 
 /// Mosaic cell for a Pokédex species: sprite, dex number and name,
-/// printings badge and owned copies when present.
+/// printings badge and owned copies when present. The sprite is not
+/// card artwork, so info stays under it — but on the shared grid
+/// tokens: minimal cell padding, tight spacing, normalized heights,
+/// and no shadow (the surface is flat; only card-artwork cells carry
+/// the single artwork shadow).
 struct PokedexGridCellView: View {
     @Environment(\.appTheme) private var appTheme
 
     let species: PokedexSpecies
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             sprite
             Text(verbatim: L10n.Pokedex.dexNumberLabel(species.dexID))
-                .font(.caption.weight(.semibold))
+                .font(.caption2.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(appTheme.palette.textSecondary)
-                .lineLimit(1, reservesSpace: true)
+                .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
             Text(species.displayName)
-                .font(.subheadline.weight(.semibold))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(appTheme.palette.textPrimary)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
             badges
         }
-        .padding(PTLSpacing.sm)
+        .padding(PTLSpacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.gridCardRadius, shadow: .gridCell)
+        .background(
+            appTheme.palette.surface,
+            in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
+        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
     }
@@ -37,7 +44,7 @@ struct PokedexGridCellView: View {
             fallbackCard: species.representativeCard
         )
         .frame(maxWidth: .infinity)
-        .frame(height: 72)
+        .frame(height: PTLCardGridLayout.speciesArtworkHeight)
         .accessibilityHidden(true)
     }
 
@@ -50,7 +57,7 @@ struct PokedexGridCellView: View {
     private var badges: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             PTLBadge(
-                L10n.Pokedex.printingsCount(species.printings.count),
+                L10n.Pokedex.printingsCount(species.printingsCount),
                 reservesTwoLines: true
             )
             PTLOwnershipBadge(copiesCount: max(1, species.ownedCopies))
@@ -62,11 +69,11 @@ struct PokedexGridCellView: View {
     private var accessibilityLabel: String {
         let owned = L10n.Pokedex.ownedSummary(
             ownedPrintings: species.ownedPrintingsCount,
-            totalPrintings: species.printings.count,
+            totalPrintings: species.printingsCount,
             copies: species.ownedCopies
         )
         let number = L10n.Pokedex.dexNumberLabel(species.dexID)
-        let printings = L10n.Pokedex.printingsCount(species.printings.count)
+        let printings = L10n.Pokedex.printingsCount(species.printingsCount)
         return "\(number) \(species.displayName), \(printings), \(owned)"
     }
 }

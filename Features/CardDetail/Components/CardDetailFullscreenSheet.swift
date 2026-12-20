@@ -10,6 +10,7 @@ import PokeTrainerLabDesignSystem
 /// showing the visible area. Horizontal swipe steps sibling printings.
 /// Geometry lives in `CardFullscreenTransform`; this view renders it.
 struct CardDetailFullscreenSheet: View {
+    @Environment(\.appTheme) private var appTheme
     private let options: [CardFullscreenVariantOption]
 
     @Environment(\.dismiss) private var dismiss
@@ -201,7 +202,8 @@ struct CardDetailFullscreenSheet: View {
         ZStack {
             PTLColors.fullscreenBackground
             if let url = card.images.front {
-                CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
+                // Blurred backdrop: 256px is plenty under blur 48 (slice J).
+                CachedAsyncImage(url: url, bucket: .rowThumbnail) { phase in
                     if case let .success(image) = phase {
                         image
                             .resizable()
@@ -227,7 +229,7 @@ struct CardDetailFullscreenSheet: View {
                 case let .success(image):
                     image.resizable().scaledToFit()
                 default:
-                    PTLColors.surfaceMuted
+                    appTheme.palette.surfaceMuted
                 }
             }
             if metalQuality == .legacy {
@@ -486,17 +488,17 @@ struct CardDetailFullscreenSheet: View {
         let mapSize = CGSize(width: 54, height: 54 / CardFullscreenTransform.cardAspectRatio)
         let visible = live.visibleRect(cardSize: cardSize)
         return ZStack(alignment: .topLeading) {
-            CachedAsyncImage(url: card.images.front, bucket: .thumbnail) { phase in
+            CachedAsyncImage(url: card.images.front, bucket: .rowThumbnail) { phase in
                 if case let .success(image) = phase {
                     image.resizable().scaledToFit()
                 } else {
-                    PTLColors.surfaceMuted
+                    appTheme.palette.surfaceMuted
                 }
             }
             .frame(width: mapSize.width, height: mapSize.height)
             .opacity(0.75)
             RoundedRectangle(cornerRadius: 3)
-                .stroke(PTLColors.accent, lineWidth: 2)
+                .stroke(appTheme.palette.accent, lineWidth: 2)
                 .frame(width: mapSize.width * visible.width, height: mapSize.height * visible.height)
                 .offset(x: mapSize.width * visible.minX, y: mapSize.height * visible.minY)
         }
@@ -543,10 +545,10 @@ struct CardDetailFullscreenSheet: View {
         } label: {
             Text(verbatim: candidate.title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? PTLColors.onAccent : PTLColors.overlayText)
+                .foregroundStyle(isSelected ? appTheme.palette.onAccent : PTLColors.overlayText)
                 .padding(.horizontal, PTLSpacing.md)
                 .frame(minHeight: 44)
-                .background(isSelected ? PTLColors.accent : PTLColors.overlayScrim, in: Capsule())
+                .background(isSelected ? appTheme.palette.accent : PTLColors.overlayScrim, in: Capsule())
                 .overlay {
                     Capsule().stroke(PTLColors.badgeStroke, lineWidth: isSelected ? 0 : 1)
                 }

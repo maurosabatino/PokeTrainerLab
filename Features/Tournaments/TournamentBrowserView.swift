@@ -3,6 +3,7 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct TournamentBrowserView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var model: TournamentBrowserViewModel
     @State private var search = ""
     private let repository: TournamentRepository
@@ -59,7 +60,7 @@ struct TournamentBrowserView: View {
                                 Text(L10n.Tournaments.players(event.players))
                             }
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                         }
                     }
                     .accessibilityIdentifier("tournament.event.\(event.id)")

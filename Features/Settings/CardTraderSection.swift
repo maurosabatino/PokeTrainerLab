@@ -145,6 +145,7 @@ final class CardTraderSettingsViewModel {
 }
 
 struct CardTraderSection: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: CardTraderSettingsViewModel
     @State private var showRemoveConfirmation = false
 
@@ -174,7 +175,7 @@ struct CardTraderSection: View {
 
             Text(L10n.CardTrader.privacyNote)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         } header: {
             Text(L10n.CardTrader.sectionTitle)
         } footer: {
@@ -200,15 +201,15 @@ struct CardTraderSection: View {
         if let errorMessage = viewModel.errorMessage {
             Label(errorMessage, systemImage: "exclamationmark.triangle")
                 .font(.caption)
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
         } else if let statusMessage = viewModel.statusMessage {
             Label(statusMessage, systemImage: "checkmark.circle")
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         } else {
             Text(statusText)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 
@@ -276,7 +277,7 @@ struct CardTraderSection: View {
 
         Text(L10n.CardTrader.getTokenInstructions)
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
 
         if viewModel.hasStoredToken {
             Button(L10n.CardTrader.validateSaved) {

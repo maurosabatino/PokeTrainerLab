@@ -2,8 +2,10 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 
-/// Mosaic cell for card search results: artwork, name, set reference
-/// and owned copies when the collection holds the printing.
+/// Mosaic cell for card search results, artwork-first
+/// (`PTLCardGridLayout`): the card image fills the cell, name and set
+/// reference float in the discreet bottom overlay, owned copies ride
+/// the top-trailing badge. No mat, no inner padding, one shadow.
 struct SearchResultGridCellView: View {
     @Environment(\.appTheme) private var appTheme
 
@@ -11,36 +13,38 @@ struct SearchResultGridCellView: View {
     let ownedCopies: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            artwork
-            Text(card.name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(appTheme.palette.textPrimary)
-                .lineLimit(2, reservesSpace: true)
-            Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
-                .font(.caption)
-                .foregroundStyle(appTheme.palette.textSecondary)
-                .lineLimit(1, reservesSpace: true)
-                .minimumScaleFactor(0.8)
-        }
-        .padding(PTLSpacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.gridCardRadius, shadow: .gridCell)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
+        artwork
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityLabel)
     }
 
     private var artwork: some View {
         CardThumbnailImageView(card: card)
-            .aspectRatio(0.716, contentMode: .fit)
+            .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
             .frame(maxWidth: .infinity)
-            .ptlCardArtworkShadow(elevated: ownedCopies > 0)
-            .overlay(alignment: .bottomTrailing) {
+            .overlay(alignment: .topTrailing) {
                 if ownedCopies > 0 {
                     PTLOwnershipBadge(copiesCount: ownedCopies)
-                        .padding(PTLSpacing.xxs)
+                        .padding(PTLCardGridLayout.badgeInset)
                 }
             }
+            .overlay(alignment: .bottom) {
+                PTLCardGridInfoOverlay {
+                    VStack(alignment: .leading, spacing: PTLCardGridLayout.infoSpacing) {
+                        Text(card.name)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                            .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
+                        Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
+                            .font(.caption2)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                            .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+            }
+            .ptlCardArtworkShadow(elevated: ownedCopies > 0)
             .accessibilityHidden(true)
     }
 

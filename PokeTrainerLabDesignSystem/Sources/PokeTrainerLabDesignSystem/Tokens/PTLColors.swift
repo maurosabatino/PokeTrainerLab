@@ -1,11 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// "Studio pulito" design tokens (approved direction, 2026-12-15).
+/// Design tokens. "Studio pulito" (approved direction, 2026-12-15) is
+/// the default theme; the full catalog (Album, Arena, Vetro profondo,
+/// Editoriale, Arcade, Notte holo, Foresta, Oceano, Tramonto) lives in
+/// `ThemeRegistry.swift`, the only place raw color values may live.
 ///
-/// Cold clean neutrals, indigo accent, mint for OK states. This file is the
-/// only place raw color values may live: feature code uses `PTLColors.*`
-/// semantic tokens or the active theme palette (`appTheme.palette.*`).
+/// Feature code uses the active theme palette (`appTheme.palette.*`) so
+/// it follows the selected theme instantly. The static `PTLColors.*`
+/// aliases below are pinned to Studio and exist only for legacy call
+/// sites that have no theme in scope yet — new code must not use them
+/// for theme-bearing colors.
 ///
 /// Text-bearing pairs are chosen for WCAG AA contrast (>= 4.5:1) in light
 /// and dark for every theme; `PTLDesignTokenTests` verifies the hex specs.
@@ -13,7 +18,7 @@ import UIKit
 /// (accent on accentSoft, success on successSoft), a darker `*Text` variant
 /// carries the text and the base token stays a fill/icon color.
 public enum PTLColors {
-    // MARK: - Studio pulito core tokens (default theme)
+    // MARK: - Studio-pinned legacy aliases (prefer `appTheme.palette.*`)
 
     public static var background: Color { palette(for: .studio).background }
     public static var surface: Color { palette(for: .studio).surface }
@@ -169,8 +174,14 @@ public extension PTLColors {
         let dangerSoft: ColorSpec
         let border: ColorSpec
         let hero: ColorSpec
+        /// Far stop of the hero gradient; AA-checked like `hero`.
+        let heroEnd: ColorSpec
         let heroText: ColorSpec
         let heroSecondary: ColorSpec
+        /// Decorative second accent (gradients, swatches); never text.
+        let accentSecondary: ColorSpec
+        /// Decorative shadow ink for this theme; never text.
+        let shadowInk: ColorSpec
     }
 
     /// Resolved colors for one theme mode, derived from its `PaletteSpec`.
@@ -195,8 +206,11 @@ public extension PTLColors {
         public var dangerSoft: Color { spec.dangerSoft.color }
         public var border: Color { spec.border.color }
         public var hero: Color { spec.hero.color }
+        public var heroEnd: Color { spec.heroEnd.color }
         public var heroText: Color { spec.heroText.color }
         public var heroSecondary: Color { spec.heroSecondary.color }
+        public var accentSecondary: Color { spec.accentSecondary.color }
+        public var shadowInk: Color { spec.shadowInk.color }
 
         /// Legacy alias: soft accent fill for chips, tiles and badges.
         public var tint: Color { accentSoft }
@@ -210,90 +224,9 @@ public extension PTLColors {
         ThemePalette(spec: spec(for: theme))
     }
 
+    /// Complete light/dark tokens live in the declarative catalog
+    /// (`ThemeRegistry.swift`); this is only the lookup.
     static func spec(for theme: AppTheme) -> PaletteSpec {
-        switch theme {
-        case .studio: studioSpec
-        case .album: albumSpec
-        case .arena: arenaSpec
-        }
+        theme.definition.spec
     }
-
-    /// Studio pulito (default): `#F4F6F9` background, white surface,
-    /// `#E9EDF3` muted, `#17233B`/`#55657D` text, indigo `#486AB8`
-    /// (darkened from `#4C6FBF`/`#5B6B82` in the 2026-12-17 accessibility
-    /// audit: accent on background was 4.48:1, textSecondary on
-    /// accentSoft 4.32:1, both below WCAG AA 4.5:1 for small text),
-    /// accentSoft `#DCE6F7`, success `#1E7A5A` on mint `#C9F0DC`.
-    private static let studioSpec = PaletteSpec(
-        background: ColorSpec(light: 0xF4F6F9, dark: 0x0E1626),
-        surface: ColorSpec(light: 0xFFFFFF, dark: 0x18253D),
-        surfaceMuted: ColorSpec(light: 0xE9EDF3, dark: 0x22314F),
-        textPrimary: ColorSpec(light: 0x17233B, dark: 0xEEF3FA),
-        textSecondary: ColorSpec(light: 0x55657D, dark: 0xAFC0D8),
-        accent: ColorSpec(light: 0x486AB8, dark: 0x93B4EE),
-        accentText: ColorSpec(light: 0x3D5FA6, dark: 0xA9C4F5),
-        accentSoft: ColorSpec(light: 0xDCE6F7, dark: 0x243A63),
-        onAccent: ColorSpec(light: 0xFFFFFF, dark: 0x0E1626),
-        success: ColorSpec(light: 0x1E7A5A, dark: 0x7FE3BC),
-        successText: ColorSpec(light: 0x17684D, dark: 0x7FE3BC),
-        successSoft: ColorSpec(light: 0xC9F0DC, dark: 0x173D31),
-        warning: ColorSpec(light: 0x8A5A00, dark: 0xF2C14E),
-        warningSoft: ColorSpec(light: 0xFBEBC8, dark: 0x3D2F10),
-        danger: ColorSpec(light: 0xB42318, dark: 0xFF9D8F),
-        dangerSoft: ColorSpec(light: 0xFDE3E0, dark: 0x451F1C),
-        border: ColorSpec(light: 0xD8DFEA, dark: 0x2E4062),
-        hero: ColorSpec(light: 0xDCE6F7, dark: 0x1D3159),
-        heroText: ColorSpec(light: 0x17233B, dark: 0xEEF3FA),
-        heroSecondary: ColorSpec(light: 0x46586F, dark: 0xC3D2E8)
-    )
-
-    /// Album: softer micro-variation for the collection. Still cold
-    /// blue-grey neutrals — explicitly no cream/peach palette.
-    private static let albumSpec = PaletteSpec(
-        background: ColorSpec(light: 0xF1F4FA, dark: 0x101A2E),
-        surface: ColorSpec(light: 0xFFFFFF, dark: 0x1A2947),
-        surfaceMuted: ColorSpec(light: 0xE3EAF5, dark: 0x27395E),
-        textPrimary: ColorSpec(light: 0x1B2A44, dark: 0xEEF3FA),
-        textSecondary: ColorSpec(light: 0x4F6179, dark: 0xB4C3DA),
-        accent: ColorSpec(light: 0x4668B8, dark: 0x9AB8F2),
-        accentText: ColorSpec(light: 0x37599E, dark: 0xB0C8F7),
-        accentSoft: ColorSpec(light: 0xD8E3F6, dark: 0x2A4068),
-        onAccent: ColorSpec(light: 0xFFFFFF, dark: 0x101A2E),
-        success: ColorSpec(light: 0x1E7A5A, dark: 0x7FE3BC),
-        successText: ColorSpec(light: 0x17684D, dark: 0x7FE3BC),
-        successSoft: ColorSpec(light: 0xC9F0DC, dark: 0x173D31),
-        warning: ColorSpec(light: 0x8A5A00, dark: 0xF2C14E),
-        warningSoft: ColorSpec(light: 0xFBEBC8, dark: 0x3D2F10),
-        danger: ColorSpec(light: 0xB42318, dark: 0xFF9D8F),
-        dangerSoft: ColorSpec(light: 0xFDE3E0, dark: 0x451F1C),
-        border: ColorSpec(light: 0xD3DDF0, dark: 0x33497A),
-        hero: ColorSpec(light: 0xE2EBFA, dark: 0x22365E),
-        heroText: ColorSpec(light: 0x1B2A44, dark: 0xEEF3FA),
-        heroSecondary: ColorSpec(light: 0x425672, dark: 0xC9D7EC)
-    )
-
-    /// Arena: high-contrast tournament mode. Dark is only the system dark
-    /// variant of the same structure, never a separate layout.
-    private static let arenaSpec = PaletteSpec(
-        background: ColorSpec(light: 0xEDF1F7, dark: 0x070D1A),
-        surface: ColorSpec(light: 0xFFFFFF, dark: 0x101C31),
-        surfaceMuted: ColorSpec(light: 0xDDE5F0, dark: 0x1B2B47),
-        textPrimary: ColorSpec(light: 0x0D1830, dark: 0xF7FAFF),
-        textSecondary: ColorSpec(light: 0x3F5170, dark: 0xC2D0E4),
-        accent: ColorSpec(light: 0x2F56A6, dark: 0x9DBDFF),
-        accentText: ColorSpec(light: 0x274A8F, dark: 0xB7CFFF),
-        accentSoft: ColorSpec(light: 0xCBD9F2, dark: 0x22365E),
-        onAccent: ColorSpec(light: 0xFFFFFF, dark: 0x0A1526),
-        success: ColorSpec(light: 0x14634A, dark: 0x8FF0C6),
-        successText: ColorSpec(light: 0x0F563F, dark: 0x8FF0C6),
-        successSoft: ColorSpec(light: 0xBCE8D2, dark: 0x123A2C),
-        warning: ColorSpec(light: 0x7A4D00, dark: 0xFFCE54),
-        warningSoft: ColorSpec(light: 0xF7E3B8, dark: 0x3A2C08),
-        danger: ColorSpec(light: 0xA61C12, dark: 0xFFAB9E),
-        dangerSoft: ColorSpec(light: 0xFADBD7, dark: 0x471E19),
-        border: ColorSpec(light: 0xC3CFE2, dark: 0x2A3F63),
-        hero: ColorSpec(light: 0x12264D, dark: 0x12264D),
-        heroText: ColorSpec(light: 0xFFFFFF, dark: 0xFFFFFF),
-        heroSecondary: ColorSpec(light: 0xD6E2F5, dark: 0xD6E2F5)
-    )
 }

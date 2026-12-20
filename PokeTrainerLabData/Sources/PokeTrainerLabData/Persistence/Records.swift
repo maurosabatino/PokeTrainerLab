@@ -73,6 +73,7 @@ struct PokemonCardRecord: Codable, FetchableRecord, PersistableRecord {
     var rarityIcon: String?
     var foilType: String?
     var foilMask: String?
+    var illustrator: String?
     var variantID: String
     var functionalCardID: String
     var deckLimitID: String
@@ -104,6 +105,7 @@ struct PokemonCardRecord: Codable, FetchableRecord, PersistableRecord {
         case rarityIcon = "rarity_icon"
         case foilType = "foil_type"
         case foilMask = "foil_mask"
+        case illustrator
         case variantID = "variant_id"
         case functionalCardID = "functional_card_id"
         case deckLimitID = "deck_limit_id"
@@ -142,6 +144,7 @@ struct PokemonCardSummaryRecord: Decodable, FetchableRecord {
     var rarityIcon: String?
     var foilType: String?
     var foilMask: String?
+    var illustrator: String?
     var variantID: String
     var functionalCardID: String
     var deckLimitID: String
@@ -168,6 +171,7 @@ struct PokemonCardSummaryRecord: Decodable, FetchableRecord {
         case rarityIcon = "rarity_icon"
         case foilType = "foil_type"
         case foilMask = "foil_mask"
+        case illustrator
         case variantID = "variant_id"
         case functionalCardID = "functional_card_id"
         case deckLimitID = "deck_limit_id"

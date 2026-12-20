@@ -13,7 +13,7 @@ struct CardDetailHeroView: View {
     var body: some View {
         Group {
             switch theme {
-            case .album:
+            case .album, .vetroProfondo, .notteHolo, .oceano, .tramonto:
                 VStack(spacing: PTLSpacing.lg) {
                     thumbnail(width: 240)
                         .frame(maxWidth: .infinity)
@@ -28,7 +28,7 @@ struct CardDetailHeroView: View {
                         }
                     cardInfo
                 }
-            case .studio:
+            case .studio, .editoriale, .foresta:
                 VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                     cardInfo
                     thumbnail(width: 190)
@@ -36,7 +36,7 @@ struct CardDetailHeroView: View {
                         .padding(.vertical, PTLSpacing.md)
                         .background(theme.palette.accentSoft, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
                 }
-            case .arena:
+            case .arena, .arcade:
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: PTLSpacing.md) {
                         thumbnail(width: 100)
@@ -75,7 +75,7 @@ struct CardDetailHeroView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
                 .font(.subheadline)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: PTLSpacing.xs) { badges }
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) { badges }

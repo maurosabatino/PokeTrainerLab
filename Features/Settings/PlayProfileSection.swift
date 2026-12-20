@@ -7,6 +7,7 @@ import SwiftUI
 /// profile repository is UserDefaults-backed); the same fields are
 /// editable from the deck list export sheet.
 struct PlayProfileSection: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var draft: PlayIdentityDraft
     private let viewModel: UserProfileViewModel
 
@@ -29,7 +30,7 @@ struct PlayProfileSection: View {
             Text(L10n.Settings.Profile.playSectionTitle)
         } footer: {
             Text(L10n.Settings.Profile.playNote)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
         .onChange(of: draft) { _, newDraft in
             viewModel.updatePlayIdentity(newDraft)

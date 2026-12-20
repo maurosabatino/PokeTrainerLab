@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
 struct DeckDetailView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.deckNoteRepository) private var deckNoteRepository
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.leagueDayWorkspace) private var leagueDayWorkspace
@@ -140,7 +141,7 @@ struct DeckDetailView: View {
             LabeledContent(L10n.Decks.Detail.totalCards) {
                 Text(verbatim: "\(viewModel.deck.totalCardsCount)/60")
                     .foregroundStyle(
-                        viewModel.deck.totalCardsCount == 60 ? PTLColors.primaryText : PTLColors.warning
+                        viewModel.deck.totalCardsCount == 60 ? appTheme.palette.textPrimary : appTheme.palette.warning
                     )
             }
             LabeledContent(L10n.Decks.Detail.pokemon, value: "\(viewModel.deck.pokemonCount)")
@@ -162,7 +163,7 @@ struct DeckDetailView: View {
         if let editMessage = viewModel.editMessage {
             Section {
                 Label(editMessage, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         }
     }
@@ -172,7 +173,7 @@ struct DeckDetailView: View {
         if viewModel.deck.cards.isEmpty, !viewModel.isLoading {
             Section {
                 Text(L10n.Decks.Builder.emptyDeck)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }
@@ -185,7 +186,7 @@ struct DeckDetailView: View {
             Section {
                 LabeledContent(L10n.Decks.Detail.ownedCards) {
                     Text(verbatim: "\(analysis.totalAvailable)/\(analysis.totalRequired)")
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
 
                 ForEach(viewModel.relevantGaps, id: \.deckLimitID) { gap in
@@ -215,17 +216,17 @@ struct DeckDetailView: View {
                 Text(gap.name)
                 Text(L10n.Decks.Detail.ownedRequired(owned: gap.owned, required: gap.required))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 if gap.lentOut > 0 || gap.borrowedIn > 0 {
                     Text(verbatim: loanLine(gap))
                         .font(.caption)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
             Spacer()
             Text(verbatim: "−\(gap.missing)")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
         }
     }
 
@@ -250,17 +251,17 @@ struct DeckDetailView: View {
                 ForEach(unresolved, id: \.self) { line in
                     HStack {
                         Text(verbatim: "\(line.quantity)x")
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                             .frame(width: 28, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.name)
                             Text(verbatim: "\(line.setCode) \(line.collectorNumber)")
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                         Spacer()
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(PTLColors.warning)
+                            .foregroundStyle(appTheme.palette.warning)
                     }
                 }
             }
@@ -291,13 +292,13 @@ struct DeckDetailView: View {
     private func cardRow(_ deckCard: DeckCard) -> some View {
         HStack {
             Text(verbatim: "\(deckCard.quantity)x")
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.cardName(deckCard))
                 Text(verbatim: "\(viewModel.setCode(deckCard)) \(viewModel.collectorNumber(deckCard))")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 AlternativePrintingsView(
                     alternatives: viewModel.alternativePrintings(for: deckCard)
                 )
@@ -335,7 +336,7 @@ struct DeckDetailView: View {
             .disabled(viewModel.isSavingEdit || !viewModel.canIncrement(deckCard))
             .accessibilityLabel(L10n.Decks.Builder.increaseQuantity)
         }
-        .foregroundStyle(PTLColors.accent)
+        .foregroundStyle(appTheme.palette.accent)
     }
 
     // MARK: - Export
@@ -353,6 +354,7 @@ struct DeckDetailView: View {
 // MARK: - Alternative printings
 
 private struct AlternativePrintingsView: View {
+    @Environment(\.appTheme) private var appTheme
     let alternatives: [OwnedAlternativePrinting]
 
     var body: some View {
@@ -360,7 +362,7 @@ private struct AlternativePrintingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.Decks.Detail.alternativePrintingsHeader)
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(PTLColors.success)
+                    .foregroundStyle(appTheme.palette.success)
                 ForEach(alternatives) { alternative in
                     Text(
                         L10n.Decks.Detail.alternativePrinting(
@@ -370,7 +372,7 @@ private struct AlternativePrintingsView: View {
                         )
                     )
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             .padding(.top, 2)

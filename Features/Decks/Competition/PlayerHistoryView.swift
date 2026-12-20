@@ -4,6 +4,7 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct PlayerHistoryView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var model: PlayerHistoryViewModel
 
     init(repository: MatchRecordRepository, deckRepository: DeckRepository, logger: AppLogger?) {
@@ -38,24 +39,24 @@ struct PlayerHistoryView: View {
                                 x: .value(L10n.Decks.Competition.month, month.id),
                                 y: .value(L10n.Tournaments.winRate, month.stats.winRate)
                             )
-                            .foregroundStyle(PTLColors.accent.opacity(0.14))
+                            .foregroundStyle(appTheme.palette.accent.opacity(0.14))
                             .interpolationMethod(.catmullRom)
                             LineMark(
                                 x: .value(L10n.Decks.Competition.month, month.id),
                                 y: .value(L10n.Tournaments.winRate, month.stats.winRate)
                             )
-                            .foregroundStyle(PTLColors.accent)
+                            .foregroundStyle(appTheme.palette.accent)
                             .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                             .interpolationMethod(.catmullRom)
                             PointMark(
                                 x: .value(L10n.Decks.Competition.month, month.id),
                                 y: .value(L10n.Tournaments.winRate, month.stats.winRate)
                             )
-                            .foregroundStyle(PTLColors.accent)
+                            .foregroundStyle(appTheme.palette.accent)
                             .symbolSize(56)
                         }
                     }
-                    .foregroundStyle(PTLColors.accent)
+                    .foregroundStyle(appTheme.palette.accent)
                     .chartYScale(domain: 0...1)
                     .chartYAxis {
                         AxisMarks(values: [0.0, 0.5, 1.0]) { value in

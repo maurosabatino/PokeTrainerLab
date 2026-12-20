@@ -140,6 +140,7 @@ final class AICoachingViewModel {
 }
 
 struct AICoachingView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: AICoachingViewModel
     @State private var showPreview = false
 
@@ -160,18 +161,18 @@ struct AICoachingView: View {
             Section {
                 Text(L10n.Decks.Competition.Coaching.intro)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 if !viewModel.isConfigured {
                     Label(
                         L10n.Decks.Competition.Coaching.hintDisabled,
                         systemImage: "sparkles"
                     )
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 } else if !viewModel.hasData {
                     Text(L10n.Decks.Competition.Coaching.noData)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
 
@@ -204,7 +205,7 @@ struct AICoachingView: View {
                             systemImage: "exclamationmark.triangle"
                         )
                         .font(.caption)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                     }
                 }
             }
@@ -213,7 +214,7 @@ struct AICoachingView: View {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
 
@@ -244,7 +245,7 @@ struct AICoachingView: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.md) {
                     Text(L10n.Decks.Competition.Coaching.previewMessage)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     Text(verbatim: viewModel.prompt?.previewText ?? "")
                         .font(.caption.monospaced())
                         .textSelection(.enabled)

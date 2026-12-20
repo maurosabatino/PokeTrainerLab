@@ -42,7 +42,7 @@ struct HomeCollectionProgressSectionView: View {
                                 .monospacedDigit()
                             Text(L10n.Appearance.ownedPrintings)
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(theme.palette.textSecondary)
                         }
                         Spacer()
                         VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
@@ -54,7 +54,7 @@ struct HomeCollectionProgressSectionView: View {
                             .foregroundStyle(theme.palette.accentText)
                             Text(L10n.Appearance.loadedCatalog)
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(theme.palette.textSecondary)
                         }
                     }
                     ProgressView(value: progress)
@@ -88,7 +88,7 @@ struct HomeCollectionProgressSectionView: View {
                 .tint(theme.palette.accent)
             Text(verbatim: "\(series.ownedCards) / \(series.totalCards)")
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -149,7 +149,7 @@ struct HomeRecentMatchesSectionView: View {
             Spacer()
             Text(L10n.Decks.Competition.record(statistics))
                 .font(.subheadline.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -217,7 +217,7 @@ struct HomeRecentMatchesSectionView: View {
             Spacer(minLength: 0)
             Text(match.playedAt, format: .dateTime.day().month())
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }

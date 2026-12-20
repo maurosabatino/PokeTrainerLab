@@ -203,7 +203,7 @@ struct DeckCompetitionView: View {
         Section {
             if model.matches.isEmpty {
                 Text(L10n.Decks.Competition.emptyMatches)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             } else if let variant = model.selectedVariant {
                 DeckMatchStatisticsRow(name: variant.name, statistics: model.selectedVariantStatistics)
                     .accessibilityIdentifier("competition.variantStatistics")
@@ -211,7 +211,7 @@ struct DeckCompetitionView: View {
                    model.selectedVariantStatistics.totalMatches > 0 {
                     Label(L10n.Decks.Competition.smallSample, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             } else {
                 DeckMatchStatisticsRow(name: deck.name, statistics: model.statistics)
@@ -275,7 +275,7 @@ struct DeckCompetitionView: View {
                     analytics.analyzedMatches, analytics.excludedMatches
                 ))
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .accessibilityIdentifier("competition.consistency")
                 rateRow(L10n.Decks.Competition.mulliganRate, analytics.mulliganRate)
                 rateRow(L10n.Decks.Competition.benchSetupRate, analytics.benchSetupRate)
@@ -390,10 +390,10 @@ struct DeckCompetitionView: View {
                         LabeledContent(match.opponentArchetype.name, value: L10n.Decks.Competition.outcome(match.outcome))
                         Text(match.playedAt, format: .dateTime.day().month().year())
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                         Text(verbatim: [match.format.displayName, match.event].compactMap { $0 }.joined(separator: " · "))
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     .contentShape(Rectangle())
                 }
@@ -419,7 +419,7 @@ struct DeckCompetitionView: View {
                         if let notes = entry.notes {
                             Text(notes)
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                     }
                     .contentShape(Rectangle())
@@ -447,6 +447,7 @@ struct DeckCompetitionView: View {
 }
 
 struct DeckMatchStatisticsRow: View {
+    @Environment(\.appTheme) private var appTheme
     let name: String
     let statistics: MatchStatistics
 
@@ -461,7 +462,7 @@ struct DeckMatchStatisticsRow: View {
             }
             Text(L10n.Decks.Competition.record(statistics))
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             if let interval = statistics.winRateWilsonInterval {
                 Text(L10n.Decks.Competition.wilsonInterval(
                     statistics.totalMatches,
@@ -469,7 +470,7 @@ struct DeckMatchStatisticsRow: View {
                     interval.upperBound.formatted(.percent.precision(.fractionLength(0)))
                 ))
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }

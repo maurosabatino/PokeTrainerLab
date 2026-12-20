@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct PTLSectionHeader: View {
+    @Environment(\.appTheme) private var appTheme
     public let title: String
     public let subtitle: String?
 
@@ -16,12 +17,12 @@ public struct PTLSectionHeader: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             Text(title)
                 .font(PTLTypography.headline)
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
 
             if let subtitle {
                 Text(subtitle)
                     .font(PTLTypography.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }

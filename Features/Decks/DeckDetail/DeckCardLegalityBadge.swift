@@ -2,6 +2,7 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct DeckCardLegalityBadge: View {
+    @Environment(\.appTheme) private var appTheme
     let isIllegal: Bool
     let rotationRisk: Bool
 
@@ -12,12 +13,12 @@ struct DeckCardLegalityBadge: View {
                 .foregroundStyle(PTLColors.overlayText)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(PTLColors.validationError)
+                .background(appTheme.palette.danger)
                 .clipShape(Capsule())
         } else if rotationRisk {
             Label(L10n.Decks.Competition.rotationRisk, systemImage: "clock.badge.exclamationmark")
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
                 .accessibilityLabel(L10n.Decks.Competition.rotationExplanation)
                 .accessibilityIdentifier("deck.rotationRisk")
                 .help(L10n.Decks.Competition.rotationExplanation)

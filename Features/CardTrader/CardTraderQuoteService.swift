@@ -52,9 +52,24 @@ struct CardTraderQuoteService {
     var isEnabled: Bool { preferences.isEnabled }
 
     func outcome(
-        for reference: CardTraderCardReference, forceRefresh: Bool = false
+        for reference: CardTraderCardReference, forceRefresh: Bool = false,
+        marketplacePreferences: MarketplacePreferences? = nil
     ) async throws -> CardTraderQuoteOutcome {
-        let preferences = preferences
+        var preferences = preferences
+        // Settings > Prezzi condition/language filters apply here,
+        // where support is real: the API takes one `language=` and
+        // offers are condition-filtered. The first preferred
+        // language wins; no preference keeps the CardTrader
+        // section's language. Callers that pass nothing (deck cost)
+        // keep the CardTrader preferences as before; card detail and
+        // the watchlist pass the user's marketplace preferences.
+        if let marketplacePreferences {
+            preferences.condition =
+                marketplacePreferences.minimumCondition.cardTraderCondition
+            if let language = marketplacePreferences.primaryLanguageCode {
+                preferences.languageCode = language
+            }
+        }
         guard preferences.isEnabled else { return .disabled }
         guard let token = try workspace.tokenStore.loadToken() else {
             return .noToken

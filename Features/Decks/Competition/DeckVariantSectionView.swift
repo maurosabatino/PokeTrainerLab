@@ -5,6 +5,7 @@ import PokeTrainerLabDesignSystem
 /// Variant picker, pending-proposal banner and per-variant actions
 /// (rename, archive, delete) for the competition screen.
 struct DeckVariantSectionView: View {
+    @Environment(\.appTheme) private var appTheme
     let model: DeckCompetitionViewModel
     @Binding var variantPendingDeletion: DeckVariant?
     @Binding var variantPendingRename: DeckVariant?
@@ -18,7 +19,7 @@ struct DeckVariantSectionView: View {
                 Label(L10n.Decks.Competition.variantProposal(proposal.suggestedName), systemImage: "arrow.triangle.branch")
                 Text(L10n.Decks.Competition.variantProposalExplanation)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 Button(L10n.Decks.Competition.createVariant) {
                     Task { await model.confirmProposal() }
                 }
@@ -46,7 +47,7 @@ struct DeckVariantSectionView: View {
                         .font(.subheadline.weight(.semibold))
                     Text(variantSubtitle(variant))
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     if let parent = model.parentVariant(of: variant) {
                         Text(L10n.Decks.Competition.variantDiff(
                             parent.name,
@@ -56,18 +57,18 @@ struct DeckVariantSectionView: View {
                             }.joined(separator: ", ")
                         ))
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     if let notes = variant.notes {
                         Text(notes)
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
                 Spacer()
                 if model.selectedVariant?.id == variant.id {
                     Image(systemName: "checkmark")
-                        .foregroundStyle(PTLColors.accent)
+                        .foregroundStyle(appTheme.palette.accent)
                         .accessibilityHidden(true)
                 }
             }

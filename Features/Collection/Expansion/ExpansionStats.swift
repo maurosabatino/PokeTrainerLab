@@ -287,10 +287,10 @@ struct ExpansionStatsView: View {
                     format: .percent.precision(.fractionLength(1))
                 )
                 .font(.title3.weight(.bold).monospacedDigit())
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
                 Text(L10n.Collection.Expansion.Stats.completion)
                     .font(.caption2)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     .lineLimit(1)
             }
             .padding(.horizontal, PTLSpacing.xs)
@@ -311,11 +311,11 @@ struct ExpansionStatsView: View {
         HStack(spacing: PTLSpacing.sm) {
             Text(verbatim: label)
                 .font(.subheadline)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             Spacer()
             Text(verbatim: value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
         }
     }
 
@@ -334,7 +334,7 @@ struct ExpansionStatsView: View {
             VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                 Text(verbatim: title)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 ForEach(rows) { row in
                     breakdownRow(row, kind: kind)
                 }
@@ -354,7 +354,7 @@ struct ExpansionStatsView: View {
             }
             Text(verbatim: row.label)
                 .font(.footnote)
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
                 .lineLimit(1)
                 .frame(width: 118, alignment: .leading)
             ProgressView(value: row.ratio)
@@ -362,7 +362,7 @@ struct ExpansionStatsView: View {
                 .tint(appTheme.palette.accent)
             Text(verbatim: "\(row.owned)/\(row.total)")
                 .font(.footnote.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .frame(width: 52, alignment: .trailing)
         }
         .accessibilityElement(children: .combine)

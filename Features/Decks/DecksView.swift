@@ -58,7 +58,7 @@ struct DecksView: View {
                         } label: {
                             Label(L10n.Tournaments.title, systemImage: "trophy")
                                 .font(PTLTypography.headline)
-                                .foregroundStyle(PTLColors.primaryText)
+                                .foregroundStyle(appTheme.palette.textPrimary)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .padding(PTLSpacing.md)
                                 .ptlCardSurface(
@@ -83,7 +83,10 @@ struct DecksView: View {
                         deckListGrid
                     }
                 }
-                .padding(.horizontal)
+                .padding(
+                    .horizontal,
+                    layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
+                )
                 .padding(.bottom, PTLSpacing.xl)
             }
             .background(appTheme.palette.background)
@@ -154,7 +157,7 @@ struct DecksView: View {
             } label: {
                 Label(L10n.PersonalTournaments.title, systemImage: "list.number")
                     .font(PTLTypography.headline)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(PTLSpacing.md)
                     .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
@@ -172,7 +175,7 @@ struct DecksView: View {
             } label: {
                 Label(L10n.LeagueDay.title, systemImage: "trophy")
                     .font(PTLTypography.headline)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(PTLSpacing.md)
                     .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
@@ -188,6 +191,9 @@ struct DecksView: View {
             NavigationLink {
                 PriceWatchView(
                     repository: priceWatchRepository,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
                     pricingProvider: cardPricingProvider,
                     cardTraderWorkspace: cardTraderWorkspace,
                     logger: logger
@@ -195,7 +201,7 @@ struct DecksView: View {
             } label: {
                 Label(L10n.PriceWatch.title, systemImage: "tag")
                     .font(PTLTypography.headline)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(PTLSpacing.md)
                     .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
@@ -229,13 +235,13 @@ struct DecksView: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                     Text(L10n.Decks.Shopping.title)
                         .font(.headline)
-                        .foregroundStyle(PTLColors.primaryText)
+                        .foregroundStyle(appTheme.palette.textPrimary)
                     Text(L10n.Decks.Shopping.entrySubtitle)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                     .accessibilityHidden(true)
             }
             .padding(PTLSpacing.md)
@@ -263,7 +269,7 @@ struct DecksView: View {
                 isImportPresented = true
             }
             .buttonStyle(.bordered)
-            .tint(PTLColors.accent(for: appTheme))
+            .tint(appTheme.palette.accent(for: appTheme))
             .frame(minHeight: 44)
         }
     }
@@ -271,7 +277,7 @@ struct DecksView: View {
     private var deckListGrid: some View {
         LazyVGrid(
             columns: layout == .grid ? PTLCollectionLayout.gridColumns : [GridItem(.flexible())],
-            spacing: PTLSpacing.md
+            spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md
         ) {
             ForEach(Array(viewModel.decks.enumerated()), id: \.element.id) { index, deck in
                 NavigationLink {
@@ -318,11 +324,11 @@ struct DecksView: View {
                 )
             deckInformation(deck)
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                 .accessibilityHidden(true)
         }
         .padding(PTLSpacing.md)
-        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius, shadow: .gridCell)
         .accessibilityElement(children: .combine)
     }
 
@@ -367,11 +373,11 @@ struct DecksView: View {
 
     private func deckInformation(_ deck: Deck) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            Text(deck.name).font(PTLTypography.headline).foregroundStyle(PTLColors.primaryText)
+            Text(deck.name).font(PTLTypography.headline).foregroundStyle(appTheme.palette.textPrimary)
             Text(deck.totalCardsCount, format: .number)
                 .font(PTLTypography.metricSmall).monospacedDigit().foregroundStyle(appTheme.palette.accentText)
             Text(verbatim: "P: \(deck.pokemonCount) · T: \(deck.trainerCount) · E: \(deck.energyCount)")
-                .font(.caption).foregroundStyle(PTLColors.secondaryText)
+                .font(.caption).foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 }

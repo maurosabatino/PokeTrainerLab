@@ -31,6 +31,7 @@ struct PokedexView: View {
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
                 userProfileRepository: userProfileRepository,
+                snapshotStore: .applicationSupport(),
                 logger: logger
             )
         )
@@ -70,16 +71,20 @@ struct PokedexView: View {
 
     @ViewBuilder
     private var content: some View {
-        if viewModel.isLoading {
-            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Pokedex.loading))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(appTheme.palette.background)
-        } else if let errorMessage = viewModel.errorMessage {
+        if viewModel.catalog == nil, viewModel.errorMessage == nil {
+            // No snapshot to show yet: shimmer skeleton grid in the
+            // shape of the mosaic, not a spinner over an empty screen.
+            skeletonGrid
+        } else if let errorMessage = viewModel.errorMessage, viewModel.catalog == nil {
             PTLStateView(
                 PTLStateContent(kind: .error, title: L10n.Pokedex.loadError, message: errorMessage)
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(appTheme.palette.background)
+        } else if let catalog = viewModel.catalog, catalog.species.isEmpty, viewModel.isLoading {
+            // Empty snapshot while the refresh runs: do not claim the
+            // Pokédex is empty before the fresh catalog lands.
+            skeletonGrid
         } else if let catalog = viewModel.catalog, catalog.species.isEmpty {
             PTLStateView(
                 PTLStateContent(
@@ -108,6 +113,35 @@ struct PokedexView: View {
         }
     }
 
+    /// First opening with no snapshot: species-shaped shimmer cells in
+    /// the current layout, so the screen already has the mosaic's
+    /// shape while the catalog builds.
+    private var skeletonGrid: some View {
+        ScrollView {
+            if layout == .grid {
+                LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLCardGridLayout.rowSpacing) {
+                    ForEach(0 ..< 12, id: \.self) { _ in
+                        PokedexSkeletonCell()
+                    }
+                }
+                // One shimmer sweep over the whole skeleton grid,
+                // not one looping animation per cell (slice J).
+                .ptlShimmer()
+                .padding(PTLCardGridLayout.screenInset)
+            } else {
+                LazyVStack(spacing: PTLSpacing.md) {
+                    ForEach(0 ..< 8, id: \.self) { _ in
+                        PTLSkeletonCard()
+                    }
+                }
+                .padding(PTLSpacing.md)
+            }
+        }
+        .background(appTheme.palette.background)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.Pokedex.loading)
+    }
+
     /// One scroll view and one lazy grid for both presentations, the
     /// Collection/Decks pattern: toggling list/mosaic only changes the
     /// columns and the cell content, so scroll position and cell
@@ -123,7 +157,7 @@ struct PokedexView: View {
                     columns: layout == .grid
                         ? PTLCollectionLayout.gridColumns
                         : [GridItem(.flexible())],
-                    spacing: PTLSpacing.md
+                    spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md
                 ) {
                     ForEach(viewModel.visibleSpecies) { species in
                         NavigationLink {
@@ -134,7 +168,7 @@ struct PokedexView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(PTLSpacing.md)
+                .padding(layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md)
                 if let catalog = viewModel.catalog, catalog.pokemonCardsWithoutDexID > 0 {
                     Text(L10n.Pokedex.missingDexNote(catalog.pokemonCardsWithoutDexID))
                         .font(.caption)
@@ -153,6 +187,7 @@ struct PokedexView: View {
         PokedexSpeciesDetailView(
             species: species,
             catalogSpecies: viewModel.catalog?.species ?? [],
+            catalogViewModel: viewModel,
             cardRepository: cardRepository,
             cardOwnershipRepository: cardOwnershipRepository,
             deckRepository: deckRepository,
@@ -257,7 +292,7 @@ struct PokedexView: View {
     }
 
     private func generationAndPrintings(_ species: PokedexSpecies) -> String {
-        let printings = L10n.Pokedex.printingsCount(species.printings.count)
+        let printings = L10n.Pokedex.printingsCount(species.printingsCount)
         guard let generation = species.generation,
               let roman = PokedexGeneration.romanNumeral(generation) else { return printings }
         return "\(L10n.Pokedex.generation(roman)) · \(printings)"
@@ -266,8 +301,43 @@ struct PokedexView: View {
     private func ownedText(_ species: PokedexSpecies) -> String {
         L10n.Pokedex.ownedSummary(
             ownedPrintings: species.ownedPrintingsCount,
-            totalPrintings: species.printings.count,
+            totalPrintings: species.printingsCount,
             copies: species.ownedCopies
         )
+    }
+}
+
+/// Species-shaped placeholder cell (artwork, dex number, name, badge)
+/// matching `PokedexGridCellView` geometry so the mosaic does not
+/// jump when the catalog lands. Static itself: the parent grid
+/// carries the single shimmer sweep (slice J).
+private struct PokedexSkeletonCell: View {
+    @Environment(\.appTheme) private var appTheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
+                .fill(appTheme.palette.surfaceMuted)
+                .frame(maxWidth: .infinity)
+                .frame(height: PTLCardGridLayout.speciesArtworkHeight)
+            placeholderLine(width: 44, height: 10)
+            placeholderLine(width: nil, height: 28)
+            placeholderLine(width: 64, height: 20)
+            placeholderLine(width: nil, height: 20)
+        }
+        .padding(PTLSpacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            appTheme.palette.surface,
+            in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
+        )
+        .redacted(reason: .placeholder)
+    }
+
+    private func placeholderLine(width: CGFloat?, height: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: PTLSpacing.xxs)
+            .fill(appTheme.palette.surfaceMuted)
+            .frame(width: width, height: height)
+            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }
 }

@@ -14,6 +14,11 @@ final class CardDetailViewModel {
     private(set) var cardTraderOutcome: CardTraderQuoteOutcome?
     private(set) var isLoadingCardTrader = false
     private(set) var cardTraderErrorMessage: String?
+    /// Real recorded price snapshots for this card (base printing
+    /// plus this variant), oldest first. Feeds the market hero
+    /// sparkline; fresh captures merge in memory instead of
+    /// re-reading the whole archive.
+    private(set) var priceHistory: [PriceSnapshot] = []
     private(set) var card: PokemonCard?
     private(set) var variants: [PokemonCard] = []
     /// Language the ownership steppers edit. One selector for the
@@ -109,6 +114,7 @@ final class CardDetailViewModel {
                 )
             }
             await loadDeckUsages(for: loadedCard)
+            await loadPriceHistory()
         } catch is CancellationError {
             return
         } catch {
@@ -117,6 +123,7 @@ final class CardDetailViewModel {
             variants = []
             ownershipsByVariantID = [:]
             deckUsages = []
+            priceHistory = []
             errorMessage = L10n.CardDetail.loadError
         }
     }
@@ -139,7 +146,10 @@ final class CardDetailViewModel {
         }
     }
 
-    func loadPricing(using provider: (any CardPricingProvider)?) async {
+    func loadPricing(
+        using provider: (any CardPricingProvider)?,
+        selection: MarketplaceCatalogSelection = MarketplaceCatalogSelection()
+    ) async {
         guard let card, let provider, card.sourceMetadata.provider == .tcgDex, !isLoadingPricing else { return }
         // The identity suffix also includes foil variants; the API ID uses set and collector number.
         let remoteID = "\(card.setCode)-\(card.collectorNumber.numerator)"
@@ -155,7 +165,7 @@ final class CardDetailViewModel {
             let refreshed = try await provider.refreshPricing(cardID: remoteID, language: card.language)
             try Task.checkCancellation()
             pricing = refreshed
-            await capturePriceSnapshots(from: refreshed)
+            await capturePriceSnapshots(from: refreshed, selection: selection)
         } catch is CancellationError {
             return
         } catch {
@@ -166,7 +176,8 @@ final class CardDetailViewModel {
     }
 
     func loadCardTraderQuote(
-        workspace: CardTraderWorkspace?, forceRefresh: Bool = false
+        workspace: CardTraderWorkspace?, forceRefresh: Bool = false,
+        marketplacePreferences: MarketplacePreferences? = nil
     ) async {
         guard let card, let workspace, !isLoadingCardTrader else { return }
         isLoadingCardTrader = true
@@ -177,7 +188,8 @@ final class CardDetailViewModel {
                 workspace: workspace
             ).outcome(
                 for: CardTraderCardReference(card: card),
-                forceRefresh: forceRefresh
+                forceRefresh: forceRefresh,
+                marketplacePreferences: marketplacePreferences
             )
             if case let .quote(quote) = cardTraderOutcome,
                let snapshot = deepUseCase.snapshot(
@@ -196,14 +208,18 @@ final class CardDetailViewModel {
     func confirmCardTraderMapping(
         candidate: CardTraderMappingCandidate,
         reference: CardTraderCardReference,
-        workspace: CardTraderWorkspace?
+        workspace: CardTraderWorkspace?,
+        marketplacePreferences: MarketplacePreferences? = nil
     ) async {
         guard let workspace else { return }
         CardTraderQuoteService(workspace: workspace).confirmMapping(
             candidate: candidate, reference: reference
         )
         cardTraderOutcome = nil
-        await loadCardTraderQuote(workspace: workspace)
+        await loadCardTraderQuote(
+            workspace: workspace,
+            marketplacePreferences: marketplacePreferences
+        )
     }
 
     func incrementOwnership(for variant: PokemonCard) async {
@@ -441,18 +457,67 @@ final class CardDetailViewModel {
 
     /// Dated price-history capture from the sources already in use:
     /// stored TCGdex pricing here, CardTrader Zero in the quote path.
-    private func capturePriceSnapshots(from pricing: CardPricing?) async {
+    private func capturePriceSnapshots(
+        from pricing: CardPricing?,
+        selection: MarketplaceCatalogSelection
+    ) async {
         guard let pricing else { return }
-        await appendSnapshots(deepUseCase.snapshots(from: pricing))
+        // A marketplace disabled for this catalog records no new
+        // price history either; TCGplayer snapshots are unaffected.
+        let snapshots = deepUseCase.snapshots(from: pricing).filter {
+            selection.isCardmarketEnabled || $0.source != .tcgdexCardmarket
+        }
+        await appendSnapshots(snapshots)
     }
 
     private func appendSnapshots(_ snapshots: [PriceSnapshot]) async {
         guard let deepRepository, !snapshots.isEmpty else { return }
         do {
             try await deepRepository.appendPriceSnapshots(snapshots)
+            mergeIntoPriceHistory(snapshots)
         } catch {
             logger?.warning("Price snapshot capture failed: \(error)")
         }
+    }
+
+    /// Snapshot variant IDs that belong to this card: TCGdex pricing
+    /// is captured under the base printing ID, CardTrader Zero under
+    /// this variant's ID (foil suffix included).
+    private var priceHistoryVariantIDs: Set<String> {
+        guard let card else { return [] }
+        let variantID = card.identity.variantID
+        let baseID = variantID.components(separatedBy: "__").first ?? variantID
+        return [variantID, baseID]
+    }
+
+    private func loadPriceHistory() async {
+        guard let deepRepository else {
+            priceHistory = []
+            return
+        }
+        do {
+            let wanted = priceHistoryVariantIDs
+            priceHistory = try await deepRepository.priceSnapshots()
+                .filter { wanted.contains($0.variantID) && $0.amount > 0 }
+                .sorted { $0.capturedAt < $1.capturedAt }
+        } catch {
+            // History is supplementary: the hero declares its
+            // absence instead of failing the whole pricing section.
+            logger?.warning("Price history load failed: \(error)")
+            priceHistory = []
+        }
+    }
+
+    private func mergeIntoPriceHistory(_ snapshots: [PriceSnapshot]) {
+        let wanted = priceHistoryVariantIDs
+        let known = Set(priceHistory.map(\.id))
+        let fresh = snapshots.filter {
+            wanted.contains($0.variantID) && $0.amount > 0
+                && !known.contains($0.id)
+        }
+        guard !fresh.isEmpty else { return }
+        priceHistory = (priceHistory + fresh)
+            .sorted { $0.capturedAt < $1.capturedAt }
     }
 
     private func trimPlacements(variantID: String, ownedCopies: Int) async {

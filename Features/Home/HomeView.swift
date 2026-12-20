@@ -15,10 +15,20 @@ struct HomeView: View {
     @Environment(\.priceWatchRepository) private var priceWatchRepository
     @Environment(\.cardPricingProvider) private var cardPricingProvider
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
+    @Environment(\.marketplacePreferencesStore) private var marketplaceStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: HomeViewModel
     @State private var dashboardViewModel = HomeDashboardViewModel()
     @State private var isDiagnosticsPresented = false
+    /// False until the first local snapshot lands: before that the
+    /// dashboard is a shimmer skeleton, never a spinner over empty
+    /// sections. Refreshes keep the loaded content on screen.
+    @State private var hasLoadedOnce = false
+    /// Retained so the watchlist alert can open the watch cards with
+    /// artwork and card-detail navigation, like the Decks entry.
+    private let cardRepository: CardRepository
+    private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository
     private let logger: AppLogger?
     private let onOpenCollection: () -> Void
     private let onOpenDecks: () -> Void
@@ -31,6 +41,7 @@ struct HomeView: View {
         dashboardData: any HomeDashboardDataProviding,
         userProfileRepository: any UserProfileRepository,
         banListRepository: (any BanListRepository)? = nil,
+        cardOwnershipRepository: CardOwnershipRepository? = nil,
         logger: AppLogger? = nil,
         onOpenCollection: @escaping () -> Void = {},
         onOpenDecks: @escaping () -> Void = {},
@@ -42,6 +53,9 @@ struct HomeView: View {
             dashboardData: dashboardData, userProfileRepository: userProfileRepository,
             banListRepository: banListRepository, logger: logger
         ))
+        self.cardRepository = cardRepository
+        self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.logger = logger
         self.onOpenCollection = onOpenCollection
         self.onOpenDecks = onOpenDecks
@@ -59,13 +73,17 @@ struct HomeView: View {
                             .font(.footnote)
                             .foregroundStyle(theme.palette.warning)
                     }
-                    hero
-                    alerts
-                    upcomingEvents
-                    collectionProgress
-                    recentMatches
-                    competitiveOverview
-                    quickActions
+                    if hasLoadedOnce {
+                        hero
+                        alerts
+                        upcomingEvents
+                        collectionProgress
+                        recentMatches
+                        competitiveOverview
+                        quickActions
+                    } else {
+                        loadingSkeleton
+                    }
                 }
                 .padding(.horizontal, PTLSpacing.md)
                 .padding(.top, PTLSpacing.sm)
@@ -99,6 +117,7 @@ struct HomeView: View {
         async let home: Void = viewModel.load()
         async let dashboard: Void = dashboardViewModel.load(dashboardLoadRequest)
         await home
+        if !Task.isCancelled { hasLoadedOnce = true }
         if !Task.isCancelled {
             PerformanceSignpost.event("Home.LocalSnapshotReady")
             onLocalSnapshotLoaded()
@@ -112,17 +131,12 @@ struct HomeView: View {
             matchRepository: competitionRepository,
             priceWatchRepository: priceWatchRepository,
             pricingProvider: cardPricingProvider,
-            logger: logger
+            logger: logger,
+            marketplacePreferences: marketplaceStore?.preferences ?? .default
         )
     }
 
-    private var homeTitle: String {
-        switch theme {
-        case .studio: L10n.Appearance.studioHome
-        case .album: L10n.Appearance.albumHome
-        case .arena: L10n.Appearance.arenaHome
-        }
-    }
+    private var homeTitle: String { theme.homeTitle }
 
     private var greeting: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
@@ -137,7 +151,7 @@ struct HomeView: View {
             .fixedSize(horizontal: false, vertical: true)
             Text(Date(), format: .dateTime.weekday(.wide).day().month(.wide))
                 .font(.subheadline)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -156,11 +170,15 @@ struct HomeView: View {
             missingCopies: missingSummary.copies,
             action: onOpenDecks
         )
-        .overlay(alignment: .topTrailing) {
-            if viewModel.isLoading || dashboardViewModel.isLoading {
-                ProgressView().padding(PTLSpacing.md)
+    }
+
+    private var loadingSkeleton: some View {
+        VStack(spacing: PTLSpacing.sm) {
+            ForEach(0 ..< 4, id: \.self) { _ in
+                PTLSkeletonCard()
             }
         }
+        .accessibilityHidden(true)
     }
 
     private var missingSummary: HomeMissingSummary {
@@ -175,6 +193,9 @@ struct HomeView: View {
             watchlistChecked: dashboardViewModel.summary.watchlistChecked,
             watchlistUnavailable: dashboardViewModel.watchlistUnavailable,
             priceWatchRepository: priceWatchRepository,
+            cardRepository: cardRepository,
+            cardOwnershipRepository: cardOwnershipRepository,
+            deckRepository: deckRepository,
             pricingProvider: cardPricingProvider,
             cardTraderWorkspace: cardTraderWorkspace,
             logger: logger,

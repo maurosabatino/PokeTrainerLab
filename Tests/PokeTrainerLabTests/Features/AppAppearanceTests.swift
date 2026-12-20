@@ -22,6 +22,28 @@ final class AppAppearanceTests: XCTestCase {
         XCTAssertEqual(AppAppearance(preferences: preferences).theme, .arena)
     }
 
+    func test_everyCatalogThemePersistsAcrossInstances() throws {
+        let name = "AppAppearanceTests-\(UUID().uuidString)"
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { preferences.removePersistentDomain(forName: name) }
+        let appearance = AppAppearance(preferences: preferences)
+        for theme in AppTheme.allCases {
+            appearance.theme = theme
+            XCTAssertEqual(AppAppearance(preferences: preferences).theme, theme)
+            XCTAssertEqual(AppAppearance.persistedTheme(preferences: preferences), theme)
+        }
+    }
+
+    func test_persistedRawValuesAreStable() {
+        // Raw values are the on-disk selection key: renaming one would
+        // silently reset existing users to Studio.
+        XCTAssertEqual(AppTheme.studio.rawValue, "studio")
+        XCTAssertEqual(AppTheme.album.rawValue, "album")
+        XCTAssertEqual(AppTheme.arena.rawValue, "arena")
+        XCTAssertEqual(AppTheme.vetroProfondo.rawValue, "vetro-profondo")
+        XCTAssertEqual(AppTheme.notteHolo.rawValue, "notte-holo")
+    }
+
     func test_unknownSavedStyleFallsBackWithoutChangingOtherPreferences() throws {
         let name = "AppAppearanceTests-\(UUID().uuidString)"
         let preferences = try XCTUnwrap(UserDefaults(suiteName: name))

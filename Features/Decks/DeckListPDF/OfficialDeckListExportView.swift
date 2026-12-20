@@ -11,6 +11,7 @@ import PokeTrainerLabDesignSystem
 /// shared file are regenerated from the same document whenever a field
 /// changes, so what is previewed is what is shared/printed.
 struct OfficialDeckListExportView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     @State private var draft: PlayIdentityDraft
     @State private var format: OfficialDeckListFormat
@@ -119,7 +120,7 @@ struct OfficialDeckListExportView: View {
                     ForEach(document.unresolvedRows, id: \.self) { row in
                         Text(verbatim: "\(row.quantity) × \(row.label)")
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
                 if document.missingRegulationMarkCount > 0 {
@@ -163,7 +164,7 @@ struct OfficialDeckListExportView: View {
     private func warningLabel(_ text: String) -> some View {
         Label(text, systemImage: "exclamationmark.triangle.fill")
             .font(.subheadline)
-            .foregroundStyle(PTLColors.warning)
+            .foregroundStyle(appTheme.palette.warning)
     }
 
     private func missingFieldText(_ field: OfficialDeckListMissingField) -> String {

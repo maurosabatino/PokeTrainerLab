@@ -38,6 +38,7 @@ struct LegalDocument: Identifiable {
 /// privacy summary and the IP disclaimer are readable without a network
 /// connection or an external page.
 struct LegalSection: View {
+    @Environment(\.appTheme) private var appTheme
     var body: some View {
         Section(L10n.Settings.Legal.sectionTitle) {
             ForEach(LegalDocument.all) { document in
@@ -49,7 +50,7 @@ struct LegalSection: View {
             }
 
             LabeledContent(L10n.Settings.Legal.versionLabel, value: Self.versionText)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 
@@ -84,7 +85,7 @@ private struct LegalDocumentView: View {
         ScrollView {
             Text(document.body)
                 .font(.body)
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
                 .padding(PTLSpacing.md)

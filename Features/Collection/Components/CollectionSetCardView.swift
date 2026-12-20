@@ -46,7 +46,7 @@ struct CollectionSetCardView: View {
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(background: theme.palette.surface, cornerRadius: theme.cornerRadius)
+        .ptlCardSurface(background: theme.palette.surface, cornerRadius: theme.cornerRadius, shadow: .gridCell)
         .accessibilityElement(children: .combine)
     }
 
@@ -58,12 +58,12 @@ struct CollectionSetCardView: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             Text(cardSet.displayName)
                 .font(PTLTypography.headline)
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(theme.palette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             if let secondaryName = cardSet.secondaryName {
                 Text(verbatim: secondaryName)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(theme.palette.textSecondary)
                     .lineLimit(1)
             }
             HStack(spacing: PTLSpacing.xs) {
@@ -76,7 +76,7 @@ struct CollectionSetCardView: View {
                 }
             }
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
         }
     }
 

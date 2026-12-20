@@ -2,39 +2,45 @@ import SwiftUI
 import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
+/// Generic artwork-first mosaic thumbnail (`PTLCardGridLayout`):
+/// full-bleed card image, discreet info overlay, single shadow.
 struct CardThumbnailView: View {
+    @Environment(\.appTheme) private var appTheme
     let card: PokemonCard
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            cardImage
+        cardImage
+            .overlay(alignment: .bottom) {
+                PTLCardGridInfoOverlay {
+                    VStack(alignment: .leading, spacing: PTLCardGridLayout.infoSpacing) {
+                        Text(card.name)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                            .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(card.name)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .lineLimit(2, reservesSpace: true)
-
-                Text(card.collectorNumber.full)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1, reservesSpace: true)
+                        Text(card.collectorNumber.full)
+                            .font(.caption2)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                            .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
+                    }
+                }
             }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(card.name), \(card.collectorNumber.full)")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(card.name), \(card.collectorNumber.full)")
     }
 
     private var cardImage: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(.gray.opacity(0.12))
+            RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
+                .fill(appTheme.palette.accentSoft)
 
             if let url = card.images.front {
                 CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
                     switch phase {
                     case .empty:
-                        ProgressView()
+                        RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
+                            .fill(appTheme.palette.accentSoft)
+                            // static placeholder, no per-cell shimmer (slice J)
 
                     case let .success(image):
                         image
@@ -52,15 +58,15 @@ struct CardThumbnailView: View {
                 placeholder
             }
         }
-        .aspectRatio(0.716, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius))
         .ptlCardArtworkShadow()
     }
 
     private var placeholder: some View {
         Image(systemName: "rectangle.stack")
             .font(.title2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(appTheme.palette.textSecondary)
     }
 }
 

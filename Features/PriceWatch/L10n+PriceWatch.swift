@@ -19,6 +19,36 @@ extension L10n {
         static let invalidThreshold = String(localized: "prices.watch.invalid_threshold")
         static let loadError = String(localized: "prices.watch.load_error")
         static let updateThreshold = String(localized: "prices.watch.update_threshold")
+        static let zeroNeedsConfirmation = String(
+            localized: "prices.watch.zero_needs_confirmation"
+        )
+        static let zeroNoOffers = String(localized: "prices.watch.zero_no_offers")
+        static let zeroNotFound = String(localized: "prices.watch.zero_not_found")
+        static let confirmPrinting = String(
+            localized: "prices.watch.confirm_printing"
+        )
+        /// Source hidden by the marketplace preferences for this
+        /// catalog: declared, never a stale price or a dash.
+        static let zeroHidden = String(
+            localized: "prices.watch.zero_hidden"
+        )
+        static let cacheHidden = String(
+            localized: "prices.watch.cache_hidden"
+        )
+
+        /// Short card lines: the watch card shows Zero, cache and
+        /// threshold as three essential rows, so each label stays one
+        /// word and the amount is never the part that truncates.
+        static func cachePrice(_ price: String) -> String {
+            String(format: String(localized: "prices.watch.cache_price"), price)
+        }
+
+        static func thresholdValue(_ threshold: String) -> String {
+            String(
+                format: String(localized: "prices.watch.threshold_value"),
+                threshold
+            )
+        }
 
         static func existing(threshold: String) -> String {
             String(format: String(localized: "prices.watch.existing"), threshold)

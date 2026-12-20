@@ -39,7 +39,10 @@ final class PriceWatchNotificationService: @unchecked Sendable {
     func notify(cardTraderAlerts: [CardTraderWatchAlert]) async -> [String] {
         guard isOptedIn, !cardTraderAlerts.isEmpty else { return [] }
         var notified: [String] = []
-        for alert in cardTraderAlerts {
+        // Last line of defence: never notify a zero/non-positive
+        // "price", however the alert was constructed.
+        for alert in cardTraderAlerts
+        where alert.priceEUR.isFinite && alert.priceEUR > 0 {
             let content = UNMutableNotificationContent()
             content.title = L10n.PriceWatch.notificationTitle
             let price = alert.priceEUR.formatted(.currency(code: "EUR"))
@@ -67,7 +70,7 @@ final class PriceWatchNotificationService: @unchecked Sendable {
     func notify(alerts: [PriceWatchAlert]) async -> [String] {
         guard isOptedIn, !alerts.isEmpty else { return [] }
         var notified: [String] = []
-        for alert in alerts {
+        for alert in alerts where alert.priceEUR.isFinite && alert.priceEUR > 0 {
             let content = UNMutableNotificationContent()
             content.title = L10n.PriceWatch.notificationTitle
             let price = alert.priceEUR.formatted(.currency(code: "EUR"))

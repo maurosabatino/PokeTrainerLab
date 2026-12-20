@@ -3,6 +3,7 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct TournamentResultsView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.tournamentWorkspace) private var workspace
     @State private var model: TournamentResultsViewModel
     @State private var selectedStanding: TournamentStanding?
@@ -90,19 +91,19 @@ struct TournamentResultsView: View {
             VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                 Text(standing.playerName).font(.headline)
                 if let archetype = standing.archetypeName {
-                    Text(archetype).foregroundStyle(PTLColors.secondaryText)
+                    Text(archetype).foregroundStyle(appTheme.palette.textSecondary)
                 }
                 if canImport {
-                    Text(L10n.Tournaments.previewDecklist).font(.caption).foregroundStyle(PTLColors.accent)
+                    Text(L10n.Tournaments.previewDecklist).font(.caption).foregroundStyle(appTheme.palette.accent)
                 } else {
-                    Text(L10n.Tournaments.noDecklist).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    Text(L10n.Tournaments.noDecklist).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             Spacer(minLength: 0)
             if let record = standing.record {
                 Text(L10n.Decks.Competition.record(record))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }

@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
 struct CollectionSlotThumbnailView: View {
+    @Environment(\.appTheme) private var appTheme
     let slot: CardCollectionSlot
     let ownershipSummary: CardCollectionSlotOwnershipSummary?
     let isSelectionModeEnabled: Bool
@@ -21,26 +22,13 @@ struct CollectionSlotThumbnailView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            cardImageContainer
-
-            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                // Two reserved lines: every mosaic cell is the same
-                // height and long names wrap instead of truncating.
-                Text(slot.representativeCard.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
-                    .lineLimit(2, reservesSpace: true)
-
-                Text(metadataText)
-                    .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
-                    .lineLimit(1, reservesSpace: true)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(.horizontal, PTLSpacing.xxs)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Artwork-first mosaic cell (`PTLCardGridLayout`): the card
+        // image fills the whole cell at the shared aspect ratio, so
+        // every cell has exactly the same height, and the essential
+        // info floats in the discreet bottom overlay instead of
+        // taking a text block underneath the artwork.
+        cardImageContainer
+            .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
@@ -62,35 +50,27 @@ struct CollectionSlotThumbnailView: View {
     }
 
     private var cardImageContainer: some View {
-        ZStack {
-            // No frame or mat around the card: the artwork sits
-            // full-bleed on a layered 3D shadow, raised higher when
-            // owned. Selection alone keeps an accent border (plus
-            // the checkmark); a filled overlay hid the artwork.
-            CardThumbnailImageView(card: slot.representativeCard)
-                .aspectRatio(0.716, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .overlay {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
-                            .strokeBorder(PTLColors.selectionBorder, lineWidth: 3)
-                    }
+        // No frame or mat around the card: the artwork sits full-bleed
+        // on the cell's single shadow, raised higher when owned.
+        // Selection alone keeps an accent border (plus the checkmark);
+        // a filled overlay hid the artwork. Badges ride the top edge
+        // so the bottom stays free for the info overlay.
+        CardThumbnailImageView(card: slot.representativeCard)
+            .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
+                        .strokeBorder(appTheme.palette.accent, lineWidth: 3)
                 }
-                .ptlCardArtworkShadow(elevated: ownershipSummary?.isOwned == true)
-
-            VStack {
-                HStack {
+            }
+            .overlay(alignment: .top) {
+                HStack(alignment: .top, spacing: PTLSpacing.xxs) {
                     if isSelectionModeEnabled {
                         PTLSelectionCheckmark(isSelected: isSelected)
                     }
 
-                    Spacer()
-                }
-
-                Spacer()
-
-                HStack {
-                    Spacer()
+                    Spacer(minLength: 0)
 
                     VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
                         if let ownershipSummary, ownershipSummary.isOwned {
@@ -104,9 +84,27 @@ struct CollectionSlotThumbnailView: View {
                         }
                     }
                 }
+                .padding(PTLCardGridLayout.badgeInset)
             }
-            .padding(PTLSpacing.xs)
-        }
+            .overlay(alignment: .bottom) {
+                PTLCardGridInfoOverlay {
+                    VStack(alignment: .leading, spacing: PTLCardGridLayout.infoSpacing) {
+                        // Reserved lines: constant overlay height,
+                        // long names wrap instead of truncating.
+                        Text(slot.representativeCard.name)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                            .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
+
+                        Text(metadataText)
+                            .font(.caption2)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                            .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+            }
+            .ptlCardArtworkShadow(elevated: ownershipSummary?.isOwned == true)
     }
 
     private var metadataText: String {
@@ -129,6 +127,7 @@ struct CollectionSlotThumbnailView: View {
 }
 
 struct CardThumbnailImageView: View {
+    @Environment(\.appTheme) private var appTheme
     private let frontURL: URL?
     private let collectorNumber: String
     private let bucket: PTLImageDisplayBucket
@@ -171,21 +170,21 @@ struct CardThumbnailImageView: View {
                 placeholder
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
+        .clipShape(RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius))
     }
 
     private var placeholder: some View {
-        RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
-            .fill(PTLColors.cardSlotPlaceholderBackground)
+        RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
+            .fill(appTheme.palette.accentSoft)
             .overlay {
                 VStack(spacing: PTLSpacing.xs) {
                     Text(collectorNumber)
                         .font(.title3.weight(.bold))
-                        .foregroundStyle(PTLColors.cardSlotPlaceholderText)
+                        .foregroundStyle(appTheme.palette.accentText)
 
                     Image(systemName: "rectangle.stack")
                         .font(.title3)
-                        .foregroundStyle(PTLColors.cardSlotPlaceholderText)
+                        .foregroundStyle(appTheme.palette.accentText)
                 }
             }
     }

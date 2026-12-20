@@ -7,7 +7,7 @@ extension AppDatabase {
     /// list to decide whether opening the database will migrate it, and a
     /// test asserts the two never drift apart: adding a `registerMigration`
     /// without extending this list fails that test.
-    static let migrationIdentifiers = ["v1", "v2", "v3"]
+    static let migrationIdentifiers = ["v1", "v2", "v3", "v4", "v5"]
 
     /// Versioned migrator. Every schema change adds a new `registerMigration("vN")`
     /// block; existing blocks are NEVER edited because once a migration is shipped
@@ -194,6 +194,17 @@ extension AppDatabase {
             try db.alter(table: "card_ownership") { table in
                 table.add(column: "copies_by_language_json", .text)
                     .notNull().defaults(to: "{}")
+            }
+        }
+
+        migrator.registerMigration("v5") { db in
+            // Illustrator credit as a plain column so the lightweight
+            // CardSummary projection can carry it (owned-card search by
+            // illustrator) without decoding card payloads. Existing
+            // rows stay NULL until their set re-syncs; readers treat
+            // nil as "unknown", never as an empty credit.
+            try db.alter(table: "pokemon_card") { table in
+                table.add(column: "illustrator", .text)
             }
         }
 

@@ -19,6 +19,7 @@ struct SettingsView: View {
     private let banListRepository: any BanListRepository
     private let aiCoachingWorkspace: AICoachingWorkspace
     private let cardTraderWorkspace: CardTraderWorkspace
+    private let marketplacePreferencesStore: MarketplacePreferencesStore
     let syncStateRepository: SyncStateRepository
     let onDatabaseReset: () -> Void
     let onResyncRequested: () -> Void
@@ -55,6 +56,7 @@ struct SettingsView: View {
         banListRepository = dependencies.banListRepository
         aiCoachingWorkspace = dependencies.aiCoachingWorkspace
         cardTraderWorkspace = dependencies.cardTraderWorkspace
+        marketplacePreferencesStore = dependencies.marketplacePreferencesStore
         syncStateRepository = dependencies.syncStateRepository
         self.onLanguageChanged = onLanguageChanged
         self.onDatabaseReset = onDatabaseReset
@@ -92,6 +94,8 @@ struct SettingsView: View {
 
                 Section(L10n.Appearance.title) {
                     AppearancePicker(appearance: appearance)
+                        .listRowBackground(appTheme.palette.background)
+                        .listRowSeparator(.hidden)
                 }
 
                 Section(L10n.CollectionImport.title) {
@@ -115,6 +119,8 @@ struct SettingsView: View {
 
                 AICoachingSection(workspace: aiCoachingWorkspace)
 
+                MarketplaceSection(store: marketplacePreferencesStore)
+
                 CardTraderSection(workspace: cardTraderWorkspace)
 
                 RotationNotificationsSection(
@@ -133,7 +139,7 @@ struct SettingsView: View {
                     if let version = syncStateRepository.syncedVersion {
                         LabeledContent(L10n.Settings.Database.versionLabel, value: "\(version)")
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
 
@@ -239,13 +245,13 @@ struct SettingsView: View {
             if let syncWarning = userProfileViewModel.syncWarning {
                 Label(syncWarning, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
 
             LabeledContent(L10n.Settings.Profile.appLanguageLabel) {
                 Text(L10n.Settings.Profile.appLanguageNote)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     .multilineTextAlignment(.trailing)
             }
         }
@@ -314,7 +320,7 @@ struct SettingsView: View {
             }
             ProgressView()
                 .progressViewStyle(.linear)
-                .tint(PTLColors.accent(for: appTheme))
+                .tint(appTheme.palette.accent(for: appTheme))
         }
         .padding(.vertical, PTLSpacing.xxs)
     }

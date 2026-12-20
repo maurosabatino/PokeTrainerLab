@@ -39,7 +39,7 @@ struct HomeDashboardEmptyState: View {
                     if let message {
                         Text(message)
                             .font(.subheadline)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(theme.palette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -63,6 +63,9 @@ struct HomeAlertsSectionView: View {
     let watchlistChecked: Bool
     let watchlistUnavailable: Bool
     let priceWatchRepository: (any PriceWatchRepository)?
+    let cardRepository: CardRepository?
+    let cardOwnershipRepository: CardOwnershipRepository?
+    let deckRepository: DeckRepository?
     let pricingProvider: (any CardPricingProvider)?
     let cardTraderWorkspace: CardTraderWorkspace?
     let logger: AppLogger?
@@ -114,7 +117,7 @@ struct HomeAlertsSectionView: View {
             systemImage: "info.circle"
         )
         .font(.footnote)
-        .foregroundStyle(PTLColors.secondaryText)
+        .foregroundStyle(theme.palette.textSecondary)
     }
 
     private var missingRow: some View {
@@ -135,6 +138,9 @@ struct HomeAlertsSectionView: View {
             NavigationLink {
                 PriceWatchView(
                     repository: priceWatchRepository,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
                     pricingProvider: pricingProvider,
                     cardTraderWorkspace: cardTraderWorkspace,
                     logger: logger
@@ -177,14 +183,14 @@ struct HomeAlertsSectionView: View {
                 if !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(theme.palette.textSecondary)
                         .lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -313,11 +319,11 @@ struct HomeUpcomingEventsSectionView: View {
             } icon: {
                 Image(systemName: "clock")
             }
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(theme.palette.textSecondary)
             if let location = event.location, !location.isEmpty {
                 Label(location, systemImage: "mappin.and.ellipse")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(theme.palette.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)

@@ -56,7 +56,11 @@ public struct PTLStateView: View {
 
     public var body: some View {
         VStack(spacing: PTLSpacing.md) {
-            iconTile
+            if content.kind == .loading {
+                loadingSkeleton
+            } else {
+                iconTile
+            }
             VStack(spacing: PTLSpacing.xs) {
                 Text(content.title)
                     .font(PTLTypography.headline)
@@ -68,11 +72,6 @@ public struct PTLStateView: View {
                         .foregroundStyle(appTheme.palette.textSecondary)
                         .multilineTextAlignment(.center)
                 }
-            }
-            if content.kind == .loading {
-                ProgressView()
-                    .tint(appTheme.palette.accent)
-                    .accessibilityLabel(content.title)
             }
             if let actionTitle = content.actionTitle, let onAction {
                 Button(actionTitle, action: onAction)
@@ -87,16 +86,25 @@ public struct PTLStateView: View {
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
-    private var iconTile: some View {
-        if content.kind != .loading {
-            Image(systemName: content.systemImage)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(iconForeground)
-                .frame(width: 56, height: 56)
-                .background(iconBackground, in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile))
-                .accessibilityHidden(true)
+    /// Loading is a shimmer skeleton shaped like the content that is
+    /// coming, never a spinner (static under Reduce Motion). The
+    /// title below stays the accessible loading announcement.
+    private var loadingSkeleton: some View {
+        VStack(spacing: PTLSpacing.sm) {
+            ForEach(0 ..< 3, id: \.self) { _ in
+                PTLSkeletonCard()
+            }
         }
+        .accessibilityHidden(true)
+    }
+
+    private var iconTile: some View {
+        Image(systemName: content.systemImage)
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(iconForeground)
+            .frame(width: 56, height: 56)
+            .background(iconBackground, in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile))
+            .accessibilityHidden(true)
     }
 
     private var iconForeground: Color {

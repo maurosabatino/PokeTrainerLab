@@ -239,7 +239,7 @@ struct SearchView: View {
                                 Text(event.title)
                                 Text(event.startsAt, format: .dateTime.day().month().year())
                                     .font(.caption)
-                                    .foregroundStyle(PTLColors.secondaryText)
+                                    .foregroundStyle(appTheme.palette.textSecondary)
                             }
                         }
                     }
@@ -262,7 +262,7 @@ struct SearchView: View {
                         total: viewModel.totalExpansionResults
                     ))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             .padding(.horizontal, PTLSpacing.md)
@@ -283,7 +283,7 @@ struct SearchView: View {
                                 Text(set.name).font(.subheadline.weight(.semibold))
                                 Text(verbatim: set.abbreviation)
                                     .font(.caption)
-                                    .foregroundStyle(PTLColors.secondaryText)
+                                    .foregroundStyle(appTheme.palette.textSecondary)
                             }
                             .padding(PTLSpacing.sm)
                             .background(
@@ -309,7 +309,10 @@ struct SearchView: View {
     /// adaptive tiles as the list presentation.
     private var cardResults: some View {
         ScrollView {
-            LazyVGrid(columns: cardColumns, spacing: PTLSpacing.md) {
+            LazyVGrid(
+                columns: cardColumns,
+                spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md
+            ) {
                 ForEach(viewModel.results) { card in
                     NavigationLink { cardDetail(card) } label: {
                         cardCell(card)
@@ -317,7 +320,7 @@ struct SearchView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(PTLSpacing.md)
+            .padding(layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md)
         }
         .background(appTheme.palette.background)
         .scrollDismissesKeyboard(.interactively)
@@ -330,7 +333,7 @@ struct SearchView: View {
             PTLCollectionLayout.gridColumns
         case .list:
             appTheme == .album
-                ? [GridItem(.adaptive(minimum: 135), spacing: PTLSpacing.md)]
+                ? [GridItem(.adaptive(minimum: 135), spacing: PTLCardGridLayout.columnSpacing)]
                 : [GridItem(.flexible())]
         }
     }
@@ -343,23 +346,33 @@ struct SearchView: View {
                 ownedCopies: ownedCopiesByVariantID[card.id] ?? 0
             )
         } else if appTheme == .album {
-            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                // No holo blend overlay per cell: `.blendMode`
+                // forces an offscreen compositing pass for every
+                // visible tile while scrolling (slice J).
                 CardThumbnailImageView(card: card)
-                    .aspectRatio(0.716, contentMode: .fit)
-                    .ptlHoloShine()
-                Text(card.name).font(.subheadline.weight(.semibold)).foregroundStyle(PTLColors.primaryText)
+                    .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
+                Text(card.name)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(appTheme.palette.textPrimary)
+                    .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
                 Text(verbatim: "\(card.setCode) · \(card.collectorNumber.full)")
-                    .font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    .font(.caption2)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
             }
-            .padding(PTLSpacing.sm)
+            .padding(PTLSpacing.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: 18))
+            .background(
+                appTheme.palette.surface,
+                in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
+            )
         } else {
             HStack(spacing: PTLSpacing.sm) {
                 SearchResultRowView(card: card)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, PTLSpacing.md)
@@ -402,7 +415,7 @@ struct SearchView: View {
                 : L10n.Search.resultsCount(viewModel.totalCardResults)
         )
             .font(.caption.weight(.medium))
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, PTLSpacing.xs)
             .background(.regularMaterial)

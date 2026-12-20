@@ -22,6 +22,7 @@ struct SettingsDependencies {
     let banListRepository: any BanListRepository
     let aiCoachingWorkspace: AICoachingWorkspace
     let cardTraderWorkspace: CardTraderWorkspace
+    let marketplacePreferencesStore: MarketplacePreferencesStore
     let syncStateRepository: SyncStateRepository
     /// The shared image pipeline (usage/clear accounting), typed by
     /// its DesignSystem protocol — never the concrete disk cache.

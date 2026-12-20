@@ -58,6 +58,11 @@ struct AppDependencyContainer {
         UserDefaultsCardTraderMappingStore()
     let cardTraderQuoteCache: any CardTraderQuoteCaching
     let cardTraderProvider: any CardTraderProvider
+    /// Marketplace visibility (CardTrader primary, Cardmarket):
+    /// both enabled by default, persisted in UserDefaults, shared
+    /// as one observable store so Settings and card detail agree.
+    let marketplacePreferencesRepository: any MarketplacePreferencesRepository
+    let marketplacePreferencesStore: MarketplacePreferencesStore
     /// PokéAPI species enrichment for the Pokédex detail: free, no key,
     /// on demand per opened species, responses cached persistently on
     /// device. Building this touches no network.
@@ -114,6 +119,12 @@ struct AppDependencyContainer {
         cardTraderQuoteCache = quoteCache
         cardTraderProvider = CardTraderClient(
             quoteCache: quoteCache, logger: logger
+        )
+        let marketplacePreferencesRepository =
+            UserDefaultsMarketplacePreferencesRepository()
+        self.marketplacePreferencesRepository = marketplacePreferencesRepository
+        marketplacePreferencesStore = MarketplacePreferencesStore(
+            repository: marketplacePreferencesRepository
         )
         let pokeAPICache: any PokeAPIResponseCaching
         if let fileCache = try? FilePokeAPIResponseCache() {

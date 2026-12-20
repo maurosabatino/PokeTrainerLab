@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct HomeDiagnosticsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -35,7 +36,8 @@ struct HomeDiagnosticsView: View {
                 } else if let error = viewModel.diagnosticsErrorMessage {
                     Text(error)
                 } else {
-                    ProgressView(L10n.Common.loading)
+                    PTLSkeletonCard()
+                        .accessibilityLabel(L10n.Common.loading)
                 }
             }
             .listStyle(.insetGrouped)

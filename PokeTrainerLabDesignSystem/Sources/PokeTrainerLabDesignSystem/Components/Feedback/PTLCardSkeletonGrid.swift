@@ -1,31 +1,41 @@
 import SwiftUI
 
+/// Card-grid loading placeholder matching the artwork-first mosaic
+/// geometry (`PTLCardGridLayout`): same columns, gutters and cell
+/// height as the loaded grid, info bars floating where the discreet
+/// overlay will land, so nothing jumps when cards arrive. One
+/// `PTLShimmer` sweep over the whole grid (static under Reduce
+/// Motion), never a spinner.
 public struct PTLCardSkeletonGrid: View {
-    private let columns = [
-        GridItem(.adaptive(minimum: 108), spacing: PTLSpacing.md)
-    ]
+    @Environment(\.appTheme) private var appTheme
 
     public init() {}
 
     public var body: some View {
-        LazyVGrid(columns: columns, spacing: PTLSpacing.lg) {
+        LazyVGrid(
+            columns: PTLCardGridLayout.columns,
+            spacing: PTLCardGridLayout.rowSpacing
+        ) {
             ForEach(0 ..< 12, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                    RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard)
-                        .fill(PTLColors.cardSlotPlaceholderBackground)
-                        .aspectRatio(0.716, contentMode: .fit)
-
-                    RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
-                        .fill(PTLColors.unselectedChipBackground)
-                        .frame(height: 14)
-
-                    RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
-                        .fill(PTLColors.unselectedChipBackground)
-                        .frame(width: 72, height: 12)
-                }
-                .redacted(reason: .placeholder)
+                RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
+                    .fill(appTheme.palette.accentSoft)
+                    .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
+                    .overlay(alignment: .bottom) {
+                        PTLCardGridInfoOverlay {
+                            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                                RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
+                                    .fill(appTheme.palette.surfaceMuted)
+                                    .frame(height: 12)
+                                RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
+                                    .fill(appTheme.palette.surfaceMuted)
+                                    .frame(width: 72, height: 10)
+                            }
+                        }
+                    }
+                    .redacted(reason: .placeholder)
             }
         }
+        .ptlShimmer()
     }
 }
 

@@ -32,14 +32,14 @@ struct PersonalCalendarView: View {
             if let errorMessage = viewModel.errorMessage {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
             if viewModel.reminderDenied {
                 Section {
                     Label(L10n.Calendar.reminderDenied, systemImage: "bell.slash")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             if viewModel.events.isEmpty, !viewModel.isLoading {
@@ -69,7 +69,7 @@ struct PersonalCalendarView: View {
             Section {
                 Text(L10n.Calendar.localOnlyFooter)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
         .scrollContentBackground(.hidden)
@@ -111,32 +111,32 @@ struct PersonalCalendarView: View {
                 HStack(spacing: PTLSpacing.sm) {
                     Text(event.title)
                         .font(.headline)
-                        .foregroundStyle(PTLColors.primaryText)
+                        .foregroundStyle(appTheme.palette.textPrimary)
                     PTLBadge(L10n.Calendar.kindName(event.kind))
                     if event.reminderLeadTime != .none {
                         Image(systemName: "bell")
                             .font(.caption)
-                            .foregroundStyle(PTLColors.accentText)
+                            .foregroundStyle(appTheme.palette.accentText)
                             .accessibilityLabel(L10n.Calendar.reminder)
                     }
                 }
                 Text(event.startsAt, format: .dateTime.day().month().year().hour().minute())
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 if let location = event.location, !location.isEmpty {
                     Text(location)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 if let deckName = viewModel.deckName(for: event) {
                     Text(deckName)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 if let notes = event.notes, !notes.isEmpty {
                     Text(notes)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             .contentShape(Rectangle())
@@ -161,7 +161,7 @@ struct PersonalCalendarView: View {
             } label: {
                 Label(L10n.Calendar.liveActivityStart, systemImage: "trophy")
             }
-            .tint(PTLColors.accent)
+            .tint(appTheme.palette.accent)
         }
     }
 }

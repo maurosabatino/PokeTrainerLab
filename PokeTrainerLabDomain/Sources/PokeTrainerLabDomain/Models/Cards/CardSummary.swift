@@ -22,6 +22,11 @@ public struct CardSummary: Sendable, Hashable, Identifiable, Codable {
     public let collectorNumber: CollectorNumber
     public let rarity: CardRarity?
     public let foil: CardFoil?
+    /// Illustrator credit when the catalog provides it; nil on rows
+    /// persisted before schema v5, until the set re-syncs. Carried in
+    /// the summary so owned-card search can match it without loading
+    /// full card payloads.
+    public let illustrator: String?
     public let sourceProvider: CardSourceProvider
     public let images: CardImages
 
@@ -37,6 +42,7 @@ public struct CardSummary: Sendable, Hashable, Identifiable, Codable {
         collectorNumber: CollectorNumber,
         rarity: CardRarity? = nil,
         foil: CardFoil? = nil,
+        illustrator: String? = nil,
         sourceProvider: CardSourceProvider,
         images: CardImages
     ) {
@@ -51,6 +57,7 @@ public struct CardSummary: Sendable, Hashable, Identifiable, Codable {
         self.collectorNumber = collectorNumber
         self.rarity = rarity
         self.foil = foil
+        self.illustrator = illustrator
         self.sourceProvider = sourceProvider
         self.images = images
     }
@@ -72,6 +79,7 @@ public struct CardSummary: Sendable, Hashable, Identifiable, Codable {
             collectorNumber: card.collectorNumber,
             rarity: card.rarity,
             foil: card.foil,
+            illustrator: card.illustrator,
             sourceProvider: card.sourceMetadata.provider,
             images: card.images
         )

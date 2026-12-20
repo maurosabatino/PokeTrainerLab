@@ -51,6 +51,31 @@ Riferimenti nel repository: [repository e proiezioni](../../PokeTrainerLabData/S
 
 Riferimenti nel repository: [pattern SwiftUI](../agents/swiftui-patterns.md), [pipeline immagini](../agents/image-cache.md). [Guida Apple alle prestazioni SwiftUI](https://developer.apple.com/documentation/xcode/understanding-and-improving-swiftui-performance)
 
+### Budget di frame e fluidità delle griglie (slice J, 2026-12-20)
+
+Obiettivo Dex-like: lo scroll di mosaici e liste non deve mai pagare
+lavoro proporzionale alla collezione o effetti ripetuti per cella.
+Budget dichiarati (target di progetto, **non misure**: nessuna
+cattura Instruments è stata eseguita per questa slice, vedi §6):
+
+| Superficie | Budget |
+|---|---|
+| Frame durante scroll (ProMotion 120 Hz) | 8,3 ms totali; body SwiftUI + layout delle celle materializzate ≤ ~4 ms, il resto a compositing/presentazione. A 60 Hz il tetto è 16,7 ms |
+| Effetti per cella | **Una** shadow tight al massimo (`ptlCardArtworkShadow` oppure `PTLShadow.gridCell`, mai entrambe impilate; `PTLShadow.none` non installa nemmeno il modifier). Niente blur, material, blend mode o gradient animati per cella; blur/material solo su superfici singole (fullscreen, banner) |
+| Placeholder artwork | Statico in griglia/lista. Lo shimmer è solo per gli skeleton di primo caricamento, **una** sweep sul container, mai un'animazione in loop per cella |
+| Decode thumbnail | Bucket coerente con la superficie renderizzata a 3x: `rowThumbnail` 256px per righe (~46×64pt), sprite e backdrop sfocati; `thumbnail` 512px per la griglia a 3 colonne (~134×187pt ≈ 561px sul lato lungo: abbassarlo ammorbidirebbe l'artwork); `detail`/`fullscreen` solo per superfici singole |
+| Invalidazioni | Anchor di scroll/prefetch e frame di hit-testing in reference box fuori da `@Observable`/`@State` osservato: l'apparizione di una cella non invalida la griglia. Totali e derivati O(n) calcolati al cambio degli input, mai in `body`. Una sola `LazyVGrid` per lista/mosaico: il toggle cambia colonne, non distrugge identità, posizione di scroll e fase immagini |
+| Prefetch | Solo finestra limitata oltre l'ancora materializzata (`PTLImagePrefetchWindow`, 18 item ≈ 6 righe), debounce 250 ms con cancellazione al movimento dell'ancora, max 2 in parallelo, disk-only a priorità `.prefetch` dietro il lavoro visibile nel gate condiviso, cancellato all'uscita dalla schermata. Mai l'intero set all'apertura |
+
+Verifica richiesta su device (Release, `make release-run`): scroll
+rapido e lento di Espansione (set grande, artwork non in cache),
+La mia collezione, Pokédex e Ricerca album; Instruments SwiftUI +
+Time Profiler per body/invalidazioni, hitch durante il fling,
+memoria con cache immagini fredda e calda. Finché quella cattura
+non esiste, questa slice dichiara solo costi rimossi nel sorgente
+(pass di compositing, animazioni, decode e scansioni evitati), non
+frame rate o tempi migliorati.
+
 ## 5. Audit del branch
 
 Le priorità qui ordinano il prossimo lavoro. **Alta** indica un costo integrale o sincrono verificato in un percorso frequente. **Media** indica un costo scalabile o una contesa da riprodurre. **Osservare** indica un percorso già limitato in punti importanti, da includere comunque nella traccia. Le priorità non certificano la causa di un blocco.

@@ -9,6 +9,7 @@ struct ProfileDependencies {
     var dashboardData: any HomeDashboardDataProviding
     var deckRepository: DeckRepository
     var matchRepository: (any MatchRecordRepository)?
+    var cardRepository: CardRepository
     var cardOwnershipRepository: CardOwnershipRepository
     var cardPricingRepository: CardPricingRepository
     var priceWatchRepository: any PriceWatchRepository
@@ -16,6 +17,10 @@ struct ProfileDependencies {
     var personalEventRepository: PersonalEventRepository
     var systemStatus: ProfileSystemStatus
     var logger: AppLogger?
+    /// Read at each load, so a marketplace toggled in Settings
+    /// (inside the profile sheet) re-gates the count on return.
+    var marketplacePreferencesRepository:
+        (any MarketplacePreferencesRepository)?
 }
 
 @Observable
@@ -104,7 +109,9 @@ final class ProfileViewModel {
                 }
             }
             let alerts = watchEvaluator.execute(
-                items: items, pricingByVariantID: pricingByVariantID
+                items: items, pricingByVariantID: pricingByVariantID,
+                preferences: dependencies.marketplacePreferencesRepository?
+                    .load() ?? .default
             )
             return (items.count, alerts.count)
         } catch {

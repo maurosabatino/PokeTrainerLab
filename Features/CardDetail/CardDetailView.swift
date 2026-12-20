@@ -6,6 +6,7 @@ struct CardDetailView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.cardPricingProvider) private var pricingProvider
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
+    @Environment(\.marketplacePreferencesStore) private var marketplaceStore
     @Environment(\.banListRepository) private var banListRepository
     @Environment(\.deepCollectionRepository) private var deepCollectionRepository
     @State private var viewModel: CardDetailViewModel
@@ -64,8 +65,25 @@ struct CardDetailView: View {
         .task {
             viewModel.configure(deepRepository: deepCollectionRepository)
             await viewModel.load()
-            await viewModel.loadPricing(using: pricingProvider)
-            await viewModel.loadCardTraderQuote(workspace: cardTraderWorkspace)
+            await loadPrices()
+        }
+        // Re-enabling CardTrader (or changing the condition/language
+        // filters) in Settings > Prezzi while this detail exists
+        // refreshes the quote; disabling only hides it, no request.
+        .onChange(of: marketplaceSelection.isCardTraderEnabled) { _, enabled in
+            if enabled {
+                Task { await loadCardTraderQuote() }
+            }
+        }
+        .onChange(of: marketplacePreferences.minimumCondition) { _, _ in
+            if marketplaceSelection.isCardTraderEnabled {
+                Task { await loadCardTraderQuote() }
+            }
+        }
+        .onChange(of: marketplacePreferences.languageCodes) { _, _ in
+            if marketplaceSelection.isCardTraderEnabled {
+                Task { await loadCardTraderQuote() }
+            }
         }
         .fullScreenCover(isPresented: $isFullscreenPresented) {
             if let card = viewModel.card {
@@ -111,10 +129,7 @@ struct CardDetailView: View {
         }
         .tint(appTheme.palette.accent)
         .refreshable {
-            await viewModel.loadPricing(using: pricingProvider)
-            await viewModel.loadCardTraderQuote(
-                workspace: cardTraderWorkspace, forceRefresh: true
-            )
+            await loadPrices(forceCardTraderRefresh: true)
         }
     }
 
@@ -164,35 +179,89 @@ struct CardDetailView: View {
         }
     }
 
+    private var marketplacePreferences: MarketplacePreferences {
+        marketplaceStore?.preferences ?? .default
+    }
+
+    private var marketplaceCatalog: MarketplaceCatalog {
+        MarketplaceCatalog(
+            cardLanguage: viewModel.card?.language ?? .appDefault
+        )
+    }
+
+    private var marketplaceSelection: MarketplaceCatalogSelection {
+        marketplacePreferences.selection(for: marketplaceCatalog)
+    }
+
+    private func loadPrices(forceCardTraderRefresh: Bool = false) async {
+        await viewModel.loadPricing(
+            using: pricingProvider, selection: marketplaceSelection
+        )
+        await loadCardTraderQuote(forceRefresh: forceCardTraderRefresh)
+    }
+
+    /// No CardTrader request at all while the marketplace is
+    /// disabled for this card's catalog.
+    private func loadCardTraderQuote(forceRefresh: Bool = false) async {
+        guard marketplaceSelection.isCardTraderEnabled else { return }
+        await viewModel.loadCardTraderQuote(
+            workspace: cardTraderWorkspace,
+            forceRefresh: forceRefresh,
+            marketplacePreferences: marketplacePreferences
+        )
+    }
+
+    /// Slice E "Mercato" hero first (best price, source chips,
+    /// sparkline, comparison, watch threshold integrated), then the
+    /// per-source detail underneath. Marketplaces disabled for
+    /// this card's catalog in Settings > Prezzi stay hidden in all
+    /// of it.
     private var pricingContent: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            CardMarketHeroView(
+                pricing: viewModel.pricing,
+                cardTraderOutcome: viewModel.cardTraderOutcome,
+                isLoadingPricing: viewModel.isLoadingPricing,
+                isLoadingCardTrader: viewModel.isLoadingCardTrader,
+                history: viewModel.priceHistory,
+                cardName: viewModel.card?.name ?? "",
+                marketplacePreferences: marketplacePreferences,
+                catalog: marketplaceCatalog
+            ) {
+                if let card = viewModel.card {
+                    PriceWatchAddSection(card: card, logger: logger)
+                }
+            }
             CardPricingSection(
                 pricing: viewModel.pricing,
                 isLoading: viewModel.isLoadingPricing,
                 errorMessage: viewModel.pricingErrorMessage,
-                onRefresh: { await viewModel.loadPricing(using: pricingProvider) }
+                selection: marketplaceSelection,
+                onRefresh: {
+                    await viewModel.loadPricing(
+                        using: pricingProvider,
+                        selection: marketplaceSelection
+                    )
+                }
             )
-            if cardTraderWorkspace != nil {
+            if cardTraderWorkspace != nil,
+               marketplaceSelection.isCardTraderEnabled {
                 Divider()
                 CardTraderQuoteView(
                     outcome: viewModel.cardTraderOutcome,
                     isLoading: viewModel.isLoadingCardTrader,
                     errorMessage: viewModel.cardTraderErrorMessage,
                     onRefresh: {
-                        await viewModel.loadCardTraderQuote(
-                            workspace: cardTraderWorkspace, forceRefresh: true
-                        )
+                        await loadCardTraderQuote(forceRefresh: true)
                     },
                     onConfirm: { candidate, reference in
                         await viewModel.confirmCardTraderMapping(
                             candidate: candidate, reference: reference,
-                            workspace: cardTraderWorkspace
+                            workspace: cardTraderWorkspace,
+                            marketplacePreferences: marketplacePreferences
                         )
                     }
                 )
-            }
-            if let card = viewModel.card {
-                PriceWatchAddSection(card: card, logger: logger)
             }
         }
     }
@@ -395,7 +464,7 @@ private extension CardDetailView {
         HStack(spacing: PTLSpacing.sm) {
             Text(L10n.CardDetail.ownedLanguage)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
             Spacer()
             Menu {
                 ForEach(viewModel.supportedOwnershipLanguages, id: \.identifier) { language in
@@ -419,7 +488,7 @@ private extension CardDetailView {
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.caption2.weight(.semibold))
                 }
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
                 .padding(.horizontal, PTLSpacing.sm)
                 .padding(.vertical, PTLSpacing.xs)
                 .background(appTheme.palette.tint, in: Capsule())
@@ -442,7 +511,7 @@ private extension CardDetailView {
         let language = viewModel.selectedOwnershipLanguage
         return VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             HStack(spacing: PTLSpacing.md) {
-                CardThumbnailImageView(card: variant)
+                CardThumbnailImageView(card: variant, bucket: .rowThumbnail)
                     .frame(width: 48, height: 67)
 
                 // Stepper edits only the selected language; copies
@@ -481,7 +550,7 @@ private extension CardDetailView {
                             .foregroundStyle(
                                 language == viewModel.selectedOwnershipLanguage
                                     ? appTheme.palette.accentText
-                                    : PTLColors.secondaryText
+                                    : appTheme.palette.textSecondary
                             )
                             .padding(.horizontal, PTLSpacing.xs)
                             .padding(.vertical, 2)

@@ -10,6 +10,72 @@ extension L10n {
         static let pricingScope = String(localized: "card_detail.pricing.pricingScope")
         static let refreshPrices = String(localized: "card_detail.pricing.refreshPrices")
         static let pricesTitle = String(localized: "card_detail.pricing.pricesTitle")
+        static let bestPrice = String(localized: "card_detail.pricing.hero.bestPrice")
+        static let bestBadge = String(localized: "card_detail.pricing.hero.bestBadge")
+        static let noPriceHint = String(localized: "card_detail.pricing.hero.noPriceHint")
+        static let pricesLoading = String(localized: "card_detail.pricing.hero.loading")
+        static let cacheLabel = String(localized: "card_detail.pricing.hero.cache")
+        static let sourceLoading = String(localized: "card_detail.pricing.hero.sourceLoading")
+        static let sourceInactive = String(localized: "card_detail.pricing.hero.sourceInactive")
+        static let sourceNoOffers = String(localized: "card_detail.pricing.hero.sourceNoOffers")
+        static let sourceNotFound = String(localized: "card_detail.pricing.hero.sourceNotFound")
+        static let sourceNeedsConfirmation = String(
+            localized: "card_detail.pricing.hero.sourceNeedsConfirmation"
+        )
+        static let sourceUnavailable = String(
+            localized: "card_detail.pricing.hero.sourceUnavailable"
+        )
+        static let historyNone = String(localized: "card_detail.pricing.hero.historyNone")
+        static let historyChartLabel = String(
+            localized: "card_detail.pricing.hero.historyChartLabel"
+        )
+        static let watchThresholdTitle = String(
+            localized: "card_detail.pricing.hero.watchThresholdTitle"
+        )
+        static let openInBrowser = String(
+            localized: "card_detail.pricing.marketplace.openInBrowser"
+        )
+        static let openInApp = String(
+            localized: "card_detail.pricing.marketplace.openInApp"
+        )
+        static let marketplacesDisabledHint = String(
+            localized: "card_detail.pricing.marketplace.allDisabledHint"
+        )
+
+        static func searchOnMarketplace(_ marketplace: String) -> String {
+            String(
+                format: String(
+                    localized: "card_detail.pricing.marketplace.searchOn"
+                ),
+                marketplace
+            )
+        }
+
+        static func cacheAt(_ date: String) -> String {
+            String(format: String(localized: "card_detail.pricing.hero.cacheAt"), date)
+        }
+
+        static func vsBest(_ delta: String) -> String {
+            String(format: String(localized: "card_detail.pricing.hero.vsBest"), delta)
+        }
+
+        static func historyPoints(_ count: Int) -> String {
+            String(format: String(localized: "card_detail.pricing.hero.historyPoints"), count)
+        }
+
+        static func historySinglePoint(_ date: String) -> String {
+            String(
+                format: String(localized: "card_detail.pricing.hero.historySinglePoint"),
+                date
+            )
+        }
+
+        static func historyChange(amount: String, percent: String, date: String) -> String {
+            String(
+                format: String(localized: "card_detail.pricing.hero.historyChange"),
+                amount, percent, date
+            )
+        }
         static let trainerDetailsTitle = String(localized: "card_detail.trainer_details_title")
         static let pokemonDetailsTitle = String(localized: "card_detail.pokemon_details_title")
         static let metadataTitle = String(localized: "card_detail.metadata_title")

@@ -27,7 +27,7 @@ struct HomeCompetitionOverview: View {
                                 title: L10n.Home.deckStatistics, subtitle: deckStatisticsSubtitle(deck: deck),
                                 icon: "chart.bar"
                             ) {
-                                Image(systemName: "chevron.right").foregroundStyle(PTLColors.secondaryText)
+                                Image(systemName: "chevron.right").foregroundStyle(theme.palette.textSecondary)
                             }
                         }
                         .buttonStyle(.plain)
@@ -43,7 +43,7 @@ struct HomeCompetitionOverview: View {
                                 subtitle: L10n.Decks.Competition.history,
                                 icon: "chart.xyaxis.line"
                             ) {
-                                Image(systemName: "chevron.right").foregroundStyle(PTLColors.secondaryText)
+                                Image(systemName: "chevron.right").foregroundStyle(theme.palette.textSecondary)
                             }
                         }
                         .buttonStyle(.plain)
@@ -56,7 +56,7 @@ struct HomeCompetitionOverview: View {
                             overviewRow(
                                 title: L10n.Home.metaSnapshot, subtitle: metaSnapshotSubtitle, icon: "trophy"
                             ) {
-                                Image(systemName: "chevron.right").foregroundStyle(PTLColors.secondaryText)
+                                Image(systemName: "chevron.right").foregroundStyle(theme.palette.textSecondary)
                             }
                         }
                         .buttonStyle(.plain)
@@ -100,12 +100,12 @@ struct HomeCompetitionOverview: View {
         HStack(spacing: PTLSpacing.md) {
             Image(systemName: icon)
                 .font(.title3)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
                 .frame(width: 48, height: 56)
                 .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                 Text(title).font(.subheadline.weight(.semibold))
-                Text(subtitle).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                Text(subtitle).font(.caption).foregroundStyle(theme.palette.textSecondary)
             }
             Spacer(minLength: 0)
             trailing()

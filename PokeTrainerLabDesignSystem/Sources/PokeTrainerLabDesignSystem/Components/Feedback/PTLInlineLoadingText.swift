@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct PTLInlineLoadingText: View {
+    @Environment(\.appTheme) private var appTheme
     public let text: String
 
     public init(text: String) { self.text = text }
@@ -12,7 +13,7 @@ public struct PTLInlineLoadingText: View {
 
             Text(text)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 }

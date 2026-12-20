@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct PTLExpansionHeaderCard: View {
+    @Environment(\.appTheme) private var appTheme
     public let title: String
     public let abbreviation: String
     public let recordsCount: Int
@@ -40,7 +41,7 @@ public struct PTLExpansionHeaderCard: View {
 
                     Text(verbatim: "\(recordsCount) record")
                         .font(.subheadline)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
 
@@ -48,14 +49,14 @@ public struct PTLExpansionHeaderCard: View {
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: PTLCornerRadius.card))
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
         .ptlShadow(.subtle)
     }
 
     private var titleText: some View {
         Text(title)
             .font(PTLTypography.title3)
-            .foregroundStyle(PTLColors.primaryText)
+            .foregroundStyle(appTheme.palette.textPrimary)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
     }
@@ -63,9 +64,9 @@ public struct PTLExpansionHeaderCard: View {
     private var cardBackground: some ShapeStyle {
         LinearGradient(
             colors: [
-                PTLColors.binderGradientStart,
-                PTLColors.binderGradientEnd,
-                PTLColors.cardBackground
+                appTheme.palette.hero,
+                appTheme.palette.accentSoft,
+                appTheme.palette.surface
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
@@ -75,7 +76,7 @@ public struct PTLExpansionHeaderCard: View {
     private var leadingIcon: some View {
         ZStack {
             RoundedRectangle(cornerRadius: PTLCornerRadius.tile)
-                .fill(PTLColors.iconTileBackground)
+                .fill(appTheme.palette.accentSoft)
 
             if let symbolURL {
                 CachedAsyncImage(url: symbolURL, bucket: .thumbnail) { phase in
@@ -95,7 +96,7 @@ public struct PTLExpansionHeaderCard: View {
     private var symbolPlaceholder: some View {
         Image(systemName: "rectangle.stack.fill")
             .font(.title2.weight(.semibold))
-            .foregroundStyle(PTLColors.iconTileForeground)
+            .foregroundStyle(appTheme.palette.accentText)
     }
 }
 

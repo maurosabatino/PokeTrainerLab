@@ -2,10 +2,13 @@ import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 
-/// Mosaic cell for one missing card: artwork, name, missing quantity,
-/// owned/required copies and the stored unit price. Marketplace search
-/// links (the only action list rows offer) stay reachable from the
-/// overflow menu and the context menu.
+/// Mosaic cell for one missing card, artwork-first
+/// (`PTLCardGridLayout`): the card image fills the cell and the
+/// buying info (name, missing quantity, owned/required copies,
+/// stored unit price and budget fit) floats in the discreet bottom
+/// overlay with every line reserved, so heights stay normalized.
+/// Marketplace search links (the only action list rows offer) stay
+/// reachable from the overflow menu and the context menu.
 struct ShoppingListGridCell: View {
     @Environment(\.appTheme) private var appTheme
 
@@ -15,40 +18,40 @@ struct ShoppingListGridCell: View {
     private var item: ShoppingListItem { line.item }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            artwork
-            Text(item.name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
-                .lineLimit(2, reservesSpace: true)
-            HStack(spacing: PTLSpacing.xs) {
-                PTLBadge(
-                    "−\(item.missing)",
-                    foreground: PTLColors.warning,
-                    background: appTheme.palette.tint
-                )
-                if let card {
-                    Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
-                        .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
-                        .lineLimit(1)
+        artwork
+            .overlay(alignment: .bottom) {
+                PTLCardGridInfoOverlay {
+                    VStack(alignment: .leading, spacing: PTLCardGridLayout.infoSpacing) {
+                        Text(item.name)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                            .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
+                        HStack(spacing: PTLSpacing.xxs) {
+                            PTLBadge(
+                                "−\(item.missing)",
+                                foreground: appTheme.palette.warning,
+                                background: appTheme.palette.tint
+                            )
+                            if let card {
+                                Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
+                                    .font(.caption2)
+                                    .foregroundStyle(appTheme.palette.textSecondary)
+                                    .lineLimit(PTLCardGridLayout.metadataLineLimit)
+                                    .minimumScaleFactor(0.8)
+                            }
+                        }
+                        Text(L10n.Decks.Shopping.ownedRequired(owned: item.owned, required: item.required))
+                            .font(.caption2)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                            .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
+                            .minimumScaleFactor(0.8)
+                        priceLine
+                    }
                 }
             }
-            Text(L10n.Decks.Shopping.ownedRequired(owned: item.owned, required: item.required))
-                .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
-                .lineLimit(2, reservesSpace: true)
-            priceLine
-        }
-        .padding(PTLSpacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(
-            background: appTheme.palette.surface,
-            cornerRadius: appTheme.gridCardRadius,
-            shadow: .gridCell
-        )
-        .overlay(alignment: .topTrailing) { marketplaceMenu }
-        .contextMenu { marketplaceLinks }
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) { marketplaceMenu }
+            .contextMenu { marketplaceLinks }
     }
 
     private var artwork: some View {
@@ -66,38 +69,37 @@ struct ShoppingListGridCell: View {
                     .background(appTheme.palette.tint)
             }
         }
-        .aspectRatio(0.716, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
+        .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius))
         .ptlCardArtworkShadow()
         .accessibilityHidden(true)
     }
 
     private var priceLine: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+        HStack(spacing: PTLSpacing.xxs) {
             if let unitPrice = line.unitPriceEUR {
                 Text(unitPrice.formatted(.currency(code: "EUR")))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
-                    .lineLimit(1, reservesSpace: true)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(appTheme.palette.textPrimary)
             } else {
                 Text(L10n.Decks.Shopping.noPrice)
-                    .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
-                    .lineLimit(1, reservesSpace: true)
+                    .font(.caption2)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             Text(
                 (line.fitsBudget ?? true)
                     ? L10n.Decks.Shopping.fitsBudget
                     : L10n.Decks.Shopping.overBudget
             )
-            .font(.caption.weight(.semibold))
+            .font(.caption2.weight(.semibold))
             .foregroundStyle(
-                (line.fitsBudget ?? true) ? PTLColors.accentText : PTLColors.warning
+                (line.fitsBudget ?? true) ? appTheme.palette.accentText : appTheme.palette.warning
             )
-            .lineLimit(1, reservesSpace: true)
             .opacity(line.fitsBudget == nil ? 0 : 1)
             .accessibilityHidden(line.fitsBudget == nil)
         }
+        .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
+        .minimumScaleFactor(0.8)
     }
 
     private var marketplaceMenu: some View {
@@ -106,7 +108,7 @@ struct ShoppingListGridCell: View {
         } label: {
             Image(systemName: "ellipsis.circle.fill")
                 .font(.title3)
-                .foregroundStyle(PTLColors.accentText)
+                .foregroundStyle(appTheme.palette.accentText)
                 .padding(PTLSpacing.xxs)
         }
         .accessibilityLabel(L10n.Common.moreActions)

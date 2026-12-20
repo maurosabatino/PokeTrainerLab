@@ -1,6 +1,7 @@
 import SwiftUI
 
 public struct PTLSettingsSectionCard<Content: View>: View {
+    @Environment(\.appTheme) private var appTheme
     public let systemImage: String
     public let title: String
     public let subtitle: String
@@ -21,11 +22,11 @@ public struct PTLSettingsSectionCard<Content: View>: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     Text(title)
                         .font(PTLTypography.headline)
-                        .foregroundStyle(PTLColors.primaryText)
+                        .foregroundStyle(appTheme.palette.textPrimary)
 
                     Text(subtitle)
                         .font(PTLTypography.subheadline)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -34,17 +35,17 @@ public struct PTLSettingsSectionCard<Content: View>: View {
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(background: PTLColors.surface)
+        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
     }
 
     private var icon: some View {
         ZStack {
             RoundedRectangle(cornerRadius: PTLCornerRadius.tile)
-                .fill(PTLColors.iconTileBackground)
+                .fill(appTheme.palette.accentSoft)
 
             Image(systemName: systemImage)
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(PTLColors.iconTileForeground)
+                .foregroundStyle(appTheme.palette.accentText)
         }
         .frame(width: 52, height: 52)
     }

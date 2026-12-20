@@ -132,6 +132,12 @@ xcodebuild test -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
 - No `fatalError`, `try!`, or force casts in non-test code.
 - No raw colors; use `PTLColors.*` tokens. Do not use `.black`, `.white`, or raw RGB in production UI.
 - No `.onAppear { Task { } }`; use `.task { }` so SwiftUI can cancel work automatically.
+- Loading is a shimmer skeleton, never a full-screen/section spinner: use `PTLShimmer` /
+  `.ptlShimmer()`, `PTLSkeletonCard`, `PTLCardSkeletonGrid`, or `PTLStateView` `.loading`
+  (static under Reduce Motion). Skeleton only while there is no content yet; a refresh
+  keeps loaded content on screen. The only `ProgressView` exceptions are determinate
+  progress (real fraction) and small inline action progress (`PTLInlineLoadingText`,
+  a button/row busy indicator).
 - Keep ViewModels responsible for loading, actions, state, and `errorMessage: String?`.
 - Log errors before swallowing them.
 - Keep line length at or below the SwiftLint thresholds: 140 warning, 180 error.

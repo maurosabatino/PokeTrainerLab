@@ -11,6 +11,15 @@ import UIKit
 /// The original bytes stay shared on disk; only the decoded bitmap and
 /// its memory-cache entry are per bucket.
 public enum PTLImageDisplayBucket: String, CaseIterable, Hashable, Sendable {
+    /// List rows and other small surfaces (card art at most ~61pt
+    /// tall, sprites/logos at most ~85pt): 256px covers them at 3x
+    /// with a quarter of the decoded area of `.thumbnail`, so a long
+    /// list keeps far more rows in the memory cache (slice J).
+    case rowThumbnail
+    /// Three-column mosaic cells: ~134x187pt on the widest iPhone
+    /// is ~561px on the long edge at 3x, so 512 stays the grid cap —
+    /// lowering it would visibly soften artwork, raising it would
+    /// only cost memory.
     case thumbnail
     case detail
     case fullscreen
@@ -18,6 +27,7 @@ public enum PTLImageDisplayBucket: String, CaseIterable, Hashable, Sendable {
     /// Longest edge, in pixels, the decoded bitmap may have.
     public var maxPixelSize: Int {
         switch self {
+        case .rowThumbnail: 256
         case .thumbnail: 512
         case .detail: 1024
         case .fullscreen: 1600
@@ -31,6 +41,7 @@ public enum PTLImageDisplayBucket: String, CaseIterable, Hashable, Sendable {
         guard let targetSize else { return .detail }
         let longestEdge = max(targetSize.width, targetSize.height) * max(scale, 1)
         guard longestEdge > 0, longestEdge.isFinite else { return .detail }
+        if longestEdge <= CGFloat(rowThumbnail.maxPixelSize) { return .rowThumbnail }
         if longestEdge <= CGFloat(thumbnail.maxPixelSize) { return .thumbnail }
         if longestEdge <= CGFloat(detail.maxPixelSize) { return .detail }
         return .fullscreen
@@ -132,6 +143,41 @@ public struct PTLImageRequest: Hashable, Sendable {
 
     public static func prefetch(url: URL) -> PTLImageRequest {
         .prefetch(candidates: [url])
+    }
+}
+
+/// Bounded lookahead window for scroll-driven prefetch (slice J):
+/// the URLs just past the furthest materialised cell, nothing else.
+/// Prefetching the whole set on open competed with the visible cells
+/// and downloaded artwork nobody scrolled to; warming only the next
+/// `lookahead` items (about six mosaic rows) keeps the work
+/// subordinate to what is on screen. The caller cancels and
+/// recomputes the window as the anchor moves, so a fast fling never
+/// queues the whole set behind the visible downloads — and every
+/// request still goes through the pipeline at `.prefetch` priority,
+/// behind visible work in the shared download gate.
+public enum PTLImagePrefetchWindow {
+    /// Items warmed past the anchor: ~6 rows of the 3-column mosaic,
+    /// ~2 screens of list rows. Deliberately small; the window is
+    /// recomputed as scrolling advances.
+    public static let lookahead = 18
+
+    /// Deduplicated URLs in `(anchor, anchor + lookahead]`, skipping
+    /// items without artwork. An anchor outside the list (stale
+    /// index after a filter change) yields an empty window.
+    public static func urls(
+        in candidates: [URL?],
+        after anchor: Int,
+        lookahead: Int = lookahead
+    ) -> [URL] {
+        guard anchor >= 0, anchor < candidates.count, lookahead > 0 else {
+            return []
+        }
+        var seen: Set<URL> = []
+        return candidates[(anchor + 1)...]
+            .prefix(lookahead)
+            .compactMap { $0 }
+            .filter { seen.insert($0).inserted }
     }
 }
 

@@ -86,6 +86,7 @@ enum RecordMappers {
             rarityIcon: card.rarity?.icon,
             foilType: card.foil?.type,
             foilMask: card.foil?.mask,
+            illustrator: card.illustrator,
             variantID: card.identity.variantID,
             functionalCardID: card.identity.functionalCardID,
             deckLimitID: card.identity.deckLimitID,
@@ -128,6 +129,7 @@ enum RecordMappers {
             rarity: record.rarityDesignation.map {
                 CardRarity(designation: $0, icon: record.rarityIcon)
             },
+            illustrator: record.illustrator,
             foil: record.foilType.map { CardFoil(type: $0, mask: record.foilMask) },
             ruleIdentity: CardRuleIdentity(
                 marks: Set(decodeJSON([CardRuleMark].self, from: record.ruleMarksJSON) ?? [])
@@ -173,6 +175,7 @@ enum RecordMappers {
                 CardRarity(designation: $0, icon: record.rarityIcon)
             },
             foil: record.foilType.map { CardFoil(type: $0, mask: record.foilMask) },
+            illustrator: record.illustrator,
             sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
             images: CardImages(
                 front: record.imageFront.flatMap(URL.init(string:)),

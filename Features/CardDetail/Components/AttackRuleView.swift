@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
 struct AttackRuleView: View {
+    @Environment(\.appTheme) private var appTheme
     let attack: CardAttack
 
     var body: some View {
@@ -18,21 +19,21 @@ struct AttackRuleView: View {
 
                 Text(attack.name)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
 
                 Spacer()
 
                 if let damage = damageText {
                     Text(damage)
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(PTLColors.primaryText)
+                        .foregroundStyle(appTheme.palette.textPrimary)
                 }
             }
 
             if let text = attack.text, !text.isEmpty {
                 Text(text)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

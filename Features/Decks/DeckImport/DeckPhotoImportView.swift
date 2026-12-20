@@ -172,6 +172,7 @@ private final class ResumeOnce: @unchecked Sendable {
 }
 
 struct DeckPhotoImportView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     @State private var model: DeckPhotoImportModel
     @State private var photoItem: PhotosPickerItem?
@@ -200,7 +201,7 @@ struct DeckPhotoImportView: View {
                     } else {
                         Label(L10n.DeckPhotoImport.cameraUnavailable, systemImage: "camera.slash")
                             .font(.footnote)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     if model.isRecognizing {
                         HStack(spacing: PTLSpacing.sm) {
@@ -215,7 +216,7 @@ struct DeckPhotoImportView: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
-                            .foregroundStyle(PTLColors.warning)
+                            .foregroundStyle(appTheme.palette.warning)
                     }
                 }
                 if !model.editableLines.isEmpty {
@@ -241,7 +242,7 @@ struct DeckPhotoImportView: View {
                         ForEach(model.unrecognizedLines, id: \.self) { line in
                             Text(line)
                                 .font(.footnote)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                     }
                 }

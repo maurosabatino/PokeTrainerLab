@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
 struct SearchFilterSheet: View {
+    @Environment(\.appTheme) private var appTheme
     let activeFiltersCount: Int
     let selectedCardType: CardType?
     let selectedTags: Set<CompetitiveTag>
@@ -40,7 +41,7 @@ struct SearchFilterSheet: View {
                 .padding(.top, PTLSpacing.sm)
                 .padding(.bottom, PTLSpacing.xl)
             }
-            .background(PTLColors.appBackground)
+            .background(appTheme.palette.background)
             .navigationTitle(L10n.Search.Filters.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,7 +65,7 @@ struct SearchFilterSheet: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             Text(L10n.Search.formatTitle)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .textCase(.uppercase)
 
             HStack(spacing: PTLSpacing.xs) {

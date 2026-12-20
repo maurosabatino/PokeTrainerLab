@@ -19,10 +19,30 @@ public struct PokedexPrinting: Sendable, Hashable, Identifiable {
     public var isOwned: Bool { ownedCopies > 0 }
 }
 
+/// Lightweight counts for a species restored from the persisted Pokédex
+/// snapshot, which deliberately carries no printings (and therefore no
+/// cards): the grid can show honest totals instantly at launch while the
+/// full catalog rebuilds in the background and replaces the summary.
+public struct PokedexSpeciesSummary: Sendable, Hashable, Codable {
+    public let printingsCount: Int
+    public let cardCount: Int
+    public let ownedPrintingsCount: Int
+    public let ownedCopies: Int
+
+    public init(printingsCount: Int, cardCount: Int, ownedPrintingsCount: Int, ownedCopies: Int) {
+        self.printingsCount = max(0, printingsCount)
+        self.cardCount = max(0, cardCount)
+        self.ownedPrintingsCount = max(0, ownedPrintingsCount)
+        self.ownedCopies = max(0, ownedCopies)
+    }
+}
+
 /// A Pokédex species as the local catalog knows it: every printing whose
 /// card declares this dex number. The display name comes from the catalog
 /// itself (shortest single-species card name, e.g. "Charizard" among the
 /// "Charizard ex" printings) — no bundled species list, no invented names.
+/// A summary-only species (restored from the launch snapshot) has no
+/// printings yet; its counts come from `summary` until the refresh lands.
 public struct PokedexSpecies: Sendable, Hashable, Identifiable {
     public let dexID: Int
     public let displayName: String
@@ -35,19 +55,49 @@ public struct PokedexSpecies: Sendable, Hashable, Identifiable {
     /// O(species x names) string folds on the main actor.
     public let foldedSearchableNames: [String]
     public let printings: [PokedexPrinting]
+    /// Counts without printings, set only for snapshot-restored species.
+    public let summary: PokedexSpeciesSummary?
 
-    public init(dexID: Int, displayName: String, searchableNames: [String], printings: [PokedexPrinting]) {
+    public init(
+        dexID: Int,
+        displayName: String,
+        searchableNames: [String],
+        printings: [PokedexPrinting],
+        summary: PokedexSpeciesSummary? = nil
+    ) {
         self.dexID = dexID
         self.displayName = displayName
         self.searchableNames = searchableNames
         foldedSearchableNames = searchableNames.map(\.normalizedForSearch)
         self.printings = printings
+        self.summary = summary
     }
 
     public var id: Int { dexID }
-    public var cardCount: Int { printings.reduce(0) { $0 + $1.variants.count } }
-    public var ownedCopies: Int { Int.saturatedSum(printings.map(\.ownedCopies)) }
-    public var ownedPrintingsCount: Int { printings.filter(\.isOwned).count }
+    /// True when this species came from the launch snapshot: counts are
+    /// known, the printings themselves are not loaded yet.
+    public var isSummaryOnly: Bool { printings.isEmpty && summary != nil }
+    public var printingsCount: Int {
+        printings.isEmpty ? (summary?.printingsCount ?? 0) : printings.count
+    }
+
+    public var cardCount: Int {
+        printings.isEmpty
+            ? (summary?.cardCount ?? 0)
+            : printings.reduce(0) { $0 + $1.variants.count }
+    }
+
+    public var ownedCopies: Int {
+        printings.isEmpty
+            ? (summary?.ownedCopies ?? 0)
+            : Int.saturatedSum(printings.map(\.ownedCopies))
+    }
+
+    public var ownedPrintingsCount: Int {
+        printings.isEmpty
+            ? (summary?.ownedPrintingsCount ?? 0)
+            : printings.filter(\.isOwned).count
+    }
     /// Representative card image for the species row (a real TCGDex card
     /// image from the catalog), used as the last artwork fallback.
     public var representativeCard: PokemonCard? { printings.first?.representative }

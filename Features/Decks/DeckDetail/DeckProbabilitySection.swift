@@ -6,6 +6,7 @@ import PokeTrainerLabDesignSystem
 /// hand plus turns 1-5, under the going-first / going-second convention
 /// documented in `CalculateDrawProbabilityUseCase`.
 struct DeckProbabilitySection: View {
+    @Environment(\.appTheme) private var appTheme
     let options: [DeckProbabilityOption]
     @Binding var selectedDeckLimitID: String?
     @Binding var goingFirst: Bool
@@ -26,7 +27,7 @@ struct DeckProbabilitySection: View {
                 if let breakdown {
                     LabeledContent(L10n.Decks.Probability.copiesInDeck) {
                         Text(verbatim: "\(breakdown.copiesInDeck)/\(breakdown.deckSize)")
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     probabilityRow(
                         label: L10n.Decks.Probability.openingHand,
@@ -54,10 +55,10 @@ struct DeckProbabilitySection: View {
             HStack(spacing: 8) {
                 Text(verbatim: "\(cardsSeen) \(L10n.Decks.Probability.cardsSeen)")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 Text(probability, format: .percent.precision(.fractionLength(1)))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
             }
         } label: {
             Text(label)

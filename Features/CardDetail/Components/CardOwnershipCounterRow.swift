@@ -14,7 +14,7 @@ struct CardOwnershipCounterRow: View {
         HStack(spacing: PTLSpacing.md) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
 
             Spacer()
 
@@ -35,7 +35,7 @@ struct CardOwnershipCounterRow: View {
             ) {
                 Text(copiesCount, format: .number)
                     .font(.headline.monospacedDigit())
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                     .frame(minWidth: 28)
                     .accessibilityLabel(
                         L10n.Common.Accessibility.ownedCopies(
@@ -52,7 +52,7 @@ struct CardOwnershipCounterRow: View {
                         .accessibilityLabel(L10n.Common.loading)
                 }
             }
-            .tint(PTLColors.accent(for: appTheme))
+            .tint(appTheme.palette.accent(for: appTheme))
         }
         .padding(.vertical, PTLSpacing.xs)
         .sensoryFeedback(.impact(weight: .light), trigger: copiesCount)

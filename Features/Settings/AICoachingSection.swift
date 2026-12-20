@@ -144,6 +144,7 @@ final class AICoachingSettingsViewModel {
 }
 
 struct AICoachingSection: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: AICoachingSettingsViewModel
     @State private var showRemoveConfirmation = false
 
@@ -177,7 +178,7 @@ struct AICoachingSection: View {
 
             Text(L10n.Settings.AICoaching.privacyNote)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         } header: {
             Text(L10n.Settings.AICoaching.sectionTitle)
         } footer: {
@@ -203,15 +204,15 @@ struct AICoachingSection: View {
         if let errorMessage = viewModel.errorMessage {
             Label(errorMessage, systemImage: "exclamationmark.triangle")
                 .font(.caption)
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
         } else if let statusMessage = viewModel.statusMessage {
             Label(statusMessage, systemImage: "checkmark.circle")
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         } else {
             Text(statusText)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 
@@ -240,7 +241,7 @@ struct AICoachingSection: View {
 
         Text(L10n.Settings.AICoaching.getKeyInstructions)
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
 
         if let url = URL(string: "https://aistudio.google.com/apikey") {
             Link(L10n.Settings.AICoaching.getKeyLink, destination: url)
@@ -268,7 +269,7 @@ struct AICoachingSection: View {
         }
         Text(L10n.Settings.AICoaching.modelHint)
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
     }
 
     @ViewBuilder

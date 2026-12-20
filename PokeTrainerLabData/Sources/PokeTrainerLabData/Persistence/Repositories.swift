@@ -194,7 +194,7 @@ struct GRDBCardRepository: CardRepository {
         id, language, set_code, set_abbreviation, name, card_type, \
         regulation_mark, collector_number_full, collector_number_numerator, \
         collector_number_denominator, collector_number_numeric, \
-        rarity_designation, rarity_icon, foil_type, foil_mask, variant_id, \
+        rarity_designation, rarity_icon, foil_type, foil_mask, illustrator, variant_id, \
         functional_card_id, deck_limit_id, localized_name_key, archetype_id, \
         source_provider, image_front, image_foil, image_etch
         """

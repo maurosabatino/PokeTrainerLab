@@ -6,6 +6,7 @@ import PokeTrainerLabDesignSystem
 /// in a few taps between pairings, end-of-day summary. Works fully
 /// offline — every tap persists locally and updates the match tracker.
 struct LeagueDaySessionView: View {
+    @Environment(\.appTheme) private var appTheme
     let viewModel: LeagueDayViewModel
     let sessionID: UUID
 
@@ -63,7 +64,7 @@ struct LeagueDaySessionView: View {
                         .font(.headline)
                     Label(L10n.LeagueDay.variantLocked, systemImage: "lock")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     HStack(spacing: PTLSpacing.sm) {
                         Text(session.startedAt, format: .dateTime.day().month().year())
                         Text(verbatim: session.format.displayName)
@@ -72,7 +73,7 @@ struct LeagueDaySessionView: View {
                         }
                     }
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
@@ -81,13 +82,13 @@ struct LeagueDaySessionView: View {
                         .monospacedDigit()
                     Text(L10n.LeagueDay.points(summary.points))
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             if viewModel.matchSyncFailed {
                 Label(L10n.LeagueDay.matchSyncFailed, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         }
     }
@@ -98,7 +99,7 @@ struct LeagueDaySessionView: View {
             if session.rounds.isEmpty {
                 Text(L10n.LeagueDay.noRounds)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             ForEach(session.rounds) { round in
                 roundRow(session: session, round: round)
@@ -122,7 +123,7 @@ struct LeagueDaySessionView: View {
                 if let tableNote = round.tableNote {
                     Text(verbatim: "\(L10n.LeagueDay.table) \(tableNote)")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 Spacer()
                 if let outcome = round.outcome {
@@ -132,7 +133,7 @@ struct LeagueDaySessionView: View {
                 } else {
                     Text(L10n.LeagueDay.pending)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             let opponentLine = [round.opponentName, round.opponentArchetype]
@@ -142,12 +143,12 @@ struct LeagueDaySessionView: View {
             if !opponentLine.isEmpty {
                 Text(opponentLine)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
             }
             if let notes = round.notes {
                 Text(notes)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if session.isActive {
                 HStack(spacing: PTLSpacing.sm) {
@@ -166,7 +167,7 @@ struct LeagueDaySessionView: View {
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.bordered)
-                        .tint(round.outcome == outcome ? outcomeColor(outcome) : PTLColors.secondaryText)
+                        .tint(round.outcome == outcome ? outcomeColor(outcome) : appTheme.palette.textSecondary)
                         .accessibilityLabel(L10n.LeagueDay.outcome(outcome))
                         .accessibilityIdentifier("leagueDay.round.outcome.\(outcome.rawValue)")
                     }
@@ -186,9 +187,9 @@ struct LeagueDaySessionView: View {
 
     private func outcomeColor(_ outcome: MatchOutcome) -> Color {
         switch outcome {
-        case .win: PTLColors.successText
-        case .loss: PTLColors.warning
-        case .tie: PTLColors.secondaryText
+        case .win: appTheme.palette.successText
+        case .loss: appTheme.palette.warning
+        case .tie: appTheme.palette.textSecondary
         }
     }
 
@@ -258,7 +259,7 @@ struct LeagueDaySessionView: View {
                         Spacer()
                         Text(verbatim: record.recordText)
                             .monospacedDigit()
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     .font(.subheadline)
                 }

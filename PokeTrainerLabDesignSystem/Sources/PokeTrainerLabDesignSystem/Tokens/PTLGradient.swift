@@ -1,13 +1,23 @@
 import SwiftUI
 
-/// Sober cold gradients derived from the active theme palette: hero and
-/// accent surfaces get depth without new raw colors or warm tints.
-/// Text never sits on the gradient stops directly except hero text,
-/// whose AA pairs are verified against `hero` in token tests.
+/// Gradients derived from the active theme palette: hero and accent
+/// surfaces get depth without new raw colors. Text sits on the hero
+/// gradient, whose AA pairs are verified against both `hero` and
+/// `heroEnd` in token tests; `accentSecondary` is decorative only.
 public enum PTLGradient {
     public static func hero(for theme: AppTheme) -> LinearGradient {
         LinearGradient(
-            colors: [theme.palette.hero, theme.palette.hero.opacity(0.86)],
+            colors: [theme.palette.hero, theme.palette.heroEnd],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    /// Accent -> decorative second accent, for preview swatches and
+    /// non-text fills (never behind text).
+    public static func accent(for theme: AppTheme) -> LinearGradient {
+        LinearGradient(
+            colors: [theme.palette.accent, theme.palette.accentSecondary],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )

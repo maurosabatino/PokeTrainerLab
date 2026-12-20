@@ -153,7 +153,7 @@ struct HomeActiveDeckHeroView: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: theme.gridCardRadius))
-            .shadow(color: PTLColors.cardThumbnailShadow, radius: 9, y: 8)
+            .shadow(color: theme.palette.shadowInk.opacity(0.08), radius: 9, y: 8)
             .accessibilityHidden(true)
         } else {
             artworkPlaceholder(isLoading: false)
@@ -161,17 +161,20 @@ struct HomeActiveDeckHeroView: View {
         }
     }
 
+    @ViewBuilder
     private func artworkPlaceholder(isLoading: Bool) -> some View {
-        RoundedRectangle(cornerRadius: theme.gridCardRadius)
-            .fill(theme.palette.surfaceMuted)
-            .overlay {
-                if isLoading {
-                    ProgressView()
-                } else {
+        if isLoading {
+            RoundedRectangle(cornerRadius: theme.gridCardRadius)
+                .fill(theme.palette.surfaceMuted)
+                .ptlShimmer()
+        } else {
+            RoundedRectangle(cornerRadius: theme.gridCardRadius)
+                .fill(theme.palette.surfaceMuted)
+                .overlay {
                     Image(systemName: "square.stack.3d.up")
                         .font(.system(size: 44, weight: .ultraLight))
                         .foregroundStyle(theme.palette.heroSecondary)
                 }
-            }
+        }
     }
 }

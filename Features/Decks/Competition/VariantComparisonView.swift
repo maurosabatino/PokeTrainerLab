@@ -6,6 +6,7 @@ import PokeTrainerLabDesignSystem
 /// and Wilson intervals, plus the list diff. Descriptive only — the copy
 /// says so, and nothing here declares a winner.
 struct VariantComparisonSectionView: View {
+    @Environment(\.appTheme) private var appTheme
     let model: DeckCompetitionViewModel
     @State private var variantAID: DeckVariant.ID?
     @State private var variantBID: DeckVariant.ID?
@@ -103,7 +104,7 @@ struct VariantComparisonSectionView: View {
         .accessibilityIdentifier("competition.comparison")
         Text(L10n.Decks.Competition.compareDelta(deltaText(comparison.winRateDelta)))
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
         if let overlap = comparison.intervalsOverlap {
             Label(
                 overlap
@@ -112,12 +113,12 @@ struct VariantComparisonSectionView: View {
                 systemImage: overlap ? "arrow.left.and.right" : "arrow.up.right"
             )
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
         }
         if comparison.hasSmallSample {
             Label(L10n.Decks.Competition.smallSample, systemImage: "exclamationmark.triangle")
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
         diffContent(comparison)
     }
@@ -152,7 +153,7 @@ struct VariantComparisonSectionView: View {
         if comparison.diffLines.isEmpty {
             Text(L10n.Decks.Competition.compareNoDiff)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         } else {
             ForEach(comparison.diffLines, id: \.deckLimitID) { line in
                 LabeledContent {

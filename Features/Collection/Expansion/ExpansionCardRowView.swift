@@ -21,10 +21,10 @@ struct ExpansionCardRowView: View {
                 PTLSelectionCheckmark(isSelected: isSelected)
             }
 
-            CardThumbnailImageView(card: slot.representativeCard)
+            CardThumbnailImageView(card: slot.representativeCard, bucket: .rowThumbnail)
                 .frame(width: 46)
                 .aspectRatio(0.716, contentMode: .fit)
-                .background(PTLColors.cardThumbnailBackground)
+                .background(appTheme.palette.surfaceMuted)
                 .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.md))
                 .overlay {
                     RoundedRectangle(cornerRadius: PTLCornerRadius.md)
@@ -34,12 +34,12 @@ struct ExpansionCardRowView: View {
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 Text(slot.representativeCard.name)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                     .lineLimit(1)
 
                 Text(metadataText)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     .lineLimit(1)
 
                 if let relevance {
@@ -50,8 +50,8 @@ struct ExpansionCardRowView: View {
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
-                    .background(PTLColors.accent(for: appTheme), in: Capsule())
-                    .foregroundStyle(PTLColors.selectedSegmentText)
+                    .background(appTheme.palette.accent(for: appTheme), in: Capsule())
+                    .foregroundStyle(appTheme.palette.onAccent)
                 }
             }
 
@@ -64,16 +64,16 @@ struct ExpansionCardRowView: View {
             if !isSelectionModeEnabled {
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
         .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius, shadow: .gridCell)
         .overlay {
             RoundedRectangle(cornerRadius: appTheme.cornerRadius)
                 .strokeBorder(
-                    isSelected ? PTLColors.selectionBorder : Color.clear,
+                    isSelected ? appTheme.palette.accent : Color.clear,
                     lineWidth: 2
                 )
         }
@@ -85,14 +85,14 @@ struct ExpansionCardRowView: View {
 
     private var borderColor: Color {
         if isSelected {
-            return PTLColors.selectionBorder
+            return appTheme.palette.accent
         }
 
         if ownershipSummary?.isOwned == true {
-            return PTLColors.success.opacity(0.55)
+            return appTheme.palette.success.opacity(0.55)
         }
 
-        return PTLColors.cardThumbnailBorder
+        return appTheme.palette.border
     }
 
     private var metadataText: String {

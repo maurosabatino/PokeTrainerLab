@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 import PokeTrainerLabDesignSystem
 
 struct CollectionImportView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: CollectionImportViewModel
     @State private var showFilePicker = false
     @State private var selectedURL: URL?
@@ -27,7 +28,7 @@ struct CollectionImportView: View {
         List {
             Section {
                 Text(L10n.CollectionImport.description)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 Picker(L10n.CollectionImport.language, selection: Bindable(viewModel).language) {
                     ForEach(languages, id: \.identifier) { language in
                         Text(language.displayName).tag(language)
@@ -42,7 +43,7 @@ struct CollectionImportView: View {
                 }
                 .disabled(viewModel.isWorking)
                 if let filename = viewModel.filename {
-                    Text(verbatim: filename).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    Text(verbatim: filename).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                 }
             } footer: {
                 Text(L10n.CollectionImport.mergeExplanation)
@@ -51,7 +52,7 @@ struct CollectionImportView: View {
                 Section { ProgressView(L10n.CollectionImport.working) }
             }
             if let error = viewModel.errorMessage {
-                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(PTLColors.warning) }
+                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(appTheme.palette.warning) }
             }
             if let plan = viewModel.plan {
                 preview(plan)
@@ -100,7 +101,7 @@ struct CollectionImportView: View {
                 LabeledContent(L10n.CollectionImport.unresolved, value: plan.issues.count.formatted())
                 if viewModel.didImport {
                     Label(L10n.CollectionImport.success, systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(PTLColors.success)
+                        .foregroundStyle(appTheme.palette.success)
                 } else {
                     Button(L10n.CollectionImport.confirm) {
                         Task {
@@ -126,7 +127,7 @@ struct CollectionImportView: View {
                                     ].joined(separator: " · ")
                                 )
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                             }
                             Spacer()
                             Text(counts[card.id]?.copiesCount ?? 0, format: .number)
@@ -142,10 +143,10 @@ struct CollectionImportView: View {
                     ForEach(Array(plan.issues.prefix(50))) { issue in
                         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                             Text(verbatim: "\(issue.line) · \(issue.name)")
-                            Text(reason(issue.reason)).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                            Text(reason(issue.reason)).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                             if !issue.detail.isEmpty {
                                 Text(verbatim: issue.detail).font(.caption2)
-                                    .foregroundStyle(PTLColors.secondaryText)
+                                    .foregroundStyle(appTheme.palette.textSecondary)
                             }
                         }
                     }

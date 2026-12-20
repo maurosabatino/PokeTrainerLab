@@ -130,9 +130,10 @@ public struct CardTraderOffer: Sendable, Hashable, Codable {
     }
 
     /// Unit price in EUR, only when the offer is actually priced in EUR.
-    /// Other currencies are never converted with an invented rate.
+    /// Other currencies are never converted with an invented rate, and a
+    /// zero/non-positive amount is "no price", never a real offer price.
     public var priceEUR: Double? {
-        guard currencyCode.uppercased() == "EUR", priceCents >= 0 else { return nil }
+        guard currencyCode.uppercased() == "EUR", priceCents > 0 else { return nil }
         return Double(priceCents) / 100
     }
 }
@@ -172,9 +173,20 @@ public struct CardTraderQuote: Sendable, Hashable, Codable {
         self.isFromDeviceCache = isFromDeviceCache
     }
 
+    /// Cheapest really-priced Zero offer. Derived by scanning, not by
+    /// trusting `zeroOffers.first`: a quote decoded from the device
+    /// cache may still carry a zero-priced offer first, and that is
+    /// "no price", not the minimum.
+    public var cheapestZeroOffer: CardTraderOffer? {
+        zeroOffers
+            .filter { $0.priceEUR != nil }
+            .min { ($0.priceEUR ?? .infinity) < ($1.priceEUR ?? .infinity) }
+    }
+
     /// Cheapest Zero-eligible EUR unit price matching the preferences.
+    /// Nil when no offer carries a real (positive) price.
     public var minimumZeroPriceEUR: Double? {
-        zeroOffers.first?.priceEUR
+        cheapestZeroOffer?.priceEUR
     }
 
     public func markingDeviceCache() -> CardTraderQuote {

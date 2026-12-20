@@ -3,6 +3,7 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct DeckNoteView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: DeckNoteViewModel
     @State private var loadAttempt = 0
@@ -18,7 +19,7 @@ struct DeckNoteView: View {
             Form {
                 if let error = model.errorMessage {
                     Section {
-                        Text(error).foregroundStyle(PTLColors.secondaryText)
+                        Text(error).foregroundStyle(appTheme.palette.textSecondary)
                         if !model.hasLoaded {
                             Button(L10n.Decks.Notes.retry) { loadAttempt += 1 }
                         }

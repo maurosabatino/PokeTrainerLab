@@ -192,6 +192,8 @@ struct CollectionView: View {
                     .accessibilityLabel(L10n.Collection.Catalog.scopeAccessibility)
                 }
 
+                myCollectionEntry
+
                 CollectionOverviewHeader(
                     viewModel: viewModel,
                     syncCoordinator: backgroundCardSyncCoordinator,
@@ -224,9 +226,63 @@ struct CollectionView: View {
                     }
                 }
             }
-            .padding()
+            .padding(
+                .horizontal,
+                layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
+            )
+            .padding(.vertical, PTLSpacing.md)
         }
         .background(appTheme.palette.background)
+    }
+
+    /// Prominent entry to "La mia collezione" (all owned cards,
+    /// artwork-first). Hidden only when no ownership repository is
+    /// wired (previews), never faked.
+    @ViewBuilder
+    private var myCollectionEntry: some View {
+        if let cardOwnershipRepository {
+            NavigationLink {
+                MyCollectionView(
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    cardPricingRepository: cardPricingRepository,
+                    deckRepository: deckRepository,
+                    preferredLanguage: language,
+                    logger: logger
+                )
+            } label: {
+                HStack(spacing: PTLSpacing.md) {
+                    Image(systemName: "rectangle.stack.fill")
+                        .font(.title3)
+                        .foregroundStyle(appTheme.palette.onAccent)
+                        .frame(width: 44, height: 44)
+                        .background(appTheme.palette.accent, in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.MyCollection.title)
+                            .font(PTLTypography.headline)
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                        Text(L10n.MyCollection.entrySubtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                            .lineLimit(2)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                }
+                .padding(PTLSpacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .ptlCardSurface(
+                    background: appTheme.palette.surface,
+                    cornerRadius: appTheme.cornerRadius,
+                    shadow: .gridCell
+                )
+                .contentShape(RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("collection.myCollection")
+        }
     }
 
     private var skeletonList: some View {
@@ -245,7 +301,7 @@ struct CollectionView: View {
             PTLCollectionLayout.gridColumns
         case .list:
             appTheme == .album
-                ? [GridItem(.adaptive(minimum: 150), spacing: PTLSpacing.md)]
+                ? [GridItem(.adaptive(minimum: 150), spacing: PTLCardGridLayout.columnSpacing)]
                 : [GridItem(.flexible())]
         }
     }
@@ -258,7 +314,11 @@ struct CollectionView: View {
     }
 
     private var setsList: some View {
-        LazyVGrid(columns: setsColumns, spacing: PTLSpacing.md, pinnedViews: .sectionHeaders) {
+        LazyVGrid(
+            columns: setsColumns,
+            spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md,
+            pinnedViews: .sectionHeaders
+        ) {
             ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
                 Section {
                     ForEach(summaries) { summary in
@@ -274,7 +334,7 @@ struct CollectionView: View {
                 } header: {
                     Text(seriesHeaderName(series: series, summaries: summaries))
                         .font(PTLTypography.title3)
-                        .foregroundStyle(PTLColors.primaryText)
+                        .foregroundStyle(appTheme.palette.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, PTLSpacing.xs)
                         .background(appTheme.palette.background)
@@ -294,7 +354,7 @@ private struct CollectionOverviewHeader: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             Text(summaryText)
                 .font(.subheadline)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
 
             if viewModel.isPreloadingMetadata {
                 PTLInlineLoadingText(text: L10n.Common.loading)
@@ -308,15 +368,15 @@ private struct CollectionOverviewHeader: View {
                         Spacer()
                         Text(L10n.Collection.State.setsProgress(completed: progress.completed, total: progress.total))
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     if !progress.currentSetName.isEmpty {
                         Text(verbatim: progress.currentSetName)
                             .font(.caption2)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     ProgressView(value: progress.fraction)
-                        .tint(PTLColors.accent(for: appTheme))
+                        .tint(appTheme.palette.accent(for: appTheme))
                 }
                 .padding(.top, PTLSpacing.xxs)
             }
@@ -328,10 +388,10 @@ private struct CollectionOverviewHeader: View {
                         Spacer()
                         Text(verbatim: "\(progress.completed)/\(progress.total)")
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     ProgressView(value: progress.fraction)
-                        .tint(PTLColors.accent(for: appTheme))
+                        .tint(appTheme.palette.accent(for: appTheme))
                 }
                 .padding(.top, PTLSpacing.xxs)
             }

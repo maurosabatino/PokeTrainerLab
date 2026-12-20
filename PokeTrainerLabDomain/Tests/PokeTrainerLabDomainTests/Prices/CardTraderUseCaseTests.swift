@@ -125,6 +125,130 @@ final class CardTraderUseCaseTests: XCTestCase {
         )
     }
 
+    // Regression: a zero-priced Zero offer is "no price", never the
+    // minimum and never below threshold.
+    func testZeroPricedOffersAreNoPrice() {
+        XCTAssertNil(offer(cents: 0).priceEUR)
+        XCTAssertNil(offer(cents: -100).priceEUR)
+
+        let quote = BuildCardTraderQuoteUseCase().execute(
+            request: request(),
+            offers: [offer(cents: 0), offer(cents: 4963, seller: "real")],
+            fetchedAt: Date(timeIntervalSince1970: 4_000)
+        )
+        XCTAssertEqual(quote.minimumZeroPriceEUR, 49.63)
+        XCTAssertEqual(quote.zeroOffers.map(\.priceCents), [4963])
+        XCTAssertEqual(quote.cheapestZeroOffer?.sellerUsername, "real")
+
+        let zeroOnly = BuildCardTraderQuoteUseCase().execute(
+            request: request(), offers: [offer(cents: 0)],
+            fetchedAt: Date(timeIntervalSince1970: 4_000)
+        )
+        XCTAssertNil(zeroOnly.minimumZeroPriceEUR)
+        XCTAssertNil(zeroOnly.cheapestZeroOffer)
+    }
+
+    func testCachedQuoteWithZeroOfferFirstStillFindsRealMinimum() {
+        // A quote decoded from the device cache bypasses the builder,
+        // so the minimum must scan past a stored zero-priced offer.
+        let cached = CardTraderQuote(
+            blueprintID: 42, languageCode: "it", condition: .nearMintOrBetter,
+            zeroOffers: [offer(cents: 0), offer(cents: 4963, seller: "real")],
+            totalOfferCount: 2, zeroOfferCount: 2,
+            fetchedAt: Date(timeIntervalSince1970: 4_000), isFromDeviceCache: true
+        )
+        XCTAssertEqual(cached.minimumZeroPriceEUR, 49.63)
+        XCTAssertEqual(cached.cheapestZeroOffer?.sellerUsername, "real")
+
+        let item = PriceWatchItem(
+            variantID: "v1", cardName: "Gengar ex", setCode: "sv",
+            collectorNumber: "154", language: .appDefault,
+            hasStoredPricingSource: true, thresholdEUR: 46
+        )
+        let evaluator = EvaluateCardTraderWatchUseCase()
+        XCTAssertTrue(evaluator.execute(
+            items: [item], quotesByVariantID: ["v1": cached]
+        ).isEmpty)
+        XCTAssertTrue(evaluator.notifiableAlerts(
+            items: [item], quotesByVariantID: ["v1": cached]
+        ).isEmpty)
+    }
+
+    func testZeroOnlyQuoteNeverAlertsAndDeckCostStaysUnpriced() {
+        let zeroOnly = CardTraderQuote(
+            blueprintID: 42, languageCode: "it", condition: .nearMintOrBetter,
+            zeroOffers: [offer(cents: 0)], totalOfferCount: 1, zeroOfferCount: 1,
+            fetchedAt: Date(), isFromDeviceCache: true
+        )
+        let item = PriceWatchItem(
+            variantID: "v1", cardName: "Gengar ex", setCode: "sv",
+            collectorNumber: "154", language: .appDefault,
+            hasStoredPricingSource: true, thresholdEUR: 46
+        )
+        XCTAssertTrue(EvaluateCardTraderWatchUseCase().notifiableAlerts(
+            items: [item], quotesByVariantID: ["v1": zeroOnly]
+        ).isEmpty)
+
+        let cost = ComputeCardTraderDeckCostUseCase().execute(lines: [
+            CardTraderDeckCostLineInput(
+                deckLimitID: "x", name: "Card", missingCopies: 1, quote: zeroOnly
+            )
+        ])
+        XCTAssertEqual(cost.unpricedLineCount, 1)
+        XCTAssertEqual(cost.coveredTotalEUR, 0)
+        XCTAssertNil(cost.lines[0].minimumUnitPriceEUR)
+        XCTAssertNil(cost.lines[0].coveredCostEUR)
+    }
+
+    // Marketplace preferences gate per catalog: CardTrader off for
+    // the international catalog silences the Zero alert and its
+    // notification; a Japanese watch keeps its own catalog.
+    func testCardTraderDisabledForCatalogNeverAlertsOrNotifies() {
+        let quote = BuildCardTraderQuoteUseCase().execute(
+            request: request(), offers: [offer(cents: 4400)], fetchedAt: Date()
+        )
+        var preferences = MarketplacePreferences.default
+        preferences.setEnabled(false, for: .cardTrader, in: .international)
+        let evaluator = EvaluateCardTraderWatchUseCase()
+        let international = PriceWatchItem(
+            variantID: "v1", cardName: "Gengar ex", setCode: "sv",
+            collectorNumber: "154", language: .appDefault,
+            hasStoredPricingSource: true, thresholdEUR: 46
+        )
+        XCTAssertTrue(evaluator.execute(
+            items: [international], quotesByVariantID: ["v1": quote],
+            preferences: preferences
+        ).isEmpty)
+        XCTAssertTrue(evaluator.notifiableAlerts(
+            items: [international], quotesByVariantID: ["v1": quote],
+            preferences: preferences
+        ).isEmpty)
+        let japanese = PriceWatchItem(
+            variantID: "v1", cardName: "Gengar ex", setCode: "sv",
+            collectorNumber: "154", language: .japanese,
+            hasStoredPricingSource: true, thresholdEUR: 46
+        )
+        XCTAssertEqual(evaluator.notifiableAlerts(
+            items: [japanese], quotesByVariantID: ["v1": quote],
+            preferences: preferences
+        ).count, 1)
+    }
+
+    func testLegacyZeroCardTraderLastNotifiedDoesNotSuppressRealAlert() {
+        var item = PriceWatchItem(
+            variantID: "v1", cardName: "Gengar ex", setCode: "sv",
+            collectorNumber: "154", language: .appDefault,
+            hasStoredPricingSource: true, thresholdEUR: 46
+        )
+        item.lastNotifiedCardTraderPriceEUR = 0
+        let quote = BuildCardTraderQuoteUseCase().execute(
+            request: request(), offers: [offer(cents: 4400)], fetchedAt: Date()
+        )
+        XCTAssertEqual(EvaluateCardTraderWatchUseCase().notifiableAlerts(
+            items: [item], quotesByVariantID: ["v1": quote]
+        ).map(\.priceEUR), [44])
+    }
+
     // MARK: - Blueprint matching
 
     private var reference: CardTraderCardReference {

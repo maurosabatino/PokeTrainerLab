@@ -30,6 +30,7 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
             regulationMark: "G",
             collectorNumber: CollectorNumber(full: "001/200", numerator: "001", denominator: "200", numeric: 1),
             rarity: CardRarity(designation: "Rare", icon: "star"),
+            illustrator: "5ban Graphics",
             foil: CardFoil(type: "holo", mask: "reverse"),
             sourceMetadata: CardSourceMetadata(provider: .tcgDex),
             images: CardImages(front: URL(string: "https://example.com/\(id).webp")),

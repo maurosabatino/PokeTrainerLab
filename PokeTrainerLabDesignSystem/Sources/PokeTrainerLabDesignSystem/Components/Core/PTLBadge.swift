@@ -42,18 +42,19 @@ public struct PTLBadge: View {
         PTLBadge("MEG")
         PTLBadge(
             "MASTER",
-            foreground: PTLColors.variantBadgeText,
-            background: PTLColors.variantBadgeBackground
+            foreground: AppTheme.album.palette.accentText,
+            background: AppTheme.album.palette.accentSoft
         )
     }
     .padding()
 }
 
 /// Discreet capsule shared by the ownership and variant badges: a
-/// near-opaque surface fill with a hairline border and a soft shadow,
-/// so the badge stays legible over card artwork without the loud
-/// saturated fill (mint / indigo) it used to carry. The foreground
-/// color alone signals the state, paired with icon and count.
+/// near-opaque surface fill with a hairline border and no shadow
+/// (mosaic cells carry a single artwork shadow, slice I), so the
+/// badge stays legible over card artwork without the loud saturated
+/// fill (mint / indigo) it used to carry. The foreground color alone
+/// signals the state, paired with icon and count.
 struct PTLDiscreetBadgeCapsule: ViewModifier {
     @Environment(\.appTheme) private var theme
     let foreground: Color
@@ -68,12 +69,6 @@ struct PTLDiscreetBadgeCapsule: ViewModifier {
                 Capsule()
                     .strokeBorder(theme.palette.border.opacity(0.7), lineWidth: 0.5)
             }
-            .shadow(
-                color: PTLColors.shadowInk.opacity(0.12),
-                radius: 3,
-                x: 0,
-                y: 1
-            )
     }
 }
 

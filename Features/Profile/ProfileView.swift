@@ -15,9 +15,15 @@ struct ProfileNavigationActions {
 /// local data, with cached-price limits declared on the value card.
 struct ProfileView<SettingsDestination: View>: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(AppAppearance.self) private var appearance: AppAppearance?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: ProfileViewModel
+    /// False until the first dashboard load lands: before that the
+    /// dashboard area is a shimmer skeleton, never a spinner over
+    /// zeroed cards. Refreshes keep the loaded content on screen.
+    @State private var hasLoadedOnce = false
 
+    private let dependencies: ProfileDependencies
     private let actions: ProfileNavigationActions
     private let settingsDestination: () -> SettingsDestination
 
@@ -27,6 +33,7 @@ struct ProfileView<SettingsDestination: View>: View {
         @ViewBuilder settingsDestination: @escaping () -> SettingsDestination
     ) {
         _viewModel = State(initialValue: ProfileViewModel(dependencies: dependencies))
+        self.dependencies = dependencies
         self.actions = actions
         self.settingsDestination = settingsDestination
     }
@@ -36,13 +43,21 @@ struct ProfileView<SettingsDestination: View>: View {
             LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
                 header
                 settingsCTA
+                myCollectionEntry
+                if let appearance {
+                    themeStrip(appearance)
+                }
                 if let errorMessage = viewModel.errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(appTheme.palette.warning)
                 }
-                dashboardGrid
-                systemCard
+                if hasLoadedOnce {
+                    dashboardGrid
+                    systemCard
+                } else {
+                    loadingSkeleton
+                }
             }
             .padding(.horizontal, PTLSpacing.md)
             .padding(.top, PTLSpacing.sm)
@@ -53,13 +68,22 @@ struct ProfileView<SettingsDestination: View>: View {
         .background(appTheme.palette.background)
         .navigationTitle(L10n.Profile.title)
         .navigationBarTitleDisplayMode(.inline)
-        .task { await viewModel.load() }
-        .refreshable { await viewModel.load() }
-        .overlay(alignment: .topTrailing) {
-            if viewModel.isLoading {
-                ProgressView().padding(PTLSpacing.md)
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        await viewModel.load()
+        if !Task.isCancelled { hasLoadedOnce = true }
+    }
+
+    private var loadingSkeleton: some View {
+        VStack(spacing: PTLSpacing.sm) {
+            ForEach(0 ..< 4, id: \.self) { _ in
+                PTLSkeletonCard()
             }
         }
+        .accessibilityHidden(true)
     }
 
     private var header: some View {
@@ -183,6 +207,116 @@ struct ProfileView<SettingsDestination: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("profile.settings")
+    }
+
+    /// Instant theme switch right from the profile: tapping a swatch
+    /// applies and persists the theme app-wide in the same frame;
+    /// the full gallery with live previews lives in Settings.
+    private func themeStrip(_ appearance: AppAppearance) -> some View {
+        PTLCardContainer {
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                HStack {
+                    Label(L10n.Appearance.title, systemImage: "paintpalette")
+                        .font(PTLTypography.headline)
+                        .foregroundStyle(appTheme.palette.textPrimary)
+                    Spacer()
+                    Text(appearance.theme.localizedName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.accentText)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: PTLSpacing.sm) {
+                        ForEach(AppTheme.allCases, id: \.self) { theme in
+                            themeSwatch(theme, appearance: appearance)
+                        }
+                    }
+                    .padding(.vertical, PTLSpacing.xxs)
+                }
+            }
+        }
+    }
+
+    private func themeSwatch(_ theme: AppTheme, appearance: AppAppearance) -> some View {
+        let isSelected = appearance.theme == theme
+        return Button {
+            appearance.theme = theme
+        } label: {
+            VStack(spacing: PTLSpacing.xxs) {
+                ZStack {
+                    Circle()
+                        .fill(PTLGradient.hero(for: theme))
+                        .frame(width: 44, height: 44)
+                    Image(systemName: theme.systemImage)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(theme.palette.heroText)
+                    if isSelected {
+                        Circle()
+                            .strokeBorder(theme.palette.accent, lineWidth: 2)
+                            .frame(width: 52, height: 52)
+                    }
+                }
+                .frame(width: 52, height: 52)
+                Text(theme.localizedName)
+                    .font(.caption2)
+                    .foregroundStyle(
+                        isSelected ? appTheme.palette.textPrimary : appTheme.palette.textSecondary
+                    )
+                    .lineLimit(1)
+            }
+            .frame(width: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(theme.localizedName)
+        .accessibilityHint(L10n.Appearance.tapToApply)
+        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : [.isButton])
+    }
+
+    /// Entry to "La mia collezione" (all owned cards) without
+    /// leaving the profile sheet; the collection/value dashboard
+    /// cards below still jump to the Collezione tab.
+    private var myCollectionEntry: some View {
+        NavigationLink {
+            MyCollectionView(
+                cardRepository: dependencies.cardRepository,
+                cardOwnershipRepository: dependencies.cardOwnershipRepository,
+                cardPricingRepository: dependencies.cardPricingRepository,
+                deckRepository: dependencies.deckRepository,
+                preferredLanguage: viewModel.profile.cardLanguage,
+                logger: dependencies.logger
+            )
+        } label: {
+            HStack(spacing: PTLSpacing.md) {
+                Image(systemName: "rectangle.stack.fill")
+                    .font(.title3)
+                    .foregroundStyle(appTheme.palette.onAccent)
+                    .frame(width: 44, height: 44)
+                    .background(appTheme.palette.accent, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.MyCollection.title)
+                        .font(PTLTypography.headline)
+                        .foregroundStyle(appTheme.palette.textPrimary)
+                    Text(L10n.MyCollection.entrySubtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .lineLimit(2)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(appTheme.palette.textSecondary)
+            }
+            .padding(PTLSpacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .ptlCardSurface(
+                background: appTheme.palette.surface,
+                cornerRadius: appTheme.cornerRadius,
+                shadow: .gridCell
+            )
+            .contentShape(RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("profile.myCollection")
     }
 
     private var dashboardGrid: some View {

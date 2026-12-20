@@ -8,6 +8,7 @@ import PokeTrainerLabDesignSystem
 /// The division defaults to "Automatic": computed from the date of
 /// birth for the current season, with a manual override when picked.
 struct PlayIdentityFields: View {
+    @Environment(\.appTheme) private var appTheme
     @Binding var firstName: String
     @Binding var lastName: String
     @Binding var playerID: String
@@ -55,7 +56,7 @@ struct PlayIdentityFields: View {
         if ageDivisionOverride == nil, hasDateOfBirth {
             Text(L10n.Settings.Profile.divisionComputed(computedDivision.displayName))
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 

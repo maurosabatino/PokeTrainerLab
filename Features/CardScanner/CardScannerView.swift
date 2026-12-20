@@ -88,7 +88,7 @@ struct CardScannerView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 24))
                 Text(L10n.CardScanner.hint)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 if let candidate = viewModel.candidateMatches.first {
                     candidateBanner(candidate)
                 }
@@ -124,10 +124,10 @@ struct CardScannerView: View {
             VStack(alignment: .leading, spacing: PTLSpacing.md) {
                 Text(L10n.CardScanner.confirmTitle)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 Text(L10n.CardScanner.confirmDescription)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 ForEach(viewModel.matches) { match in
                     matchRow(match)
                 }
@@ -175,11 +175,11 @@ struct CardScannerView: View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             Text(L10n.CardScanner.chooseDeck)
                 .font(.headline)
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
             if viewModel.decks.isEmpty {
                 Text(L10n.CardScanner.noDecks)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             } else {
                 ForEach(viewModel.decks) { deck in
                     Button {
@@ -204,14 +204,14 @@ struct CardScannerView: View {
             viewModel.selectMatch(id: match.id)
         } label: {
             HStack(spacing: PTLSpacing.sm) {
-                CardThumbnailImageView(card: match.card)
+                CardThumbnailImageView(card: match.card, bucket: .rowThumbnail)
                     .frame(width: 44)
                     .aspectRatio(0.716, contentMode: .fit)
                 matchSummary(match)
                 Spacer()
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(PTLColors.accent(for: appTheme))
+                        .foregroundStyle(appTheme.palette.accent(for: appTheme))
                         .accessibilityLabel(L10n.Common.Accessibility.selected)
                 }
             }
@@ -220,7 +220,7 @@ struct CardScannerView: View {
             .overlay {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 18)
-                        .stroke(PTLColors.accent(for: appTheme), lineWidth: 2)
+                        .stroke(appTheme.palette.accent(for: appTheme), lineWidth: 2)
                 }
             }
         }
@@ -231,13 +231,13 @@ struct CardScannerView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(match.card.name)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
             Text(verbatim: "\(match.card.setAbbreviation) · \(match.card.collectorNumber.full)")
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             Text(confidenceLabel(match.confidence))
                 .font(.caption2)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 
@@ -300,7 +300,7 @@ struct CardScannerView: View {
                 if viewModel.isSweepMode {
                     Text(L10n.Deep.Sweep.hint)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     sweepTargetPickers
                     if let session = viewModel.sweepSession, !session.items.isEmpty {
                         HStack(spacing: PTLSpacing.sm) {
@@ -325,12 +325,12 @@ struct CardScannerView: View {
                             Spacer()
                             Text(L10n.Deep.Sweep.page(session.currentPage))
                                 .font(.caption.monospacedDigit())
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                         if session.pendingCount > 0 {
                             Text(L10n.Deep.Sweep.pendingPreserved)
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                         ForEach(session.items) { item in
                             sweepItemRow(item)
@@ -374,7 +374,7 @@ struct CardScannerView: View {
                     } else {
                         Text(L10n.Deep.Sweep.queueEmpty)
                             .font(.subheadline)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
             }
@@ -439,7 +439,7 @@ struct CardScannerView: View {
                 HStack(spacing: PTLSpacing.xs) {
                     Text(verbatim: "\(item.setCode) · \(item.collectorNumber)")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     if item.isDuplicate {
                         Label(L10n.Deep.Sweep.duplicate, systemImage: "doc.on.doc")
                             .font(.caption2.weight(.semibold))
@@ -456,11 +456,11 @@ struct CardScannerView: View {
                     if let page = item.pageNumber, let pocket = item.pocketIndex {
                         Text(L10n.Deep.Sweep.pagePocket(page: page, pocket: pocket))
                             .font(.caption2.monospacedDigit())
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     } else if let page = item.pageNumber {
                         Text(L10n.Deep.Sweep.page(page))
                             .font(.caption2.monospacedDigit())
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
             }
@@ -527,14 +527,14 @@ struct CardScannerView: View {
                 if viewModel.hasSearchedManually, viewModel.manualMatches.isEmpty {
                     Text(L10n.CardScanner.manualNoResults)
                         .font(.subheadline)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 ForEach(viewModel.manualMatches) { match in
                     Button {
                         Task { await viewModel.selectManualMatch(match) }
                     } label: {
                         HStack(spacing: PTLSpacing.sm) {
-                            CardThumbnailImageView(card: match.card)
+                            CardThumbnailImageView(card: match.card, bucket: .rowThumbnail)
                                 .frame(width: 36)
                                 .aspectRatio(0.716, contentMode: .fit)
                             matchSummary(match)

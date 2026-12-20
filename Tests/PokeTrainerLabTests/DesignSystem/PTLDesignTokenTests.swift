@@ -2,9 +2,10 @@ import Foundation
 import XCTest
 @testable import PokeTrainerLabDesignSystem
 
-/// Studio pulito token guarantees: exact approved Studio values, WCAG AA
-/// contrast for every text-bearing pair in every theme (light and dark),
-/// and shape radii inside the documented ranges.
+/// Theme catalog guarantees: exact approved Studio pulito values, WCAG
+/// AA contrast for every text-bearing pair in every catalog theme
+/// (light and dark), a complete declarative registry, visibly distinct
+/// palettes, and shape radii inside the documented ranges.
 final class PTLDesignTokenTests: XCTestCase {
     func test_studioLightMatchesApprovedTokens() {
         let spec = PTLColors.spec(for: .studio)
@@ -39,6 +40,8 @@ final class PTLDesignTokenTests: XCTestCase {
                 (spec.danger, spec.dangerSoft),
                 (spec.heroText, spec.hero),
                 (spec.heroSecondary, spec.hero),
+                (spec.heroText, spec.heroEnd),
+                (spec.heroSecondary, spec.heroEnd),
                 // Pairs the accessibility audit found in real call sites:
                 // accent as text/tint on background, secondary text on
                 // accentSoft chips, status text on surface/background.
@@ -77,14 +80,37 @@ final class PTLDesignTokenTests: XCTestCase {
         XCTAssertTrue((16 ... 20).contains(PTLCornerRadius.gridCard))
     }
 
-    func test_themesAreModesWithDistinctPalettes() {
-        XCTAssertNotEqual(PTLColors.spec(for: .studio), PTLColors.spec(for: .album))
-        XCTAssertNotEqual(PTLColors.spec(for: .studio), PTLColors.spec(for: .arena))
-        // Album stays cold: blue channel dominates red in light neutrals,
-        // so no cream/peach palette can creep back in.
-        let album = PTLColors.spec(for: .album)
-        for hex in [album.background.light, album.surfaceMuted.light, album.accentSoft.light] {
-            XCTAssertGreaterThan(hex & 0xFF, (hex >> 16) & 0xFF)
+    func test_catalogRegistryIsCompleteAndPalettesAreDistinct() {
+        // Every case has a registry entry (a theme added without one
+        // would silently fall back to Studio and fail here), and the
+        // catalog is the full ten-theme set.
+        XCTAssertEqual(Set(AppTheme.registry.keys), Set(AppTheme.allCases))
+        XCTAssertEqual(AppTheme.allCases.count, 10)
+        // No two themes share a palette, and the visible identity
+        // tokens (background, accent, hero) are never all equal, so
+        // switching theme is always perceptible.
+        for (index, theme) in AppTheme.allCases.enumerated() {
+            for other in AppTheme.allCases.dropFirst(index + 1) {
+                let spec = PTLColors.spec(for: theme)
+                let otherSpec = PTLColors.spec(for: other)
+                XCTAssertNotEqual(spec, otherSpec, "\(theme) vs \(other)")
+                XCTAssertFalse(
+                    spec.background == otherSpec.background
+                        && spec.accent == otherSpec.accent
+                        && spec.hero == otherSpec.hero,
+                    "\(theme) vs \(other) would look identical"
+                )
+            }
+        }
+        // Studio pulito and Album stay cold: blue channel dominates red
+        // in light neutrals, so no cream/peach palette can creep into
+        // the default or the collection theme. (Tramonto is the one
+        // explicitly warm catalog entry.)
+        for theme in [AppTheme.studio, .album] {
+            let spec = PTLColors.spec(for: theme)
+            for hex in [spec.background.light, spec.surfaceMuted.light, spec.accentSoft.light] {
+                XCTAssertGreaterThan(hex & 0xFF, (hex >> 16) & 0xFF, "\(theme)")
+            }
         }
     }
 

@@ -138,7 +138,7 @@ struct DeepCollectionView: View {
             Section {
                 Text(L10n.Deep.subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 if let errorMessage = viewModel.errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
@@ -160,7 +160,7 @@ struct DeepCollectionView: View {
             Section {
                 Text(L10n.Deep.limitsNote)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
         .refreshable { await viewModel.load() }
@@ -189,7 +189,7 @@ struct DeepCollectionView: View {
                 Text(viewModel.locations.isEmpty
                     ? L10n.Deep.Locations.empty : L10n.Deep.Locations.noResults)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             } else {
                 LazyVGrid(
                     columns: [GridItem(.flexible()), GridItem(.flexible())],
@@ -279,17 +279,17 @@ struct DeepCollectionView: View {
                 .lineLimit(1)
             Text(verbatim: locationSubtitle(location))
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .lineLimit(1)
             Text(L10n.Deep.Locations.copies(summary?.copies ?? 0))
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             if let target = location.targetCopies {
                 Text(L10n.Deep.Locations.targetProgress(
                     copies: summary?.copies ?? 0, target: target
                 ))
                 .font(.caption2.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             }
             if location.isArchived {
                 Label(L10n.Deep.Locations.archived, systemImage: "archivebox")
@@ -356,7 +356,7 @@ struct DeepCollectionView: View {
             if viewModel.decks.isEmpty {
                 Text(L10n.Deep.Pull.noDecks)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             } else {
                 Picker(L10n.Deep.Pull.chooseDeck, selection: Bindable(viewModel).selectedDeckID) {
                     ForEach(viewModel.decks) { deck in
@@ -393,7 +393,7 @@ struct DeepCollectionView: View {
                                     if !line.positionLabel.isEmpty {
                                         Text(verbatim: line.positionLabel)
                                             .font(.caption)
-                                            .foregroundStyle(PTLColors.secondaryText)
+                                            .foregroundStyle(appTheme.palette.textSecondary)
                                     }
                                     Spacer()
                                     Text(verbatim: "×\(line.quantity)")
@@ -444,7 +444,7 @@ struct DeepCollectionView: View {
                                 ledger: reconciliation.ledgerNetCopies
                             ))
                             .font(.caption.monospacedDigit())
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                         }
                     }
                     Button(L10n.Deep.Ledger.alignAll) {
@@ -460,7 +460,7 @@ struct DeepCollectionView: View {
             if viewModel.ledger.isEmpty {
                 Text(L10n.Deep.Ledger.empty)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             ForEach(Array(viewModel.ledger.reversed().prefix(30))) { entry in
                 ledgerRow(entry)
@@ -472,7 +472,7 @@ struct DeepCollectionView: View {
             }
             Text(L10n.Deep.Ledger.appendOnlyNote)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 
@@ -483,7 +483,7 @@ struct DeepCollectionView: View {
                     .font(.subheadline.weight(.semibold))
                 Text(verbatim: ledgerSubtitle(entry))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             Spacer()
             Text(verbatim: entry.signedQuantity > 0
@@ -537,14 +537,14 @@ struct DeepCollectionView: View {
             if let newest = coverage.newestCapture {
                 Text(verbatim: newest.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if !coverage.sources.isEmpty {
                 Text(verbatim: coverage.sources
                     .map { L10n.Deep.Prices.sourceLabel($0) }
                     .joined(separator: " · "))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             Picker(L10n.Deep.Prices.range, selection: $priceRange) {
                 ForEach(
@@ -561,7 +561,7 @@ struct DeepCollectionView: View {
                     Text(verbatim: L10n.Deep.Prices.sourceLabel(series.source)
                         + " · " + series.currencyCode)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     if let minimum = series.minimum, let maximum = series.maximum {
                         Text(L10n.Deep.Prices.stats(
                             min: minimum.formatted(
@@ -578,7 +578,7 @@ struct DeepCollectionView: View {
                     }
                     Text(L10n.Deep.Prices.seriesPoints(series.points.count))
                         .font(.caption2)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             ForEach(viewModel.costVsValue) { row in
@@ -606,7 +606,7 @@ struct DeepCollectionView: View {
                     if !row.isComplete {
                         Text(L10n.Deep.Prices.partial)
                             .font(.caption2)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
                 .font(.subheadline)
@@ -618,7 +618,7 @@ struct DeepCollectionView: View {
             }
             Text(L10n.Deep.Prices.captureNote)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 
@@ -644,7 +644,7 @@ struct DeepCollectionView: View {
             } else {
                 Text(L10n.Deep.Sweep.hint)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 Button {
                     isScannerPresented = true
                 } label: {
@@ -734,7 +734,7 @@ private struct StorageLocationDetailView: View {
                         let contents = viewModel.placements(in: location.id)
                         if contents.isEmpty {
                             Text(L10n.Deep.Locations.empty)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                         ForEach(contents) { placement in
                             HStack {
@@ -746,7 +746,7 @@ private struct StorageLocationDetailView: View {
                                     if !placement.positionLabel.isEmpty {
                                         Text(verbatim: placement.positionLabel)
                                             .font(.caption)
-                                            .foregroundStyle(PTLColors.secondaryText)
+                                            .foregroundStyle(appTheme.palette.textSecondary)
                                     }
                                 }
                                 Spacer()
@@ -882,6 +882,7 @@ private struct StorageLocationEditorSheet: View {
 }
 
 private struct AddLedgerEntrySheet: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     @Bindable var viewModel: DeepCollectionViewModel
     @State private var searchText = ""
@@ -965,7 +966,7 @@ private struct AddLedgerEntrySheet: View {
                     Text(verbatim: summary.name)
                     Text(verbatim: "\(summary.setAbbreviation) · \(summary.collectorNumber.full)")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 Spacer()
                 if selectedVariantID == summary.identity.variantID {

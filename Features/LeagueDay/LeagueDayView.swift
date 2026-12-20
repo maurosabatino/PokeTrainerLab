@@ -6,6 +6,7 @@ import PokeTrainerLabDesignSystem
 /// Championship Points register and the lent/borrowed return
 /// checklist. Fully offline; entry point is Decks.
 struct LeagueDayView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: LeagueDayViewModel
     @State private var isStartPresented = false
     @State private var isChampionshipEditorPresented = false
@@ -26,14 +27,14 @@ struct LeagueDayView: View {
             if let errorMessage = viewModel.errorMessage {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
             if viewModel.matchSyncFailed {
                 Section {
                     Label(L10n.LeagueDay.matchSyncFailed, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
             tournamentSection
@@ -42,7 +43,7 @@ struct LeagueDayView: View {
             Section {
                 Text(L10n.LeagueDay.localOnlyFooter)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
         .navigationTitle(L10n.LeagueDay.title)
@@ -88,7 +89,7 @@ struct LeagueDayView: View {
                 if viewModel.decks.isEmpty, !viewModel.isLoading {
                     Text(L10n.LeagueDay.noDecks)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             ForEach(viewModel.pastSessions) { session in
@@ -124,7 +125,7 @@ struct LeagueDayView: View {
             }
             Text(verbatim: "\(session.deckName) · \(session.variantName)")
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             HStack(spacing: PTLSpacing.sm) {
                 Text(session.startedAt, format: .dateTime.day().month().year())
                 Text(L10n.LeagueDay.points(summary.points))
@@ -133,7 +134,7 @@ struct LeagueDayView: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 
@@ -150,7 +151,7 @@ struct LeagueDayView: View {
                             points: total.totalPoints, events: total.eventCount
                         ))
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     Spacer()
                     Text(L10n.LeagueDay.points(total.totalPoints))
@@ -188,7 +189,7 @@ struct LeagueDayView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.eventName)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 HStack(spacing: PTLSpacing.sm) {
                     Text(entry.date, format: .dateTime.day().month().year())
                     Text(L10n.LeagueDay.championshipEventType(entry.eventType))
@@ -198,13 +199,13 @@ struct LeagueDayView: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             }
             Spacer()
             Text(L10n.LeagueDay.points(entry.points))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
         }
         .contentShape(Rectangle())
     }
@@ -217,7 +218,7 @@ struct LeagueDayView: View {
             if viewModel.outstandingLoans.isEmpty, viewModel.returnedLoans.isEmpty {
                 Text(L10n.LeagueDay.noLoans)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             ForEach(viewModel.outstandingLoans) { loan in
                 loanRow(loan)
@@ -254,7 +255,7 @@ struct LeagueDayView: View {
             } label: {
                 Image(systemName: loan.isFullyReturned ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(loan.isFullyReturned ? PTLColors.successText : PTLColors.secondaryText)
+                    .foregroundStyle(loan.isFullyReturned ? appTheme.palette.successText : appTheme.palette.textSecondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(
@@ -269,7 +270,7 @@ struct LeagueDayView: View {
                     HStack(spacing: PTLSpacing.sm) {
                         Text(loan.cardName)
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PTLColors.primaryText)
+                            .foregroundStyle(appTheme.palette.textPrimary)
                         PTLBadge(L10n.LeagueDay.loanDirection(loan.direction))
                         if overdue {
                             PTLBadge(L10n.LeagueDay.overdue)
@@ -288,11 +289,11 @@ struct LeagueDayView: View {
                         }
                     }
                     .font(.caption)
-                    .foregroundStyle(overdue ? PTLColors.warning : PTLColors.secondaryText)
+                    .foregroundStyle(overdue ? appTheme.palette.warning : appTheme.palette.textSecondary)
                     if let purpose = loan.purpose {
                         Text(purpose)
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

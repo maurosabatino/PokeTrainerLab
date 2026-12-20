@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
 struct CollectionFilterBar: View {
+    @Environment(\.appTheme) private var appTheme
     let selectedCardType: CardType?
     let selectedTags: Set<CompetitiveTag>
     let onSelectCardType: (CardType?) -> Void
@@ -70,7 +71,7 @@ struct CollectionFilterBar: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             Text(title)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .textCase(.uppercase)
 
             ScrollView(.horizontal, showsIndicators: false) {

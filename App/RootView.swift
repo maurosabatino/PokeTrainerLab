@@ -51,7 +51,6 @@ struct RootView: View {
 
     var body: some View {
         tabs
-        .tint(dependencyContainer.appearance.theme.palette.accent)
         .environment(\.appTopBarActions, AppTopBarActions(
             openSearch: { isSearchPresented = true },
             openProfile: { isProfilePresented = true },
@@ -67,6 +66,10 @@ struct RootView: View {
         .environment(\.deepCollectionRepository, dependencyContainer.deepCollectionRepository)
         .environment(\.cardPricingRepository, dependencyContainer.cardPricingRepository)
         .environment(\.cardTraderWorkspace, dependencyContainer.cardTraderWorkspace)
+        .environment(
+            \.marketplacePreferencesStore,
+            dependencyContainer.marketplacePreferencesStore
+        )
         .environment(\.pokedexEnrichmentRepository, dependencyContainer.pokedexEnrichmentRepository)
         .environment(\.personalCalendarWorkspace, PersonalCalendarWorkspace(
             repository: dependencyContainer.personalEventRepository,
@@ -103,6 +106,7 @@ struct RootView: View {
         }
         .sheet(item: $pendingDeckPresentation) { presentation in
             if let competition = dependencyContainer.competitionRepository {
+                AppThemeEnvironment(appearance: dependencyContainer.appearance) {
                 NavigationStack {
                     DeckCompetitionView(
                         deck: presentation.deck,
@@ -114,9 +118,11 @@ struct RootView: View {
                         initialMatchDraft: presentation.draft
                     )
                 }
+                }
             }
         }
         .sheet(isPresented: $isOnboardingPresented) {
+            AppThemeEnvironment(appearance: dependencyContainer.appearance) {
             OnboardingView { action in
                 OnboardingCompletionStore().markCompleted()
                 isOnboardingPresented = false
@@ -126,11 +132,15 @@ struct RootView: View {
                 case .explore: selectedTab = .home
                 }
             }
+            }
         }
         .sheet(isPresented: $isSearchPresented) {
-            searchScreen
+            AppThemeEnvironment(appearance: dependencyContainer.appearance) {
+                searchScreen
+            }
         }
         .sheet(isPresented: $isProfilePresented) {
+            AppThemeEnvironment(appearance: dependencyContainer.appearance) {
             NavigationStack {
                 profileScreen
                     .toolbar {
@@ -144,6 +154,7 @@ struct RootView: View {
                         }
                     }
             }
+            }
             .task { await offlineDownloads.refreshCacheStats() }
         }
         .task {
@@ -155,6 +166,7 @@ struct RootView: View {
             ).refresh()
         }
         .sheet(isPresented: $isCollectionImportPresented) {
+            AppThemeEnvironment(appearance: dependencyContainer.appearance) {
             NavigationStack {
                 CollectionImportView(
                     repository: dependencyContainer.makeCollectionImportRepository(),
@@ -168,6 +180,7 @@ struct RootView: View {
                         Button(L10n.Common.ok) { isCollectionImportPresented = false }
                     }
                 }
+            }
             }
         }
     }
@@ -251,6 +264,7 @@ struct RootView: View {
             dashboardData: dependencyContainer.makeHomeDashboardDataProvider(),
             userProfileRepository: dependencyContainer.userProfileRepository,
             banListRepository: dependencyContainer.banListRepository,
+            cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
             logger: dependencyContainer.logger,
             onOpenCollection: { selectedTab = .collection },
             onOpenDecks: { selectedTab = .decks },
@@ -326,13 +340,16 @@ struct RootView: View {
                 dashboardData: dependencyContainer.makeHomeDashboardDataProvider(),
                 deckRepository: dependencyContainer.deckRepository,
                 matchRepository: dependencyContainer.competitionRepository,
+                cardRepository: dependencyContainer.cardRepository,
                 cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
                 cardPricingRepository: dependencyContainer.cardPricingRepository,
                 priceWatchRepository: dependencyContainer.priceWatchRepository,
                 pricingProvider: dependencyContainer.cardPricingProvider,
                 personalEventRepository: dependencyContainer.personalEventRepository,
                 systemStatus: profileSystemStatus,
-                logger: dependencyContainer.logger
+                logger: dependencyContainer.logger,
+                marketplacePreferencesRepository:
+                    dependencyContainer.marketplacePreferencesRepository
             ),
             actions: ProfileNavigationActions(
                 openDecks: {
@@ -405,6 +422,7 @@ struct RootView: View {
                     logger: dependencyContainer.logger
                 ),
                 cardTraderWorkspace: dependencyContainer.cardTraderWorkspace,
+                marketplacePreferencesStore: dependencyContainer.marketplacePreferencesStore,
                 syncStateRepository: dependencyContainer.syncStateRepository,
                 imagePipeline: dependencyContainer.imagePipeline,
                 deckNoteRepository: dependencyContainer.deckNoteRepository,

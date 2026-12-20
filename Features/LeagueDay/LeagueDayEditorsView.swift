@@ -206,6 +206,7 @@ struct ChampionshipPointsEditorView: View {
 // MARK: - Loan editor
 
 struct CardLoanEditorView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     let viewModel: LeagueDayViewModel
     let loan: CardLoan?
@@ -326,7 +327,7 @@ struct CardLoanEditorView: View {
                         Text(selectedCard.name).font(.headline)
                         Text(verbatim: cardDetail(selectedCard))
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     Spacer()
                     Button(L10n.LeagueDay.edit) { self.selectedCard = nil }
@@ -340,10 +341,10 @@ struct CardLoanEditorView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(card.name)
-                                .foregroundStyle(PTLColors.primaryText)
+                                .foregroundStyle(appTheme.palette.textPrimary)
                             Text(verbatim: cardDetail(card))
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                     }
                     .buttonStyle(.plain)

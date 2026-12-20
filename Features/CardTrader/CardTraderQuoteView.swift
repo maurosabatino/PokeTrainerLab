@@ -7,6 +7,7 @@ import PokeTrainerLabDesignSystem
 /// typed errors. Used by card detail and the watchlist so the honesty
 /// copy exists exactly once.
 struct CardTraderQuoteView: View {
+    @Environment(\.appTheme) private var appTheme
     let outcome: CardTraderQuoteOutcome?
     let isLoading: Bool
     let errorMessage: String?
@@ -18,7 +19,7 @@ struct CardTraderQuoteView: View {
             HStack {
                 Label(L10n.CardTrader.quoteTitle, systemImage: "storefront")
                     .font(.headline)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 Spacer()
                 if isLoading {
                     ProgressView()
@@ -35,7 +36,7 @@ struct CardTraderQuoteView: View {
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .font(.footnote)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         }
     }
@@ -54,7 +55,7 @@ struct CardTraderQuoteView: View {
         if isLoading, outcome == nil {
             Text(L10n.CardTrader.quoteLoading)
                 .font(.footnote)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
         switch outcome {
         case .disabled?:
@@ -75,7 +76,7 @@ struct CardTraderQuoteView: View {
     private func hint(_ text: String) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
     }
 
     @ViewBuilder
@@ -87,11 +88,11 @@ struct CardTraderQuoteView: View {
                 )
             )
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(PTLColors.primaryText)
-            if let seller = quote.zeroOffers.first?.sellerUsername {
+            .foregroundStyle(appTheme.palette.textPrimary)
+            if let seller = quote.cheapestZeroOffer?.sellerUsername {
                 Text(L10n.CardTrader.quoteSeller(seller))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         } else {
             hint(L10n.CardTrader.quoteNoZeroOffers)
@@ -102,14 +103,14 @@ struct CardTraderQuoteView: View {
             )
         )
         .font(.caption)
-        .foregroundStyle(PTLColors.secondaryText)
+        .foregroundStyle(appTheme.palette.textSecondary)
         Text(
             L10n.CardTrader.quoteFetchedAt(
                 quote.fetchedAt.formatted(date: .abbreviated, time: .shortened)
             )
         )
         .font(.caption)
-        .foregroundStyle(PTLColors.secondaryText)
+        .foregroundStyle(appTheme.palette.textSecondary)
         hint(L10n.CardTrader.quoteCacheNote)
         hint(L10n.CardTrader.quoteNoDeliveryNote)
     }
@@ -121,7 +122,7 @@ struct CardTraderQuoteView: View {
     ) -> some View {
         Text(L10n.CardTrader.mappingAmbiguousTitle)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(PTLColors.primaryText)
+            .foregroundStyle(appTheme.palette.textPrimary)
         hint(L10n.CardTrader.mappingAmbiguousHint)
         ForEach(candidates) { candidate in
             Button {
@@ -131,14 +132,14 @@ struct CardTraderQuoteView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(candidate.blueprint.name)
                             .font(.subheadline)
-                            .foregroundStyle(PTLColors.primaryText)
+                            .foregroundStyle(appTheme.palette.textPrimary)
                         Text(verbatim: candidateDetail(candidate))
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     Spacer()
                     Image(systemName: "checkmark.circle")
-                        .foregroundStyle(PTLColors.accentText)
+                        .foregroundStyle(appTheme.palette.accentText)
                 }
                 .contentShape(Rectangle())
             }
@@ -167,6 +168,7 @@ struct CardTraderQuoteView: View {
 /// deck detail gap section. Totals always travel with their caveats:
 /// unpriced/partial/ambiguous counts and the cache/no-delivery note.
 struct CardTraderDeckCostView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var calculationID: UUID?
     let outcome: CardTraderDeckCostOutcome?
     let isLoading: Bool
@@ -178,7 +180,7 @@ struct CardTraderDeckCostView: View {
             HStack {
                 Label(L10n.CardTrader.deckCostTitle, systemImage: "storefront")
                     .font(.headline)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 Spacer()
                 if isLoading {
                     ProgressView()
@@ -189,7 +191,7 @@ struct CardTraderDeckCostView: View {
             } else if isLoading {
                 Text(L10n.CardTrader.deckCostLoading)
                     .font(.footnote)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             Button {
                 calculationID = UUID()
@@ -204,7 +206,7 @@ struct CardTraderDeckCostView: View {
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .font(.footnote)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         }
         .task(id: calculationID) {
@@ -221,7 +223,7 @@ struct CardTraderDeckCostView: View {
             )
         )
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(PTLColors.primaryText)
+        .foregroundStyle(appTheme.palette.textPrimary)
         if outcome.cost.unpricedLineCount > 0 {
             note(L10n.CardTrader.deckCostUnpriced(outcome.cost.unpricedLineCount))
         }
@@ -250,11 +252,11 @@ struct CardTraderDeckCostView: View {
             HStack {
                 Text(line.name)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 Spacer()
                 Text(verbatim: "−\(line.missingCopies)")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
             if let unit = line.minimumUnitPriceEUR,
                let covered = line.coveredCostEUR {
@@ -265,7 +267,7 @@ struct CardTraderDeckCostView: View {
                     )
                 )
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 if !line.isFullyCovered {
                     Text(
                         L10n.CardTrader.deckCostCovered(
@@ -274,7 +276,7 @@ struct CardTraderDeckCostView: View {
                         )
                     )
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
                 }
             }
         }
@@ -283,6 +285,6 @@ struct CardTraderDeckCostView: View {
     private func note(_ text: String) -> some View {
         Text(text)
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
     }
 }

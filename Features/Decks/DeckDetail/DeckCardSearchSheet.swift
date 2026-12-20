@@ -7,6 +7,7 @@ import PokeTrainerLabDesignSystem
 /// the Search feature) and adds one copy per tap. Rows at their copy
 /// limit show a disabled button instead of failing after the tap.
 struct DeckCardSearchSheet: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
 
     let viewModel: DeckDetailViewModel
@@ -83,8 +84,8 @@ struct DeckCardSearchSheet: View {
                     .font(.title3)
                     .foregroundStyle(
                         viewModel.canAddCopy(of: card)
-                            ? PTLColors.accent
-                            : PTLColors.secondaryText
+                            ? appTheme.palette.accent
+                            : appTheme.palette.textSecondary
                     )
             }
             .buttonStyle(.plain)
@@ -101,10 +102,10 @@ struct DeckCardSearchSheet: View {
                 Text(verbatim: "\(copies)x")
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 Text(L10n.Decks.Builder.inDeck)
                     .font(.caption2)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }

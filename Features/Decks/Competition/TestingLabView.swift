@@ -39,6 +39,7 @@ struct TestingLabSectionView: View {
 /// Native List/Form components throughout (Liquid Glass), Studio pulito
 /// tokens for content emphasis only.
 struct TestingLabView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: TestingLabViewModel
     @State private var showingAddTarget = false
     private let aiWorkspace: AICoachingWorkspace?
@@ -71,7 +72,7 @@ struct TestingLabView: View {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
             gauntletSection
@@ -92,7 +93,7 @@ struct TestingLabView: View {
         Section {
             Text(L10n.Decks.Competition.Testing.intro)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             if let variant = viewModel.selectedVariant {
                 Label(
                     L10n.Decks.Competition.Testing.variantScope(variant.name),
@@ -105,7 +106,7 @@ struct TestingLabView: View {
                     systemImage: "square.stack.3d.up"
                 )
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }
@@ -117,7 +118,7 @@ struct TestingLabView: View {
             if viewModel.coverage.isEmpty {
                 Text(L10n.Decks.Competition.Testing.Gauntlet.empty)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             ForEach(Array(viewModel.coverage.enumerated()), id: \.element.id) { index, coverage in
                 gauntletRow(coverage, isPriority: index == 0 && !coverage.isCovered)
@@ -141,12 +142,12 @@ struct TestingLabView: View {
                 if let seededCount = viewModel.seededCount {
                     Text(L10n.Decks.Competition.Testing.Gauntlet.seeded(seededCount))
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             } else {
                 Text(L10n.Decks.Competition.Testing.Gauntlet.seedHint)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         } header: {
             Text(L10n.Decks.Competition.Testing.Gauntlet.title)
@@ -165,7 +166,7 @@ struct TestingLabView: View {
                     coverage.playedGames, coverage.target.targetGames
                 ))
                 .monospacedDigit()
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 gauntletMenu(coverage)
             }
             ProgressView(value: coverage.coverageFraction)
@@ -180,7 +181,7 @@ struct TestingLabView: View {
                         L10n.Decks.Competition.Testing.Gauntlet.covered,
                         systemImage: "checkmark.circle"
                     )
-                    .foregroundStyle(PTLColors.success)
+                    .foregroundStyle(appTheme.palette.success)
                 } else {
                     Text(L10n.Decks.Competition.Testing.Gauntlet.remaining(coverage.remainingGames))
                 }
@@ -189,11 +190,11 @@ struct TestingLabView: View {
                         L10n.Decks.Competition.Testing.Gauntlet.priorityNext,
                         systemImage: "arrow.up.circle"
                     )
-                    .foregroundStyle(PTLColors.accent)
+                    .foregroundStyle(appTheme.palette.accent)
                 }
             }
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
             HStack(spacing: PTLSpacing.sm) {
                 if let share = coverage.target.metaSharePercent {
                     Text(L10n.Decks.Competition.Testing.Gauntlet.metaShare(
@@ -208,7 +209,7 @@ struct TestingLabView: View {
                 }
             }
             .font(.caption2)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
         }
         .accessibilityIdentifier("testingLab.gauntlet.row")
     }
@@ -248,7 +249,7 @@ struct TestingLabView: View {
             if !viewModel.hasTournamentRepository {
                 Text(L10n.Decks.Competition.Testing.Meta.unavailable)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             } else if viewModel.metaSnapshot == nil {
                 Button {
                     Task { await viewModel.loadMeta() }
@@ -273,7 +274,7 @@ struct TestingLabView: View {
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
                 }
             } else {
                 metaContent
@@ -301,7 +302,7 @@ struct TestingLabView: View {
             if diff.sampleLists == 0 {
                 Text(L10n.Decks.Competition.Testing.Meta.noLists)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             } else {
                 if diff.isSmallSample {
                     Label(
@@ -309,7 +310,7 @@ struct TestingLabView: View {
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
                 }
                 diffGroup(
                     title: L10n.Decks.Competition.Testing.Meta.fieldOnly,
@@ -325,7 +326,7 @@ struct TestingLabView: View {
                 )
                 Text(L10n.Decks.Competition.Testing.Meta.descriptiveNote)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }
@@ -347,7 +348,7 @@ struct TestingLabView: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(PTLColors.secondaryText)
+        .foregroundStyle(appTheme.palette.textSecondary)
         .accessibilityIdentifier("testingLab.meta.sample")
     }
 
@@ -356,7 +357,7 @@ struct TestingLabView: View {
         if !rows.isEmpty {
             Text(verbatim: title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                     HStack {
@@ -364,7 +365,7 @@ struct TestingLabView: View {
                         Spacer()
                         Text(L10n.Decks.Competition.Testing.Meta.variantCopies(row.variantQuantity))
                             .monospacedDigit()
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     HStack(spacing: PTLSpacing.sm) {
                         Text(L10n.Decks.Competition.Testing.Meta.inclusion(
@@ -383,7 +384,7 @@ struct TestingLabView: View {
                         }
                     }
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 .accessibilityIdentifier("testingLab.meta.row")
             }
@@ -397,7 +398,7 @@ struct TestingLabView: View {
             if viewModel.reviewableMatches.isEmpty {
                 Text(L10n.Decks.Competition.Testing.Review.empty)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             ForEach(viewModel.reviewableMatches) { match in
                 NavigationLink {
@@ -410,9 +411,9 @@ struct TestingLabView: View {
                         Text(verbatim: match.opponentArchetype.name)
                         Spacer()
                         Text(L10n.Decks.Competition.outcome(match.outcome))
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                         Text(match.playedAt, format: .dateTime.day().month())
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
                 .accessibilityIdentifier("testingLab.review.row")

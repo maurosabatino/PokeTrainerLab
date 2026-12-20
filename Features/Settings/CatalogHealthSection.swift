@@ -89,6 +89,7 @@ final class CatalogHealthViewModel {
 }
 
 struct CatalogHealthSection: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: CatalogHealthViewModel
     @State private var showRepairConfirmation = false
     @State private var request: UUID?
@@ -128,7 +129,7 @@ struct CatalogHealthSection: View {
                 )
                 if report.isHealthy {
                     Label(L10n.Settings.Debug.catalogHealthy, systemImage: "checkmark.circle")
-                        .foregroundStyle(PTLColors.successText)
+                        .foregroundStyle(appTheme.palette.successText)
                 }
                 if viewModel.canRepair {
                     Button(L10n.Settings.Debug.repairOwnership) {
@@ -138,14 +139,14 @@ struct CatalogHealthSection: View {
                 }
                 if viewModel.repairDone {
                     Label(L10n.Settings.Debug.repairDone, systemImage: "checkmark.circle")
-                        .foregroundStyle(PTLColors.successText)
+                        .foregroundStyle(appTheme.palette.successText)
                 }
             } else if viewModel.isWorking {
                 ProgressView()
             }
             if let errorMessage = viewModel.errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         }
         .task(id: request) {

@@ -8,6 +8,7 @@ import PokeTrainerLabDesignSystem
 /// one; oversized decks get the copyable code and an explicit explanation
 /// instead of an unscannable dense QR.
 struct DeckShareQRView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
 
@@ -41,7 +42,7 @@ struct DeckShareQRView: View {
                             .accessibilityLabel(L10n.DeckShare.title)
                         Text(L10n.DeckShare.hint)
                             .font(.footnote)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                             .multilineTextAlignment(.center)
                     } else {
                         Label(
@@ -52,7 +53,7 @@ struct DeckShareQRView: View {
                             systemImage: "exclamationmark.triangle"
                         )
                         .font(.footnote)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                     }
                     Button {
                         UIPasteboard.general.string = share.text

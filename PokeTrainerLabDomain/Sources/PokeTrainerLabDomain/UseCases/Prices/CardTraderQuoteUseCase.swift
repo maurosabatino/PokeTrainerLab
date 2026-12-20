@@ -105,7 +105,7 @@ public struct ComputeCardTraderDeckCostUseCase: Sendable {
         var partial = 0
         var oldest: Date?
         for input in inputs where input.missingCopies > 0 {
-            guard let quote = input.quote, !quote.zeroOffers.isEmpty else {
+            guard let quote = input.quote, quote.minimumZeroPriceEUR != nil else {
                 unpriced += 1
                 lines.append(CardTraderDeckCostLine(
                     deckLimitID: input.deckLimitID, name: input.name,
@@ -116,7 +116,12 @@ public struct ComputeCardTraderDeckCostUseCase: Sendable {
             }
             var remaining = input.missingCopies
             var cost = 0.0
-            for offer in quote.zeroOffers where remaining > 0 {
+            // Really-priced offers only, cheapest first, even for a
+            // cached quote whose stored order predates that rule.
+            let pricedOffers = quote.zeroOffers
+                .filter { $0.priceEUR != nil }
+                .sorted { ($0.priceEUR ?? .infinity) < ($1.priceEUR ?? .infinity) }
+            for offer in pricedOffers where remaining > 0 {
                 guard let unit = offer.priceEUR else { continue }
                 let taken = min(remaining, offer.quantity)
                 cost += unit * Double(taken)
@@ -167,14 +172,20 @@ public struct CardTraderWatchAlert: Sendable, Hashable, Identifiable {
 public struct EvaluateCardTraderWatchUseCase: Sendable {
     public init() {}
 
+    /// A watch whose catalog has CardTrader disabled never alerts
+    /// from a Zero quote, however low a previously fetched minimum
+    /// sits.
     public func execute(
         items: [PriceWatchItem],
-        quotesByVariantID: [String: CardTraderQuote]
+        quotesByVariantID: [String: CardTraderQuote],
+        preferences: MarketplacePreferences = .default
     ) -> [CardTraderWatchAlert] {
         items.compactMap { item in
-            guard item.thresholdEUR.isFinite, item.thresholdEUR > 0,
+            guard preferences.isEnabled(.cardTrader, for: item.language),
+                  item.thresholdEUR.isFinite, item.thresholdEUR > 0,
                   let quote = quotesByVariantID[item.variantID],
                   let price = quote.minimumZeroPriceEUR,
+                  price.isFinite, price > 0,
                   price <= item.thresholdEUR else { return nil }
             return CardTraderWatchAlert(
                 item: item, priceEUR: price, fetchedAt: quote.fetchedAt
@@ -185,10 +196,16 @@ public struct EvaluateCardTraderWatchUseCase: Sendable {
 
     public func notifiableAlerts(
         items: [PriceWatchItem],
-        quotesByVariantID: [String: CardTraderQuote]
+        quotesByVariantID: [String: CardTraderQuote],
+        preferences: MarketplacePreferences = .default
     ) -> [CardTraderWatchAlert] {
-        execute(items: items, quotesByVariantID: quotesByVariantID).filter { alert in
-            guard let last = alert.item.lastNotifiedCardTraderPriceEUR else { return true }
+        execute(
+            items: items, quotesByVariantID: quotesByVariantID,
+            preferences: preferences
+        ).filter { alert in
+            // Same legacy zero-guard rule as the Cardmarket evaluator.
+            guard let last = alert.item.lastNotifiedCardTraderPriceEUR,
+                  last.isFinite, last > 0 else { return true }
             return alert.priceEUR < last
         }
     }

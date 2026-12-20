@@ -52,7 +52,7 @@ private struct HelpTopicView: View {
         ScrollView {
             Text(topic.body)
                 .font(.body)
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
                 .padding(PTLSpacing.md)

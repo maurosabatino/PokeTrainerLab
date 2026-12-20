@@ -305,7 +305,7 @@ struct CardDeepCollectionSection: View {
                         if !placement.positionLabel.isEmpty {
                             Text(verbatim: placement.positionLabel)
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                     }
                     Spacer()
@@ -349,7 +349,7 @@ struct CardDeepCollectionSection: View {
             if unassigned > 0 {
                 Text(L10n.Deep.Locations.unassignedCopies(unassigned))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             } else if unassigned < 0 {
                 Text(L10n.Deep.Locations.overAssigned)
                     .font(.caption.weight(.semibold))
@@ -384,7 +384,7 @@ struct CardDeepCollectionSection: View {
                 if viewModel.ledger.isEmpty {
                     Text(L10n.Deep.Ledger.empty)
                         .font(.subheadline)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 ForEach(Array(viewModel.ledger.reversed().prefix(20))) { entry in
                     HStack {
@@ -395,7 +395,7 @@ struct CardDeepCollectionSection: View {
                                 date: .abbreviated, time: .omitted
                             ))
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                         }
                         Spacer()
                         if let total = entry.totalPrice,
@@ -420,7 +420,7 @@ struct CardDeepCollectionSection: View {
                 if viewModel.snapshots.isEmpty {
                     Text(L10n.Deep.Prices.empty)
                         .font(.subheadline)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 } else {
                     Picker(L10n.Deep.Prices.range, selection: $priceRange) {
                         ForEach(
@@ -491,11 +491,11 @@ struct CardDeepCollectionSection: View {
                                     date: .abbreviated, time: .shortened
                                 ))
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                             }
                             Text(L10n.Deep.Prices.seriesPoints(one.points.count))
                                 .font(.caption2)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                     }
                     ForEach(viewModel.costVsValue(ownerships: variants.map {
@@ -531,14 +531,14 @@ struct CardDeepCollectionSection: View {
                             if !row.isComplete {
                                 Text(L10n.Deep.Prices.partial)
                                     .font(.caption2)
-                                    .foregroundStyle(PTLColors.secondaryText)
+                                    .foregroundStyle(appTheme.palette.textSecondary)
                             }
                         }
                         .font(.subheadline)
                     }
                     Text(L10n.Deep.Prices.cardTraderCacheNote)
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
         }
@@ -556,6 +556,7 @@ struct CardDeepCollectionSection: View {
 }
 
 private struct AssignPlacementSheet: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     @State private var locationID: UUID?
     @State private var positionLabel = ""
@@ -575,7 +576,7 @@ private struct AssignPlacementSheet: View {
                 TextField(L10n.Deep.Locations.position, text: $positionLabel)
                 Text(L10n.Deep.Locations.positionHint)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 Stepper(value: $quantity, in: 1...max(1, maxQuantity)) {
                     LabeledContent(L10n.Deep.Ledger.quantity) {
                         Text(quantity, format: .number).monospacedDigit()

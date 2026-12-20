@@ -16,7 +16,7 @@ use case or settings screen touches cache internals.
 ```swift
 public struct PTLImageRequest {          // the one typed request
     let candidates: [URL]                // fallback order, deduplicated
-    let bucket: PTLImageDisplayBucket    // thumbnail 512 / detail 1024 / fullscreen 1600
+    let bucket: PTLImageDisplayBucket    // rowThumbnail 256 / thumbnail 512 / detail 1024 / fullscreen 1600
     let priority: PTLImagePriority       // .visible / .prefetch
     // inits: (candidates:|url:, bucket:|targetSize:scale:, priority:)
     static func prefetch(url:) -> PTLImageRequest  // disk-only intent
@@ -159,10 +159,17 @@ Offline/Settings accounting goes through the same API:
 `clearCache()`; `SettingsDependencies.imagePipeline` carries the
 protocol, never the concrete cache.
 
+**Scroll-window prefetch (slice J, 2026-12-20):** `ExpansionView`'s grid warms only the
+`PTLImagePrefetchWindow` (18 items past the furthest materialised cell), debounced 250 ms with
+cancellation as the anchor moves, max 2 concurrent, disk-only at `.prefetch` priority behind
+visible work in the shared gate, cancelled on leaving. The anchor lives in a non-observed
+reference box so cell appearance never invalidates the grid. Bucket choice follows the rendered
+surface at 3x: `.rowThumbnail` (256) for list rows/sprites/blurred backdrops, `.thumbnail`
+(512) for the 3-column mosaic, `.detail`/`.fullscreen` for single surfaces only.
+
 **Policy (`Data/ImageCache/ImageDownloadPolicy.swift`, 2026-12-19):** card artwork is never bulk-downloaded by
 default. The offline pipeline fetches card data + set logo/symbol; artwork loads on demand for visible cards,
-is prefetched only for the set open in `ExpansionView` (its ViewModel, max 4 concurrent, `.task` cancellation
-on leaving), and joins the offline pipeline only for sets explicitly opted in one by one
+is prefetched only in the bounded scroll window of the set open in `ExpansionView` (above), and joins the offline pipeline only for sets explicitly opted in one by one
 (`OfflineDownloadState` per-set opt-in, absent key = none, so a legacy request never restarts a mass download).
 Coordinate bulk progress display through `ImagePrefetchCoordinator` (opted-in card images only). Its result
 distinguishes attempted/completed/failed transfers; cancellation stops adding work, URL duplicates are

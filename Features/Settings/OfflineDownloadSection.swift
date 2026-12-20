@@ -5,6 +5,7 @@ import PokeTrainerLabDesignSystem
 /// artwork loads on demand / for the open set / for per-set opt-ins, so
 /// this section also owns the image-cache occupancy and clearing.
 struct OfflineDownloadSection: View {
+    @Environment(\.appTheme) private var appTheme
     @Bindable var manager: OfflineDownloadManager
     @State private var showClearConfirmation = false
     @State private var clearErrorMessage: String?
@@ -15,22 +16,22 @@ struct OfflineDownloadSection: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                     Text(progress.currentSetName).font(.subheadline.weight(.medium))
                     Text(phaseLabel(progress.phase))
-                        .font(.caption).foregroundStyle(PTLColors.secondaryText)
+                        .font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                     ProgressView(value: progress.fraction)
                     Text(verbatim: "\(progress.completed) / \(progress.total)")
-                        .font(.caption.monospacedDigit()).foregroundStyle(PTLColors.secondaryText)
+                        .font(.caption.monospacedDigit()).foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             if manager.isWaitingForSystem || (manager.isRequested && !manager.coordinator.isRunning) {
                 Label(L10n.Offline.waiting, systemImage: "clock")
-                    .font(.footnote).foregroundStyle(PTLColors.secondaryText)
+                    .font(.footnote).foregroundStyle(appTheme.palette.textSecondary)
             }
             if let error = manager.errorMessage {
-                Text(error).font(.footnote).foregroundStyle(PTLColors.secondaryText)
+                Text(error).font(.footnote).foregroundStyle(appTheme.palette.textSecondary)
             }
             if manager.didComplete {
                 Label(L10n.Offline.complete, systemImage: "checkmark.circle")
-                    .foregroundStyle(PTLColors.success)
+                    .foregroundStyle(appTheme.palette.success)
             }
             if manager.isRequested {
                 if !manager.coordinator.isRunning, !manager.isWaitingForSystem {
@@ -45,9 +46,9 @@ struct OfflineDownloadSection: View {
                 }
             }
             Text(L10n.Offline.cardImagesNote)
-                .font(.footnote).foregroundStyle(PTLColors.secondaryText)
+                .font(.footnote).foregroundStyle(appTheme.palette.textSecondary)
             Text(L10n.Offline.optedInSets(manager.optedInImageSetCount))
-                .font(.footnote).foregroundStyle(PTLColors.secondaryText)
+                .font(.footnote).foregroundStyle(appTheme.palette.textSecondary)
             cacheRows
         } header: {
             Text(L10n.Offline.title)
@@ -86,22 +87,22 @@ struct OfflineDownloadSection: View {
                 L10n.Settings.Debug.imageCacheSizeLabel,
                 value: ByteCountFormatter.string(fromByteCount: stats.totalBytes, countStyle: .file)
             )
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
             LabeledContent(
                 L10n.Offline.cacheBranding,
                 value: ByteCountFormatter.string(fromByteCount: stats.brandingBytes, countStyle: .file)
             )
             .font(.footnote)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
             LabeledContent(
                 L10n.Offline.cacheCardImages,
                 value: ByteCountFormatter.string(fromByteCount: stats.cardImageBytes, countStyle: .file)
             )
             .font(.footnote)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
             LabeledContent(L10n.Settings.Debug.imageCacheLabel, value: "\(stats.fileCount)")
                 .font(.footnote)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             Button(L10n.Settings.Debug.clearImageCacheButton, role: .destructive) {
                 showClearConfirmation = true
             }

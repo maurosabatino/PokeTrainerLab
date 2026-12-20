@@ -25,13 +25,30 @@ final class PokedexViewModel {
     /// Filtered species, computed once per debounced query instead of on
     /// every view render (the view reads this several times per pass).
     private(set) var visibleSpecies: [PokedexSpecies] = []
+    /// True while the full catalog rebuilds — including the background
+    /// refresh behind a snapshot, where the grid stays visible.
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    /// The visible catalog is the persisted snapshot (summary counts, no
+    /// printings) and the background refresh has not replaced it yet.
+    private(set) var isShowingSnapshot = false
+    /// A fresh full catalog has landed at least once; `load()` is then
+    /// a no-op for the rest of this view model's life.
+    private(set) var hasLoadedFreshCatalog = false
+    /// The last background refresh failed while a snapshot stayed on
+    /// screen, so summary-only details can stop shimmering and say so.
+    private(set) var refreshFailed = false
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    /// Language the visible catalog/snapshot was built for. Resolved
+    /// at init (explicit override, else the stored profile) so the
+    /// snapshot can be validated instantly; re-checked at `load()` in
+    /// case the profile language changed in between.
+    private var preferredLanguage: CardLanguage?
+    private let explicitLanguage: CardLanguage?
     private let userProfileRepository: (any UserProfileRepository)?
-    private let preferredLanguage: CardLanguage?
+    private let snapshotStore: PokedexSnapshotStore?
     private let buildUseCase = BuildPokedexUseCase()
     private let filterUseCase = FilterPokedexSpeciesUseCase()
     private let logger: AppLogger?
@@ -42,13 +59,28 @@ final class PokedexViewModel {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         userProfileRepository: (any UserProfileRepository)? = nil,
         preferredLanguage: CardLanguage? = nil,
+        snapshotStore: PokedexSnapshotStore? = nil,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        let language = preferredLanguage ?? userProfileRepository?.load().cardLanguage
+        self.preferredLanguage = language
+        explicitLanguage = preferredLanguage
         self.userProfileRepository = userProfileRepository
-        self.preferredLanguage = preferredLanguage
+        self.snapshotStore = snapshotStore
         self.logger = logger
+        // Instant first frame: a valid snapshot for this language is
+        // shown synchronously (capped file, summary rows only); the
+        // full rebuild still runs from `load()` and replaces it.
+        if let snapshot = snapshotStore?.load(language: language) {
+            catalog = snapshot.makeCatalog()
+            isShowingSnapshot = true
+            availableGenerations = PokedexGeneration.availableGenerations(
+                dexIDs: catalog?.species.map(\.dexID) ?? []
+            )
+            applyFilter(query: searchText)
+        }
     }
 
     /// Debounced like Search (180 ms there, 120 ms here: the species list
@@ -84,29 +116,70 @@ final class PokedexViewModel {
         catalog?.species(dexID: dexID)
     }
 
+    /// Full catalog rebuild. With a snapshot on screen this is the
+    /// background refresh: the grid stays up, then the fresh catalog
+    /// (with printings) replaces the snapshot and is re-saved for the
+    /// next launch. A failed refresh keeps the snapshot visible and
+    /// stays retryable instead of blanking the screen into an error.
     func load() async {
-        guard catalog == nil, !isLoading else { return }
+        guard !hasLoadedFreshCatalog, !isLoading else { return }
+        // Profile language changed since init: the snapshot on screen
+        // is stale for the new language, drop it before refreshing.
+        let currentLanguage = explicitLanguage ?? userProfileRepository?.load().cardLanguage
+        if currentLanguage != preferredLanguage {
+            preferredLanguage = currentLanguage
+            if isShowingSnapshot {
+                catalog = nil
+                isShowingSnapshot = false
+                visibleSpecies = []
+                availableGenerations = []
+            }
+        }
         isLoading = true
         errorMessage = nil
+        refreshFailed = false
         do {
-            let language = preferredLanguage ?? userProfileRepository?.load().cardLanguage
             let built = try await Self.buildCatalog(
                 repository: cardRepository, ownershipRepository: cardOwnershipRepository,
-                language: language, useCase: buildUseCase, logger: logger
+                language: preferredLanguage, useCase: buildUseCase, logger: logger
             )
             try Task.checkCancellation()
             catalog = built
+            isShowingSnapshot = false
+            hasLoadedFreshCatalog = true
+            refreshFailed = false
             availableGenerations = PokedexGeneration.availableGenerations(
                 dexIDs: catalog?.species.map(\.dexID) ?? []
             )
             applyFilter(query: searchText)
+            await persistSnapshot(of: built)
         } catch is CancellationError {
             // Leaving the screen cancels its load.
         } catch {
             logger?.error("Failed loading Pokédex catalog: \(error)")
-            errorMessage = L10n.Pokedex.loadError
+            if catalog == nil {
+                errorMessage = L10n.Pokedex.loadError
+            } else {
+                refreshFailed = true
+            }
         }
         isLoading = false
+    }
+
+    /// Encode + atomic write off the main actor; awaited so a completed
+    /// `load()` means the next launch really has the snapshot. Failure
+    /// only loses the launch cache, never the loaded catalog.
+    private func persistSnapshot(of built: PokedexCatalog) async {
+        guard let snapshotStore else { return }
+        let snapshot = PokedexSnapshot(catalog: built, language: preferredLanguage)
+        let logger = logger
+        await Task.detached(priority: .utility) {
+            do {
+                try snapshotStore.save(snapshot)
+            } catch {
+                logger?.warning("Failed saving Pokédex snapshot: \(error)")
+            }
+        }.value
     }
 
     private nonisolated static func buildCatalog(

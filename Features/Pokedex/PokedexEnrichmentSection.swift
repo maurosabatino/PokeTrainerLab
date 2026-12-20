@@ -22,6 +22,10 @@ struct PokedexEnrichmentSection: View {
     /// Nil = catalog unknown at this entry point: stages stay unlinked
     /// and unlabelled rather than claiming absence.
     private let catalogSpecies: [PokedexSpecies]?
+    /// Threaded to evolution-chip destinations so a summary-only
+    /// species opened from a chip also picks up its printings when
+    /// the catalog refresh lands.
+    private let catalogViewModel: PokedexViewModel?
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
@@ -31,6 +35,7 @@ struct PokedexEnrichmentSection: View {
         viewModel: PokedexEnrichmentViewModel,
         species: PokedexSpecies,
         catalogSpecies: [PokedexSpecies]?,
+        catalogViewModel: PokedexViewModel? = nil,
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
@@ -39,6 +44,7 @@ struct PokedexEnrichmentSection: View {
         self.viewModel = viewModel
         self.species = species
         self.catalogSpecies = catalogSpecies
+        self.catalogViewModel = catalogViewModel
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
@@ -218,6 +224,7 @@ struct PokedexEnrichmentSection: View {
                 PokedexSpeciesDetailView(
                     species: catalogEntry,
                     catalogSpecies: catalogSpecies,
+                    catalogViewModel: catalogViewModel,
                     cardRepository: cardRepository,
                     cardOwnershipRepository: cardOwnershipRepository,
                     deckRepository: deckRepository,

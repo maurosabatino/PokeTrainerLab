@@ -39,6 +39,7 @@ final class CloudSyncViewModel {
 }
 
 struct CloudSyncSection: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: CloudSyncViewModel
 
     init(engine: any UserDataSyncEngine) {
@@ -94,7 +95,7 @@ struct CloudSyncSection: View {
         case .unavailable(let reason):
             Label(unavailableText(reason), systemImage: "exclamationmark.triangle")
                 .font(.caption)
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
         case .idle(let lastSyncAt):
             if let lastSyncAt {
                 statusText(L10n.Settings.CloudSync.statusLastSync(
@@ -108,19 +109,19 @@ struct CloudSyncSection: View {
                 ProgressView()
                 Text(L10n.Settings.CloudSync.statusSyncing)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         case .failed(let message):
             Label(L10n.Settings.CloudSync.statusFailed(message), systemImage: "exclamationmark.triangle")
                 .font(.caption)
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
         }
     }
 
     private func statusText(_ text: String) -> some View {
         Text(text)
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
     }
 
     private func unavailableText(_ reason: UserDataSyncUnavailableReason) -> String {

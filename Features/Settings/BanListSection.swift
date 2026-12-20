@@ -120,6 +120,7 @@ final class BanListSettingsViewModel {
 }
 
 struct BanListSection: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: BanListSettingsViewModel
     @State private var showImportPicker = false
     @State private var showRemoveConfirmation = false
@@ -153,12 +154,12 @@ struct BanListSection: View {
             if let status = viewModel.statusMessage {
                 Text(status)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if let error = viewModel.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         } header: {
             Text(L10n.Settings.BanList.sectionTitle)
@@ -203,27 +204,27 @@ struct BanListSection: View {
                 )
             )
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
             if let source = stored.document.source {
                 LabeledContent(L10n.Settings.BanList.sourceLabel, value: source)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if let updatedAt = stored.document.updatedAt {
                 LabeledContent(L10n.Settings.BanList.updatedLabel, value: updatedAt)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             LabeledContent(
                 L10n.Settings.BanList.importedLabel,
                 value: stored.importedAt.formatted(date: .abbreviated, time: .shortened)
             )
             .font(.caption)
-            .foregroundStyle(PTLColors.secondaryText)
+            .foregroundStyle(appTheme.palette.textSecondary)
         } else {
             Text(L10n.Settings.BanList.statusNone)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 }

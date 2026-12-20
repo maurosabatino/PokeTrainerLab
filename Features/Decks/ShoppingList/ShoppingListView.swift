@@ -37,7 +37,10 @@ struct ShoppingListView: View {
             LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
                 content
             }
-            .padding(.horizontal)
+            .padding(
+                .horizontal,
+                layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
+            )
             .padding(.bottom, PTLSpacing.xl)
         }
         .background(appTheme.palette.background)
@@ -102,7 +105,7 @@ struct ShoppingListView: View {
                 columns: layout == .grid
                     ? PTLCollectionLayout.gridColumns
                     : [GridItem(.flexible())],
-                spacing: layout == .grid ? PTLSpacing.sm : PTLSpacing.md
+                spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md
             ) {
                 ForEach(plan.lines) { line in
                     if layout == .grid {
@@ -126,7 +129,7 @@ struct ShoppingListView: View {
             )
         )
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(PTLColors.secondaryText)
+        .foregroundStyle(appTheme.palette.textSecondary)
         .padding(.top, PTLSpacing.xs)
     }
 
@@ -137,25 +140,25 @@ struct ShoppingListView: View {
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 Text(item.name)
                     .font(.headline)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 if let card = viewModel.representativeCard(for: item) {
                     Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
                 Text(L10n.Decks.Shopping.ownedRequired(owned: item.owned, required: item.required))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 Text(L10n.Decks.Shopping.neededBy(deckNames: item.deckNames.joined(separator: ", ")))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 priceLine(line)
                 marketplaceLinks(for: item)
             }
             Spacer(minLength: 0)
             PTLBadge(
                 "−\(item.missing)",
-                foreground: PTLColors.warning,
+                foreground: appTheme.palette.warning,
                 background: appTheme.palette.tint
             )
         }
@@ -167,11 +170,11 @@ struct ShoppingListView: View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             Text(L10n.Decks.Shopping.planTitle)
                 .font(.headline)
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
             HStack(spacing: PTLSpacing.sm) {
                 Text(L10n.Decks.Shopping.budgetLabel)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 TextField(L10n.Decks.Shopping.budgetPlaceholder, text: $budgetText)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)
@@ -182,11 +185,11 @@ struct ShoppingListView: View {
                     }
                 Text(verbatim: "EUR")
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             Text(L10n.Decks.Shopping.planTotal(euroText(plan.estimatedTotalEUR)))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
             if let remaining = plan.remainingBudgetEUR {
                 Text(
                     remaining >= 0
@@ -194,16 +197,16 @@ struct ShoppingListView: View {
                         : L10n.Decks.Shopping.planOver(euroText(-remaining))
                 )
                 .font(.caption)
-                .foregroundStyle(remaining >= 0 ? PTLColors.secondaryText : PTLColors.warning)
+                .foregroundStyle(remaining >= 0 ? appTheme.palette.textSecondary : appTheme.palette.warning)
             }
             if plan.unpricedLineCount > 0 {
                 Text(L10n.Decks.Shopping.planUnpriced(plan.unpricedLineCount))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             Text(L10n.Decks.Shopping.priceDisclaimer)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -231,7 +234,7 @@ struct ShoppingListView: View {
         if let unitPrice = line.unitPriceEUR, let estimate = line.estimatedCostEUR {
             Text(L10n.Decks.Shopping.lineEstimate(euroText(unitPrice), euroText(estimate)))
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             if let fitsBudget = line.fitsBudget {
                 Text(
                     fitsBudget
@@ -239,12 +242,12 @@ struct ShoppingListView: View {
                         : L10n.Decks.Shopping.overBudget
                 )
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(fitsBudget ? PTLColors.accentText : PTLColors.warning)
+                .foregroundStyle(fitsBudget ? appTheme.palette.accentText : appTheme.palette.warning)
             }
         } else {
             Text(L10n.Decks.Shopping.noPrice)
                 .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
     }
 
@@ -272,7 +275,7 @@ struct ShoppingListView: View {
     @ViewBuilder
     private func cardArtwork(for item: ShoppingListItem) -> some View {
         let url = viewModel.representativeCard(for: item)?.images.front
-        CachedAsyncImage(url: url, bucket: .thumbnail) { phase in
+        CachedAsyncImage(url: url, bucket: .rowThumbnail) { phase in
             switch phase {
             case let .success(image):
                 image

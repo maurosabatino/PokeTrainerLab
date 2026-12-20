@@ -4,6 +4,68 @@ extension L10n {
     enum Settings {
         static let title = String(localized: "settings.title")
 
+        enum Marketplace {
+            static let sectionTitle = String(
+                localized: "settings.marketplace.section_title"
+            )
+            static let footer = String(localized: "settings.marketplace.footer")
+            static let primary = String(localized: "settings.marketplace.primary")
+            static let catalogLabel = String(
+                localized: "settings.marketplace.catalog_label"
+            )
+            static let linkOpeningLabel = String(
+                localized: "settings.marketplace.link_opening_label"
+            )
+            static let minimumConditionLabel = String(
+                localized: "settings.marketplace.minimum_condition_label"
+            )
+            static let languagesLabel = String(
+                localized: "settings.marketplace.languages_label"
+            )
+
+            static func toggleTitle(_ marketplace: MarketplaceSearch) -> String {
+                switch marketplace {
+                case .cardTrader:
+                    String(localized: "settings.marketplace.cardtrader_toggle")
+                case .cardmarket:
+                    String(localized: "settings.marketplace.cardmarket_toggle")
+                }
+            }
+
+            static func catalogTitle(_ catalog: MarketplaceCatalog) -> String {
+                switch catalog {
+                case .international:
+                    String(localized: "settings.marketplace.catalog.international")
+                case .japanese:
+                    String(localized: "settings.marketplace.catalog.japanese")
+                }
+            }
+
+            static func linkOpeningTitle(
+                _ opening: MarketplaceLinkOpening
+            ) -> String {
+                switch opening {
+                case .inApp:
+                    String(localized: "settings.marketplace.link_opening.in_app")
+                case .browser:
+                    String(localized: "settings.marketplace.link_opening.browser")
+                }
+            }
+
+            static func conditionTitle(
+                _ condition: MarketplaceMinimumCondition
+            ) -> String {
+                switch condition {
+                case .any:
+                    String(localized: "settings.marketplace.condition.any")
+                case .nearMintOrBetter:
+                    String(localized: "settings.marketplace.condition.near_mint")
+                case .mintOnly:
+                    String(localized: "settings.marketplace.condition.mint")
+                }
+            }
+        }
+
         enum Profile {
             static let sectionTitle = String(localized: "settings.profile.section.title")
             static let displayNameLabel = String(localized: "settings.profile.display_name.label")

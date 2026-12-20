@@ -86,6 +86,7 @@ final class RotationNotificationsViewModel {
 }
 
 struct RotationNotificationsSection: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: RotationNotificationsViewModel
 
     init(
@@ -121,12 +122,12 @@ struct RotationNotificationsSection: View {
             if let count = viewModel.rotatingCardCount, viewModel.isOptedIn {
                 Text(L10n.Settings.Notifications.rotationStatus(count))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if let errorMessage = viewModel.errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         } header: {
             Text(L10n.Settings.Notifications.sectionTitle)

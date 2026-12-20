@@ -22,10 +22,11 @@ struct PokedexArtworkView: View {
     /// image when the surrounding row already names the species.
     var accessibilityLabel: String?
 
-    /// Lightweight surfaces (grid, list, evolution) decode thumbnails;
-    /// detailed surfaces (hero, forms) decode the detail bucket.
+    /// Lightweight surfaces (grid sprite 72pt, list 56pt, evolution)
+    /// decode the row bucket (256px covers 85pt at 3x); detailed
+    /// surfaces (hero, forms) decode the detail bucket (slice J).
     private var bucket: PTLImageDisplayBucket {
-        presentation == .lightweight ? .thumbnail : .detail
+        presentation == .lightweight ? .rowThumbnail : .detail
     }
 
     private var candidates: [URL] {

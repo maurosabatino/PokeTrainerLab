@@ -37,7 +37,12 @@ struct PokeTrainerLabApp: App {
                 if let dependencyContainer {
                     appContent(dependencyContainer)
                 } else {
-                    ProgressView(L10n.Common.loading)
+                    // Launch loading is a shimmer skeleton, never a
+                    // full-screen spinner (static under Reduce Motion).
+                    ZStack {
+                        AppAppearance.persistedTheme().palette.background.ignoresSafeArea()
+                        PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
+                    }
                 }
             }
             .task {
@@ -51,6 +56,10 @@ struct PokeTrainerLabApp: App {
     }
 
     private func appContent(_ dependencyContainer: AppDependencyContainer) -> some View {
+        // AppThemeEnvironment republishes the theme the instant the
+        // selection changes (see its doc); RootView re-wraps every
+        // sheet, whose environment is captured at presentation time.
+        AppThemeEnvironment(appearance: dependencyContainer.appearance) {
         Group {
             if isSyncComplete {
                 RootView(
@@ -85,8 +94,7 @@ struct PokeTrainerLabApp: App {
             }
         }
         .environment(\.ptlImagePipeline, dependencyContainer.imagePipelineForDisplay)
-        .environment(\.appTheme, dependencyContainer.appearance.theme)
-        .tint(dependencyContainer.appearance.theme.palette.accent)
+        }
         .task(id: "\(isSyncComplete)-\(homeReady)-\(languageEpoch)", priority: .background) {
             guard isSyncComplete, homeReady else { return }
             let language = dependencyContainer.userProfileRepository.load().cardLanguage

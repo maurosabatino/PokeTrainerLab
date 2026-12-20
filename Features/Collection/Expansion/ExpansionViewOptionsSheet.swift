@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
 struct ExpansionViewOptionsSheet: View {
+    @Environment(\.appTheme) private var appTheme
     let selectedDisplayMode: CollectionDisplayMode
     let selectedSortMode: ExpansionSortMode
     let activeFiltersCount: Int
@@ -31,7 +32,7 @@ struct ExpansionViewOptionsSheet: View {
                 .padding(.top, PTLSpacing.sm)
                 .padding(.bottom, PTLSpacing.xl)
             }
-            .background(PTLColors.appBackground)
+            .background(appTheme.palette.background)
             .navigationTitle(L10n.Common.view)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

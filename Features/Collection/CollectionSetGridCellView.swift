@@ -22,11 +22,11 @@ struct CollectionSetGridCellView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             logo
                 .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .padding(PTLSpacing.xs)
+                .frame(height: PTLCardGridLayout.setLogoHeight)
+                .padding(PTLSpacing.xxs)
                 .background(
                     theme.palette.accentSoft,
                     in: RoundedRectangle(cornerRadius: theme.gridCardRadius)
@@ -38,11 +38,11 @@ struct CollectionSetGridCellView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(summary.cardSet.displayName)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(theme.palette.textPrimary)
                     .lineLimit(2, reservesSpace: true)
                 Text(verbatim: summary.cardSet.secondaryName ?? " ")
                     .font(.caption2)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(theme.palette.textSecondary)
                     .lineLimit(1, reservesSpace: true)
                     .opacity(summary.cardSet.secondaryName == nil ? 0 : 1)
             }
@@ -50,14 +50,19 @@ struct CollectionSetGridCellView: View {
 
             Text(verbatim: "\(owned) / \(total)")
                 .font(.caption2.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
 
             ProgressView(value: completion)
                 .tint(theme.palette.accent)
         }
-        .padding(PTLSpacing.sm)
+        .padding(PTLSpacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ptlCardSurface(background: theme.palette.surface, cornerRadius: theme.cornerRadius, shadow: .gridCell)
+        // Flat surface, no shadow: mosaic cells carry at most the
+        // single artwork shadow, and a set logo is not card artwork.
+        .background(
+            theme.palette.surface,
+            in: RoundedRectangle(cornerRadius: theme.cornerRadius)
+        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(summary.cardSet.displayName), \(owned) / \(total)")
     }

@@ -2,57 +2,90 @@ import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 
+/// Price watchlist: one dedicated card per watched printing (artwork,
+/// name/set, Zero and cached price, threshold, below-threshold state),
+/// in a list or a three-column mosaic with the same content and
+/// normalized heights. Tapping a card opens the card detail; every
+/// secondary action (edit threshold, confirm the CardTrader printing,
+/// marketplace search, remove) lives in the overflow menu and the
+/// context menu. First load is a shimmer skeleton shaped like the
+/// cards; a refresh keeps the loaded cards on screen.
 struct PriceWatchView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.marketplacePreferencesStore) private var marketplaceStore
     @PTLStoredLayout("priceWatch") private var layout
     @State private var viewModel: PriceWatchViewModel
-    @State private var openedItem: PriceWatchItem?
+    @State private var thresholdItem: PriceWatchItem?
+    @State private var confirmationItem: PriceWatchItem?
+    @State private var presentedLink: MarketplaceLinkItem?
+
+    private let cardRepository: CardRepository?
+    private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
+    private let logger: AppLogger?
 
     init(
         repository: PriceWatchRepository,
+        cardRepository: CardRepository? = nil,
+        cardOwnershipRepository: CardOwnershipRepository? = nil,
+        deckRepository: DeckRepository? = nil,
         pricingProvider: (any CardPricingProvider)? = nil,
         cardTraderWorkspace: CardTraderWorkspace? = nil,
         logger: AppLogger? = nil
     ) {
+        self.cardRepository = cardRepository
+        self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
+        self.logger = logger
         _viewModel = State(initialValue: PriceWatchViewModel(
-            repository: repository, pricingProvider: pricingProvider,
+            repository: repository, cardRepository: cardRepository,
+            pricingProvider: pricingProvider,
             cardTraderWorkspace: cardTraderWorkspace, logger: logger
         ))
     }
 
+    private var marketplacePreferences: MarketplacePreferences {
+        marketplaceStore?.preferences ?? .default
+    }
+
     var body: some View {
         // One scroll view and one lazy grid for both presentations, the
-        // Collection/Decks pattern. The mosaic used to be a LazyVGrid
-        // inside a single List row, so every cell was created up front
-        // (no laziness) and toggling destroyed scroll position and
-        // cells; now toggling only changes the columns and the cell
-        // content (performance audit 2026-12-19). Swipe-to-delete went
-        // with the List: removal stays on the row button and in the
-        // context menu of both presentations.
+        // Collection/Decks pattern: toggling list/mosaic only changes
+        // the columns and the card layout, so scroll position and cell
+        // identity survive (performance audit 2026-12-19).
         ScrollView {
             LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
-                controlsCard
-                if let cardTraderError = viewModel.cardTraderErrorMessage {
-                    errorBanner(cardTraderError, systemImage: "storefront")
-                }
-                if let errorMessage = viewModel.errorMessage {
-                    errorBanner(errorMessage, systemImage: "exclamationmark.triangle")
-                }
-                if viewModel.items.isEmpty {
-                    PTLStateView(PTLStateContent(
-                        kind: .empty, title: L10n.PriceWatch.title,
-                        message: L10n.PriceWatch.empty, systemImage: "tag"
-                    ))
-                    .frame(maxWidth: .infinity)
-                }
-                LazyVGrid(
-                    columns: layout == .grid
-                        ? PTLCollectionLayout.gridColumns
-                        : [GridItem(.flexible())],
-                    spacing: layout == .grid ? PTLSpacing.sm : PTLSpacing.md
-                ) {
-                    ForEach(viewModel.items) { item in
-                        itemCell(item)
+                if viewModel.isLoading {
+                    PriceWatchSkeletonView(layout: layout)
+                } else {
+                    controlsCard
+                    if let cardTraderError = viewModel.cardTraderErrorMessage {
+                        errorBanner(cardTraderError, systemImage: "storefront")
+                    }
+                    if let errorMessage = viewModel.errorMessage {
+                        errorBanner(
+                            errorMessage,
+                            systemImage: "exclamationmark.triangle"
+                        )
+                    }
+                    if viewModel.items.isEmpty {
+                        PTLStateView(PTLStateContent(
+                            kind: .empty, title: L10n.PriceWatch.title,
+                            message: L10n.PriceWatch.empty, systemImage: "tag"
+                        ))
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        LazyVGrid(
+                            columns: layout == .grid
+                                ? PTLCollectionLayout.gridColumns
+                                : [GridItem(.flexible())],
+                            spacing: layout == .grid
+                                ? PTLSpacing.sm : PTLSpacing.md
+                        ) {
+                            ForEach(viewModel.items) { item in
+                                itemCell(item)
+                            }
+                        }
                     }
                 }
             }
@@ -70,43 +103,94 @@ struct PriceWatchView: View {
                 )
             }
         }
-        .sheet(item: $openedItem) { item in
-            NavigationStack {
-                List {
-                    PriceWatchRowView(viewModel: viewModel, item: item)
-                }
-                .navigationTitle(item.cardName)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(L10n.Common.done) { openedItem = nil }
-                    }
-                }
-            }
-            .presentationDetents([.medium, .large])
+        .sheet(item: $thresholdItem) { thresholdSheet($0) }
+        .sheet(item: $confirmationItem) { confirmationSheet($0) }
+        .sheet(item: $presentedLink) { link in
+            MarketplaceSafariView(url: link.url)
+                .ignoresSafeArea()
+        }
+        .onChange(of: marketplacePreferences) { _, preferences in
+            viewModel.updateMarketplacePreferences(preferences)
         }
         .onChange(of: viewModel.items.map(\.variantID)) { _, variantIDs in
-            if let openedItem, !variantIDs.contains(openedItem.variantID) {
-                self.openedItem = nil
+            if let thresholdItem, !variantIDs.contains(thresholdItem.variantID) {
+                self.thresholdItem = nil
+            }
+            if let confirmationItem,
+               !variantIDs.contains(confirmationItem.variantID) {
+                self.confirmationItem = nil
             }
         }
-        .task { await viewModel.load() }
+        .task {
+            viewModel.updateMarketplacePreferences(marketplacePreferences)
+            await viewModel.load()
+        }
     }
 
-    /// The former first List section, as a card: notification toggle,
-    /// refresh and the scope note that was the section footer.
+    private func thresholdSheet(_ item: PriceWatchItem) -> some View {
+        NavigationStack {
+            PriceWatchThresholdEditorView(viewModel: viewModel, item: item) {
+                thresholdItem = nil
+            }
+            .navigationTitle(item.cardName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.Common.close) { thresholdItem = nil }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func confirmationSheet(_ item: PriceWatchItem) -> some View {
+        NavigationStack {
+            ScrollView {
+                CardTraderQuoteView(
+                    outcome: viewModel.cardTraderOutcomes[item.variantID],
+                    isLoading: false,
+                    errorMessage: viewModel.cardTraderErrorMessage,
+                    onRefresh: {},
+                    onConfirm: { candidate, reference in
+                        await viewModel.confirmCardTraderMapping(
+                            candidate: candidate, reference: reference
+                        )
+                    }
+                )
+                .padding(PTLSpacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(appTheme.palette.background)
+            .navigationTitle(item.cardName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.Common.done) { confirmationItem = nil }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    // MARK: - Controls
+
+    /// Notification toggle, explicit price refresh and the scope note:
+    /// prices are only checked on refresh, never in the background.
     private var controlsCard: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             Toggle(L10n.PriceWatch.notifications, isOn: notificationsBinding)
             Text(L10n.PriceWatch.notificationsHint)
                 .font(.footnote)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
             Divider()
             Button {
                 Task { await viewModel.refreshPrices() }
             } label: {
                 if viewModel.isRefreshing {
-                    ProgressView()
+                    HStack(spacing: PTLSpacing.xs) {
+                        ProgressView().scaleEffect(0.8)
+                        Text(L10n.PriceWatch.refresh)
+                    }
                 } else {
                     Label(L10n.PriceWatch.refresh, systemImage: "arrow.clockwise")
                 }
@@ -114,7 +198,7 @@ struct PriceWatchView: View {
             .disabled(viewModel.isRefreshing || viewModel.items.isEmpty)
             Text(L10n.PriceWatch.scope)
                 .font(.footnote)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,7 +210,7 @@ struct PriceWatchView: View {
 
     private func errorBanner(_ message: String, systemImage: String) -> some View {
         Label(message, systemImage: systemImage)
-            .foregroundStyle(PTLColors.warning)
+            .foregroundStyle(appTheme.palette.warning)
             .padding(PTLSpacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
@@ -135,35 +219,79 @@ struct PriceWatchView: View {
             )
     }
 
-    @ViewBuilder
+    // MARK: - Watch card cell
+
+    /// Tap opens the card detail; the overflow menu overlays the card
+    /// as a sibling of the link, so menu taps never navigate. When the
+    /// exact printing is not in the catalog (no summary, or no card
+    /// repository injected) the tap falls back to threshold editing
+    /// instead of a detail that cannot load.
     private func itemCell(_ item: PriceWatchItem) -> some View {
-        if layout == .grid {
-            PriceWatchGridCell(
+        ZStack(alignment: .topTrailing) {
+            tapTarget(item)
+            PriceWatchCardOverflowMenu(
                 item: item,
-                cachedPriceEUR: viewModel.cachedPriceEUR(for: item),
-                cardTraderPriceEUR: viewModel.cardTraderQuote(for: item)?
-                    .minimumZeroPriceEUR,
-                isBelowThreshold: viewModel.isBelowThreshold(item)
-                    || viewModel.isCardTraderBelowThreshold(item),
-                onOpen: { openedItem = item },
-                onRemove: { Task { await viewModel.remove(item) } }
+                showsConfirmPrinting: viewModel.cardTraderNeedsConfirmation(item),
+                marketplacePreferences: marketplacePreferences,
+                onEditThreshold: { thresholdItem = item },
+                onConfirmPrinting: { confirmationItem = item },
+                onRemove: { Task { await viewModel.remove(item) } },
+                onOpenMarketplaceLink: { presentedLink = $0 }
             )
-        } else {
-            PriceWatchRowView(viewModel: viewModel, item: item)
-                .padding(PTLSpacing.md)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    appTheme.palette.surface,
-                    in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
-                )
-                .contextMenu {
-                    Button(role: .destructive) {
-                        Task { await viewModel.remove(item) }
-                    } label: {
-                        Label(L10n.PriceWatch.remove, systemImage: "trash")
-                    }
-                }
+            .padding(PTLSpacing.xxs)
         }
+        .contextMenu {
+            PriceWatchCardMenuContent(
+                item: item,
+                showsConfirmPrinting: viewModel.cardTraderNeedsConfirmation(item),
+                marketplacePreferences: marketplacePreferences,
+                onEditThreshold: { thresholdItem = item },
+                onConfirmPrinting: { confirmationItem = item },
+                onRemove: { Task { await viewModel.remove(item) } },
+                onOpenMarketplaceLink: { presentedLink = $0 }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func tapTarget(_ item: PriceWatchItem) -> some View {
+        if let cardRepository, viewModel.summary(for: item) != nil {
+            NavigationLink {
+                CardDetailView(
+                    cardID: item.variantID,
+                    cardLanguage: item.language,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    logger: logger
+                )
+            } label: {
+                watchCard(item)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("prices.watch.card.\(item.variantID)")
+        } else {
+            Button {
+                thresholdItem = item
+            } label: {
+                watchCard(item)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("prices.watch.card.\(item.variantID)")
+        }
+    }
+
+    private func watchCard(_ item: PriceWatchItem) -> some View {
+        PriceWatchCardView(
+            item: item,
+            summary: viewModel.summary(for: item),
+            cachedPriceEUR: viewModel.cachedPriceEUR(for: item),
+            cardTraderState: viewModel.cardTraderState(for: item),
+            isBelowThreshold: viewModel.isBelowThreshold(item)
+                || viewModel.isCardTraderBelowThreshold(item),
+            layout: layout,
+            selection: viewModel.selection(for: item)
+        )
     }
 
     private var notificationsBinding: Binding<Bool> {
@@ -174,117 +302,80 @@ struct PriceWatchView: View {
     }
 }
 
-private struct PriceWatchRowView: View {
+/// Threshold editor reached from the card overflow menu (and as the
+/// tap fallback when the printing is not in the catalog). Saving goes
+/// through the view model, which resets the notification guards so a
+/// new threshold can alert again.
+struct PriceWatchThresholdEditorView: View {
+    @Environment(\.appTheme) private var appTheme
     let viewModel: PriceWatchViewModel
     let item: PriceWatchItem
+    let onDone: () -> Void
 
     @State private var thresholdText: String
+    @State private var errorMessage: String?
+    @FocusState private var isThresholdFocused: Bool
 
-    init(viewModel: PriceWatchViewModel, item: PriceWatchItem) {
+    init(
+        viewModel: PriceWatchViewModel, item: PriceWatchItem,
+        onDone: @escaping () -> Void
+    ) {
         self.viewModel = viewModel
         self.item = item
-        _thresholdText = State(initialValue: item.thresholdEUR.formatted(.number.precision(.fractionLength(2))))
+        self.onDone = onDone
+        _thresholdText = State(initialValue: item.thresholdEUR
+            .formatted(.number.precision(.fractionLength(0...2)))
+            .replacingOccurrences(of: ",", with: "."))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.cardName).font(.headline)
-                    Text(verbatim: "\(item.setCode.uppercased()) \(item.collectorNumber)")
-                        .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+        Form {
+            Section {
+                HStack {
+                    Text(L10n.PriceWatch.threshold)
+                    Spacer()
+                    TextField(L10n.PriceWatch.threshold, text: $thresholdText)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .focused($isThresholdFocused)
+                        .frame(maxWidth: 120)
                 }
-                Spacer()
-                if viewModel.isBelowThreshold(item) {
-                    Label(L10n.PriceWatch.belowThreshold, systemImage: "arrow.down.circle.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(PTLColors.success)
+                if let errorMessage {
+                    Label(errorMessage, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
+            } footer: {
+                Text(verbatim: "\(item.setCode.uppercased()) · \(item.collectorNumber)")
             }
-            if let price = viewModel.cachedPriceEUR(for: item) {
-                Text(L10n.PriceWatch.cachedPrice(price.formatted(.currency(code: "EUR"))))
-                    .font(.subheadline)
-            } else {
-                Text(L10n.PriceWatch.noCachedPrice)
-                    .font(.footnote)
-                    .foregroundStyle(PTLColors.secondaryText)
-            }
-            cardTraderRow
-            HStack {
-                TextField(L10n.PriceWatch.threshold, text: $thresholdText)
-                    .keyboardType(.decimalPad)
-                Button(L10n.Common.done) {
-                    let normalized = thresholdText.replacingOccurrences(of: ",", with: ".")
-                    if let value = Double(normalized) {
-                        Task { await viewModel.updateThreshold(value, for: item) }
-                    }
-                }
-            }
-            HStack(spacing: PTLSpacing.md) {
-                ForEach(MarketplaceSearch.allCases, id: \.self) { marketplace in
-                    if let url = marketplace.searchURL(cardName: item.cardName) {
-                        Link(marketplace.displayName, destination: url)
-                            .font(.footnote.weight(.medium))
-                    }
-                }
-                Spacer()
-                Button(role: .destructive) {
-                    Task { await viewModel.remove(item) }
-                } label: {
-                    Text(L10n.PriceWatch.remove).font(.footnote)
-                }
+            Section {
+                Button(L10n.PriceWatch.updateThreshold) { save() }
+                    .disabled(thresholdText.isEmpty)
             }
         }
-        .padding(.vertical, 2)
-    }
-    @ViewBuilder
-    private var cardTraderRow: some View {
-        if let quote = viewModel.cardTraderQuote(for: item),
-           let minimum = quote.minimumZeroPriceEUR {
-            HStack(spacing: PTLSpacing.sm) {
-                Text(
-                    L10n.CardTrader.watchPrice(
-                        minimum.formatted(.currency(code: "EUR"))
-                    )
-                )
-                .font(.subheadline)
-                if viewModel.isCardTraderBelowThreshold(item) {
-                    Label(
-                        L10n.CardTrader.watchBelowThreshold,
-                        systemImage: "arrow.down.circle.fill"
-                    )
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(PTLColors.success)
-                }
-            }
-            Text(L10n.CardTrader.quoteCacheNote)
-                .font(.caption2)
-                .foregroundStyle(PTLColors.secondaryText)
-        } else if viewModel.cardTraderNeedsConfirmation(item) {
-            CardTraderQuoteView(
-                outcome: viewModel.cardTraderOutcomes[item.variantID],
-                isLoading: false,
-                errorMessage: nil,
-                onRefresh: {},
-                onConfirm: { candidate, reference in
-                    await viewModel.confirmCardTraderMapping(
-                        candidate: candidate, reference: reference
-                    )
-                }
-            )
-        } else if viewModel.cardTraderMappingNotFound(item) {
-            Text(L10n.CardTrader.mappingNotFound)
-                .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
-        }
+        .task { isThresholdFocused = true }
     }
 
+    private func save() {
+        let normalized = thresholdText
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(normalized), value.isFinite, value > 0 else {
+            errorMessage = L10n.PriceWatch.invalidThreshold
+            return
+        }
+        errorMessage = nil
+        Task {
+            await viewModel.updateThreshold(value, for: item)
+            onDone()
+        }
+    }
 }
 
 /// Add-to-watchlist control for Card Detail's pricing section.
 struct PriceWatchAddSection: View {
     @Environment(\.priceWatchRepository) private var repository
+    @Environment(\.appTheme) private var appTheme
     @State private var thresholdText = ""
     @State private var existingWatch: PriceWatchItem?
     @State private var saved = false
@@ -303,7 +394,7 @@ struct PriceWatchAddSection: View {
                         systemImage: "bell.fill"
                     )
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PTLColors.success)
+                    .foregroundStyle(appTheme.palette.successText)
                 }
                 HStack {
                     TextField(L10n.PriceWatch.threshold, text: $thresholdText)
@@ -326,12 +417,12 @@ struct PriceWatchAddSection: View {
                 if saved {
                     Label(L10n.PriceWatch.saved, systemImage: "checkmark.circle.fill")
                         .font(.footnote)
-                        .foregroundStyle(PTLColors.success)
+                        .foregroundStyle(appTheme.palette.successText)
                 }
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
-                        .foregroundStyle(PTLColors.warning)
+                        .foregroundStyle(appTheme.palette.warning)
                 }
             }
             .task(id: card.id) { await loadExisting(repository: repository) }
