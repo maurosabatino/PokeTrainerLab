@@ -165,10 +165,13 @@ final class OfflineDownloadState {
     }
 
     private func signature(_ set: CardSet) -> String {
-        // `mep` rows synced before the derived-image fallback carry no
-        // artwork URL; bump only that set so it re-syncs once instead of
-        // invalidating every checkpoint in the catalog.
-        let marker = set.code == "mep" ? "variants2-images3" : "variants2"
+        // `variants3`: rows synced before the 30th Celebration variant
+        // fix carry phantom Regular/Holo variants beside the real
+        // stamped holo (master set read 156/333 instead of the real
+        // variant count). Bumping the marker re-syncs each set once
+        // so stale variant rows are replaced, not just re-counted.
+        // `mep` additionally keeps its derived-image marker.
+        let marker = set.code == "mep" ? "variants3-images3" : "variants3"
         return "\(set.hash)|\(set.recordsCount)|\(set.totalCount)|\(marker)"
     }
 }

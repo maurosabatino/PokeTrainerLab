@@ -107,11 +107,17 @@ enum ExpansionStatsBuilder {
             }
         }
 
+        // Master figures come from the loaded cards themselves, never
+        // from persisted expansion metadata: metadata synced before a
+        // variant-model fix kept counting phantom variants (30th read
+        // 156/333), while the grid already showed the real rows.
+        // Slot figures may reuse the summary, which is derived from
+        // the same loaded cards.
         return ExpansionStats(
             ownedSlots: summary?.ownedRegularSlotsCount ?? ownedSlotIDs.count,
             totalSlots: summary?.totalRegularSlotsCount ?? representativeBySlot.count,
-            ownedVariants: summary?.ownedMasterVariantsCount ?? ownedVariantIDs.count,
-            totalVariants: summary?.totalMasterVariantsCount ?? Set(cards.map(\.identity.variantID)).count,
+            ownedVariants: ownedVariantIDs.count,
+            totalVariants: Set(cards.map(\.identity.variantID)).count,
             totalCopies: totalCopies,
             rarityBreakdown: sortedRows(rarity.map { key, entry in
                 ExpansionStats.BreakdownRow(
@@ -169,20 +175,38 @@ enum ExpansionStatsBuilder {
     }
 }
 
-/// Statistics header card: completion ring and headline figures
-/// always visible, rarity/type/illustrator breakdowns one tap
-/// away so the card grid stays reachable. Renders only the
-/// precomputed `ExpansionStats`; no computation in `body` beyond
-/// formatting.
-struct ExpansionStatsHeaderView: View {
+/// Dedicated set-statistics screen, pushed from the expansion
+/// overflow menu. Statistics used to live as an expandable header
+/// card inside the expansion screen: it pushed the grid below the
+/// fold and its breakdown rows re-rendered with every grid state
+/// change. The expansion screen now stays lean (segment + grid)
+/// and this screen renders only the precomputed `ExpansionStats`;
+/// no computation in `body` beyond formatting.
+struct ExpansionStatsView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isBreakdownExpanded = false
 
+    let setName: String
     let stats: ExpansionStats
 
     var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: PTLSpacing.md) {
+                headlineCard
+                breakdownCard
+            }
+            .padding()
+        }
+        .background(appTheme.palette.background)
+        .navigationTitle(L10n.Collection.Expansion.Stats.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var headlineCard: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            Text(verbatim: setName)
+                .font(.headline)
+                .foregroundStyle(PTLColors.primaryText)
             HStack(alignment: .center, spacing: PTLSpacing.md) {
                 completionRing
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) {
@@ -205,31 +229,33 @@ struct ExpansionStatsHeaderView: View {
                 }
             }
 
-            DisclosureGroup(isExpanded: $isBreakdownExpanded) {
-                VStack(alignment: .leading, spacing: PTLSpacing.md) {
-                    breakdownSection(
-                        title: L10n.Collection.Expansion.Stats.rarity,
-                        rows: stats.rarityBreakdown,
-                        kind: .plain
-                    )
-                    breakdownSection(
-                        title: L10n.Collection.Expansion.Stats.types,
-                        rows: stats.typeBreakdown,
-                        kind: .energyType
-                    )
-                    breakdownSection(
-                        title: L10n.Collection.Expansion.Stats.illustrators,
-                        rows: stats.illustratorBreakdown,
-                        kind: .plain
-                    )
-                }
-                .padding(.top, PTLSpacing.sm)
-            } label: {
-                Text(L10n.Collection.Expansion.Stats.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
-            }
-            .tint(appTheme.palette.accent)
+        }
+        .padding(PTLSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            appTheme.palette.surface,
+            in: RoundedRectangle(cornerRadius: PTLCornerRadius.card)
+        )
+        .ptlShadow(.subtle)
+    }
+
+    private var breakdownCard: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            breakdownSection(
+                title: L10n.Collection.Expansion.Stats.rarity,
+                rows: stats.rarityBreakdown,
+                kind: .plain
+            )
+            breakdownSection(
+                title: L10n.Collection.Expansion.Stats.types,
+                rows: stats.typeBreakdown,
+                kind: .energyType
+            )
+            breakdownSection(
+                title: L10n.Collection.Expansion.Stats.illustrators,
+                rows: stats.illustratorBreakdown,
+                kind: .plain
+            )
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -258,7 +284,7 @@ struct ExpansionStatsHeaderView: View {
             VStack(spacing: 0) {
                 Text(
                     stats.completionRatio,
-                    format: .percent.precision(.integerLength(0...0))
+                    format: .percent.precision(.fractionLength(1))
                 )
                 .font(.title3.weight(.bold).monospacedDigit())
                 .foregroundStyle(PTLColors.primaryText)
@@ -276,7 +302,7 @@ struct ExpansionStatsHeaderView: View {
 
     private var accessibilitySummary: String {
         let percent = stats.completionRatio
-            .formatted(.percent.precision(.integerLength(0...0)))
+            .formatted(.percent.precision(.fractionLength(1)))
         return "\(L10n.Collection.Expansion.Stats.completion) \(percent), "
             + "\(stats.ownedSlots)/\(stats.totalSlots)"
     }

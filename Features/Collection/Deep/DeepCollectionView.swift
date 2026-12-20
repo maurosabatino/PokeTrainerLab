@@ -325,7 +325,7 @@ struct DeepCollectionView: View {
                     style: StrokeStyle(lineWidth: 4, lineCap: .round)
                 )
                 .rotationEffect(Angle(degrees: -90))
-            Text(fraction, format: .percent.precision(.integerLength(0...0)))
+            Text(fraction, format: .percent.precision(.fractionLength(1)))
                 .font(.caption2.weight(.bold).monospacedDigit())
         }
         .frame(width: 40, height: 40)

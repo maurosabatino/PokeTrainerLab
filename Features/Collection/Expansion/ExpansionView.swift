@@ -204,6 +204,28 @@ struct ExpansionView: View {
                             systemImage: "checkmark.circle"
                         )
                     }
+                    if let stats = viewModel.makeStats() {
+                        NavigationLink {
+                            ExpansionStatsView(
+                                setName: viewModel.set.name,
+                                stats: stats
+                            )
+                        } label: {
+                            Label(
+                                L10n.Collection.Expansion.Stats.title,
+                                systemImage: "chart.bar"
+                            )
+                        }
+                    }
+                    if viewModel.canManageOfflineImages {
+                        Toggle(
+                            L10n.Collection.Expansion.offlineImagesToggle,
+                            isOn: Binding(
+                                get: { viewModel.isCardImageOptedIn },
+                                set: { viewModel.setCardImageOptIn($0) }
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -390,35 +412,25 @@ struct ExpansionView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Lean header by design: ownership segment and one summary
+    /// line, then the grid. The set banner, the statistics card and
+    /// the offline-images section used to stack above the cards —
+    /// the grid started below the fold and every state change
+    /// re-rendered all of it. Statistics live on their own pushed
+    /// screen; the offline toggle lives in the overflow menu.
     private var expansionHeader: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-            PTLExpansionHeaderCard(
-                title: viewModel.set.name,
-                abbreviation: viewModel.set.abbreviation,
-                recordsCount: viewModel.set.expectedCardCount,
-                logoURLs: viewModel.set.brandingURLCandidates,
-                symbolURL: viewModel.set.symbolURL.flatMap { URL(string: $0) }
-            )
-
-            if let stats = viewModel.stats {
-                ExpansionStatsHeaderView(stats: stats)
-            }
-
             ownershipFilterSegment
 
-            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            HStack(spacing: PTLSpacing.sm) {
                 Text(summaryText)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PTLColors.primaryText)
-
                 if viewModel.isLoading, !viewModel.filteredSlots.isEmpty {
                     PTLInlineLoadingText(text: "Aggiornamento espansione...")
-                        .padding(.top, PTLSpacing.xxs)
                 }
             }
             .padding(.horizontal, PTLSpacing.xs)
-
-            offlineImagesSection
         }
     }
 
@@ -438,40 +450,13 @@ struct ExpansionView: View {
     }
 
     private func ownershipFilterLabel(_ filter: ExpansionOwnershipFilter) -> String {
-        guard let stats = viewModel.stats else { return filter.label }
+        guard let summary = viewModel.ownershipSummary else { return filter.label }
         let count = switch filter {
-        case .all: stats.totalSlots
-        case .owned: stats.ownedSlots
-        case .missing: stats.missingSlots
+        case .all: summary.totalRegularSlotsCount
+        case .owned: summary.ownedRegularSlotsCount
+        case .missing: max(0, summary.totalRegularSlotsCount - summary.ownedRegularSlotsCount)
         }
         return "\(filter.label) \(count)"
-    }
-
-    @ViewBuilder
-    private var offlineImagesSection: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            if viewModel.canManageOfflineImages {
-                Toggle(
-                    L10n.Collection.Expansion.offlineImagesToggle,
-                    isOn: Binding(
-                        get: { viewModel.isCardImageOptedIn },
-                        set: { viewModel.setCardImageOptIn($0) }
-                    )
-                )
-                .font(.subheadline)
-                Text(L10n.Collection.Expansion.offlineImagesEstimate(
-                    ByteCountFormatter.string(
-                        fromByteCount: viewModel.estimatedOfflineImageBytes, countStyle: .file
-                    )
-                ))
-                .font(.caption)
-                .foregroundStyle(PTLColors.secondaryText)
-                Text(L10n.Collection.Expansion.offlineImagesNote)
-                    .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
-            }
-        }
-        .padding(.horizontal, PTLSpacing.xs)
     }
 
     private var summaryText: String {

@@ -98,7 +98,26 @@ extension CardRarity {
         case "AMAZING_RARE": "Rara Stupenda"
         case "RADIANT_RARE": "Rara Radiant"
         case "TRAINER_GALLERY_RARE_HOLO": "Gallery Rara"
-        default: designation
+        // Italian catalog designations and 30th Celebration rarities:
+        // without these the stats breakdown showed raw keys such as
+        // COMUNE / PIKACHU_RARE / RGB_RARE.
+        case "COMUNE": "Comune"
+        case "NON_COMUNE": "Non Comune"
+        case "RARA": "Rara"
+        case "RARA_OLO", "RARA_OLOGRAFICA": "Rara Olo."
+        case "RARA_DOPPIA": "Doppio Rara"
+        case "RARA_ILLUSTRAZIONE": "Illus. Rara"
+        case "RARA_ILLUSTRAZIONE_SPECIALE": "Illus. Spec. Rara"
+        case "RARA_ULTRA": "Ultra Rara"
+        case "RARA_IPER": "Iper Rara"
+        case "PIKACHU_RARE": "Rara Pikachu"
+        case "RGB_RARE": "Rara RGB"
+        case "FUTURISTIC_RARE": "Rara Futuristica"
+        default:
+            // Never surface a raw SCREAMING_SNAKE key in the UI.
+            designation
+                .replacingOccurrences(of: "_", with: " ")
+                .localizedCapitalized
         }
     }
 }

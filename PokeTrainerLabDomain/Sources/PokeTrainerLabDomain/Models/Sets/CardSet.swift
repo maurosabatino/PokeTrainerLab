@@ -108,9 +108,14 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
             || Self.assetSeriesOverride[code] != nil
             || Self.pngFallbackCodes.contains(code)
         guard let first = parsed.first ?? (knownCode ? Self.syntheticAsset(code: code) : nil) else {
-            // No own branding upstream (most JP sets, SVP/sve promos
-            // and energy): one series-level logo instead of an empty
-            // placeholder. Single candidate, no 404 chain per cell.
+            // No own branding upstream (SVP/sve promos and energy):
+            // one series-level logo instead of an empty placeholder.
+            // Japanese sets are excluded: the same series logo on
+            // every JP tile made them indistinguishable, so the UI
+            // renders a typographic code+symbol tile for them.
+            guard language != .japanese else {
+                return Self.deduplicated(stored)
+            }
             return Self.deduplicated(stored + [Self.seriesLogoURL(seriesID: seriesID)].compactMap { $0 })
         }
         let ownCode = first.setCode
@@ -137,8 +142,10 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
             return asset.series == series && asset.setCode == ownCode
         }
         // Last resort: series logo (e.g. `me06` Dominio Delta has no
-        // asset in any language yet, verified 2026-12-20).
-        if let seriesLogo = Self.seriesLogoURL(seriesID: seriesID) {
+        // asset in any language yet, verified 2026-12-20). Never for
+        // Japanese sets: identical series logos, see above.
+        if language != .japanese,
+           let seriesLogo = Self.seriesLogoURL(seriesID: seriesID) {
             raw.append(seriesLogo)
         }
         return Self.deduplicated(raw)

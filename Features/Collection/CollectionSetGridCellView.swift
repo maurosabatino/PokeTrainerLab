@@ -63,14 +63,6 @@ struct CollectionSetGridCellView: View {
     }
 
     private var logo: some View {
-        CachedAsyncImage(urls: summary.cardSet.brandingURLCandidates, bucket: .thumbnail) { phase in
-            if case let .success(image) = phase {
-                image.resizable().scaledToFit()
-            } else {
-                Image(systemName: "rectangle.stack")
-                    .font(.title2.weight(.ultraLight))
-                    .foregroundStyle(theme.palette.accentText.opacity(0.7))
-            }
-        }
+        SetBrandingView(cardSet: summary.cardSet)
     }
 }

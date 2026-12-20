@@ -10,10 +10,11 @@ final class ExpansionViewModel {
     private(set) var filteredSlots: [CardCollectionSlot] = []
     private(set) var slotOwnershipSummariesByID: [String: CardCollectionSlotOwnershipSummary] = [:]
     private(set) var ownershipSummary: ExpansionOwnershipSummary?
-    /// Dex-style set statistics, recomputed only when the loaded
-    /// cards or the ownership change (see
-    /// `rebuildExpansionOwnershipSummary`), never from the view.
-    private(set) var stats: ExpansionStats?
+    /// Dex-style set statistics for the dedicated stats screen,
+    /// computed on demand in `makeStats()` when that screen opens.
+    /// They used to recompute on every ownership rebuild and render
+    /// as a header card inside this screen — wasted work on the
+    /// grid's hot path, so nothing stats-shaped is stored here.
     private(set) var relevanceByDeckLimitID: [String: CompetitiveRelevance] = [:]
     private(set) var isLoading = false
     private(set) var errorMessage: String?
@@ -74,7 +75,22 @@ final class ExpansionViewModel {
 
     var searchText = "" {
         didSet {
-            applyFilters()
+            scheduleSearchFilter()
+        }
+    }
+
+    @ObservationIgnored private var searchFilterTask: Task<Void, Never>?
+
+    /// Debounced search filtering: `applyFilters()` rebuilds slots
+    /// and ownership summaries on the MainActor, so running it on
+    /// every keystroke froze the grid while typing. 250 ms after
+    /// the last keystroke is imperceptible and coalesces bursts.
+    private func scheduleSearchFilter() {
+        searchFilterTask?.cancel()
+        searchFilterTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            self?.applyFilters()
         }
     }
 
@@ -258,7 +274,6 @@ final class ExpansionViewModel {
             filteredSlots = []
             slotOwnershipSummariesByID = [:]
             ownershipSummary = nil
-            stats = nil
             errorMessage = L10n.Collection.Expansion.loadError
             isDownloadingCards = false
         }
@@ -557,16 +572,22 @@ final class ExpansionViewModel {
     }
 
     /// Single choke point for ownership-derived state: every load,
-    /// retry, bulk edit and external refresh lands here, so the
-    /// statistics are computed once per ownership change from the
-    /// already-loaded cards — no extra query, no view-body work.
+    /// retry, bulk edit and external refresh lands here. Only the
+    /// cheap summary rebuilds; breakdown statistics wait until the
+    /// dedicated stats screen asks for them.
     private func rebuildExpansionOwnershipSummary() {
         ownershipSummary = ownershipSummaryBuilder.expansionSummary(
             set: set,
             cards: allCards,
             ownerships: Array(ownershipsByVariantID.values)
         )
-        stats = ExpansionStatsBuilder.build(
+    }
+
+    /// Statistics snapshot for the dedicated stats screen, built
+    /// from the already-loaded cards — no extra query. Called when
+    /// the screen is pushed, never during grid scrolling/filtering.
+    func makeStats() -> ExpansionStats? {
+        ExpansionStatsBuilder.build(
             cards: allCards,
             ownershipsByVariantID: ownershipsByVariantID,
             summary: ownershipSummary

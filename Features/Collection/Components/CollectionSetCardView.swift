@@ -86,15 +86,7 @@ struct CollectionSetCardView: View {
     }
 
     private var logoIcon: some View {
-        CachedAsyncImage(urls: cardSet.brandingURLCandidates, bucket: .thumbnail) { phase in
-            if case let .success(image) = phase {
-                image.resizable().scaledToFit()
-            } else {
-                Image(systemName: "rectangle.stack")
-                    .font(.largeTitle.weight(.ultraLight))
-                    .foregroundStyle(theme.palette.accentText.opacity(0.7))
-            }
-        }
+        SetBrandingView(cardSet: cardSet)
     }
 }
 

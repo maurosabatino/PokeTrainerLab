@@ -300,13 +300,30 @@ final class CollectionViewModel {
         }
     }
 
+    private static func newestFirst(_ lhs: CardSet, _ rhs: CardSet) -> Bool {
+        let left = lhs.releaseDate ?? ""
+        let right = rhs.releaseDate ?? ""
+        if left != right { return left > right }
+        return lhs.sortOrder > rhs.sortOrder
+    }
+
     private func sortSets() {
         switch sortMode {
         case .releaseDate:
+            // Real release dates first: TCGDex list order (the old
+            // sortOrder) is not chronological for the Japanese
+            // catalog, so recent JP series sank below older ones.
+            // Sets without a date keep list order after dated ones;
+            // a series ranks by its newest set.
             sortedSeriesWithSets = seriesWithSets
-                .sorted { $0.0.sortOrder > $1.0.sortOrder }
                 .map { series, sets in
-                    (series, sets.sorted { $0.sortOrder > $1.sortOrder })
+                    (series, sets.sorted(by: Self.newestFirst))
+                }
+                .sorted { lhs, rhs in
+                    let left = lhs.1.first?.releaseDate ?? ""
+                    let right = rhs.1.first?.releaseDate ?? ""
+                    if left != right { return left > right }
+                    return lhs.0.sortOrder > rhs.0.sortOrder
                 }
         case .name:
             sortedSeriesWithSets = seriesWithSets
