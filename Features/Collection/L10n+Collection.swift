@@ -30,6 +30,12 @@ extension L10n {
             String(format: String(localized: "collection.options.active_filters"), Int64(count))
         }
 
+        enum Catalog {
+            static let international = String(localized: "collection.catalog.international")
+            static let japanese = String(localized: "collection.catalog.japanese")
+            static let scopeAccessibility = String(localized: "collection.catalog.scope_accessibility")
+        }
+
         enum State {
             static let loadExpansionsError = String(localized: "collection.state.load_expansions_error")
             static let noExpansionsTitle = String(localized: "collection.state.no_expansions_title")

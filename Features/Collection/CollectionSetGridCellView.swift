@@ -32,11 +32,19 @@ struct CollectionSetGridCellView: View {
                     in: RoundedRectangle(cornerRadius: theme.gridCardRadius)
                 )
 
-            Text(summary.cardSet.name)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(summary.cardSet.displayName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PTLColors.primaryText)
+                    .lineLimit(2)
+                if let secondaryName = summary.cardSet.secondaryName {
+                    Text(verbatim: secondaryName)
+                        .font(.caption2)
+                        .foregroundStyle(PTLColors.secondaryText)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
 
             Text(verbatim: "\(owned) / \(total)")
                 .font(.caption2.monospacedDigit())
@@ -49,7 +57,7 @@ struct CollectionSetGridCellView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .ptlCardSurface(background: theme.palette.surface, cornerRadius: theme.cornerRadius, shadow: .gridCell)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(summary.cardSet.name), \(owned) / \(total)")
+        .accessibilityLabel("\(summary.cardSet.displayName), \(owned) / \(total)")
     }
 
     private var logo: some View {

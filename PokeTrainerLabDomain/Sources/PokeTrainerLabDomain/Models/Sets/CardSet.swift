@@ -108,7 +108,10 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
             || Self.assetSeriesOverride[code] != nil
             || Self.pngFallbackCodes.contains(code)
         guard let first = parsed.first ?? (knownCode ? Self.syntheticAsset(code: code) : nil) else {
-            return Self.deduplicated(stored)
+            // No own branding upstream (most JP sets, SVP/sve promos
+            // and energy): one series-level logo instead of an empty
+            // placeholder. Single candidate, no 404 chain per cell.
+            return Self.deduplicated(stored + [Self.seriesLogoURL(seriesID: seriesID)].compactMap { $0 })
         }
         let ownCode = first.setCode
         let series = Self.assetSeriesOverride[ownCode] ?? first.series
@@ -133,7 +136,38 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
             guard let asset = Self.parseTCGDexAsset(url) else { return false }
             return asset.series == series && asset.setCode == ownCode
         }
+        // Last resort: series logo (e.g. `me06` Dominio Delta has no
+        // asset in any language yet, verified 2026-12-20).
+        if let seriesLogo = Self.seriesLogoURL(seriesID: seriesID) {
+            raw.append(seriesLogo)
+        }
         return Self.deduplicated(raw)
+    }
+
+    /// Base-set logo of the series, used only after own logo/symbol
+    /// and parent-set candidates. Keys cover international series
+    /// ids (`sv`, `me`, `swsh`…) and Japanese ones (`SV`, `S`, `M`…).
+    private static func seriesLogoURL(seriesID: String) -> String? {
+        let asset: String? = switch seriesID.lowercased() {
+        case "sv": "sv/sv01"
+        case "me", "m": "me/me01"
+        case "swsh", "s": "swsh/swsh1"
+        case "sm": "sm/sm1"
+        case "xy", "xyb": "xy/xy1"
+        case "bw": "bw/bw1"
+        case "l", "hgss": "hgss/hgss1"
+        case "pl": "pl/pl1"
+        case "dp": "dp/dp1"
+        case "pcg", "adv", "ex": "ex/ex1"
+        case "e", "ecard": "ecard/ecard1"
+        case "neo": "neo/neo1"
+        case "pmcg", "vs", "web", "base", "gym": "base/base1"
+        case "pop": "pop/pop1"
+        case "col": "col/col1"
+        case "lc": "lc/lc"
+        default: nil
+        }
+        return asset.map { "https://assets.tcgdex.net/en/\($0)/logo.webp" }
     }
 
     private struct TCGDexAsset {

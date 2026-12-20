@@ -14,6 +14,29 @@ enum CollectionSortMode: CaseIterable {
     }
 }
 
+/// Catalog scope shown in Collezione. International is the default
+/// (Mauro collects mainly Italian); Japanese sets live behind the
+/// segment instead of mixing into the same scroll. Search ignores
+/// the scope and stays global across both catalogs.
+enum CollectionCatalogScope: CaseIterable {
+    case international
+    case japanese
+
+    var label: String {
+        switch self {
+        case .international: L10n.Collection.Catalog.international
+        case .japanese: L10n.Collection.Catalog.japanese
+        }
+    }
+
+    func includes(_ set: CardSet) -> Bool {
+        switch self {
+        case .international: set.language != .japanese
+        case .japanese: set.language == .japanese
+        }
+    }
+}
+
 @Observable
 @MainActor
 final class CollectionViewModel {
@@ -27,6 +50,17 @@ final class CollectionViewModel {
     var searchText = "" {
         didSet { applyFilters() }
     }
+
+    var catalogScope: CollectionCatalogScope = .international {
+        didSet {
+            guard oldValue != catalogScope else { return }
+            applyFilters()
+        }
+    }
+
+    /// True once Japanese sets exist in the loaded index; the
+    /// segment is hidden when the JP catalog was never synced.
+    private(set) var hasJapaneseSets = false
 
     var sortMode: CollectionSortMode = .releaseDate {
         didSet {
@@ -49,6 +83,8 @@ final class CollectionViewModel {
     @ObservationIgnored private var metadataBySetID: [CardSet.ID: ExpansionComputedMetadata] = [:]
     @ObservationIgnored private var ownershipBySetID: [CardSet.ID: ExpansionOwnershipSummary] = [:]
     @ObservationIgnored private var loadGeneration = UUID()
+    @ObservationIgnored private var allSets: [CardSet] = []
+    @ObservationIgnored private var enrichedScopes: Set<CollectionCatalogScope> = []
 
     init(
         cardRepository: CardRepository,
@@ -92,7 +128,22 @@ final class CollectionViewModel {
             publishSummaries()
             PerformanceSignpost.event("Collection.InitialSummariesPublished")
             isLoading = false
-            await enrichSets(index.sets, generation: generation)
+            allSets = index.sets
+            hasJapaneseSets = index.sets.contains { $0.language == .japanese }
+            enrichedScopes = []
+            // Perf budget: opening Collezione enriches only the
+            // visible international scope; JP metadata/ownership
+            // enrichment runs on first switch to the JP segment.
+            await enrichSets(
+                index.sets.filter { CollectionCatalogScope.international.includes($0) },
+                generation: generation
+            )
+            if isCurrent(generation) {
+                enrichedScopes.insert(.international)
+                if catalogScope == .japanese {
+                    await enrichJapaneseIfNeeded()
+                }
+            }
         } catch {
             guard isCurrent(generation) else { return }
             logger?.error("Failed loading collection sets: \(error)")
@@ -120,7 +171,8 @@ final class CollectionViewModel {
         var searchText: [CardSet.ID: String] = [:]
         var hashes: [CardSet.ID: String] = [:]
         for set in sets where hashes[set.id] == nil {
-            searchText[set.id] = [set.name, set.abbreviation, set.code].map(\.normalizedForSearch).joined(separator: " ")
+            searchText[set.id] = [set.name, set.displayName, set.abbreviation, set.code]
+                .map(\.normalizedForSearch).joined(separator: " ")
             hashes[set.id] = set.hash
         }
         return SetIndex(groups: groups, sets: sets, searchText: searchText, hashes: hashes)
@@ -138,6 +190,19 @@ final class CollectionViewModel {
         filteredGroupedSummaries.reduce(0) { $0 + $1.1.count }
     }
 
+    var scopedSetsCount: Int {
+        groupedSummaries.reduce(0) { partial, group in
+            partial + group.1.filter { catalogScope.includes($0.cardSet) }.count
+        }
+    }
+
+    /// Lazy JP enrichment, once, on first segment switch.
+    func enrichJapaneseIfNeeded() async {
+        guard catalogScope == .japanese, !enrichedScopes.contains(.japanese), !allSets.isEmpty else { return }
+        enrichedScopes.insert(.japanese)
+        await enrichSets(allSets.filter { CollectionCatalogScope.japanese.includes($0) }, generation: loadGeneration)
+    }
+
     private func enrichSets(_ sets: [CardSet], generation: UUID) async {
         guard let preloadExpansionMetadataUseCase, !sets.isEmpty else { return }
         isPreloadingMetadata = true
@@ -152,6 +217,7 @@ final class CollectionViewModel {
         metadataBySetID.merge(result.metadata) { _, latest in latest }
         ownershipBySetID.merge(result.ownership) { _, latest in latest }
         metadataFailuresCount = result.failureCount
+        isPreloadingMetadata = false
         publishSummaries()
     }
 
@@ -220,14 +286,15 @@ final class CollectionViewModel {
     private func applyFilters() {
         let query = searchText.normalizedForSearch
 
-        guard !query.isEmpty else {
-            filteredGroupedSummaries = groupedSummaries
-            return
-        }
-
+        // Search is global: a query matches both catalogs whatever
+        // segment is selected. Without a query the segment scopes
+        // the list, so JP sets never mix into the default scroll.
         filteredGroupedSummaries = groupedSummaries.compactMap { series, summaries in
             let filtered = summaries.filter { summary in
-                (searchTextBySetID[summary.cardSet.id] ?? "").contains(query)
+                if query.isEmpty {
+                    return catalogScope.includes(summary.cardSet)
+                }
+                return (searchTextBySetID[summary.cardSet.id] ?? "").contains(query)
             }
             return filtered.isEmpty ? nil : (series, filtered)
         }
@@ -245,7 +312,7 @@ final class CollectionViewModel {
             sortedSeriesWithSets = seriesWithSets
                 .sorted { $0.0.name.localizedStandardCompare($1.0.name) == .orderedAscending }
                 .map { series, sets in
-                    (series, sets.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
+                    (series, sets.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending })
                 }
         }
     }

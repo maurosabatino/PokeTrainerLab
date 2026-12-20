@@ -56,10 +56,16 @@ struct CollectionSetCardView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-            Text(cardSet.name)
+            Text(cardSet.displayName)
                 .font(PTLTypography.headline)
                 .foregroundStyle(PTLColors.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
+            if let secondaryName = cardSet.secondaryName {
+                Text(verbatim: secondaryName)
+                    .font(.caption)
+                    .foregroundStyle(PTLColors.secondaryText)
+                    .lineLimit(1)
+            }
             HStack(spacing: PTLSpacing.xs) {
                 Text(verbatim: "\(owned) / \(total)")
                 if cardSet.language == .japanese {

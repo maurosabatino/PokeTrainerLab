@@ -170,12 +170,28 @@ struct CollectionView: View {
             .task {
                 await viewModel.load()
             }
+            .task(id: viewModel.catalogScope) {
+                await viewModel.enrichJapaneseIfNeeded()
+            }
         }
     }
 
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.md) {
+                if viewModel.hasJapaneseSets {
+                    Picker(
+                        L10n.Collection.Catalog.scopeAccessibility,
+                        selection: Bindable(viewModel).catalogScope
+                    ) {
+                        ForEach(CollectionCatalogScope.allCases, id: \.self) { scope in
+                            Text(scope.label).tag(scope)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityLabel(L10n.Collection.Catalog.scopeAccessibility)
+                }
+
                 CollectionOverviewHeader(
                     viewModel: viewModel,
                     syncCoordinator: backgroundCardSyncCoordinator,
@@ -234,6 +250,13 @@ struct CollectionView: View {
         }
     }
 
+    private func seriesHeaderName(series: Series, summaries: [CollectionSetSummary]) -> String {
+        if summaries.first?.cardSet.language == .japanese, let english = series.japaneseEnglishName {
+            return english
+        }
+        return series.name
+    }
+
     private var setsList: some View {
         LazyVGrid(columns: setsColumns, spacing: PTLSpacing.md, pinnedViews: .sectionHeaders) {
             ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
@@ -249,7 +272,7 @@ struct CollectionView: View {
                         .buttonStyle(.plain)
                     }
                 } header: {
-                    Text(series.name)
+                    Text(seriesHeaderName(series: series, summaries: summaries))
                         .font(PTLTypography.title3)
                         .foregroundStyle(PTLColors.primaryText)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -332,9 +355,9 @@ private struct CollectionOverviewHeader: View {
         }
 
         if viewModel.metadataFailuresCount > 0 {
-            return L10n.Collection.State.partialDetailsSummary(expansions: viewModel.totalSetsCount)
+            return L10n.Collection.State.partialDetailsSummary(expansions: viewModel.scopedSetsCount)
         }
 
-        return L10n.Collection.State.expansionsAvailable(viewModel.totalSetsCount)
+        return L10n.Collection.State.expansionsAvailable(viewModel.scopedSetsCount)
     }
 }
