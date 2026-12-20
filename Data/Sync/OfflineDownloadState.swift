@@ -9,7 +9,14 @@ final class OfflineDownloadState {
     private let enabledKey = "ptl.offline.requested"
     private let languageKey = "ptl.offline.language"
     private let checkpointsKey = "ptl.offline.completedSets.v1"
+    private let brandingKey = "ptl.offline.brandingSets.v1"
     private let imageOptInKey = "ptl.offline.cardImageOptInSets.v1"
+
+    /// A set whose logo/symbol chain has no reachable asset (several
+    /// promo/old sets, Dominio Delta at last check) is retried at most
+    /// this often, so a newly published asset is still picked up
+    /// without a network round-trip on every launch.
+    static let brandingFailureTTL: TimeInterval = 7 * 24 * 60 * 60
 
     init(preferences: UserDefaults = .standard) {
         self.preferences = preferences
@@ -52,6 +59,64 @@ final class OfflineDownloadState {
         preferences.set(values, forKey: checkpointsKey)
     }
 
+    // MARK: - Set branding (logo/symbol) completion
+
+    /// Branding used to be rechecked against the disk cache on every
+    /// pass, so each launch visibly recounted every set and retried
+    /// the network for sets with no published asset. Completion is
+    /// now persisted per set signature: success settles the set until
+    /// its signature changes, failure settles it for
+    /// `brandingFailureTTL`. Clearing the image cache clears these
+    /// markers too, so no false completion survives an empty cache.
+    func isBrandingSettled(_ set: CardSet, now: Date = Date()) -> Bool {
+        isBrandingSettled(value: brandingStates[key(set)], for: set, now: now)
+    }
+
+    /// Indices of sets with nothing left to download, computed with a
+    /// single read of each persisted dictionary instead of one
+    /// UserDefaults round-trip per set on the launch path.
+    func settledIndices(among sets: [CardSet], brandingRequired: Bool, now: Date = Date()) -> Set<Int> {
+        let completed = checkpoints
+        let branding = brandingStates
+        let optedIn = Set(optedInImageSetKeys)
+        return Set(sets.indices.filter { index in
+            let set = sets[index]
+            guard completed[key(set)] == signature(set), !optedIn.contains(key(set)) else { return false }
+            return !brandingRequired || isBrandingSettled(value: branding[key(set)], for: set, now: now)
+        })
+    }
+
+    private func isBrandingSettled(value: String?, for set: CardSet, now: Date) -> Bool {
+        guard let value else { return false }
+        if value == "ok|\(signature(set))" {
+            return true
+        }
+        let parts = value.split(separator: "|", maxSplits: 2).map(String.init)
+        guard parts.count == 3, parts[0] == "fail", parts[2] == signature(set),
+              let failedAt = TimeInterval(parts[1]) else { return false }
+        return now.timeIntervalSince1970 - failedAt < Self.brandingFailureTTL
+    }
+
+    func markBrandingComplete(_ set: CardSet) {
+        var values = brandingStates
+        values[key(set)] = "ok|\(signature(set))"
+        preferences.set(values, forKey: brandingKey)
+    }
+
+    func markBrandingFailed(_ set: CardSet, now: Date = Date()) {
+        var values = brandingStates
+        values[key(set)] = "fail|\(Int(now.timeIntervalSince1970))|\(signature(set))"
+        preferences.set(values, forKey: brandingKey)
+    }
+
+    func clearBrandingState() {
+        preferences.removeObject(forKey: brandingKey)
+    }
+
+    private var brandingStates: [String: String] {
+        preferences.dictionary(forKey: brandingKey) as? [String: String] ?? [:]
+    }
+
     // MARK: - Card-image opt-in (per set, explicit only)
 
     /// Absent key (every install from before this policy, including a
@@ -87,6 +152,7 @@ final class OfflineDownloadState {
     func reset() {
         pause(userInitiated: false)
         preferences.removeObject(forKey: checkpointsKey)
+        preferences.removeObject(forKey: brandingKey)
         preferences.removeObject(forKey: imageOptInKey)
     }
 

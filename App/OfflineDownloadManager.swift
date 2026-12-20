@@ -125,7 +125,7 @@ final class OfflineDownloadManager {
             pause(userInitiated: false)
         }
         activeLanguage = language
-        guard !isWaitingForSystem, systemTask == nil else { return }
+        guard !isWaitingForSystem, systemTask == nil, !coordinator.isRunning else { return }
         let id = UUID()
         foregroundRunID = id
         let work = startWorker(container: container, language: language)
@@ -270,6 +270,8 @@ final class OfflineDownloadManager {
 
     func clearImageCache() async throws {
         try await container?.imagePipeline?.clearCache()
+        // Persisted branding completion must not survive an empty cache.
+        checkpoints.clearBrandingState()
         await refreshCacheStats()
     }
 

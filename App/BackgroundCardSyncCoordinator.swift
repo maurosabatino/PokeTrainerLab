@@ -89,22 +89,33 @@ final class BackgroundCardSyncCoordinator {
         do {
             let sets = try await config.cardSetRepository.sets(language: config.language)
             guard !sets.isEmpty else { return false }
-            for (index, set) in sets.enumerated() {
+            // Sets whose card data and branding are already settled (and
+            // with no opted-in artwork to fetch) are skipped silently:
+            // no progress recount from zero on every launch, no network
+            // retry for sets with no published logo. Progress therefore
+            // starts at the real settled count and is only published
+            // while actual work remains.
+            let settled = config.checkpoints.settledIndices(
+                among: sets, brandingRequired: config.imagePrefetch != nil
+            )
+            var completed = settled.count
+            for (index, set) in sets.enumerated() where !settled.contains(index) {
                 try Task.checkCancellation()
-                update(completed: index, total: sets.count, set: set, fraction: 0, phase: .cardData)
-                if try await !ensureCards(for: set, index: index, total: sets.count, id: id, configuration: config) {
+                update(completed: completed, total: sets.count, set: set, fraction: 0, phase: .cardData)
+                if try await !ensureCards(for: set, index: completed, total: sets.count, id: id, configuration: config) {
                     failedSetCodes.append(set.code)
                 }
                 try Task.checkCancellation()
                 // Priority order per set: card data (above), then logo/symbol.
                 // Card artwork joins only for an explicitly opted-in set.
-                await downloadBranding(for: set, index: index, total: sets.count, id: id, configuration: config)
+                await downloadBranding(for: set, index: completed, total: sets.count, id: id, configuration: config)
                 try Task.checkCancellation()
-                if try await !downloadCardImages(for: set, index: index, total: sets.count, id: id, configuration: config) {
+                if try await !downloadCardImages(for: set, index: completed, total: sets.count, id: id, configuration: config) {
                     failedSetCodes.append(set.code)
                 }
                 try Task.checkCancellation()
-                update(completed: index + 1, total: sets.count, set: set, fraction: 0, phase: .cardData)
+                completed += 1
+                update(completed: completed, total: sets.count, set: set, fraction: 0, phase: .cardData)
             }
             return failedSetCodes.isEmpty
         } catch is CancellationError {
@@ -150,11 +161,12 @@ final class BackgroundCardSyncCoordinator {
     /// Logo/symbol are small and shown everywhere, so they are part of the
     /// default offline payload. A missing/broken branding URL must not fail
     /// the whole data download or block its checkpoint: it is logged, the
-    /// placeholder stays, and the next pass rechecks the disk cache.
+    /// placeholder stays, and the failure is negative-cached for a week
+    /// instead of retrying the network on every launch.
     private func downloadBranding(
         for set: CardSet, index: Int, total: Int, id: UUID, configuration config: BackgroundDownloadConfiguration
     ) async {
-        guard let imagePrefetch = config.imagePrefetch else { return }
+        guard let imagePrefetch = config.imagePrefetch, !config.checkpoints.isBrandingSettled(set) else { return }
         let optedIn = config.checkpoints.isCardImageOptedIn(set)
         let base = 0.85
         let span = optedIn ? 0.05 : 0.15
@@ -169,8 +181,14 @@ final class BackgroundCardSyncCoordinator {
                 )
             }
         }
-        if !result.succeeded {
+        // An interrupted pass must not negative-cache a set it never
+        // actually tried to finish.
+        guard !Task.isCancelled else { return }
+        if result.succeeded {
+            config.checkpoints.markBrandingComplete(set)
+        } else {
             config.logger?.warning("Set branding incomplete for \(set.code): \(result.failed) failures")
+            config.checkpoints.markBrandingFailed(set)
         }
     }
 

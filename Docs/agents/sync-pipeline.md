@@ -79,10 +79,12 @@ checkpoint; opted-in artwork failures are reported like before.
 - A Stop action (including continued-task expiration, which cannot be distinguished from system UI cancellation)
   pauses automatic bulk downloads until the person explicitly resumes. Ordinary processing-task expiration retains
   the resume request and cooperatively cancels current network work.
-- `Data/Sync/OfflineDownloadState.swift` stores request/language/pause, set hash/count checkpoints and the
-  per-set card-image opt-in in injected UserDefaults. No database schema change is required. An absent opt-in
-  key (legacy pending request) means data + branding only. Images are checked on disk on every pass, so cache
-  clearing does not leave a false image-completion marker. Existing imported finish variants do not inflate
+- `Data/Sync/OfflineDownloadState.swift` stores request/language/pause, set hash/count checkpoints, per-set
+  branding completion and the per-set card-image opt-in in injected UserDefaults. No database schema change
+  is required. An absent opt-in key (legacy pending request) means data + branding only. Branding success is
+  persisted per set signature and branding failure is negative-cached for 7 days, so a launch with nothing
+  pending publishes no progress and retries no network for sets with no published logo; clearing the image
+  cache clears the branding markers, so no false completion survives an empty cache. Existing imported finish variants do not inflate
   completeness. Settings shows cache bytes split logos/symbols vs card images and clears with confirmation.
 - TCGDex exposes optional `CardDataSourceDownloadProgressReporting`. Missing canonical English cards, transport
   failures and cancellation cannot produce a successful partial set. Genuine missing translations (404) still fall

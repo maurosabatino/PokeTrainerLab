@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class OfflineDownloadTests: XCTestCase {
-    func test_completedSetsResumeWithoutRefetchingButBrandingIsRecheckedAndCardImagesAreNotBulkDownloaded() async throws {
+    func test_completedSetsResumeWithoutRefetchingBrandingOrBulkDownloadingCardImages() async throws {
         let fixture = try state()
         let state = fixture.state
         defer { fixture.cleanUp() }
@@ -23,9 +23,14 @@ final class OfflineDownloadTests: XCTestCase {
         let requests = await sync.calls
         let imageRequests = await images.calls
         XCTAssertEqual(requests, ["two"])
-        // Default policy: logo/symbol rechecked per set, card artwork never.
-        XCTAssertEqual(imageRequests, ["branding:one", "branding:two", "branding:one", "branding:two"])
-        XCTAssertTrue(OfflineDownloadState(preferences: fixture.preferences).isComplete(second))
+        // Branding completion persists: the resumed pass recounts
+        // nothing and publishes no progress. Card artwork never bulk.
+        XCTAssertEqual(imageRequests, ["branding:one", "branding:two"])
+        XCTAssertNil(worker.progress)
+        let restored = OfflineDownloadState(preferences: fixture.preferences)
+        XCTAssertTrue(restored.isComplete(second))
+        XCTAssertTrue(restored.isBrandingSettled(first))
+        XCTAssertTrue(restored.isBrandingSettled(second))
     }
 
     func test_partialCatalogAndImportedFinishesDoNotCountAsComplete() async throws {
@@ -121,6 +126,25 @@ final class OfflineDownloadTests: XCTestCase {
         XCTAssertTrue(result)
         XCTAssertTrue(worker.failedSetCodes.isEmpty)
         XCTAssertTrue(state.isComplete(set("one")))
+        // The failure is negative-cached: settled within the TTL, so
+        // the next launch does not retry the network for this set.
+        XCTAssertTrue(state.isBrandingSettled(set("one")))
+    }
+
+    func test_brandingFailureRetriesOnlyAfterTTLAndSignatureChangeReopens() throws {
+        let fixture = try state()
+        defer { fixture.cleanUp() }
+        let state = fixture.state
+        let failedAt = Date(timeIntervalSince1970: 1_000_000)
+        state.markBrandingFailed(set("one"), now: failedAt)
+        XCTAssertTrue(state.isBrandingSettled(set("one"), now: failedAt.addingTimeInterval(3600)))
+        let afterTTL = failedAt.addingTimeInterval(OfflineDownloadState.brandingFailureTTL + 1)
+        XCTAssertFalse(state.isBrandingSettled(set("one"), now: afterTTL))
+        state.markBrandingComplete(set("one", hash: "old"))
+        XCTAssertTrue(state.isBrandingSettled(set("one", hash: "old"), now: afterTTL))
+        XCTAssertFalse(state.isBrandingSettled(set("one", hash: "new"), now: afterTTL))
+        state.clearBrandingState()
+        XCTAssertFalse(state.isBrandingSettled(set("one", hash: "old"), now: afterTTL))
     }
 
     func test_onlyOptedInSetsDownloadCardImagesInBulk() async throws {
