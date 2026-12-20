@@ -70,12 +70,20 @@ make setup        # first-time setup: install tools, generate project, open Xcod
 make generate     # regenerate Xcode project after project.yml changes
 make lint         # run SwiftLint
 make test         # run the PokeTrainerLab Xcode test scheme
+make devices      # list paired physical devices and their identifiers
+make release      # build the Release configuration for a physical device
+make release-install DEVICE_ID=<id>  # build Release and install on device
+make release-run DEVICE_ID=<id>      # build Release, install and launch
 make format       # run SwiftFormat over app, packages, and tests
 make agent-check  # verify agent-ready documentation and repository structure
 make agent-index  # optional CodeGraph local index, requires codegraph on PATH
 make open         # open the generated Xcode project
 make clean        # remove generated project and derived data
 ```
+
+Performance is judged only on the optimized build: install on device with
+`make release-run DEVICE_ID=<id>` (identifier from `make devices`) and never
+treat Debug scroll or launch timings as representative.
 
 Tests usually run from Xcode with `Cmd+U`, or with:
 
