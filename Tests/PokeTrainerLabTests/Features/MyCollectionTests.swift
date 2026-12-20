@@ -20,12 +20,14 @@ final class MyCollectionTests: XCTestCase {
         cardType: CardType = .pokemon,
         rarity: String? = "DOUBLE RARE",
         foil: CardFoil? = nil,
-        illustrator: String? = "5ban Graphics"
+        illustrator: String? = "5ban Graphics",
+        functionalCardID: String? = nil,
+        artwork: URL? = nil
     ) -> CardSummary {
         CardSummary(
             id: id,
             identity: CardIdentity(
-                variantID: id, functionalCardID: "f-\(id)",
+                variantID: id, functionalCardID: functionalCardID ?? "f-\(id)",
                 deckLimitID: "d-\(name)", localizedNameKey: "l-\(id)"
             ),
             name: name, cardType: cardType, language: language,
@@ -36,7 +38,7 @@ final class MyCollectionTests: XCTestCase {
             ),
             rarity: rarity.map { CardRarity(designation: $0) },
             foil: foil, illustrator: illustrator,
-            sourceProvider: .tcgDex, images: CardImages(front: nil)
+            sourceProvider: .tcgDex, images: CardImages(front: artwork)
         )
     }
 
@@ -62,6 +64,45 @@ final class MyCollectionTests: XCTestCase {
             entries: entries, query: query, filters: filters,
             grouping: grouping, sort: sort, ascending: ascending
         )
+    }
+
+    func testShowcasePrefersArtworkAndDoesNotRepeatTheFeaturedPrinting() {
+        let artwork = URL(string: "https://example.com/card.webp")
+        let older = entry(summary(id: "old"), updatedAt: nil)
+        let feature = entry(
+            summary(id: "art", number: "1", functionalCardID: "shared", artwork: artwork),
+            updatedAt: Date(timeIntervalSince1970: 2)
+        )
+        let foil = entry(
+            summary(id: "foil", number: "1", functionalCardID: "shared"),
+            updatedAt: Date(timeIntervalSince1970: 1)
+        )
+        let newest = entry(summary(id: "new", number: "2"), updatedAt: Date(timeIntervalSince1970: 3))
+        let showcase = MyCollectionShowcase(entries: [older, foil, feature, newest])
+
+        XCTAssertEqual(showcase.featured?.variantID, "art")
+        XCTAssertEqual(showcase.recent.map(\.variantID), ["new"])
+    }
+
+    func testShowcaseSetProgressFoldsFoilsAndKeepsLanguagesSeparate() {
+        let italian = CardLanguage.appDefault
+        let date = Date(timeIntervalSince1970: 2)
+        let owned = (1 ... 3).map { number in
+            entry(summary(id: "it-\(number)", number: "\(number)", language: italian), updatedAt: date)
+        }
+        let foil = entry(summary(id: "foil", number: "1", language: italian, functionalCardID: "f-it-1"))
+        let english = entry(summary(id: "en-1", number: "1", language: .english))
+        let showcase = MyCollectionShowcase(entries: owned + [foil, english])
+        let sets = [italian, .english].map {
+            CardSet(id: $0.identifier, code: "30c", name: $0.identifier, abbreviation: "30C",
+                    language: $0, recordsCount: 4, seriesID: "sv", sortOrder: 0)
+        }
+
+        let progress = showcase.progress(in: sets)
+        XCTAssertEqual(progress.featured?.owned, 3)
+        XCTAssertEqual(progress.nearComplete.map(\.id), [italian.identifier])
+        XCTAssertEqual(progress.nearComplete.first?.missing, 1)
+        XCTAssertTrue(showcase.progress(in: []).nearComplete.isEmpty)
     }
 
     // MARK: - Search

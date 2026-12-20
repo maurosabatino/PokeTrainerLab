@@ -10,6 +10,14 @@ extension L10n {
         static let emptyMessage = String(localized: "my_collection.empty.message")
         static let noResultsTitle = String(localized: "my_collection.no_results.title")
         static let noResultsMessage = String(localized: "my_collection.no_results.message")
+        static let featured = String(localized: "my_collection.showcase.featured")
+        static let recentAdditions = String(localized: "my_collection.showcase.recent")
+        static let nearComplete = String(localized: "my_collection.showcase.near_complete")
+
+        static func setProgress(owned: Int, total: Int) -> String {
+            String(format: String(localized: "my_collection.showcase.set_progress"), Int64(owned), Int64(total))
+        }
+
         static let estimatedValue = String(localized: "my_collection.estimated_value")
         static let groupingAccessibility = String(
             localized: "my_collection.grouping.accessibility"

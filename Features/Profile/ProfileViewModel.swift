@@ -10,6 +10,7 @@ struct ProfileDependencies {
     var deckRepository: DeckRepository
     var matchRepository: (any MatchRecordRepository)?
     var cardRepository: CardRepository
+    var cardSetRepository: (any CardSetRepository)? = nil
     var cardOwnershipRepository: CardOwnershipRepository
     var cardPricingRepository: CardPricingRepository
     var priceWatchRepository: any PriceWatchRepository

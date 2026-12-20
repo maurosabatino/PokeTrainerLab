@@ -280,6 +280,7 @@ struct ProfileView<SettingsDestination: View>: View {
             MyCollectionView(
                 cardRepository: dependencies.cardRepository,
                 cardOwnershipRepository: dependencies.cardOwnershipRepository,
+                cardSetRepository: dependencies.cardSetRepository,
                 cardPricingRepository: dependencies.cardPricingRepository,
                 deckRepository: dependencies.deckRepository,
                 preferredLanguage: viewModel.profile.cardLanguage,

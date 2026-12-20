@@ -24,6 +24,7 @@ struct MyCollectionView: View {
     init(
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository,
+        cardSetRepository: (any CardSetRepository)? = nil,
         cardPricingRepository: (any CardPricingRepository)? = nil,
         deckRepository: DeckRepository? = nil,
         preferredLanguage: CardLanguage = .appDefault,
@@ -37,6 +38,7 @@ struct MyCollectionView: View {
             initialValue: MyCollectionViewModel(
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
+                cardSetRepository: cardSetRepository,
                 cardPricingRepository: cardPricingRepository,
                 preferredLanguage: preferredLanguage,
                 logger: logger
@@ -158,6 +160,24 @@ struct MyCollectionView: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
+                    if viewModel.showsShowcase, let featured = viewModel.showcase.featured {
+                        MyCollectionShowcaseView(
+                            featured: featured,
+                            recent: viewModel.showcase.recent,
+                            featuredProgress: viewModel.featuredProgress,
+                            nearComplete: viewModel.nearComplete,
+                            cardDestination: { detail(for: $0.summary) },
+                            setDestination: { set in
+                                ExpansionView(
+                                    set: set,
+                                    cardRepository: cardRepository,
+                                    cardOwnershipRepository: cardOwnershipRepository,
+                                    deckRepository: deckRepository,
+                                    logger: logger
+                                )
+                            }
+                        )
+                    }
                     headerCard
                     groupingPicker
                     resultsLine
@@ -278,7 +298,7 @@ struct MyCollectionView: View {
         ) {
             ForEach(viewModel.visibleItems) { item in
                 NavigationLink {
-                    detail(for: item)
+                    detail(for: item.representative.summary)
                 } label: {
                     MyCollectionCardView(item: item, layout: layout)
                 }
@@ -288,9 +308,8 @@ struct MyCollectionView: View {
         }
     }
 
-    private func detail(for item: MyCollectionDisplayItem) -> some View {
-        let summary = item.representative.summary
-        return CardDetailView(
+    private func detail(for summary: CardSummary) -> some View {
+        CardDetailView(
             cardID: summary.id,
             cardLanguage: summary.language,
             cardRepository: cardRepository,

@@ -42,7 +42,7 @@ extension L10n {
 
         enum Tab {
             static let home = String(localized: "tab.home")
-            static let collection = String(localized: "tab.collection")
+            static let expansions = String(localized: "tab.expansions")
             static let decks = String(localized: "tab.decks")
             static let search = String(localized: "tab.search")
             static let pokedex = String(localized: "tab.pokedex")

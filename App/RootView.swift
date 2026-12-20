@@ -26,7 +26,7 @@ struct RootView: View {
         var title: String {
             switch self {
             case .home: L10n.Common.Tab.home
-            case .collection: L10n.Common.Tab.collection
+            case .collection: L10n.Common.Tab.expansions
             case .decks: L10n.Common.Tab.decks
             case .pokedex: L10n.Common.Tab.pokedex
             }
@@ -190,7 +190,7 @@ struct RootView: View {
             Tab(L10n.Common.Tab.home, systemImage: "house", value: AppTab.home) {
                 homeScreen.id(collectionRevision)
             }
-            Tab(L10n.Common.Tab.collection, systemImage: "rectangle.stack", value: AppTab.collection) {
+            Tab(L10n.Common.Tab.expansions, systemImage: "square.stack", value: AppTab.collection) {
                 collectionScreen.id(collectionRevision)
             }
             Tab(L10n.Common.Tab.decks, systemImage: "square.stack.3d.up", value: AppTab.decks) {
@@ -265,8 +265,9 @@ struct RootView: View {
             userProfileRepository: dependencyContainer.userProfileRepository,
             banListRepository: dependencyContainer.banListRepository,
             cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
+            cardSetRepository: dependencyContainer.cardSetRepository,
             logger: dependencyContainer.logger,
-            onOpenCollection: { selectedTab = .collection },
+            onOpenExpansions: { selectedTab = .collection },
             onOpenDecks: { selectedTab = .decks },
             onImportCollection: { isCollectionImportPresented = true },
             onLocalSnapshotLoaded: onHomeReady
@@ -341,6 +342,7 @@ struct RootView: View {
                 deckRepository: dependencyContainer.deckRepository,
                 matchRepository: dependencyContainer.competitionRepository,
                 cardRepository: dependencyContainer.cardRepository,
+                cardSetRepository: dependencyContainer.cardSetRepository,
                 cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
                 cardPricingRepository: dependencyContainer.cardPricingRepository,
                 priceWatchRepository: dependencyContainer.priceWatchRepository,

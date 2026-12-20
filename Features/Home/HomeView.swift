@@ -14,12 +14,14 @@ struct HomeView: View {
     @Environment(\.competitionRepository) private var competitionRepository
     @Environment(\.priceWatchRepository) private var priceWatchRepository
     @Environment(\.cardPricingProvider) private var cardPricingProvider
+    @Environment(\.cardPricingRepository) private var cardPricingRepository
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.marketplacePreferencesStore) private var marketplaceStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: HomeViewModel
     @State private var dashboardViewModel = HomeDashboardViewModel()
     @State private var isDiagnosticsPresented = false
+    @State private var isMyCollectionPresented = false
     /// False until the first local snapshot lands: before that the
     /// dashboard is a shimmer skeleton, never a spinner over empty
     /// sections. Refreshes keep the loaded content on screen.
@@ -28,9 +30,11 @@ struct HomeView: View {
     /// artwork and card-detail navigation, like the Decks entry.
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
+    private let cardSetRepository: (any CardSetRepository)?
+    private let userProfileRepository: any UserProfileRepository
     private let deckRepository: DeckRepository
     private let logger: AppLogger?
-    private let onOpenCollection: () -> Void
+    private let onOpenExpansions: () -> Void
     private let onOpenDecks: () -> Void
     private let onLocalSnapshotLoaded: () -> Void
     private let onImportCollection: () -> Void
@@ -42,8 +46,9 @@ struct HomeView: View {
         userProfileRepository: any UserProfileRepository,
         banListRepository: (any BanListRepository)? = nil,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
+        cardSetRepository: (any CardSetRepository)? = nil,
         logger: AppLogger? = nil,
-        onOpenCollection: @escaping () -> Void = {},
+        onOpenExpansions: @escaping () -> Void = {},
         onOpenDecks: @escaping () -> Void = {},
         onImportCollection: @escaping () -> Void = {},
         onLocalSnapshotLoaded: @escaping () -> Void = {}
@@ -55,9 +60,11 @@ struct HomeView: View {
         ))
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.cardSetRepository = cardSetRepository
+        self.userProfileRepository = userProfileRepository
         self.deckRepository = deckRepository
         self.logger = logger
-        self.onOpenCollection = onOpenCollection
+        self.onOpenExpansions = onOpenExpansions
         self.onOpenDecks = onOpenDecks
         self.onImportCollection = onImportCollection
         self.onLocalSnapshotLoaded = onLocalSnapshotLoaded
@@ -68,6 +75,7 @@ struct HomeView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: PTLSpacing.lg) {
                     greeting
+                    myCollectionEntry
                     if let error = viewModel.errorMessage {
                         Label(error, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
@@ -103,6 +111,19 @@ struct HomeView: View {
                             Label(L10n.Appearance.diagnostics, systemImage: "chart.bar.xaxis")
                         }
                     }
+                }
+            }
+            .navigationDestination(isPresented: $isMyCollectionPresented) {
+                if let cardOwnershipRepository {
+                    MyCollectionView(
+                        cardRepository: cardRepository,
+                        cardOwnershipRepository: cardOwnershipRepository,
+                        cardSetRepository: cardSetRepository,
+                        cardPricingRepository: cardPricingRepository,
+                        deckRepository: deckRepository,
+                        preferredLanguage: userProfileRepository.load().cardLanguage,
+                        logger: logger
+                    )
                 }
             }
             .task { await loadAll() }
@@ -211,13 +232,49 @@ struct HomeView: View {
         )
     }
 
+    @ViewBuilder
+    private var myCollectionEntry: some View {
+        if cardOwnershipRepository != nil {
+            Button { isMyCollectionPresented = true } label: {
+                PTLCardContainer {
+                    HStack(spacing: PTLSpacing.md) {
+                        Image(systemName: "rectangle.stack.fill")
+                            .font(.title3)
+                            .foregroundStyle(theme.palette.onAccent)
+                            .frame(width: 44, height: 44)
+                            .background(theme.palette.accent, in: Circle())
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                            Text(L10n.MyCollection.title)
+                                .font(PTLTypography.headline)
+                                .foregroundStyle(theme.palette.textPrimary)
+                            Text(L10n.MyCollection.entrySubtitle)
+                                .font(PTLTypography.caption)
+                                .foregroundStyle(theme.palette.textSecondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward")
+                            .font(PTLTypography.captionSemibold)
+                            .foregroundStyle(theme.palette.textSecondary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.myCollection")
+        }
+    }
+
     private var collectionProgress: some View {
         HomeCollectionProgressSectionView(
             ownedCount: viewModel.totalOwnedCardsCount,
             totalCount: viewModel.totalCardsCount,
             progress: viewModel.overallProgress,
             seriesProgresses: viewModel.seriesProgresses,
-            action: onOpenCollection
+            action: {
+                if cardOwnershipRepository != nil { isMyCollectionPresented = true } else { onOpenExpansions() }
+            }
         )
     }
 
@@ -249,7 +306,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var actions: some View {
-        quickAction(L10n.Appearance.explore, icon: "rectangle.stack", action: onOpenCollection)
+        quickAction(L10n.Common.Tab.expansions, icon: "square.stack", action: onOpenExpansions)
         quickAction(
             L10n.CollectionImport.title,
             icon: "square.and.arrow.down",

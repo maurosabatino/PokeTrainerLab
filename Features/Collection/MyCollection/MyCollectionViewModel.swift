@@ -18,6 +18,13 @@ final class MyCollectionViewModel {
     private(set) var visibleCount = MyCollectionLogic.pageSize
     private(set) var isLoading = false
     private(set) var hasLoadedOnce = false
+    private(set) var showcase = MyCollectionShowcase()
+    private(set) var featuredProgress: MyCollectionShowcase.SetProgress?
+    private(set) var nearComplete: [MyCollectionShowcase.SetProgress] = []
+
+    var showsShowcase: Bool {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && filters.activeCount == 0
+    }
     private(set) var errorMessage: String?
 
     var searchText = "" {
@@ -50,6 +57,7 @@ final class MyCollectionViewModel {
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository
+    private let cardSetRepository: (any CardSetRepository)?
     private let cardPricingRepository: (any CardPricingRepository)?
     private let preferredLanguage: CardLanguage
     private let logger: AppLogger?
@@ -61,12 +69,14 @@ final class MyCollectionViewModel {
     init(
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository,
+        cardSetRepository: (any CardSetRepository)? = nil,
         cardPricingRepository: (any CardPricingRepository)? = nil,
         preferredLanguage: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
+        self.cardSetRepository = cardSetRepository
         self.cardPricingRepository = cardPricingRepository
         self.preferredLanguage = preferredLanguage
         self.logger = logger
@@ -162,6 +172,9 @@ final class MyCollectionViewModel {
             )
             guard isCurrent(generation) else { return }
             entries = prepared.entries
+            showcase = prepared.showcase
+            featuredProgress = nil
+            nearComplete = []
             totalCopies = prepared.copies
             pricedCopies = prepared.pricedCopies
             estimatedValueEUR = prepared.value
@@ -173,6 +186,15 @@ final class MyCollectionViewModel {
             }
             guard isCurrent(generation) else { return }
             hasLoadedOnce = true
+
+            // Set metadata is secondary. The owned cards and artwork
+            // remain visible even if a catalog language is unavailable.
+            let progress = await Self.loadShowcaseProgress(
+                showcase: prepared.showcase, repository: cardSetRepository, logger: logger
+            )
+            guard isCurrent(generation) else { return }
+            featuredProgress = progress.featured
+            nearComplete = progress.nearComplete
         } catch is CancellationError {
             return
         } catch {
@@ -202,6 +224,7 @@ final class MyCollectionViewModel {
         let copies: Int
         let pricedCopies: Int
         let value: Double
+        let showcase: MyCollectionShowcase
     }
 
     private nonisolated static func prepareEntries(
@@ -234,13 +257,34 @@ final class MyCollectionViewModel {
                     value += price * Double(entry.copies)
                 }
             }
-            return PreparedEntries(entries: entries, copies: copies, pricedCopies: pricedCopies, value: value)
+            return PreparedEntries(
+                entries: entries, copies: copies, pricedCopies: pricedCopies, value: value,
+                showcase: MyCollectionShowcase(entries: entries)
+            )
         }
         return try await withTaskCancellationHandler {
             try await worker.value
         } onCancel: {
             worker.cancel()
         }
+    }
+
+    private nonisolated static func loadShowcaseProgress(
+        showcase: MyCollectionShowcase, repository: (any CardSetRepository)?, logger: AppLogger?
+    ) async -> (featured: MyCollectionShowcase.SetProgress?, nearComplete: [MyCollectionShowcase.SetProgress]) {
+        guard let repository else { return (nil, []) }
+        var sets: [CardSet] = []
+        for language in showcase.languages.sorted() {
+            if Task.isCancelled { return (nil, []) }
+            do {
+                sets.append(contentsOf: try await repository.sets(language: language))
+            } catch is CancellationError {
+                return (nil, [])
+            } catch {
+                logger?.warning("Collection showcase set metadata unavailable for \(language.identifier): \(error)")
+            }
+        }
+        return showcase.progress(in: sets)
     }
 
     private func isCurrent(_ generation: UUID) -> Bool {

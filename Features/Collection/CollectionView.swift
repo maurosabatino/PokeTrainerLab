@@ -65,7 +65,7 @@ struct CollectionView: View {
             Group {
                 content
             }
-            .navigationTitle(L10n.Appearance.collection)
+            .navigationTitle(L10n.Common.Tab.expansions)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: CardSet.self) { set in
                 ExpansionView(
@@ -192,8 +192,6 @@ struct CollectionView: View {
                     .accessibilityLabel(L10n.Collection.Catalog.scopeAccessibility)
                 }
 
-                myCollectionEntry
-
                 CollectionOverviewHeader(
                     viewModel: viewModel,
                     syncCoordinator: backgroundCardSyncCoordinator,
@@ -233,56 +231,6 @@ struct CollectionView: View {
             .padding(.vertical, PTLSpacing.md)
         }
         .background(appTheme.palette.background)
-    }
-
-    /// Prominent entry to "La mia collezione" (all owned cards,
-    /// artwork-first). Hidden only when no ownership repository is
-    /// wired (previews), never faked.
-    @ViewBuilder
-    private var myCollectionEntry: some View {
-        if let cardOwnershipRepository {
-            NavigationLink {
-                MyCollectionView(
-                    cardRepository: cardRepository,
-                    cardOwnershipRepository: cardOwnershipRepository,
-                    cardPricingRepository: cardPricingRepository,
-                    deckRepository: deckRepository,
-                    preferredLanguage: language,
-                    logger: logger
-                )
-            } label: {
-                HStack(spacing: PTLSpacing.md) {
-                    Image(systemName: "rectangle.stack.fill")
-                        .font(.title3)
-                        .foregroundStyle(appTheme.palette.onAccent)
-                        .frame(width: 44, height: 44)
-                        .background(appTheme.palette.accent, in: Circle())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.MyCollection.title)
-                            .font(PTLTypography.headline)
-                            .foregroundStyle(appTheme.palette.textPrimary)
-                        Text(L10n.MyCollection.entrySubtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(appTheme.palette.textSecondary)
-                            .lineLimit(2)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                }
-                .padding(PTLSpacing.md)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .ptlCardSurface(
-                    background: appTheme.palette.surface,
-                    cornerRadius: appTheme.cornerRadius,
-                    shadow: .gridCell
-                )
-                .contentShape(RoundedRectangle(cornerRadius: appTheme.cornerRadius))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("collection.myCollection")
-        }
     }
 
     private var skeletonList: some View {
