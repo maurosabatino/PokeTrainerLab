@@ -49,7 +49,9 @@ struct ExpansionCardsGrid: View {
                 : [GridItem(.flexible())],
             spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : 0
         ) {
-            ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
+            // The enumerated collection stays lazy; materializing it here copied
+            // every slot on each SwiftUI update, even for cells outside the viewport.
+            ForEach(slots.enumerated(), id: \.element.id) { index, slot in
                 slotCell(slot)
                     .background(cellFrameReporter(slot.id))
                     .onAppear { schedulePrefetch(after: index) }
