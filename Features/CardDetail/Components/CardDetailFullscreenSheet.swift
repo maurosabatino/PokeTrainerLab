@@ -17,7 +17,7 @@ struct CardDetailFullscreenSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var isShineAnimating = false
+    @State private var turn: Double = 0
     @State private var selection: CardFullscreenSelection
     @State private var transform = CardFullscreenTransform()
     @State private var gravityBaseline: CardGravityVector?
@@ -47,31 +47,18 @@ struct CardDetailFullscreenSheet: View {
 
     private var option: CardFullscreenVariantOption { options[selection.index] }
 
-    /// Coarse tilt bucket so the shine activity window restarts on
-    /// real movement, not on every CoreMotion sample.
-    private var tiltActivityKey: Int {
-        Int(transform.tiltXDegrees * 2) * 100 + Int(transform.tiltYDegrees * 2)
-    }
-
-    /// Reduce Motion and missing Metal both resolve to `.legacy`:
-    /// the exact pre-Metal SwiftUI layer stack below.
     private var metalQuality: CardMetalShineQuality {
         if reduceMotion { return .legacy }
         return CardMetalShineAvailability.currentQuality
     }
 
     private func metalContext(live: CardFullscreenTransform) -> CardMetalShineContext {
-        let quality = metalQuality
-        return CardMetalShineContext(
-            quality: quality,
-            uniforms: CardMetalShineUniforms(transform: live, pattern: option.shinePattern),
-            isAnimated: CardMetalShinePolicy.shouldAnimate(
-                quality: quality,
-                isSceneActive: scenePhase == .active,
-                isCardMoving: isShineAnimating || isDragging
-            )
-        )
+        CardMetalShineContext(quality: metalQuality, uniforms: CardMetalShineUniforms(transform: live, pattern: option.shinePattern))
     }
+
+    private var canShowBack: Bool { option.hasKnownBack }
+
+    private var isShowingBack: Bool { turn == 180 }
     private var card: PokemonCard { option.card }
 
     var body: some View {
@@ -98,15 +85,8 @@ struct CardDetailFullscreenSheet: View {
             }
         }
         .sensoryFeedback(.selection, trigger: selection.index)
-        // Metal timeline runs only while the tilt is actually moving:
-        // each tilt bucket change restarts a short activity window,
-        // then the shader freezes on a static frame (zero GPU cost).
-        .task(id: tiltActivityKey) {
-            isShineAnimating = true
-            try? await Task.sleep(for: .seconds(1.2))
-            if !Task.isCancelled {
-                isShineAnimating = false
-            }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { startMotionTracking() } else { stopMotionTracking() }
         }
     }
 
@@ -161,12 +141,16 @@ struct CardDetailFullscreenSheet: View {
             height: max(0, containerSize.height - chromeHeight)
         )
         let cardSize = CardFullscreenTransform.fittedCardSize(in: stageSize)
-        let live = transform.applyingLive(pinch: pinchMagnification, drag: dragTranslation, cardSize: cardSize)
+        let drag = reduceMotion && !transform.isZoomed ? .zero : dragTranslation
+        let live = transform.applyingLive(pinch: pinchMagnification, drag: drag, cardSize: cardSize)
+        let stock = CardStockProjection(tiltX: live.tiltXDegrees, tiltY: live.tiltYDegrees, cardWidth: cardSize.width)
         return ZStack {
-            CardFullscreenArtwork(option: option, live: live, cardSize: cardSize, context: metalContext(live: live))
+            SatinCardTurn(angle: turn + live.tiltYDegrees, pitch: live.tiltXDegrees, stock: stock, canShowBack: canShowBack) { yaw in
+                let optical = live.illuminated(atYaw: yaw)
+                CardFullscreenArtwork(option: option, live: optical, context: metalContext(live: optical))
+            }
                 .frame(width: cardSize.width, height: cardSize.height)
-                .rotation3DEffect(.degrees(live.tiltXDegrees), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
-                .rotation3DEffect(.degrees(live.tiltYDegrees), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .background { cardContactShadow(stock).opacity(live.isZoomed ? 0 : 1) }
                 .scaleEffect(live.scale)
                 .offset(live.offset)
                 .gesture(dragGesture(cardSize: cardSize))
@@ -175,7 +159,8 @@ struct CardDetailFullscreenSheet: View {
                     toggleZoom(tapLocation: location, cardSize: cardSize)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: "\(card.name), \(option.title)"))
+                .accessibilityLabel(Text(verbatim: isShowingBack ? L10n.CardDetail.fullscreenBack : "\(card.name), \(option.title)"))
+                .accessibilityIdentifier("cardFullscreen.stock")
                 .accessibilityValue(L10n.CardDetail.fullscreenZoomValue(Int((live.scale * 100).rounded())))
                 .accessibilityHint(L10n.CardDetail.fullscreenHint)
                 .accessibilityAction(named: Text(transform.isZoomed
@@ -204,26 +189,26 @@ struct CardDetailFullscreenSheet: View {
         }
     }
 
+    private func cardContactShadow(_ stock: CardStockProjection) -> some View {
+        RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard)
+            .fill(PTLColors.overlayShadow)
+            .scaleEffect(0.98)
+            .blur(radius: 16)
+            .offset(stock.shadow)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
+
     private var backdrop: some View {
         ZStack {
             PTLColors.fullscreenBackground
-            if let url = card.images.front {
-                // Blurred backdrop: 256px is plenty under blur 48 (slice J).
-                CachedAsyncImage(url: url, bucket: .rowThumbnail) { phase in
-                    if case let .success(image) = phase {
-                        image
-                            .resizable()
-                            .scaledToFill()
-                            .blur(radius: 48)
-                            .saturation(1.4)
-                            .opacity(0.45)
-                    }
-                }
-                .clipped()
-                .accessibilityHidden(true)
-            }
+            RadialGradient(
+                colors: [PTLColors.overlayText.opacity(0.15), .clear],
+                center: UnitPoint(x: 0.5, y: 0.42), startRadius: 8, endRadius: 410
+            )
         }
         .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 
     // MARK: - Minimap + bottom chrome
@@ -232,11 +217,17 @@ struct CardDetailFullscreenSheet: View {
         let mapSize = CGSize(width: 54, height: 54 / CardFullscreenTransform.cardAspectRatio)
         let visible = live.visibleRect(cardSize: cardSize)
         return ZStack(alignment: .topLeading) {
-            CachedAsyncImage(url: card.images.front, bucket: .rowThumbnail) { phase in
-                if case let .success(image) = phase {
-                    image.resizable().scaledToFit()
+            Group {
+                if isShowingBack {
+                    Image(.cardBackInternational).resizable().scaledToFit()
                 } else {
-                    appTheme.palette.surfaceMuted
+                    CachedAsyncImage(url: card.images.front, bucket: .rowThumbnail) { phase in
+                        if case let .success(image) = phase {
+                            image.resizable().scaledToFit()
+                        } else {
+                            appTheme.palette.surfaceMuted
+                        }
+                    }
                 }
             }
             .frame(width: mapSize.width, height: mapSize.height)
@@ -268,6 +259,24 @@ struct CardDetailFullscreenSheet: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 60)
+            .overlay(alignment: .trailing) {
+                if canShowBack {
+                    Button(action: flipCard) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(PTLColors.overlayText)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.CardDetail.fullscreenFlip)
+                    .accessibilityIdentifier("cardFullscreen.flip")
+                    .padding(.trailing, PTLSpacing.md)
+                }
+            }
+            .frame(maxWidth: .infinity)
             if selection.canStep {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: PTLSpacing.xs) {
@@ -336,6 +345,15 @@ struct CardDetailFullscreenSheet: View {
             }
     }
 
+    private func flipCard() {
+        guard canShowBack else { return }
+        gravityBaseline = nil
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.48)) {
+            transform.reset()
+            turn = isShowingBack ? 0 : 180
+        }
+    }
+
     private func toggleZoom(tapLocation: CGPoint, cardSize: CGSize) {
         withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.85)) {
             transform.toggleZoom(tapLocation: tapLocation, cardSize: cardSize)
@@ -366,6 +384,7 @@ struct CardDetailFullscreenSheet: View {
 
     private func applySelection(_ next: CardFullscreenSelection) {
         gravityBaseline = nil
+        withAnimation(nil) { turn = 0 }
         withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85)) {
             selection = next
             transform.reset()
@@ -376,7 +395,7 @@ struct CardDetailFullscreenSheet: View {
     // MARK: - CoreMotion tilt
 
     private func startMotionTracking() {
-        guard !reduceMotion else { return }
+        guard !reduceMotion, scenePhase == .active else { return }
         #if !targetEnvironment(simulator)
         guard motionManager.isDeviceMotionAvailable, !motionManager.isDeviceMotionActive else { return }
         // Callback runs on .main OperationQueue; MainActor.assumeIsolated

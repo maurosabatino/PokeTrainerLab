@@ -190,3 +190,33 @@ half4 ptlEtchRelief(float2 position, SwiftUI::Layer layer,
     float3 rgb = min(float3(center.rgb) * shade, float3(center.a));
     return half4(half3(rgb), center.a);
 }
+
+// Studio B: a broad fixed light for paper and a separate, tighter reflection
+// on the verified foil. Position is in card space, so grain stays on the stock.
+[[ stitchable ]]
+half4 ptlSatinStock(float2 position, half4 color, float4 bounds, float2 tilt) {
+    if (color.a <= 0.001h) return color;
+    float2 uv = (position - bounds.xy) / max(bounds.zw, float2(1.0));
+    float ramp = dot(uv - 0.5, float2(0.48, 0.66));
+    float aim = tilt.x * 0.19 - tilt.y * 0.13;
+    float width = ramp - aim + 0.12;
+    float silk = exp(-width * width / 0.25);
+    float2 cell = floor((position - bounds.xy) * 1.7);
+    float grain = fract(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    float illumination = 0.92 + 0.078 * silk + 0.032 * tilt.x - 0.024 * tilt.y;
+    float3 rgb = float3(color.rgb) * (illumination + grain * 0.036);
+    rgb += silk * float(color.a) * float3(0.010, 0.009, 0.007);
+    return half4(half3(clamp(rgb, 0.0, float(color.a))), color.a);
+}
+
+[[ stitchable ]]
+half4 ptlSatinFoilMask(float2 position, half4 color, float4 bounds, float2 tilt, float intensity) {
+    float2 uv = (position - bounds.xy) / max(bounds.zw, float2(1.0));
+    float along = dot(uv - 0.5, float2(0.74, 0.67));
+    float travel = along - tilt.x * 0.49 + tilt.y * 0.23;
+    float sheen = exp(-travel * travel / 0.10);
+    // The aligned artwork supplies its own gold or silver tint. This light
+    // stays warm-neutral; mask alpha alone determines where it can appear.
+    float alpha = min(float(color.a) * intensity * (0.18 + 0.77 * sheen), 1.0);
+    return half4(half3(float3(1.0, 0.95, 0.83) * alpha), half(alpha));
+}

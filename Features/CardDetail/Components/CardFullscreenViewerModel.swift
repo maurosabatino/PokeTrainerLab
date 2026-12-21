@@ -174,6 +174,14 @@ enum CardShinePatternMapper {
 struct CardFullscreenVariantOption: Identifiable, Equatable {
     let card: PokemonCard
     let title: String
+    let hasKnownBack: Bool
+
+    init(card: PokemonCard, title: String) {
+        self.card = card
+        self.title = title
+        hasKnownBack = CardStockTurnProjection.hasKnownBack(setCode: card.setCode, language: card.language)
+    }
+
     var id: String { card.id }
     var shineKind: CardShineKind { CardShineKind.kind(for: card.foil) }
     var shinePattern: CardShinePattern {
@@ -284,6 +292,13 @@ struct CardFullscreenTransform: Equatable, Sendable {
         guard !isZoomed else { return }
         tiltXDegrees = Self.clampedTilt((gravity.y - baseline.y) * 32)
         tiltYDegrees = Self.clampedTilt(-(gravity.x - baseline.x) * 32)
+    }
+
+    /// Optical-only copy for an in-flight turn; committed drag and zoom do not change.
+    func illuminated(atYaw yaw: Double) -> Self {
+        var pose = self
+        pose.tiltYDegrees = Self.clampedTilt(yaw)
+        return pose
     }
 
     mutating func resetTilt() {

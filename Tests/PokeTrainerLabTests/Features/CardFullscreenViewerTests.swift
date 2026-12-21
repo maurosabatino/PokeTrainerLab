@@ -3,6 +3,39 @@ import XCTest
 @testable import PokeTrainerLab
 
 final class CardFullscreenViewerTests: XCTestCase {
+    func testCardTurnDoesNotMirrorTheBack() {
+        let front = CardStockTurnProjection(angle: 0)
+        let side = CardStockTurnProjection(angle: 90)
+        let back = CardStockTurnProjection(angle: 180)
+        XCTAssertFalse(front.isBack)
+        XCTAssertEqual(side.edgeOpacity, 1, accuracy: 0.001)
+        XCTAssertTrue(back.isBack)
+        XCTAssertEqual(back.faceAngle, 0)
+        XCTAssertEqual(back.edgeOpacity, 0)
+        XCTAssertTrue(CardStockTurnProjection(angle: 100).isBack)
+        XCTAssertFalse(CardStockTurnProjection(angle: 80).isBack)
+    }
+
+    func testInternationalBackOnlyForKnownMarketAndSets() {
+        XCTAssertTrue(CardStockTurnProjection.hasKnownBack(setCode: "sv03", language: .appDefault))
+        XCTAssertTrue(CardStockTurnProjection.hasKnownBack(setCode: "30th", language: .english))
+        XCTAssertFalse(CardStockTurnProjection.hasKnownBack(setCode: "wc24", language: .english))
+        XCTAssertFalse(CardStockTurnProjection.hasKnownBack(setCode: "sv03", language: .japanese))
+    }
+
+    func testCardStockEdgeReversesAndStaysThinWhenTilting() {
+        let neutral = CardStockProjection(tiltX: 0, tiltY: 0, cardWidth: 320)
+        let right = CardStockProjection(tiltX: 7, tiltY: 14, cardWidth: 320)
+        let left = CardStockProjection(tiltX: -7, tiltY: -14, cardWidth: 320)
+        XCTAssertEqual(neutral.edge.width, 0)
+        XCTAssertEqual(right.edge.width, -left.edge.width, accuracy: 0.001)
+        XCTAssertGreaterThan(right.edge.height, neutral.edge.height)
+        XCTAssertLessThan(left.edge.height, neutral.edge.height)
+        XCTAssertLessThan(abs(right.edge.width), 3)
+        XCTAssertEqual(right.shadow.width, -left.shadow.width)
+        XCTAssertGreaterThan(right.rimStrength, neutral.rimStrength)
+    }
+
     private let cardSize = CGSize(width: 315, height: 440)
 
     // MARK: - Zoom / pan clamp

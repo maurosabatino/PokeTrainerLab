@@ -67,3 +67,13 @@ artwork. It consolidates ownership by language in one transaction at
 database open and after a relevant catalog upsert. Historical card IDs
 remain addressable by exact ID so saved decks, prices, and collection
 references are not discarded. No schema change or reset is needed.
+
+
+## Fullscreen card-back reference
+
+`CardBackInternational` is the international back from page 4 of the
+[official Pokémon TCG Alternative Play Handbook](https://assets.pokemon.com/assets/cms2/pdf/trading-card-game/tcg-alternative-play-handbook-en.pdf#page=4).
+It is a local visual reference, not a way to infer an unverified physical
+printing. The viewer only offers it for the known international Scarlet &
+Violet, Mega Evolution and 30C catalog families; other markets and releases
+keep their front. Foil relief is independently tied to the exact source mask.
