@@ -14,25 +14,6 @@ extension ExpansionViewModel {
         )
     }
 
-    nonisolated static func regularSlotIdentity(_ card: PokemonCard) -> CollectionSlotIdentity {
-        CollectionSlotIdentity(
-            setCode: card.setCode, collectorNumber: card.collectorNumber.full,
-            functionalCardID: card.identity.functionalCardID
-        )
-    }
-
-    nonisolated static func separateSlot(_ slot: CardCollectionSlot) -> [CardCollectionSlot] {
-        slot.variants.map { card in
-            CardCollectionSlot(
-                identity: CollectionSlotIdentity(
-                    setCode: slot.identity.setCode, collectorNumber: slot.identity.collectorNumber,
-                    functionalCardID: card.identity.variantID
-                ),
-                representativeCard: card, variants: [card]
-            )
-        }
-    }
-
     func quickEditCount(for card: PokemonCard) -> Int {
         ownershipsByVariantID[card.id]?.copies(in: quickEditLanguage, catalogLanguage: set.language) ?? 0
     }

@@ -63,7 +63,7 @@ enum VerifiedCatalogArtwork {
         "043": "050593_P_EFUIIEKKUSU.jpg", "044": "050594_P_BURAKKIIEKKUSU.jpg",
         "DAR": "050612_E_KIHONAKUENERUGI.jpg", "FIR": "050609_E_KIHONHONOOENERUGI.jpg",
         "GRA": "050608_E_KIHONKUSAENERUGI.jpg", "LIG": "050610_E_KIHONKAMINARIENERUGI.jpg",
-        "PSY": "050611_E_KIHONCHIXYOUENERUGI.jpg",
+        "PSY": "050611_E_KIHONCHIXYOUENERUGI.jpg"
     ]
 
     // Official Abyss Eye card-list data: /ex/m5/assets/json/cardlist.json.
@@ -109,7 +109,7 @@ enum VerifiedCatalogArtwork {
         "077": "m5-077b8i6d", "078": "m5-078puf3g",
         "079": "m5-079pdkhf", "080": "m5-080z2ekg",
         "081": "m5-08153ruw", "113": "m5-113ezf2c",
-        "117": "m5-117sgpzd",
+        "117": "m5-117sgpzd"
     ]
 
     // Official Storm Emeralda card-list data: /ex/m6/assets/json/cardlist.json.
@@ -151,7 +151,7 @@ enum VerifiedCatalogArtwork {
         "069": "m6-069-g2bt9", "070": "m6-070-mn5gg",
         "071": "m6-071-ix4ch", "072": "m6-072-krz8m",
         "073": "m6-073-djh4k", "074": "m6-074-xa4d2",
-        "075": "m6-075-j2x27", "076": "m6-076-rx6n3",
+        "075": "m6-075-j2x27", "076": "m6-076-rx6n3"
     ]
 
     // Publisher checklist embedded in the Japanese 30th product page at /product/m6a.
@@ -238,6 +238,6 @@ enum VerifiedCatalogArtwork {
         "FIG": "m6a_fig_0845m8jp", "FIR": "m6a_fir_iwqrmi3p",
         "GRA": "m6a_gra_sdh4y5x9", "LIG": "m6a_lig_lhcirpr5",
         "MET": "m6a_met_i6fvaloo", "PSY": "m6a_psy_5il9ipen",
-        "WAT": "m6a_wat_iwxcrcpp",
+        "WAT": "m6a_wat_iwxcrcpp"
     ]
 }
