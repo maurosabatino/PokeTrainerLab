@@ -23,6 +23,7 @@ extension DeckDetailView {
                     .foregroundStyle(appTheme.palette.accentText)
                     .accessibilityIdentifier("decks.builder.tools")
                     Spacer(minLength: 0)
+                    if viewModel.ownershipByVariantID != nil { missingFilter }
                     PTLLayoutToggle(layout: $layout, listLabel: L10n.Common.layoutList, gridLabel: L10n.Common.layoutGrid)
                         .labelStyle(.iconOnly)
                         .frame(minWidth: 44, minHeight: 44)
@@ -41,9 +42,27 @@ extension DeckDetailView {
 
     @ViewBuilder
     private var formatAndStatus: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) { formatStatusLine }
-            VStack(alignment: .leading, spacing: PTLSpacing.xxs) { formatStatusLine }
+        HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) {
+            Text(viewModel.format.displayName)
+                .font(PTLTypography.subheadlineSemibold)
+                .foregroundStyle(appTheme.palette.textPrimary)
+            Spacer(minLength: PTLSpacing.xs)
+            if hasLoadedDeck && !viewModel.isLoading {
+                let count = viewModel.validationIssues.count
+                HStack(spacing: PTLSpacing.xxs) {
+                    Image(systemName: count == 0 ? "checkmark.seal" : "exclamationmark.triangle")
+                        .accessibilityHidden(true)
+                    Text(count == 0 ? L10n.Decks.Detail.validDeck : "\(L10n.Decks.Detail.validationSection) · \(count)")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(PTLTypography.captionSemibold)
+                .foregroundStyle(count == 0 ? appTheme.palette.successText : appTheme.palette.warning)
+            }
+            if !viewModel.canEdit {
+                Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
+                    .font(PTLTypography.subheadlineSemibold.monospacedDigit())
+                    .foregroundStyle(appTheme.palette.accentText)
+            }
         }
         if let message = viewModel.errorMessage {
             Label(message, systemImage: "exclamationmark.triangle")
@@ -60,27 +79,20 @@ extension DeckDetailView {
         }
     }
 
-    @ViewBuilder
-    private var formatStatusLine: some View {
-        Text(viewModel.format.displayName)
-            .font(PTLTypography.subheadlineSemibold)
-            .foregroundStyle(appTheme.palette.textPrimary)
-            .fixedSize(horizontal: true, vertical: false)
-        if hasLoadedDeck && !viewModel.isLoading {
-            let count = viewModel.validationIssues.count
-            Label(
-                count == 0 ? L10n.Decks.Detail.validDeck : "\(L10n.Decks.Detail.validationSection) · \(count)",
-                systemImage: count == 0 ? "checkmark.seal" : "exclamationmark.triangle"
-            )
-            .font(PTLTypography.captionSemibold)
-            .foregroundStyle(count == 0 ? appTheme.palette.successText : appTheme.palette.warning)
-            .fixedSize(horizontal: true, vertical: false)
+    private var missingFilter: some View {
+        Button {
+            missingOnly.toggle()
+        } label: {
+            Image(systemName: missingOnly ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                .font(PTLTypography.headline)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
-        if !viewModel.canEdit {
-            Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
-                .font(PTLTypography.subheadlineSemibold.monospacedDigit())
-                .foregroundStyle(appTheme.palette.accentText)
-        }
+        .buttonStyle(.plain)
+        .foregroundStyle(appTheme.palette.accentText)
+        .accessibilityLabel(L10n.Decks.Builder.onlyMissing)
+        .accessibilityAddTraits(missingOnly ? .isSelected : [])
+        .accessibilityIdentifier("decks.builder.missingOnly")
     }
 
     private var sectionFilters: some View {
@@ -91,16 +103,6 @@ extension DeckDetailView {
                     if viewModel.cardsBySection.contains(where: { $0.section == section }) {
                         sectionButton(section)
                     }
-                }
-                if viewModel.ownershipByVariantID != nil {
-                    Button {
-                        missingOnly.toggle()
-                    } label: {
-                        filterTitle(L10n.Decks.Builder.onlyMissing, isSelected: missingOnly)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(missingOnly ? .isSelected : [])
-                    .accessibilityIdentifier("decks.builder.missingOnly")
                 }
             }
         }
