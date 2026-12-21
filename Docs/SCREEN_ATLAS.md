@@ -17,7 +17,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Schermata / rotta | Come si raggiunge e a cosa serve | Screenshot |
 |---|---|---|
 | Sincronizzazione iniziale | Avvio senza base locale pronta: preparazione del catalogo, progresso, errore e riprova quando disponibili. Non è il normale aggiornamento in background. | **Fixture**: container locale pulito; catturare anche il retry senza rete. |
-| Benvenuto | Primo avvio di un profilo senza mazzi o carte possedute. Presenta le funzioni e porta a Mazzi, Espansioni oppure Home. | **Fixture**: onboarding non completato e libreria vuota. |
+| Benvenuto | Primo avvio di un profilo senza mazzi o carte possedute. Presenta le funzioni e porta a Mazzi, Espansioni oppure Home. | [Scuro](screenshots/home/onboarding-dark.jpg) (profilo demo vuoto) |
 | Home | Scheda iniziale: saluto, La mia collezione in evidenza, scorciatoie, mazzo attivo, avvisi, calendario, completamento, partite recenti e riepilogo competitivo. | [Chiaro](screenshots/home/home-light.jpg) · [Scuro](screenshots/home/home-dark.jpg) |
 | Diagnostica Home | Home → menu «…»: lingua, riepilogo e diagnostica del catalogo locale. | **Da catturare**. |
 | Calendario personale | Home → Prossimi eventi → freccia o evento; anche da un risultato della ricerca. Mostra eventi futuri/passati e accesso alla creazione. | [Scuro](screenshots/home/calendar-dark.jpg) (stato vuoto; editor e promemoria non fotografati) · [Esempi](screenshots/home/calendar-populated-dark.jpg) (eventi demo passati e in arrivo) |
@@ -46,8 +46,8 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Filtri della collezione | La mia collezione → filtri: limita la collezione personale; ricerca e raggruppamento restano nel relativo elenco. | **Da catturare**. |
 | Collezione avanzata | Espansioni → «…» → collezione avanzata: posizioni, distribuzione delle copie, movimenti, analisi delle aperture, prezzi e scansione in serie. | [Scuro](screenshots/collection/deep-collection-dark.jpg) (prima vista; gestione completa **Fixture**) · [Esempi](screenshots/collection/deep-collection-populated-dark.jpg) (posizioni sintetiche) |
 | Dettaglio posizione | Collezione avanzata → posizione: contenuto, capacità/organizzazione, assegnazioni e azioni per le copie. | **Fixture**: posizione con almeno una carta. |
-| Editor posizione / Assegna copia | Collezione avanzata → nuova posizione/modifica; oppure Lente → Collezione → assegnazione. Crea/modifica contenitori e indica dove si trova una copia; sono due pannelli distinti dello stesso flusso. | **Fixture**: contenitore e copie, inclusa una non assegnata. |
-| Registra movimento | Collezione avanzata o Collezione di Lente: acquisto, vendita, scambio o altri movimenti, quantità e valore. | **Fixture**: una carta posseduta e nessun dato reale. |
+| Editor posizione / Assegna copia | Collezione avanzata → nuova posizione/modifica; oppure Lente → Collezione → assegnazione. Crea/modifica contenitori e indica dove si trova una copia; sono due pannelli distinti dello stesso flusso. | [Nuovo luogo](screenshots/collection/location-editor-dark.jpg) |
+| Registra movimento | Collezione avanzata o Collezione di Lente: acquisto, vendita, scambio o altri movimenti, quantità e valore. | [Scuro](screenshots/collection/ledger-editor-dark.jpg) (scelta della carta prima di registrare il movimento) |
 | Watchlist prezzi | Mazzi → Watchlist; Home → avviso quando esiste. Elenco prezzi/soglie, collegamenti alla carta e alle fonti. | [Scuro](screenshots/collection/price-watch-dark.jpg) (stato vuoto; quotazioni e soglie **Fixture**) · [Esempi](screenshots/collection/price-watch-populated-dark.jpg) (soglia demo, senza offerte da account esterni) |
 | Soglia e conferma della watchlist | Watchlist → elemento: modifica soglia o conferma la corrispondenza della fonte; soglia disponibile anche in Lente → Mercato. | **Fixture / Servizio** per le proposte di corrispondenza. |
 
@@ -124,9 +124,9 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Impostazioni | Profilo → Impostazioni: identità e formato, lingue, tema, importazioni, backup, cloud, prezzi, notifiche, assistenza e manutenzione catalogo. | [Chiaro](screenshots/settings/settings-light.jpg) · [Scuro](screenshots/settings/settings-dark.jpg) |
 | Aspetto e anteprime | Impostazioni → Aspetto: selettore e anteprime dei temi; nel Profilo c’è anche l’accesso veloce. Non è una scheda globale separata. | [Scuro](screenshots/settings/themes-dark.jpg) |
 | Profilo Play! e lingua | Impostazioni → Profilo / Play!: identità da torneo, lingua delle carte e formato; il cambio lingua può far partire una sincronizzazione. | **Fixture**: identità fittizia. |
-| Sorgenti prezzi, CardTrader e Coaching AI | Sezioni Impostazioni: attivazione sorgenti, lingue/condizioni, configurazione e test delle integrazioni. | [Scuro](screenshots/settings/marketplace-dark.jpg) (sorgenti prezzi e stato del portachiavi del simulatore, senza credenziali) |
+| Sorgenti prezzi, CardTrader e Coaching AI | Sezioni Impostazioni: attivazione sorgenti, lingue/condizioni, configurazione e test delle integrazioni. | [Scuro](screenshots/settings/marketplace-dark.jpg) (sorgenti prezzi e stato del portachiavi del simulatore, senza credenziali) · [CardTrader](screenshots/settings/cardtrader-dark.jpg) (disconnesso; nessun account) · [Coaching](screenshots/settings/coaching-dark.jpg) (disattivato; nessun invio o chiave) |
 | Backup e ripristino / Cloud | Impostazioni → Backup o Cloud: export/import dati e gestione sincronizzazione iCloud. | **Fixture / Servizio**; non usare un account iCloud personale. |
-| Catalogo, offline e banlist | Sezioni Impostazioni: spazio/cache, download offline, import banlist, salute e riparazione del catalogo, aggiornamento database e reset con conferma. | **Fixture**: spazio e stato riproducibili; reset solo in ambiente effimero. |
+| Catalogo, offline e banlist | Sezioni Impostazioni: spazio/cache, download offline, import banlist, salute e riparazione del catalogo, aggiornamento database e reset con conferma. | [Diagnostica catalogo](screenshots/settings/catalog-health-dark.jpg) (nessuna operazione di reset) |
 | Notifiche rotazione | Impostazioni → Notifiche: configurazione degli avvisi di rotazione relativi al catalogo e ai mazzi. | **Dispositivo / Fixture** per il permesso e l’avviso iOS. |
 | Aiuto e documenti legali | Impostazioni → Aiuto o Legale → voce: guide in-app, privacy e documenti pertinenti. | **Da catturare**. |
 
@@ -138,7 +138,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Widget | Superficie iOS esterna al TabView, basata su snapshot di mazzi, partite ed eventi. | **Dispositivo / Fixture**: mostrare solo snapshot sintetici. |
 | Attività live | Superficie di sistema per il torneo/sessione quando supportata; non è una schermata interna. | **Dispositivo / Fixture**. |
 | Comandi Rapidi / Siri | L’azione passa alla scheda Mazzi, apre la vista competitiva e può precompilare l’editor partita; nessuna schermata Siri proprietaria. | **Dispositivo / Fixture**. |
-| Condivisione, link esterni e autorizzazioni iOS | Share sheet per file/mazzi, browser/app esterne, permessi fotocamera/notifiche e selezione file/foto sono gestiti da iOS. | **Dispositivo**; documentare il punto di entrata, non dati privati. |
+| Condivisione, link esterni e autorizzazioni iOS | Share sheet per file/mazzi, browser/app esterne, permessi fotocamera/notifiche e selezione file/foto sono gestiti da iOS. | [Condivisione CSV](screenshots/capture/system-share-dark.jpg) (file di un mazzo demo; nessun invio) |
 
 ### Banco mazzo
 
@@ -151,5 +151,6 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 - Le catture delle schermate secondarie in Arena provengono dalla build `32d33cd` avviata sullo stesso simulatore; calendario e altri archivi locali possono essere vuoti nella fixture. Lo scanner illustrato è il fallback del simulatore, non una prova della fotocamera.
 - Banco: catture dalla build `ad2ab2e` con il mazzo sintetico Dragapult ex · Demo; quantità effettive della fixture, nessuna collezione personale.
 - Le catture supplementari dei flussi popolati provengono dal simulatore isolato con base Banco `b7c964c` e fixture di partite, tornei personali, calendario, posizioni, prezzo e watchlist. Banco in Studio pulito e Arena, oltre al dettaglio di Ordini del Capo con ristampe tra set sono stati ricatturati a `c1b0658`.
+- Le schede operative supplementari, Benvenuto e il foglio di condivisione CSV provengono dalla build `c1b0658` su due simulatori isolati. Nel foglio di sistema alcune etichette sono in inglese. Cloud, CardTrader e Coaching non sono stati collegati a servizi o account; il CSV di prova non è stato inviato.
 - Per aggiungere una cattura: avvia un simulatore pulito, usa fixture sintetiche, raggiungi la rotta dall’interfaccia, verifica il contenuto, esporta in JPEG ottimizzato e indica commit, dispositivo, tema e stato verificato. Formato file: `Docs/screenshots/<workflow>/<route>-<light|dark>.jpg`. Non archiviare video di test, dump di accessibilità, DB o schermate con dati personali.
 - Fonti della mappa: [RootView](../App/RootView.swift) e [avvio dell’app](../App/PokeTrainerLabApp.swift) per le entrate; [Features](../Features/) per le destinazioni, le condizioni di accesso e le azioni locali. Il [piano screenshot App Store](release/screenshot-plan.md) è separato: questo è un atlante di prodotto, non il materiale promozionale.
