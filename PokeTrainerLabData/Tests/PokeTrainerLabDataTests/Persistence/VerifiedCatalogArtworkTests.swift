@@ -56,6 +56,19 @@ final class VerifiedCatalogArtworkTests: XCTestCase {
         XCTAssertNil(art(set: "M6a", number: "RGB"))
     }
 
+    func testReferencedJapaneseSetsCoverEveryPublishedCatalogID() {
+        let expected = [
+            ("M5", (1...118).map(String.init)),
+            ("M6", (1...113).map(String.init)),
+            ("M6a", (1...165).map(String.init) + ["B", "DAR", "FIG", "FIR", "G", "GRA", "LIG", "MET", "PSY", "R", "WAT"])
+        ]
+        for (set, numbers) in expected {
+            let urls = numbers.compactMap { art(set: set, number: $0) }
+            XCTAssertEqual(urls.count, numbers.count, set)
+            XCTAssertEqual(Set(urls).count, numbers.count, set)
+        }
+    }
+
     func testMissingItalianMcDonaldsScansDoNotSubstituteEnglish() throws {
         for (set, number) in [("2016xy", "005"), ("2021swsh", "18")] {
             let english = try XCTUnwrap(URL(string: "https://assets.tcgdex.net/en/mc/\(set)/\(number)/high.webp"))

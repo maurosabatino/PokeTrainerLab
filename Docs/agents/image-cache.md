@@ -229,3 +229,24 @@ thermal pressure caps sparkle density and stops the timeline
 exact pre-Metal SwiftUI layer stack (`.legacy`). Policy and uniforms
 are pure values in `CardFullscreenViewerModel.swift`
 (`CardMetalShinePolicy`, `CardMetalShineUniforms`) with tests.
+
+
+## Verified exceptions in the catalog
+
+The Japanese coverage checks currently include MF (49/49), M5 (118/118),
+M6 (113/113) and M6a (176/176). `VerifiedCatalogArtwork` preserves an
+existing source URL, otherwise matches the exact Japanese set and printed
+collector number. The main sources are the public Japanese card detail
+pages and [M6a publisher gallery](https://www.30th.pokemon-card.com/product/m6a).
+`151/103` and `152/103` render their respective halves of the publisher's
+combined LEGEND artwork, with one source download and separate render
+cache keys. The unpublished RGB prints use the exact static catalog
+images from [Myca B](https://myca.dmm.com/pokemon-trading-card-game/items/single-card/374885),
+[Myca G](https://myca.dmm.com/pokemon-trading-card-game/items/single-card/374875)
+and [Myca R](https://myca.dmm.com/pokemon-trading-card-game/items/single-card/374865)
+as fallbacks, not bundled assets.
+
+The Italian Totodile McDonald's printings `2016xy-5` and `2021swsh-18`
+do not yet have verified Italian images. When only an English TCGdex
+path is available these two rows show a placeholder; an exact future
+Italian URL can take its place without changing ownership or card IDs.
