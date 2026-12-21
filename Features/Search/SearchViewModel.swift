@@ -143,7 +143,9 @@ final class SearchViewModel {
         let interval = PerformanceSignpost.begin("SearchIndexBuild")
         defer { PerformanceSignpost.end("SearchIndexBuild", interval) }
         let index = try await useCase.buildCancellable(cards: cards)
-        let species = try BuildPokedexUseCase().executeCancellable(.init(cards: cards)).species
+        let species = try BuildPokedexUseCase().executeCancellable(.init(
+            cards: cards, speciesLanguageCode: Bundle.main.preferredLocalizations.first ?? "en"
+        )).species
         return Indexes(
             cards: index,
             sets: .init(sets: sets),

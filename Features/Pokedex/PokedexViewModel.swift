@@ -220,7 +220,10 @@ final class PokedexViewModel {
         }
         let copies = await ownership
         try Task.checkCancellation()
-        return try useCase.executeCancellable(.init(cards: cards, ownedCopiesByVariantID: copies))
+        return try useCase.executeCancellable(.init(
+            cards: cards, ownedCopiesByVariantID: copies,
+            speciesLanguageCode: language?.identifier ?? Bundle.main.preferredLocalizations.first ?? "en"
+        ))
     }
 
     private nonisolated static func loadOwnedCopies(

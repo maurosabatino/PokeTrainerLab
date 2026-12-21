@@ -9,7 +9,7 @@ import PokeTrainerLabDomain
 /// model always refreshes in the background and re-saves, so the
 /// snapshot is a launch cache, never a source of truth.
 struct PokedexSnapshot: Codable, Equatable, Sendable {
-    static let currentVersion = 1
+    static let currentVersion = 2
     /// Hard caps, enforced on save and re-checked on load: a corrupt or
     /// runaway file is ignored (skeleton + full load) rather than
     /// decoded into memory unchecked. Real catalogs are ~1k species.

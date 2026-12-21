@@ -38,9 +38,8 @@ public struct PokedexSpeciesSummary: Sendable, Hashable, Codable {
 }
 
 /// A Pokédex species as the local catalog knows it: every printing whose
-/// card declares this dex number. The display name comes from the catalog
-/// itself (shortest single-species card name, e.g. "Charizard" among the
-/// "Charizard ex" printings) — no bundled species list, no invented names.
+/// card declares this dex number. The display name is independent of the
+/// card subtitle, form or print language when a localized species name is known.
 /// A summary-only species (restored from the launch snapshot) has no
 /// printings yet; its counts come from `summary` until the refresh lands.
 public struct PokedexSpecies: Sendable, Hashable, Identifiable {
@@ -68,7 +67,7 @@ public struct PokedexSpecies: Sendable, Hashable, Identifiable {
         self.dexID = dexID
         self.displayName = displayName
         self.searchableNames = searchableNames
-        foldedSearchableNames = searchableNames.map(\.normalizedForSearch)
+        foldedSearchableNames = Array(Set(([displayName] + searchableNames).map(\.normalizedForSearch)))
         self.printings = printings
         self.summary = summary
     }

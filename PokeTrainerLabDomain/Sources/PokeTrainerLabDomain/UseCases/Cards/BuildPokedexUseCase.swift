@@ -5,11 +5,15 @@ import Foundation
 public struct BuildPokedexUseCase: Sendable {
     public struct Input: Sendable {
         public let cards: [PokemonCard]
+        public let speciesLanguageCode: String?
         /// Owned copies by physical variantID; absent means zero.
         public let ownedCopiesByVariantID: [String: Int]
 
-        public init(cards: [PokemonCard], ownedCopiesByVariantID: [String: Int] = [:]) {
+        public init(
+            cards: [PokemonCard], ownedCopiesByVariantID: [String: Int] = [:], speciesLanguageCode: String? = nil
+        ) {
             self.cards = cards
+            self.speciesLanguageCode = speciesLanguageCode
             self.ownedCopiesByVariantID = ownedCopiesByVariantID
         }
     }
@@ -56,9 +60,10 @@ public struct BuildPokedexUseCase: Sendable {
     }
 
     private func makeSpecies(dexID: Int, cards: [PokemonCard], input: Input) -> PokedexSpecies {
-        PokedexSpecies(
+        let officialName = input.speciesLanguageCode.flatMap { PokedexSpeciesNames.name(dexID: dexID, languageCode: $0) }
+        return PokedexSpecies(
             dexID: dexID,
-            displayName: displayName(dexID: dexID, cards: cards),
+            displayName: officialName ?? displayName(dexID: dexID, cards: cards),
             searchableNames: Array(Set(cards.map(\.name))).sorted(),
             printings: printings(cards: cards, input: input)
         )

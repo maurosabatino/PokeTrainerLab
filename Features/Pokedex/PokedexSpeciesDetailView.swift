@@ -9,6 +9,7 @@ import PokeTrainerLabDesignSystem
 /// payload-declared URLs once enrichment loads; offline it falls back
 /// to sprite, then to the representative card image.
 struct PokedexSpeciesDetailView: View {
+    @Environment(\.userProfileRepository) private var userProfileRepository
     @Environment(\.appTheme) private var appTheme
     @Environment(\.pokedexEnrichmentRepository) private var enrichmentRepository
     /// Linked printings were a mosaic before the toggle existed, so the
@@ -119,7 +120,7 @@ struct PokedexSpeciesDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .background(appTheme.palette.background)
-        .navigationTitle(resolvedSpecies.displayName)
+        .navigationTitle(displayName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await enrichmentViewModel.load(repository: enrichmentRepository) }
     }
@@ -269,7 +270,10 @@ struct PokedexSpeciesDetailView: View {
     }
 
     private var displayName: String {
-        enrichment?.localizedName(languageCode: languageCode)?.text ?? resolvedSpecies.displayName
+        let speciesLanguage = userProfileRepository?.load().cardLanguage.identifier ?? languageCode
+        return PokedexSpeciesNames.name(dexID: resolvedSpecies.dexID, languageCode: speciesLanguage)
+            ?? enrichment?.localizedName(languageCode: languageCode)?.text
+            ?? resolvedSpecies.displayName
     }
 
     private var generationRoman: String? {
@@ -299,49 +303,42 @@ struct PokedexSpeciesDetailView: View {
 
     private func printingCell(_ printing: PokedexPrinting) -> some View {
         let card = printing.representative
-        // Artwork-first mosaic cell (`PTLCardGridLayout`): normalized
-        // height from the shared aspect ratio, name/set/variants in
-        // the discreet bottom overlay with every line reserved
-        // (invisible placeholders when absent), ownership badge on
-        // the top edge, a single artwork shadow.
-        return CardThumbnailImageView(card: card)
-            .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .overlay(alignment: .topTrailing) {
-                if printing.ownedCopies > 0 {
+        let slot = CardCollectionSlot(
+            identity: CollectionSlotIdentity(
+                setCode: card.setCode, collectorNumber: card.collectorNumber.full,
+                functionalCardID: card.identity.functionalCardID
+            ),
+            representativeCard: card, variants: printing.variants
+        )
+        return VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            ExpansionArtworkCell(
+                slot: slot,
+                ownership: CardCollectionSlotOwnershipSummary(
+                    slotID: slot.id, ownedVariantsCount: printing.isOwned ? 1 : 0,
+                    totalVariantsCount: printing.variants.count, totalOwnedCopiesCount: printing.ownedCopies
+                ),
+                options: ExpansionGridOptions(showName: true),
+                isSelecting: false, isSelected: false, relevance: nil
+            )
+            Text(verbatim: "\(setLabel(card)) · \(card.collectorNumber.full)")
+                .font(.caption2)
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .lineLimit(1, reservesSpace: true)
+            HStack(spacing: PTLSpacing.xxs) {
+                if printing.isOwned {
                     PTLOwnershipBadge(copiesCount: printing.ownedCopies)
-                        .padding(PTLCardGridLayout.badgeInset)
+                } else {
+                    Text(L10n.Pokedex.notOwned)
+                }
+                if printing.variants.count > 1 {
+                    Text(L10n.Pokedex.variantsCount(printing.variants.count))
                 }
             }
-            .overlay(alignment: .bottom) {
-                PTLCardGridInfoOverlay {
-                    VStack(alignment: .leading, spacing: PTLCardGridLayout.infoSpacing) {
-                        Text(card.name)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(appTheme.palette.textPrimary)
-                            .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
-                        Text(verbatim: "\(setLabel(card)) · \(card.collectorNumber.full)")
-                            .font(.caption2)
-                            .foregroundStyle(appTheme.palette.textSecondary)
-                            .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
-                            .minimumScaleFactor(0.8)
-                        Text(
-                            printing.variants.count > 1
-                                ? L10n.Pokedex.variantsCount(printing.variants.count)
-                                : L10n.Pokedex.notOwned
-                        )
-                        .font(.caption2)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                        .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
-                        .opacity(printing.variants.count > 1 || printing.ownedCopies <= 0 ? 1 : 0)
-                        .accessibilityHidden(
-                            printing.variants.count <= 1 && printing.ownedCopies > 0
-                        )
-                    }
-                }
-            }
-            .ptlCardArtworkShadow(elevated: printing.ownedCopies > 0)
-            .accessibilityElement(children: .combine)
+            .font(.caption2)
+            .foregroundStyle(appTheme.palette.textSecondary)
+            .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func printingRow(_ printing: PokedexPrinting) -> some View {

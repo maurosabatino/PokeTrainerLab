@@ -49,6 +49,27 @@ final class BuildPokedexUseCaseTests: XCTestCase {
         XCTAssertEqual(catalog.species.first?.displayName, "Charizard")
     }
 
+    func testOfficialItalianSpeciesNamesDoNotDependOnJapanesePrintNames() {
+        let catalog = useCase.execute(.init(
+            cards: [
+                card("weedle", "ビードル", dexIDs: [13]),
+                card("kakuna", "コクーン", dexIDs: [14]),
+                card("beedrill", "スピアーex", dexIDs: [15])
+            ],
+            ownedCopiesByVariantID: ["beedrill": 2],
+            speciesLanguageCode: "it-IT"
+        ))
+
+        XCTAssertEqual(catalog.species.map(\.displayName), ["Weedle", "Kakuna", "Beedrill"])
+        for query in ["Beedrill", "スピアーex"] {
+            let results = filterUseCase.execute(.init(species: catalog.species, query: query))
+            XCTAssertEqual(results.map(\.dexID), [15])
+            XCTAssertEqual(results.first?.ownedCopies, 2)
+        }
+        XCTAssertEqual(PokedexSpeciesNames.name(dexID: 6, languageCode: "fr-FR"), "Dracaufeu")
+        XCTAssertEqual(PokedexSpeciesNames.name(dexID: 6, languageCode: "ja-JP"), "リザードン")
+    }
+
     func test_variantsOfSamePrintingGroupTogetherWithOwnership() {
         let catalog = useCase.execute(.init(
             cards: [

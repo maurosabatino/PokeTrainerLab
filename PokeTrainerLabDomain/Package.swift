@@ -14,7 +14,8 @@ let package = Package(
     targets: [
         .target(
             name: "PokeTrainerLabDomain",
-            path: "Sources/PokeTrainerLabDomain"
+            path: "Sources/PokeTrainerLabDomain",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "PokeTrainerLabDomainTests",

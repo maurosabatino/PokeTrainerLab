@@ -71,3 +71,7 @@ modellati nei DTO.
   non fatale, cache su file e rifiuto chiavi con path traversal.
 - App `PokedexEnrichmentViewModelTests`: successo, fallimento soft,
   repository assente, retry.
+
+Offline species names use PokéAPI’s `pokemon_species_names.csv` (data snapshot aed0e7b8bd0f4a297fdc3dd9a3696037a7c203a5):
+https://github.com/PokeAPI/pokeapi/blob/aed0e7b8bd0f4a297fdc3dd9a3696037a7c203a5/data/v2/csv/pokemon_species_names.csv
+The names are indexed by National Pokédex number, separate from card names and print languages.
