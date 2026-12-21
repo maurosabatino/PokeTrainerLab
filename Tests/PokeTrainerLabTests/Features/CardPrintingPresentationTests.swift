@@ -32,8 +32,14 @@ final class CardPrintingPresentationTests: XCTestCase {
         let reverse = printing(number: "007", rarity: "Common", foil: "reverse", suffix: "__reverse")
         let choices = [regular, reverse]
         XCTAssertNil(CardPrintingPresentation.finishLabel(for: regular))
-        XCTAssertEqual(CardPrintingPresentation.railSubtitle(for: regular, among: choices), String(localized: "my_collection.filter.finish.regular"))
-        XCTAssertEqual(CardPrintingPresentation.railSubtitle(for: reverse, among: choices), String(localized: "my_collection.filter.finish.reverse"))
+        XCTAssertEqual(
+            CardPrintingPresentation.railSubtitle(for: regular, among: choices),
+            String(localized: "my_collection.filter.finish.regular")
+        )
+        XCTAssertEqual(
+            CardPrintingPresentation.railSubtitle(for: reverse, among: choices),
+            String(localized: "my_collection.filter.finish.reverse")
+        )
         XCTAssertEqual(CardPrintingPresentation.identifier(for: regular), CardPrintingPresentation.identifier(for: reverse))
     }
 
@@ -53,7 +59,9 @@ final class CardPrintingPresentationTests: XCTestCase {
 
     func testAnniversaryStampDoesNotPromoteUnknownSetOrNonPrimaryVariant() {
         let notMainSet = printing(number: "001", set: "30th-c", rarity: "Common", foil: "normal+stamp-30th-anniversary")
-        let otherPrinting = printing(number: "001", set: "30th", rarity: "Common", foil: "normal+stamp-30th-anniversary", suffix: "__alternate")
+        let otherPrinting = printing(
+            number: "001", set: "30th", rarity: "Common", foil: "normal+stamp-30th-anniversary", suffix: "__alternate"
+        )
         for card in [notMainSet, otherPrinting] {
             let finish = CardPrintingPresentation.finishLabel(for: card)
             XCTAssertTrue(finish?.contains(String(localized: "my_collection.filter.finish.regular")) == true)

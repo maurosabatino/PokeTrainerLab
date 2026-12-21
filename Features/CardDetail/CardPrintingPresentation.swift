@@ -7,7 +7,12 @@ import PokeTrainerLabDomain
 enum CardPrintingPresentation {
     static func rarityLabel(for card: PokemonCard) -> String? {
         guard let rarity = card.rarity else { return nil }
-        switch token(rarity.designation) {
+        let key = token(rarity.designation)
+        return standardRarity(key) ?? specialistRarity(key) ?? historicalRarity(key)
+    }
+
+    private static func standardRarity(_ key: String) -> String? {
+        switch key {
         case "common", "comune":
             return String(localized: "printing.presentation.rarity.common")
         case "uncommon", "non-comune":
@@ -28,6 +33,12 @@ enum CardPrintingPresentation {
             return String(localized: "printing.presentation.rarity.secret")
         case "promo", "promotion", "promozionale":
             return String(localized: "printing.presentation.rarity.promo")
+        default: return nil
+        }
+    }
+
+    private static func specialistRarity(_ key: String) -> String? {
+        switch key {
         case "ace-spec-rare", "rara-asso-tattico":
             return String(localized: "printing.presentation.rarity.ace")
         case "pikachu-rare", "rara-pikachu":
@@ -48,15 +59,15 @@ enum CardPrintingPresentation {
             return String(localized: "printing.presentation.rarity.legendary")
         case "trainer-gallery-rare-holo", "trainer-gallery-rare":
             return String(localized: "printing.presentation.rarity.gallery")
-        default:
-            // TCGDex also encodes a historical Pokémon rarity and finish
-            // in a single designation (e.g. Holo Rare VMAX).
-            let key = token(rarity.designation)
-            if key.hasPrefix("rare-holo-") || key.hasPrefix("holo-rare-") || key.hasPrefix("olografica-rara-") {
-                return String(localized: "printing.presentation.rarity.rare")
-            }
-            return nil
+        default: return nil
         }
+    }
+
+    private static func historicalRarity(_ key: String) -> String? {
+        // The source sometimes combines historic rarity and finish.
+        let prefixes = ["rare-holo-", "holo-rare-", "olografica-rara-"]
+        guard prefixes.contains(where: key.hasPrefix) else { return nil }
+        return String(localized: "printing.presentation.rarity.rare")
     }
 
     /// Does not infer foil status from rarity or generate a variant. For
@@ -141,6 +152,10 @@ enum CardPrintingPresentation {
     }
 
     private static func qualifierLabel(_ value: String) -> String? {
+        stampLabel(value) ?? patternLabel(value)
+    }
+
+    private static func stampLabel(_ value: String) -> String? {
         switch value {
         case "stamp-30th-anniversary", "stamp-30th":
             return String(localized: "printing.presentation.finish.anniversaryStamp")
@@ -150,6 +165,13 @@ enum CardPrintingPresentation {
             return String(localized: "printing.presentation.finish.setStamp")
         case "stamp-staff":
             return String(localized: "printing.presentation.finish.staffStamp")
+        default:
+            return value.hasPrefix("stamp-") ? String(localized: "printing.presentation.finish.stamped") : nil
+        }
+    }
+
+    private static func patternLabel(_ value: String) -> String? {
+        switch value {
         case "foil-cosmos":
             return "Cosmos"
         case "foil-pokeball":
@@ -163,13 +185,7 @@ enum CardPrintingPresentation {
         case "size-jumbo":
             return "Jumbo"
         default:
-            if value.hasPrefix("stamp-") {
-                return String(localized: "printing.presentation.finish.stamped")
-            }
-            if value.hasPrefix("foil-") {
-                return String(localized: "printing.presentation.finish.pattern")
-            }
-            return nil
+            return value.hasPrefix("foil-") ? String(localized: "printing.presentation.finish.pattern") : nil
         }
     }
 }
