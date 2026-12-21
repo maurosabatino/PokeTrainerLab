@@ -19,16 +19,16 @@ struct CardMetadataView: View {
                 metadataRow(title: L10n.CardDetail.regulationMark, value: regulationMark)
             }
 
-            if let rarity = card.rarity {
-                metadataRow(title: L10n.CardDetail.rarity, value: rarity.designation)
+            if let rarity = CardPrintingPresentation.rarityLabel(for: card) {
+                metadataRow(title: L10n.CardDetail.rarity, value: rarity)
             }
 
             if let illustrator = card.illustrator {
                 metadataRow(title: L10n.CardDetail.lensIllustrator, value: illustrator)
             }
 
-            if let foil = card.foil {
-                metadataRow(title: L10n.CardDetail.foil, value: foil.type)
+            if let finish = CardPrintingPresentation.finishLabel(for: card) {
+                metadataRow(title: L10n.MyCollection.Filter.finish, value: finish)
             }
 
             if !card.ruleIdentity.marks.isEmpty {

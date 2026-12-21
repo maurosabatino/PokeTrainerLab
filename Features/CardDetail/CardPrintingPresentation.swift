@@ -1,0 +1,175 @@
+import Foundation
+import PokeTrainerLabDomain
+
+/// User-facing descriptions of a catalog record. Rarity, observed finish
+/// and physical identity are independent: none of these methods assert that
+/// a second printing exists or that two records are interchangeable.
+enum CardPrintingPresentation {
+    static func rarityLabel(for card: PokemonCard) -> String? {
+        guard let rarity = card.rarity else { return nil }
+        switch token(rarity.designation) {
+        case "common", "comune":
+            return String(localized: "printing.presentation.rarity.common")
+        case "uncommon", "non-comune":
+            return String(localized: "printing.presentation.rarity.uncommon")
+        case "rare", "rara", "rare-holo", "holo-rare", "rara-olo", "rara-olografica", "olografica-rara":
+            return String(localized: "printing.presentation.rarity.rare")
+        case "double-rare", "rara-doppia":
+            return String(localized: "printing.presentation.rarity.double")
+        case "illustration-rare", "rara-illustrazione":
+            return String(localized: "printing.presentation.rarity.illustration")
+        case "special-illustration-rare", "rara-illustrazione-speciale", "sar":
+            return String(localized: "printing.presentation.rarity.specialIllustration")
+        case "hyper-rare", "rara-iper":
+            return String(localized: "printing.presentation.rarity.hyper")
+        case "ultra-rare", "ultrarara", "rara-ultra", "full-art-rare":
+            return String(localized: "printing.presentation.rarity.ultra")
+        case "secret-rare", "rare-secret", "segreto-rara", "rara-segreta":
+            return String(localized: "printing.presentation.rarity.secret")
+        case "promo", "promotion", "promozionale":
+            return String(localized: "printing.presentation.rarity.promo")
+        case "ace-spec-rare", "rara-asso-tattico":
+            return String(localized: "printing.presentation.rarity.ace")
+        case "pikachu-rare", "rara-pikachu":
+            return String(localized: "printing.presentation.rarity.pikachu")
+        case "rgb-rare", "rara-rgb":
+            return String(localized: "printing.presentation.rarity.rgb")
+        case "futuristic-rare", "rara-futuristica":
+            return String(localized: "printing.presentation.rarity.futuristic")
+        case "shiny-rare", "rare-shiny", "rara-cromatica":
+            return String(localized: "printing.presentation.rarity.shiny")
+        case "shiny-ultra-rare", "rare-shiny-gx", "rara-ultra-cromatica":
+            return String(localized: "printing.presentation.rarity.shinyUltra")
+        case "radiant-rare", "rara-radiante":
+            return String(localized: "printing.presentation.rarity.radiant")
+        case "amazing-rare", "rare-amazing", "rara-stupenda":
+            return String(localized: "printing.presentation.rarity.amazing")
+        case "legendary", "rare-legend", "leggendaria":
+            return String(localized: "printing.presentation.rarity.legendary")
+        case "trainer-gallery-rare-holo", "trainer-gallery-rare":
+            return String(localized: "printing.presentation.rarity.gallery")
+        default:
+            // TCGDex also encodes a historical Pokémon rarity and finish
+            // in a single designation (e.g. Holo Rare VMAX).
+            let key = token(rarity.designation)
+            if key.hasPrefix("rare-holo-") || key.hasPrefix("holo-rare-") || key.hasPrefix("olografica-rara-") {
+                return String(localized: "printing.presentation.rarity.rare")
+            }
+            return nil
+        }
+    }
+
+    /// Does not infer foil status from rarity or generate a variant. For
+    /// unknown/unavailable source fields omit the finish rather than
+    /// representing it as known non-foil.
+    static func finishLabel(for card: PokemonCard) -> String? {
+        guard let foil = card.foil else { return nil }
+        let parts = foil.type.split(separator: "+").map { token(String($0)) }
+        guard let base = parts.first else { return nil }
+
+        let anniversaryStamp = parts.contains("stamp-30th-anniversary") || parts.contains("stamp-30th")
+        // Publisher checklist calls the main 30th set's stamped standard
+        // physical printing foil. Some TCGDex records still use "normal"
+        // for its legacy primary descriptor; fix the DISPLAY only.
+        let officialStampedStandard = card.sourceMetadata.provider == .tcgDex
+            && card.setCode.lowercased() == "30th"
+            && !card.identity.variantID.contains("__")
+            && base == "normal" && anniversaryStamp
+        let primary: String?
+        if foil.isReverse || base == "reverse" || base == "reverse-holo" {
+            primary = String(localized: "my_collection.filter.finish.reverse")
+        } else if foil.isEtched || base == "etched" {
+            primary = String(localized: "printing.presentation.finish.etched")
+        } else if officialStampedStandard || isHolographic(base) {
+            primary = String(localized: "printing.presentation.finish.holographic")
+        } else if base == "normal" || base == "regular" || base == "non-foil" {
+            primary = String(localized: "my_collection.filter.finish.regular")
+        } else {
+            primary = nil
+        }
+
+        var qualifiers = parts.dropFirst().compactMap(qualifierLabel)
+        if base == "stamped" && qualifiers.isEmpty {
+            qualifiers = [String(localized: "printing.presentation.finish.stamped")]
+        }
+        let values = [primary].compactMap { $0 } + qualifiers
+        var recorded = Set<String>()
+        let unique = values.filter { recorded.insert($0).inserted }
+        return unique.isEmpty ? nil : unique.joined(separator: " · ")
+    }
+
+    static func identifier(for card: PokemonCard, short: Bool = false) -> String {
+        let set = card.setAbbreviation.isEmpty ? card.setCode.uppercased() : card.setAbbreviation
+        let number = short ? card.collectorNumber.numerator : card.collectorNumber.full
+        return [set, number].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Rarity is the first qualifier when comparing different set numbers.
+    /// Use finish as a qualifier only where physical records share a slot.
+    static func railSubtitle(for card: PokemonCard, among printings: [PokemonCard]) -> String? {
+        let siblings = printings.filter { identifier(for: $0) == identifier(for: card) }
+        guard siblings.contains(where: { $0.identity.variantID != card.identity.variantID }) else {
+            return rarityLabel(for: card)
+        }
+        func siblingLabel(_ sibling: PokemonCard) -> String? {
+            finishLabel(for: sibling) ?? (
+                sibling.foil == nil ? String(localized: "my_collection.filter.finish.regular") : nil
+            )
+        }
+        let finish = siblingLabel(card)
+        if let finish, siblings.filter({ siblingLabel($0) == finish }).count == 1 { return finish }
+        let ordinal = (siblings.firstIndex { $0.identity.variantID == card.identity.variantID } ?? 0) + 1
+        let printing = String(localized: "printing.presentation.printing")
+        return [finish, "\(printing) \(ordinal.formatted())"].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    static func railTitle(for card: PokemonCard, among printings: [PokemonCard]) -> String {
+        [identifier(for: card), railSubtitle(for: card, among: printings)]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
+    private static func token(_ value: String) -> String {
+        value.normalizedForSearch
+            .split(whereSeparator: { $0 == "-" || $0 == "_" || $0.isWhitespace })
+            .joined(separator: "-")
+    }
+
+    private static func isHolographic(_ value: String) -> Bool {
+        ["holo", "holofoil", "holo-rare", "holo-rare-v", "holo-rare-vmax", "holo-rare-vstar",
+         "basic-holo", "radiant-holo", "ace-foil", "holographic"].contains(value)
+    }
+
+    private static func qualifierLabel(_ value: String) -> String? {
+        switch value {
+        case "stamp-30th-anniversary", "stamp-30th":
+            return String(localized: "printing.presentation.finish.anniversaryStamp")
+        case "stamp-1st-edition":
+            return String(localized: "printing.presentation.finish.firstEdition")
+        case "stamp-set-logo":
+            return String(localized: "printing.presentation.finish.setStamp")
+        case "stamp-staff":
+            return String(localized: "printing.presentation.finish.staffStamp")
+        case "foil-cosmos":
+            return "Cosmos"
+        case "foil-pokeball":
+            return "Poké Ball"
+        case "foil-masterball":
+            return "Master Ball"
+        case "foil-rainbow":
+            return String(localized: "printing.presentation.finish.rainbow")
+        case "foil-gold":
+            return String(localized: "printing.presentation.finish.gold")
+        case "size-jumbo":
+            return "Jumbo"
+        default:
+            if value.hasPrefix("stamp-") {
+                return String(localized: "printing.presentation.finish.stamped")
+            }
+            if value.hasPrefix("foil-") {
+                return String(localized: "printing.presentation.finish.pattern")
+            }
+            return nil
+        }
+    }
+}

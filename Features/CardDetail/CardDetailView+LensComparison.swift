@@ -77,20 +77,21 @@ extension CardDetailView {
                 .aspectRatio(5.0 / 7.0, contentMode: .fit)
                 .frame(maxWidth: 220)
                 .ptlShadow(.card)
-            Text(card.collectorNumber.full).font(.headline.monospacedDigit())
-            Text(printingLabel(card, includeNumber: false))
-                .font(.footnote)
-                .foregroundStyle(appTheme.palette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: CardPrintingPresentation.identifier(for: card))
+                .font(.headline.monospacedDigit())
+            if let subtitle = CardPrintingPresentation.railSubtitle(for: card, among: viewModel.lensPrintings) {
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
-    private func printingLabel(_ card: PokemonCard, includeNumber: Bool = true) -> String {
-        [card.setAbbreviation, includeNumber ? card.collectorNumber.full : nil, card.rarity?.italianName, card.foil?.italianTypeName]
-            .compactMap { $0 }
-            .joined(separator: " · ")
+    private func printingLabel(_ card: PokemonCard) -> String {
+        CardPrintingPresentation.railTitle(for: card, among: viewModel.lensPrintings)
     }
 
 }

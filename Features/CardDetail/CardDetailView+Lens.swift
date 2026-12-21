@@ -83,14 +83,24 @@ extension CardDetailView {
                 .foregroundStyle(appTheme.palette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
+            Text(verbatim: CardPrintingPresentation.identifier(for: card))
                 .font(.subheadline)
                 .foregroundStyle(appTheme.palette.textSecondary)
-            let details = [
-                card.cardType.italianName, card.pokemonDetails?.italianStage, card.rarity?.italianName,
-                card.foil?.italianTypeName, card.regulationMark.map { "Reg. \($0)" }
-            ].compactMap { $0 }
-            if !compact, !details.isEmpty {
+            if !compact {
+                let rarity = CardPrintingPresentation.rarityLabel(for: card)
+                let finish = CardPrintingPresentation.finishLabel(for: card)
+                if let rarity {
+                    Text(rarity).font(.footnote.weight(.semibold))
+                }
+                if let finish {
+                    Text(verbatim: "\(L10n.MyCollection.Filter.finish): \(finish)")
+                        .font(.footnote)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                let details = [
+                    card.cardType.italianName, card.pokemonDetails?.italianStage, card.regulationMark.map { "Reg. \($0)" }
+                ].compactMap { $0 }
                 Text(verbatim: details.joined(separator: " · "))
                     .font(.footnote)
                     .foregroundStyle(appTheme.palette.textSecondary)
@@ -154,18 +164,20 @@ extension CardDetailView {
                         RoundedRectangle(cornerRadius: 9)
                             .strokeBorder(isSelected ? appTheme.palette.accent : .clear, lineWidth: 2)
                     }
-                Text(verbatim: "\(printing.setAbbreviation) · \(printing.collectorNumber.numerator)")
+                Text(verbatim: CardPrintingPresentation.identifier(for: printing, short: true))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(isSelected ? appTheme.palette.accentText : appTheme.palette.textSecondary)
-                Text(viewModel.variantTitle(for: printing))
-                    .font(.caption2)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    .frame(width: 72)
-                    .lineLimit(2)
+                if let subtitle = CardPrintingPresentation.railSubtitle(for: printing, among: viewModel.lensPrintings) {
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .frame(maxWidth: 90)
+                        .lineLimit(2)
+                }
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(printing.setAbbreviation) · \(printing.collectorNumber.full) · \(viewModel.variantTitle(for: printing))")
+        .accessibilityLabel(CardPrintingPresentation.railTitle(for: printing, among: viewModel.lensPrintings))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("cardLens.printing.\(printing.identity.variantID)")
     }
@@ -227,7 +239,10 @@ extension CardDetailView {
             CardDetailFullscreenSheet(
                 card: card,
                 options: viewModel.lensPrintings.map { variant in
-                    CardFullscreenVariantOption(card: variant, title: viewModel.variantTitle(for: variant))
+                    CardFullscreenVariantOption(
+                        card: variant,
+                        title: CardPrintingPresentation.railTitle(for: variant, among: viewModel.lensPrintings)
+                    )
                 },
                 onSelection: viewModel.selectPrinting
             )

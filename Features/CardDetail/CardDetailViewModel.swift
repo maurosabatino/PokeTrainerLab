@@ -394,17 +394,7 @@ final class CardDetailViewModel {
     }
 
     func variantTitle(for variant: PokemonCard) -> String {
-        guard let foil = variant.foil else { return "Regular" }
-        // Foil type carries the canonical descriptor slug, e.g.
-        // "reverse+stamp-30th-pokeday+foil-league".
-        return foil.type
-            .split(separator: "+")
-            .map { part in
-                part.split(separator: "-")
-                    .map { $0.prefix(1).uppercased() + $0.dropFirst() }
-                    .joined(separator: " ")
-            }
-            .joined(separator: " · ")
+        CardPrintingPresentation.railTitle(for: variant, among: lensPrintings)
     }
 
     /// Sibling printings from the catalog when the caller did not pass
