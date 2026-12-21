@@ -141,11 +141,19 @@ enum PokemonReprintEquivalence {
     private static func isFlavor(_ block: CardRuleBlock, card: PokemonCard) -> Bool {
         guard case let .textBox(box) = block, card.sourceMetadata.provider == .tcgDex else { return false }
         if box.kind == "flavor" { return true }
-        // Older TCGdex mapping conflated description and effect. The English
-        // TWM 095 Pokédex text is not part of the verified Munkidori rules.
-        return box.kind == "effect" && card.language == .english && card.setCode == "sv06"
-            && Int(card.collectorNumber.numerator) == 95 && card.identity.deckLimitID == "decklimit_pokemon_munkidori"
-            && normalizedText(box.text)?.hasPrefix("munkidori keeps itself somewhere safe") == true
+        // Older TCGdex mapping conflated description and effect. Ignore only
+        // verified Pokédex text for these exact English printings.
+        guard box.kind == "effect", card.language == .english,
+              let number = Int(card.collectorNumber.numerator) else { return false }
+        let text = normalizedText(box.text)
+        switch (card.identity.deckLimitID, card.setCode, number) {
+        case ("decklimit_pokemon_munkidori", "sv06", 95):
+            return text == "munkidori keeps itself somewhere safe while it toys with its foes, using psychokinesis to induce intense dizziness."
+        case ("decklimit_pokemon_budew", "me02.5", 16), ("decklimit_pokemon_budew", "me02.5", 221):
+            return text == "the pollen it releases contains poison. if this pokémon is raised on clean water, the poison's toxicity is increased."
+        default:
+            return false
+        }
     }
 
     private static func verifiedLegacyResistances(_ card: PokemonCard) -> [CardWeakness]? {
@@ -154,9 +162,14 @@ enum PokemonReprintEquivalence {
         // Leave all other unknowns unverified until their normal refresh.
         guard card.sourceMetadata.provider == .tcgDex, let number = Int(card.collectorNumber.numerator) else { return nil }
         switch (card.identity.deckLimitID, card.setCode, number) {
-        case ("decklimit_pokemon_munkidori", "sv06", 95), ("decklimit_pokemon_munkidori", "sv06.5", 72):
+        case ("decklimit_pokemon_munkidori", "sv06", 95),
+             ("decklimit_pokemon_munkidori", "sv06.5", 72),
+             ("decklimit_pokemon_munkidori", "sv08.5", 44):
             return [CardWeakness(types: [.fighting], operatorSymbol: "-", amount: 30)]
-        case ("decklimit_pokemon_charmander", "sv03.5", 4),
+        case ("decklimit_pokemon_budew", "sv08.5", 4),
+             ("decklimit_pokemon_budew", "me02.5", 16),
+             ("decklimit_pokemon_budew", "me02.5", 221),
+             ("decklimit_pokemon_charmander", "sv03.5", 4),
              ("decklimit_pokemon_charmander", "sv03.5", 168),
              ("decklimit_pokemon_charmander", "sv04.5", 109),
              ("decklimit_pokemon_charmander", "svp", 44),

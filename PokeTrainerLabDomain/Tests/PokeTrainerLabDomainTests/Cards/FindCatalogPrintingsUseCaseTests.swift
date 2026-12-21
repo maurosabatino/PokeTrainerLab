@@ -57,14 +57,59 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         XCTAssertEqual(Set(result.map(\.id)), Set([current.id, alternate.id]))
     }
 
-    func testVerifiedMunkidoriCollectsBothSetsFromAnOlderCatalog() async throws {
+    func testVerifiedMunkidoriCollectsPrismaticAndOtherSetsFromAnOlderCatalog() async throws {
         let oldTWM = pokemon("sv06", "095", family: "munkidori", knownResistance: nil)
         let oldSFA = pokemon("sv06.5", "072", family: "munkidori", knownResistance: nil)
+        let oldPRE = pokemon("sv08.5", "044", family: "munkidori", knownResistance: nil)
         let different = pokemon("future", "010", family: "munkidori", attackText: "A different effect.")
-        let repository = InMemoryCardRepository(cards: [oldTWM, oldSFA, different])
-        for card in [oldTWM, oldSFA] {
+        let repository = InMemoryCardRepository(cards: [oldTWM, oldSFA, oldPRE, different])
+        for card in [oldTWM, oldSFA, oldPRE] {
             let printings = try await FindCatalogPrintingsUseCase().execute(for: card, in: repository)
-            XCTAssertEqual(Set(printings.map(\.id)), [oldTWM.id, oldSFA.id])
+            XCTAssertEqual(Set(printings.map(\.id)), [oldTWM.id, oldSFA.id, oldPRE.id])
+        }
+    }
+
+    func testVerifiedBudewCollectsPrismaticInBothLanguagesWithoutConfusingLegacyFlavorWithRules() async throws {
+        func card(set: String, number: String, language: CardLanguage, extraRules: [CardRuleBlock] = []) -> PokemonCard {
+            let id = "\(set)-\(number)_\(language.identifier)"
+            let en = language == .english
+            return PokemonCard(
+                id: id, identity: CardIdentity(
+                    variantID: id, functionalCardID: "different-for-\(set)", deckLimitID: "decklimit_pokemon_budew",
+                    localizedNameKey: "budew"
+                ), name: "Budew", cardType: .pokemon, language: language, setCode: set,
+                regulationMark: "H",
+                collectorNumber: CollectorNumber(full: number, numerator: number, denominator: "", numeric: Int(number)),
+                sourceMetadata: CardSourceMetadata(provider: .tcgDex),
+                images: CardImages(front: nil), pokemonDetails: PokemonDetails(
+                    stage: en ? "Basic" : "Base", hp: 30, types: [.grass],
+                    weakness: CardWeakness(types: [.fire], operatorSymbol: "×", amount: 2), retreatCost: 0
+                ), rules: [.attack(CardAttack(
+                    name: en ? "Itchy Pollen" : "Polline Urticante",
+                    text: en ? "During your opponent's next turn, they can't play any Item cards from their hand."
+                        : "Durante il suo prossimo turno, il tuo avversario non può giocare le carte Strumento che ha in mano.",
+                    cost: [], damage: CardDamage(amount: 10, rawValue: "10")
+                ))] + extraRules
+            )
+        }
+        let flavor: CardRuleBlock = .textBox(.init(
+            kind: "effect",
+            text: "The pollen it releases contains poison. If this Pokémon is raised on clean water, the poison’s toxicity is increased."
+        ))
+        for language in [CardLanguage.appDefault, .english] {
+            let pre = card(set: "sv08.5", number: "004", language: language)
+            let legacyRules = language == .english ? [flavor] : []
+            let asc = card(set: "me02.5", number: "016", language: language, extraRules: legacyRules)
+            let ascAlt = card(set: "me02.5", number: "221", language: language, extraRules: legacyRules)
+            let unknown = card(set: "future", number: "004", language: language)
+            let repository = InMemoryCardRepository(cards: [pre, asc, ascAlt, unknown])
+            for source in [pre, asc, ascAlt] {
+                let printings = try await FindCatalogPrintingsUseCase().execute(for: source, in: repository)
+                XCTAssertEqual(Set(printings.map(\.id)), [pre.id, asc.id, ascAlt.id])
+            }
+            let altered = card(set: "me02.5", number: "221", language: language,
+                               extraRules: [.textBox(.init(kind: "effect", text: "Draw a card."))])
+            XCTAssertFalse(PokemonReprintEquivalence.matches(pre, altered))
         }
     }
 
