@@ -26,14 +26,14 @@ extension CardDetailView {
 
     func mainLayout(card: PokemonCard) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: PTLSpacing.xl) {
+            VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 lensArtwork(card: card)
                 lensIdentity(card: card)
                 if viewModel.lensPrintings.count > 1 { printingRail(card: card) }
                 ownershipError
             }
             .padding(.horizontal, PTLSpacing.md)
-            .padding(.vertical, PTLSpacing.lg)
+            .padding(.vertical, PTLSpacing.sm)
             .frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
         }
@@ -48,11 +48,11 @@ extension CardDetailView {
             isFullscreenPresented = true
         } label: {
             CardThumbnailImageView(card: card, bucket: .detail)
-                .frame(maxWidth: 265)
+                .frame(maxWidth: 244)
                 .aspectRatio(5.0 / 7.0, contentMode: .fit)
                 .ptlShadow(.card)
                 .padding(.horizontal, PTLSpacing.lg)
-                .padding(.vertical, PTLSpacing.md)
+                .padding(.vertical, PTLSpacing.xs)
                 .frame(maxWidth: .infinity)
                 .background {
                     RadialGradient(
@@ -102,7 +102,7 @@ extension CardDetailView {
     }
 
     private func printingRail(card: PokemonCard) -> some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.md) {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             ViewThatFits(in: .horizontal) {
                 HStack { printingRailTitle; Spacer(); comparisonButton(card: card) }
                 VStack(alignment: .leading) { printingRailTitle; comparisonButton(card: card) }
@@ -148,7 +148,7 @@ extension CardDetailView {
         } label: {
             VStack(spacing: PTLSpacing.xs) {
                 CardThumbnailImageView(card: printing, bucket: .rowThumbnail)
-                    .frame(width: 58, height: 81)
+                    .frame(width: 52, height: 72)
                     .padding(3)
                     .overlay {
                         RoundedRectangle(cornerRadius: 9)
