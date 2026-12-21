@@ -13,6 +13,9 @@ struct ExpansionView: View {
     private let presentationStore = ExpansionPresentationStore()
     @State var viewModel: ExpansionViewModel
     @State private var selectedCard: ExpansionCardSelection?
+    @FocusState private var isCardSearchFocused: Bool
+    @State private var isCardSearchKeyboardVisible = false
+    @State private var queuedCard: ExpansionCardSelection?
     @State var statsRoute: ExpansionStatsRoute?
     @State var isViewOptionsPresented = false
     @State var isWatchlistThresholdPresented = false
@@ -74,6 +77,20 @@ struct ExpansionView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: L10n.Collection.expansionSearchPrompt
             )
+            .searchFocused($isCardSearchFocused)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                if isCardSearchFocused { isCardSearchKeyboardVisible = true }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                isCardSearchKeyboardVisible = false
+                openQueuedCard()
+            }
+            .task(id: queuedCard?.id) {
+                // A hardware keyboard needs no UIKit hide transition.
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                if !isCardSearchKeyboardVisible { openQueuedCard() }
+            }
             .toolbar { navigationToolbar }
             .navigationDestination(item: $statsRoute) { route in
                 ExpansionStatsView(setName: route.setName, stats: route.stats)
@@ -165,6 +182,26 @@ struct ExpansionView: View {
             }
     }
 
+    /// The detail and the native search field must not animate competing
+    /// presentations. Leave the query in place so Back keeps the same results.
+    private func openCard(_ slot: CardCollectionSlot) {
+        guard selectedCard == nil, queuedCard == nil else { return }
+        let selection = ExpansionCardSelection(slot: slot)
+        if isCardSearchFocused || isCardSearchKeyboardVisible {
+            queuedCard = selection
+            isCardSearchFocused = false
+        } else {
+            selectedCard = selection
+        }
+    }
+
+    private func openQueuedCard() {
+        guard !isCardSearchFocused, !isCardSearchKeyboardVisible,
+              selectedCard == nil, let selection = queuedCard else { return }
+        queuedCard = nil
+        selectedCard = selection
+    }
+
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.md) {
@@ -230,7 +267,7 @@ struct ExpansionView: View {
                 ownedSlotIDs: viewModel.binderOwnedIDs,
                 options: presentation.binder,
                 page: $binderPage,
-                onOpen: { selectedCard = ExpansionCardSelection(slot: $0) }
+                onOpen: openCard
             )
         } else if viewModel.filteredSlots.isEmpty {
             PTLStateView(
@@ -441,7 +478,7 @@ struct ExpansionView: View {
             relevanceByDeckLimitID: viewModel.relevanceByDeckLimitID,
             isSelecting: viewModel.isSelectionModeEnabled,
             selectedSlotIDs: viewModel.selectedSlotIDs,
-            onOpen: { selectedCard = ExpansionCardSelection(slot: $0) },
+            onOpen: openCard,
             onSelect: { viewModel.toggleSelection(slotID: $0) },
             onBeginSelection: {
                 viewModel.enterSelectionMode()
