@@ -72,7 +72,7 @@ final class CardmarketPrintingProductIDsTests: XCTestCase {
     func testV5UpgradePreservesOldPricesAndRoundTripsNilEmptyAndPopulatedMaps() async throws {
         let queue = try DatabaseQueue()
         try AppDatabase.migrator.migrate(queue, upTo: "v5")
-        try queue.write { db in
+        try await queue.write { db in
             try db.execute(sql: """
                 INSERT INTO card_pricing (variant_id, language, source_provider, entries_json)
                 VALUES ('legacy_it-IT', 'it-IT', 'tcgDex', '[]')
