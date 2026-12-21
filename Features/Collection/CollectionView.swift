@@ -1,6 +1,7 @@
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
+import UIKit
 
 struct CollectionView: View {
     @Environment(\.appTheme) private var appTheme
@@ -8,6 +9,9 @@ struct CollectionView: View {
     @Environment(\.cardPricingRepository) private var cardPricingRepository
     @PTLStoredLayout("collectionSets") private var layout
     @State private var viewModel: CollectionViewModel
+    @FocusState private var catalogSearchFocused: Bool
+    @State private var expansionPath: [CardSet] = []
+    @State private var queuedExpansion: CardSet?
     @State private var isScannerPresented = false
     @State private var isDeepCollectionPresented = false
     @State private var isSweepPresented = false
@@ -61,7 +65,7 @@ struct CollectionView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $expansionPath) {
             Group {
                 content
             }
@@ -79,11 +83,19 @@ struct CollectionView: View {
                     offlineDownloads: offlineDownloads
                 )
             }
-            .searchable(
-                text: Bindable(viewModel).searchText,
-                placement: .automatic,
-                prompt: L10n.Collection.searchPrompt
-            )
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                openQueuedExpansion()
+            }
+            .task(id: queuedExpansion) {
+                guard queuedExpansion != nil else { return }
+                // A hardware keyboard can change focus without emitting keyboardDidHide.
+                do {
+                    try await Task.sleep(for: .milliseconds(500))
+                    openQueuedExpansion()
+                } catch is CancellationError {
+                    // A keyboard notification may have already opened the destination.
+                } catch {}
+            }
             .toolbar {
                 AppTopBarToolbarContent()
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -176,9 +188,56 @@ struct CollectionView: View {
         }
     }
 
+    private func openExpansion(_ set: CardSet) {
+        guard expansionPath.isEmpty, queuedExpansion == nil else { return }
+        guard catalogSearchFocused else {
+            expansionPath.append(set)
+            return
+        }
+        // Don't mount the detail's search field while the catalog's field is
+        // still giving up keyboard focus. Preserve the query when going back.
+        queuedExpansion = set
+        catalogSearchFocused = false
+    }
+
+    private func openQueuedExpansion() {
+        guard let set = queuedExpansion, !catalogSearchFocused else { return }
+        queuedExpansion = nil
+        expansionPath.append(set)
+    }
+
+    /// Avoid overlapping the navigation bar's native search controller
+    /// with the next screen's native search controller during a push.
+    private var catalogSearchField: some View {
+        HStack(spacing: PTLSpacing.sm) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .accessibilityHidden(true)
+            TextField(L10n.Collection.searchPrompt, text: Bindable(viewModel).searchText)
+                .focused($catalogSearchFocused)
+                .submitLabel(.search)
+                .onSubmit { catalogSearchFocused = false }
+                .accessibilityIdentifier("expansions.catalog.search")
+            if !viewModel.searchText.isEmpty {
+                Button {
+                    viewModel.searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.Common.reset)
+            }
+        }
+        .padding(.horizontal, PTLSpacing.md)
+        .frame(minHeight: 44)
+        .background(appTheme.palette.surfaceMuted, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
+    }
+
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.section) {
+                catalogSearchField
                 if viewModel.hasJapaneseSets {
                     Picker(
                         L10n.Collection.Catalog.scopeAccessibility,
@@ -201,7 +260,7 @@ struct CollectionView: View {
                 if viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    viewModel.sortMode == .releaseDate,
                    let summary = viewModel.filteredGroupedSummaries.first?.1.first {
-                    NavigationLink(value: summary.cardSet) {
+                    Button { openExpansion(summary.cardSet) } label: {
                         CollectionFeaturedSetView(summary: summary)
                     }
                     .buttonStyle(PTLPressedButtonStyle())
@@ -283,7 +342,7 @@ struct CollectionView: View {
             ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
                 Section {
                     ForEach(summaries) { summary in
-                        NavigationLink(value: summary.cardSet) {
+                        Button { openExpansion(summary.cardSet) } label: {
                             if layout == .grid {
                                 CollectionSetGridCellView(summary: summary)
                             } else {
