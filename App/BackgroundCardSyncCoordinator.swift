@@ -101,7 +101,6 @@ final class BackgroundCardSyncCoordinator {
             var completed = settled.count
             for (index, set) in sets.enumerated() where !settled.contains(index) {
                 try Task.checkCancellation()
-                update(completed: completed, total: sets.count, set: set, fraction: 0, phase: .cardData)
                 if try await !ensureCards(for: set, index: completed, total: sets.count, id: id, configuration: config) {
                     failedSetCodes.append(set.code)
                 }
@@ -115,9 +114,9 @@ final class BackgroundCardSyncCoordinator {
                 }
                 try Task.checkCancellation()
                 completed += 1
-                update(completed: completed, total: sets.count, set: set, fraction: 0, phase: .cardData)
             }
             return failedSetCodes.isEmpty
+                && (config.imagePrefetch == nil || !config.checkpoints.hasDeferredArtworkFailures(among: sets))
         } catch is CancellationError {
             return false
         } catch {
@@ -139,6 +138,7 @@ final class BackgroundCardSyncCoordinator {
             config.checkpoints.markComplete(set)
             return true
         }
+        update(completed: index, total: total, set: set, fraction: 0, phase: .cardData)
         let result = await config.orchestrator.syncCards(setCode: set.code, language: config.language) { [weak self] done, count in
             Task { @MainActor in
                 guard let self, self.runID == id else { return }
@@ -198,9 +198,9 @@ final class BackgroundCardSyncCoordinator {
     private func downloadCardImages(
         for set: CardSet, index: Int, total: Int, id: UUID, configuration config: BackgroundDownloadConfiguration
     ) async throws -> Bool {
-        guard config.checkpoints.isCardImageOptedIn(set) else { return true }
-        guard let imagePrefetch = config.imagePrefetch else { return false }
-        update(completed: index, total: total, set: set, fraction: 0.9, phase: .cardImages)
+        guard config.checkpoints.isCardImageOptedIn(set),
+              !config.checkpoints.isCardArtworkSettled(set) else { return true }
+        guard let imagePrefetch = config.imagePrefetch else { return true }
         let request = ImagePrefetchRequest(sets: [set], kind: .cardImages, maxConcurrent: 6)
         let result = await imagePrefetch.execute(request: request, language: config.language) { [weak self] value in
             Task { @MainActor in
@@ -214,6 +214,9 @@ final class BackgroundCardSyncCoordinator {
         }
         try Task.checkCancellation()
         config.imageProgress.update(nil)
+        if !result.succeeded || config.checkpoints.isComplete(set) {
+            config.checkpoints.recordCardArtworkAttempt(set, succeeded: result.succeeded)
+        }
         if !result.succeeded {
             config.logger?.warning("Offline images failed for \(set.code): \(result.failed) failures")
         }

@@ -89,9 +89,10 @@ final class OfflineDownloadManager {
     }
 
     /// Called only from the person's download/resume button, while the app is active.
-    func requestOfflineDownload() async {
+    func requestOfflineDownload(recheckImagesFor set: CardSet? = nil) async {
         guard let container, !isWaitingForSystem, UIApplication.shared.applicationState == .active else { return }
         let language = container.userProfileRepository.load().cardLanguage
+        checkpoints.clearCardArtworkState(for: set)
         checkpoints.request(language: language)
         isRequested = true
         errorMessage = nil
@@ -244,7 +245,7 @@ final class OfflineDownloadManager {
     func setCardImageOptIn(_ enabled: Bool, for set: CardSet) async {
         checkpoints.setCardImageOptIn(enabled, for: set)
         if enabled {
-            await requestOfflineDownload()
+            await requestOfflineDownload(recheckImagesFor: set)
         }
     }
 
@@ -270,8 +271,9 @@ final class OfflineDownloadManager {
 
     func clearImageCache() async throws {
         try await container?.imagePipeline?.clearCache()
-        // Persisted branding completion must not survive an empty cache.
+        // Persisted image checkpoints must not survive an empty cache.
         checkpoints.clearBrandingState()
+        checkpoints.clearCardArtworkState()
         await refreshCacheStats()
     }
 

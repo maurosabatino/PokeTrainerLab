@@ -162,6 +162,53 @@ final class OfflineDownloadTests: XCTestCase {
         XCTAssertEqual(calls, ["branding:one", "branding:two", "cards:two"])
     }
 
+    func test_optedInArtworkSuccessDoesNotRecheckEveryLaunch() async throws {
+        let fixture = try state()
+        defer { fixture.cleanUp() }
+        let cardSet = set("mep")
+        fixture.state.setCardImageOptIn(true, for: cardSet)
+        let sync = OfflineSyncStub()
+        let images = OfflineImageStub()
+        let worker = BackgroundCardSyncCoordinator()
+        let first = await worker.start(configuration(sets: [cardSet], state: fixture.state, sync: sync, images: images)).value
+        let restored = OfflineDownloadState(preferences: fixture.preferences)
+        var phases: [BackgroundCardSyncCoordinator.Progress.Phase] = []
+        worker.onProgress = { phases.append($0.phase) }
+        let resumed = await worker.start(configuration(sets: [cardSet], state: restored, sync: sync, images: images)).value
+        let calls = await images.calls
+        XCTAssertTrue(first && resumed)
+        XCTAssertEqual(calls, ["branding:mep", "cards:mep"])
+        XCTAssertTrue(phases.isEmpty)
+        XCTAssertFalse(restored.isCardArtworkSettled(set("mep", hash: "updated")))
+    }
+
+    func test_failedArtworkBacksOffSilentlyUntilManualRetryOrExpiry() async throws {
+        let fixture = try state()
+        defer { fixture.cleanUp() }
+        let cardSet = set("mep")
+        fixture.state.setCardImageOptIn(true, for: cardSet)
+        let sync = OfflineSyncStub()
+        let images = OfflineImageStub(failsKind: .cardImages)
+        let worker = BackgroundCardSyncCoordinator()
+        let config = configuration(sets: [cardSet], state: fixture.state, sync: sync, images: images)
+        let first = await worker.start(config).value
+        let resumed = await worker.start(config).value
+        let calls = await images.calls
+        XCTAssertFalse(first)
+        XCTAssertFalse(resumed, "A deferred failure is not a successful offline download")
+        XCTAssertEqual(calls, ["branding:mep", "cards:mep"])
+        let checkAfterExpiry = Date().addingTimeInterval(OfflineDownloadState.cardImageFailureTTL + 1)
+        XCTAssertFalse(fixture.state.isCardArtworkSettled(cardSet, now: checkAfterExpiry))
+        fixture.state.clearCardArtworkState(for: cardSet)
+        let retry = OfflineImageStub()
+        let manuallyResumed = await worker.start(configuration(
+            sets: [cardSet], state: fixture.state, sync: sync, images: retry
+        )).value
+        let retryCalls = await retry.calls
+        XCTAssertTrue(manuallyResumed)
+        XCTAssertEqual(retryCalls, ["cards:mep"])
+    }
+
     func test_legacyRequestedDownloadHasNoCardImageOptIn() throws {
         let fixture = try state()
         defer { fixture.cleanUp() }

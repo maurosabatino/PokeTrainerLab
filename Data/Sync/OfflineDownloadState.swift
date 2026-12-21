@@ -10,6 +10,7 @@ final class OfflineDownloadState {
     private let languageKey = "ptl.offline.language"
     private let checkpointsKey = "ptl.offline.completedSets.v1"
     private let brandingKey = "ptl.offline.brandingSets.v1"
+    private let cardImageStatesKey = "ptl.offline.cardImageAttempts.v1"
     private let imageOptInKey = "ptl.offline.cardImageOptInSets.v1"
 
     /// A set whose logo/symbol chain has no reachable asset (several
@@ -17,6 +18,8 @@ final class OfflineDownloadState {
     /// this often, so a newly published asset is still picked up
     /// without a network round-trip on every launch.
     static let brandingFailureTTL: TimeInterval = 7 * 24 * 60 * 60
+
+    static let cardImageFailureTTL: TimeInterval = 6 * 60 * 60
 
     init(preferences: UserDefaults = .standard) {
         self.preferences = preferences
@@ -79,9 +82,15 @@ final class OfflineDownloadState {
         let completed = checkpoints
         let branding = brandingStates
         let optedIn = Set(optedInImageSetKeys)
+        let artwork = cardImageStates
         return Set(sets.indices.filter { index in
             let set = sets[index]
-            guard completed[key(set)] == signature(set), !optedIn.contains(key(set)) else { return false }
+            let setKey = key(set)
+            guard completed[setKey] == signature(set) else { return false }
+            if brandingRequired, optedIn.contains(setKey),
+               !isCardArtworkSettled(value: artwork[setKey], for: set, now: now) {
+                return false
+            }
             return !brandingRequired || isBrandingSettled(value: branding[key(set)], for: set, now: now)
         })
     }
@@ -127,6 +136,52 @@ final class OfflineDownloadState {
         ImageDownloadPolicy(cardImageOptInSetKeys: Set(optedInImageSetKeys))
     }
 
+    func isCardArtworkSettled(_ set: CardSet, now: Date = Date()) -> Bool {
+        isCardArtworkSettled(value: cardImageStates[key(set)], for: set, now: now)
+    }
+
+    func hasDeferredArtworkFailures(among sets: [CardSet], now: Date = Date()) -> Bool {
+        let artwork = cardImageStates
+        let optedIn = Set(optedInImageSetKeys)
+        return sets.contains { set in
+            let setKey = key(set)
+            guard optedIn.contains(setKey), let value = artwork[setKey], value.hasPrefix("fail|") else { return false }
+            return isCardArtworkSettled(value: value, for: set, now: now)
+        }
+    }
+
+    private func isCardArtworkSettled(value: String?, for set: CardSet, now: Date) -> Bool {
+        guard let value else { return false }
+        let currentSignature = signature(set)
+        if value == "ok|\(currentSignature)" { return true }
+        let parts = value.split(separator: "|", maxSplits: 2)
+        guard parts.count == 3, parts[0] == "fail", parts[2] == currentSignature,
+              let failedAt = TimeInterval(parts[1]) else { return false }
+        return now.timeIntervalSince1970 - failedAt < Self.cardImageFailureTTL
+    }
+
+    func recordCardArtworkAttempt(_ set: CardSet, succeeded: Bool, now: Date = Date()) {
+        guard isCardImageOptedIn(set) else { return }
+        let outcome = succeeded ? "ok" : "fail|\(Int(now.timeIntervalSince1970))"
+        var attempts = cardImageStates
+        attempts[key(set)] = "\(outcome)|\(signature(set))"
+        preferences.set(attempts, forKey: cardImageStatesKey)
+    }
+
+    func clearCardArtworkState(for set: CardSet? = nil) {
+        guard let set else {
+            preferences.removeObject(forKey: cardImageStatesKey)
+            return
+        }
+        var attempts = cardImageStates
+        attempts.removeValue(forKey: key(set))
+        preferences.set(attempts, forKey: cardImageStatesKey)
+    }
+
+    private var cardImageStates: [String: String] {
+        preferences.dictionary(forKey: cardImageStatesKey) as? [String: String] ?? [:]
+    }
+
     var optedInImageSetCount: Int {
         optedInImageSetKeys.count
     }
@@ -142,7 +197,11 @@ final class OfflineDownloadState {
         } else {
             keys.remove(ImageDownloadPolicy.setKey(for: set))
         }
+        let wasOptedIn = isCardImageOptedIn(set)
         preferences.set(Array(keys).sorted(), forKey: imageOptInKey)
+        if enabled != wasOptedIn {
+            clearCardArtworkState(for: set)
+        }
     }
 
     private var optedInImageSetKeys: [String] {
@@ -154,6 +213,7 @@ final class OfflineDownloadState {
         preferences.removeObject(forKey: checkpointsKey)
         preferences.removeObject(forKey: brandingKey)
         preferences.removeObject(forKey: imageOptInKey)
+        clearCardArtworkState()
     }
 
     private var checkpoints: [String: String] {
