@@ -85,7 +85,6 @@ final class DeckDetailViewModel {
     private let calculateDrawProbabilityUseCase: CalculateDrawProbabilityUseCase
     private let simulateHandUseCase: SimulateHandUseCase
     private let editDeckCardsUseCase: EditDeckCardsUseCase
-    private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let logger: AppLogger?
 
     init(
@@ -101,7 +100,6 @@ final class DeckDetailViewModel {
         calculateDrawProbabilityUseCase: CalculateDrawProbabilityUseCase = CalculateDrawProbabilityUseCase(),
         simulateHandUseCase: SimulateHandUseCase = SimulateHandUseCase(),
         editDeckCardsUseCase: EditDeckCardsUseCase = EditDeckCardsUseCase(),
-        buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         logger: AppLogger? = nil
     ) {
         self.deck = deck
@@ -115,7 +113,6 @@ final class DeckDetailViewModel {
         self.calculateDrawProbabilityUseCase = calculateDrawProbabilityUseCase
         self.simulateHandUseCase = simulateHandUseCase
         self.editDeckCardsUseCase = editDeckCardsUseCase
-        self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.logger = logger
         selectedProbabilityDeckLimitID = probabilityOptions.first?.deckLimitID
         updateCardsBySection()
@@ -407,12 +404,11 @@ extension DeckDetailViewModel {
         searchErrorMessage = nil
         defer { isLoadingSearchCatalog = false }
         do {
-            let cards = try await cardRepository.cards()
-            let index = try await buildCardSearchIndexUseCase.buildCancellable(cards: cards)
+            let snapshot = try await cardRepository.searchCatalog()
             try Task.checkCancellation()
-            searchCatalog = cards
+            searchCatalog = snapshot.cards
             searchLegality = nil
-            searchIndex = index
+            searchIndex = snapshot.index
             await updateSearchResults(debounce: false)
         } catch is CancellationError {
             return
