@@ -205,6 +205,9 @@ struct StaticCardEtchPreview: View {
                 image.resizable().scaledToFit()
                     .blendMode(.softLight)
                     .opacity(0.35)
+            } else {
+                // Keep the async loader mounted before it has an image.
+                Color.clear
             }
         }
         .id(url)

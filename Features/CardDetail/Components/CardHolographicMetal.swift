@@ -124,6 +124,8 @@ struct CardMetalEtchShineView: View {
                         ),
                         maxSampleOffset: CGSize(width: 2, height: 2)
                     )
+            } else {
+                Color.clear
             }
         }
         .blendMode(blend)
@@ -399,6 +401,8 @@ struct CardFullscreenArtwork: View {
             CachedAsyncImage(url: etchURL, bucket: .fullscreen) { phase in
                 if case let .success(image) = phase {
                     image.resizable().scaledToFit()
+                } else {
+                    Color.clear
                 }
             }
             .blendMode(.overlay)
