@@ -5,6 +5,8 @@ struct ExpansionView: View {
     @Environment(\.appTheme) var appTheme
     @Environment(\.deepCollectionRepository) private var deepCollectionRepository
     @Environment(\.priceWatchRepository) private var priceWatchRepository
+    @ScaledMetric(relativeTo: .footnote) private var presentationIconWidth = 13.0
+    @ScaledMetric(relativeTo: .footnote) private var presentationChevronWidth = 8.0
     @State private var presentation: ExpansionPresentation
     @State private var binderPage: Int
     @State var isPresentationSheetPresented = false
@@ -280,7 +282,7 @@ struct ExpansionView: View {
 
     private var presentationControls: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: PTLSpacing.xs) {
+            HStack(alignment: .center, spacing: PTLSpacing.xs) {
                 Button {
                     isPresentationSheetPresented = true
                 } label: {
@@ -330,18 +332,28 @@ struct ExpansionView: View {
     }
 
     private func presentationChip(_ title: String, icon: String, selected: Bool = false) -> some View {
-        HStack(spacing: PTLSpacing.xxs) {
+        HStack(alignment: .center, spacing: 5) {
             Image(systemName: icon)
-            Text(title)
+                .font(.footnote.weight(.semibold))
+                .frame(width: presentationIconWidth)
+                .accessibilityHidden(true)
+
+            Text(verbatim: title)
+                .font(.footnote.weight(.medium))
+
             Image(systemName: "chevron.down")
-                .font(.caption2.weight(.medium))
+                .font(.caption2.weight(.semibold))
+                .frame(width: presentationChevronWidth)
+                .accessibilityHidden(true)
         }
-        .font(.subheadline.weight(.medium))
         .foregroundStyle(selected ? appTheme.palette.accentText : appTheme.palette.textSecondary)
         .padding(.horizontal, PTLSpacing.xs)
-        .padding(.vertical, PTLSpacing.xxs)
+        .padding(.vertical, 6)
+        .frame(minHeight: 34, alignment: .center)
         .background(selected ? appTheme.palette.accentSoft : appTheme.palette.surfaceMuted, in: Capsule())
-        .frame(minHeight: 44)
+        // Keep the tap target independent of the visible capsule. At larger
+        // text sizes the label can expand and the strip scrolls instead of clipping.
+        .frame(minWidth: 44, minHeight: 44, alignment: .center)
         .contentShape(Rectangle())
         .fixedSize(horizontal: true, vertical: false)
     }
