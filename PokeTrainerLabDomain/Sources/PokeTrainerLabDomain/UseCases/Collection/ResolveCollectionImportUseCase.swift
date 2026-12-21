@@ -160,6 +160,10 @@ public struct ResolveCollectionImportUseCase: Sendable {
             return card.foil == nil ? 100 : 0
         case "holo":
             if slug == "holo" { return 100 }
+            // Dex calls the foil in 30th Celebration "Holo", even
+            // when the catalog encodes the one stamped base printing
+            // with a "normal" prefix. Don't invent another printing.
+            if isCanonicalAnniversaryStamp(card, slug: slug) { return 95 }
             if slug.hasPrefix("holo+") || slug.hasPrefix("holo-") { return 60 }
             return 0
         case "reverse holo", "reverse":
@@ -181,6 +185,13 @@ public struct ResolveCollectionImportUseCase: Sendable {
         if label.contains("stamp"), slug.contains("stamp") { return 50 }
         if label.contains("play"), slug.contains("league") || slug.contains("play") { return 50 }
         return 0
+    }
+
+    private func isCanonicalAnniversaryStamp(_ card: PokemonCard, slug: String) -> Bool {
+        card.setCode == "30th"
+            && card.sourceMetadata.provider == .tcgDex
+            && card.id == "30th-\(card.collectorNumber.numerator)_\(card.language.identifier)"
+            && ["normal+stamp-30th-anniversary", "holo+stamp-30th-anniversary"].contains(slug)
     }
 
     private func variantSlug(_ card: PokemonCard) -> String {

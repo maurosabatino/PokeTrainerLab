@@ -142,6 +142,33 @@ final class CollectionImportTests: XCTestCase {
         XCTAssertEqual(plan.ledgerEntries.map(\.id), again.ledgerEntries.map(\.id))
     }
 
+    func test_importHoloForMoltresUsesStamped011AndKeeps130Separate() throws {
+        let parsed = try ParseCollectionCSVUseCase().execute("""
+        \(header)
+        collection;International;me55-11;011/128;Moltres;Holo;2
+        collection;International;me55-130;130/128;Moltres;Holo;1
+        """)
+        let italian = CardLanguage.appDefault
+        let regular = TestCardFactory.make(.init(
+            id: "30th-011_it-IT", setCode: "30th", collectorNumberFull: "011/128",
+            collectorNumberNumerator: "011", foil: CardFoil(type: "normal+stamp-30th-anniversary"), language: italian
+        ))
+        let illustration = TestCardFactory.make(.init(
+            id: "30th-130_it-IT", setCode: "30th", collectorNumberFull: "130/128",
+            collectorNumberNumerator: "130", foil: CardFoil(type: "holo+stamp-30th-anniversary"), language: italian
+        ))
+        let plan = ResolveCollectionImportUseCase().execute(
+            parsed, cards: [regular, illustration], internationalLanguage: italian, allowSyntheticVariants: true
+        )
+        XCTAssertTrue(plan.issues.isEmpty)
+        XCTAssertTrue(plan.syntheticVariantIDs.isEmpty)
+        XCTAssertEqual(
+            Dictionary(uniqueKeysWithValues: plan.ownerships.map { ($0.variantID, $0.copiesCount) }),
+            [regular.id: 2, illustration.id: 1]
+        )
+        XCTAssertEqual(Set(plan.ledgerEntries.map(\.variantID)), [regular.id, illustration.id])
+    }
+
     func test_internationalUsesSelectedLanguageWithoutChangingExplicitLocales() {
         let resolver = ResolveCollectionImportUseCase()
         XCTAssertEqual(resolver.language(for: "International", internationalLanguage: .appDefault), .appDefault)
