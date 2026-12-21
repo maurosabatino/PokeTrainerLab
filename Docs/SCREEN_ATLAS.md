@@ -19,9 +19,9 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Sincronizzazione iniziale | Avvio senza base locale pronta: preparazione del catalogo, progresso, errore e riprova quando disponibili. Non è il normale aggiornamento in background. | **Fixture**: container locale pulito; catturare anche il retry senza rete. |
 | Benvenuto | Primo avvio di un profilo senza mazzi o carte possedute. Presenta le funzioni e porta a Mazzi, Espansioni oppure Home. | [Scuro](screenshots/home/onboarding-dark.jpg) (profilo demo vuoto) |
 | Home | Scheda iniziale: saluto, La mia collezione in evidenza, scorciatoie, mazzo attivo, avvisi, calendario, completamento, partite recenti e riepilogo competitivo. | [Chiaro](screenshots/home/home-light.jpg) · [Scuro](screenshots/home/home-dark.jpg) |
-| Diagnostica Home | Home → menu «…»: lingua, riepilogo e diagnostica del catalogo locale. | **Da catturare**. |
-| Calendario personale | Home → Prossimi eventi → freccia o evento; anche da un risultato della ricerca. Mostra eventi futuri/passati e accesso alla creazione. | [Scuro](screenshots/home/calendar-dark.jpg) (stato vuoto; editor e promemoria non fotografati) · [Esempi](screenshots/home/calendar-populated-dark.jpg) (eventi demo passati e in arrivo) |
-| Nuovo evento / Modifica evento | Calendario → «+» o evento: data e orario, note, mazzo collegato, promemoria e azioni dell’evento. | **Fixture**: evento e mazzo fittizi; permesso notifiche a parte. |
+| Diagnostica Home | Home → menu «…»: lingua, riepilogo e diagnostica del catalogo locale. | [Scuro](screenshots/home/diagnostics-dark.jpg) |
+| Calendario personale | Home → Prossimi eventi → freccia o evento; anche da un risultato della ricerca. Mostra eventi futuri/passati e accesso alla creazione. | [Scuro](screenshots/home/calendar-dark.jpg) (stato vuoto) · [Esempi](screenshots/home/calendar-populated-dark.jpg) (eventi demo passati e in arrivo) |
+| Nuovo evento / Modifica evento | Calendario → «+» o evento: data e orario, note, mazzo collegato, promemoria e azioni dell’evento. | [Scuro](screenshots/home/calendar-editor-dark.jpg) (schermata nuovo evento) |
 
 ### Catalogo e ricerca
 
@@ -110,9 +110,9 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Tornei | Mazzi → Tornei, quando la sorgente è disponibile: elenca eventi e apre Metagame, risultati o collegamenti esterni. | [Scuro](screenshots/competition/tournaments-dark.jpg) (lista di eventi pubblici disponibile al momento della cattura; classifiche non fotografate) |
 | Risultati torneo / Mazzo classificato | Tornei → evento → classifica; seleziona una posizione per vedere/importare la relativa lista. | **Fixture / Servizio**: torneo+classifica dimostrativi o dati pubblici verificati. |
 | Metagame / Confronto col proprio mazzo | Da Tornei o Competizione: filtri formato, archetipi e confronto con un mazzo. | **Fixture / Servizio**: statistiche rappresentative. |
-| Tornei personali | Mazzi o Competizione → Tornei personali: archivio ed azione per crearne uno. | [Scuro](screenshots/competition/personal-tournaments-dark.jpg) (stato vuoto; dettaglio torneo **Fixture**) · [Esempi](screenshots/competition/personal-tournaments-populated-dark.jpg) (tornei sintetici) |
+| Tornei personali | Mazzi o Competizione → Tornei personali: archivio ed azione per crearne uno. | [Scuro](screenshots/competition/personal-tournaments-dark.jpg) (archivio vuoto) · [Esempi](screenshots/competition/personal-tournaments-populated-dark.jpg) (tornei sintetici) |
 | Dettaglio torneo personale | Tornei personali → evento: classifica, giocatori, registrazione risultati e turni. | [Scuro](screenshots/competition/personal-tournament-detail-dark.jpg) (classifica di giocatori fittizi) |
-| Giorno di lega | Mazzi → **Giorno lega**: sessioni, punti campionato, prestiti e accesso al diario della sessione. | [Scuro](screenshots/competition/league-day-dark.jpg) (vista iniziale; sessione popolata **Fixture**) |
+| Giorno di lega | Mazzi → **Giorno lega**: sessioni, punti campionato, prestiti e accesso al diario della sessione. | [Scuro](screenshots/competition/league-day-dark.jpg) (vista iniziale; sessione popolata nella riga seguente) |
 | Sessione di lega e turni | Giorno di lega → avvia o apri sessione: scelta del mazzo, turni con esiti e modifica, chiusura con riepilogo. | [Chiusura](screenshots/competition/league-finish-dark.jpg) (foglio prima del salvataggio) · [Sessione attiva](screenshots/competition/league-session-dark.jpg) (turni demo; sessione conclusa non fotografata) |
 | Editor campionato e prestiti | Giorno di lega → aggiungi/modifica voce: registra punti campionato o un prestito di carte. | [Punti campionato](screenshots/competition/league-cp-dark.jpg) · [Prestito](screenshots/competition/league-loan-dark.jpg) |
 
@@ -146,7 +146,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 
 ## Provenienza e aggiornamento
 
-- Catture in italiano, iPhone 17/iOS 27.2 su simulatore. Due mazzi e 156 possessi sintetici; nessuna credenziale, profilo reale o prezzo inventato nelle catture dell’app.
+- Catture in italiano, iPhone 17/iOS 27.2 su simulatore. La base contiene due mazzi e 156 possessi sintetici. Nessuna credenziale, profilo reale o dato personale; i prezzi simulati sono indicati come esempi e non sono quotazioni correnti.
 - Navigazione principale: build `b1e167e`. Ricerca, Lente e Indice: `df99e88`; in Arena, Mazzi, dettaglio Lente, confronto, Gioco e Mercato sono stati ricatturati a `32d33cd` dopo la correzione di contrasto. I due temi accompagnano la stessa mappa dei percorsi ma non costituiscono copertura di tutti i temi e stati.
 - Le catture delle schermate secondarie in Arena provengono dalla build `32d33cd` avviata sullo stesso simulatore; calendario e altri archivi locali possono essere vuoti nella fixture. Lo scanner illustrato è il fallback del simulatore, non una prova della fotocamera.
 - Banco: catture dalla build `ad2ab2e` con il mazzo sintetico Dragapult ex · Demo; quantità effettive della fixture, nessuna collezione personale.
