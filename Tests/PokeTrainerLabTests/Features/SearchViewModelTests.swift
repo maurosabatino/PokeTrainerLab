@@ -148,7 +148,7 @@ final class SearchViewModelTests: XCTestCase {
     private func makeSet(id: String, name: String, sortOrder: Int) -> CardSet {
         CardSet(
             id: id, code: "sv\(id)", name: name, abbreviation: "PS\(id)",
-            language: .english, recordsCount: 100, seriesID: "s", sortOrder: sortOrder
+            language: .appDefault, recordsCount: 100, seriesID: "s", sortOrder: sortOrder
         )
     }
 }
@@ -181,7 +181,7 @@ private struct StubCardRepository: CardRepository {
 private struct StubCardSetRepository: CardSetRepository {
     let sets: [CardSet]
 
-    func sets(language _: CardLanguage) async throws -> [CardSet] { sets }
+    func sets(language: CardLanguage) async throws -> [CardSet] { sets.filter { $0.language == language } }
     func setsBySeries(language _: CardLanguage) async throws -> [(Series, [CardSet])] { [] }
 }
 
