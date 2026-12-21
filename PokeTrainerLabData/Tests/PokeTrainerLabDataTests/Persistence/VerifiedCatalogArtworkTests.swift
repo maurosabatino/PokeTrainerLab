@@ -43,6 +43,18 @@ final class VerifiedCatalogArtworkTests: XCTestCase {
         )
     }
 
+    func testOnlyExactJapaneseRGBMewPrintingsUseTheirCatalogAssets() throws {
+        for (color, asset) in [("B", "M6a_BLUE_w.jpg"), ("G", "M6a_GREEN_w.jpg"), ("R", "M6a_RED_w2.jpg")] {
+            let url = try XCTUnwrap(art(set: "M6a", number: color))
+            XCTAssertEqual(url.lastPathComponent, asset)
+            XCTAssertEqual(url.host, "static.mycalinks.io")
+            XCTAssertEqual(url, art(set: "M6a", number: "\(color)/RGB"))
+            XCTAssertNil(art(set: "M6", number: color))
+            XCTAssertNil(art(set: "M6a", number: color, language: .english))
+        }
+        XCTAssertNil(art(set: "M6a", number: "RGB"))
+    }
+
     func testMissingItalianMcDonaldsScansDoNotSubstituteEnglish() throws {
         for (set, number) in [("2016xy", "005"), ("2021swsh", "18")] {
             let english = try XCTUnwrap(URL(string: "https://assets.tcgdex.net/en/mc/\(set)/\(number)/high.webp"))

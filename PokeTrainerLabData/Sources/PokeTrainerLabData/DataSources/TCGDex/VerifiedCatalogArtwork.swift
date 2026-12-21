@@ -1,8 +1,9 @@
 import Foundation
 import PokeTrainerLabDomain
 
-/// Exact publisher artwork for missing TCGdex Japanese scans. Intended as a
-/// read-time fallback too, so installed catalogs do not need to be rebuilt.
+/// Exact-printing artwork for missing TCGdex scans. The Japanese artwork
+/// is publisher-hosted except the three named RGB prints. Also applied on
+/// read, so installed catalogs do not need to be rebuilt.
 /// The key is the Japanese product code plus its own printed collector number;
 /// there is deliberately no species matching or substitution across languages.
 enum VerifiedCatalogArtwork {
@@ -45,6 +46,7 @@ enum VerifiedCatalogArtwork {
             return m6[key].flatMap { URL(string: "https://www.pokemon-card.com/ex/m6/assets/images/card/\($0).png") }
         case "M6A":
             return m6a[key].flatMap { URL(string: "https://www.30th.pokemon-card.com/images/m6a/cards/\($0).webp") }
+                ?? japaneseRGBArtwork(for: key)
         default:
             return nil
         }
@@ -140,6 +142,20 @@ enum VerifiedCatalogArtwork {
             "156": "/assets/images/card_images/large/M6a/050732_P_MSANAITOIEKKUSU.jpg",
         ],
     ]
+
+    /// The publisher checklist does not include these exact secret
+    /// printings. Use only the static catalog images identified in
+    /// the DMM Myca product records 374885, 374875 and 374865.
+    private static func japaneseRGBArtwork(for key: String) -> URL? {
+        let asset: String
+        switch key {
+        case "B", "B/RGB": asset = "M6a_BLUE_w.jpg"
+        case "G", "G/RGB": asset = "M6a_GREEN_w.jpg"
+        case "R", "R/RGB": asset = "M6a_RED_w2.jpg"
+        default: return nil
+        }
+        return URL(string: "https://static.mycalinks.io/app/item/image/card/M6a/\(asset)")
+    }
 
     private static func isItalianTotodileWithoutVerifiedArtwork(set: String, number: String) -> Bool {
         let localNumber = Int(number.trimmingCharacters(in: .whitespacesAndNewlines))
