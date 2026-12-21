@@ -190,14 +190,14 @@ final class CardFullscreenViewerTests: XCTestCase {
     }
 
     func test_patternMappingEraAndRarityHeuristics() {
-        // 151 / Prismatic Evolutions reverse = Poké Ball pattern.
+        // Neither set determines the foil pattern of a plain reverse.
         XCTAssertEqual(
             pattern(CardFoil(type: "reverse", mask: "reverse"), setCode: "sv03.5"),
-            .pokeBall
+            .reverseFrame
         )
         XCTAssertEqual(
             pattern(CardFoil(type: "reverse", mask: "reverse"), setCode: "sv08.5"),
-            .pokeBall
+            .reverseFrame
         )
         // Vintage holo = cosmos foil; modern full-art rarity = etched.
         XCTAssertEqual(pattern(CardFoil(type: "holo"), setCode: "base1"), .cosmos)

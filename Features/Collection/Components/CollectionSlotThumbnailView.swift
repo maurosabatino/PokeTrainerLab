@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabData
 import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
 
@@ -128,49 +129,52 @@ struct CollectionSlotThumbnailView: View {
 
 struct CardThumbnailImageView: View {
     @Environment(\.appTheme) private var appTheme
-    private let frontURL: URL?
-    private let collectorNumber: String
+    private let card: CardSummary
     private let bucket: PTLImageDisplayBucket
 
     init(card: PokemonCard, bucket: PTLImageDisplayBucket = .thumbnail) {
-        self.init(frontURL: card.images.front, collectorNumber: card.collectorNumber.numerator, bucket: bucket)
+        self.init(card: CardSummary(card: card), bucket: bucket)
     }
 
-    init(card: CardSummary) {
-        self.init(frontURL: card.images.front, collectorNumber: card.collectorNumber.numerator, bucket: .thumbnail)
-    }
-
-    private init(frontURL: URL?, collectorNumber: String, bucket: PTLImageDisplayBucket) {
-        self.frontURL = frontURL
-        self.collectorNumber = collectorNumber
+    init(card: CardSummary, bucket: PTLImageDisplayBucket = .thumbnail) {
+        self.card = card
         self.bucket = bucket
     }
 
     var body: some View {
         Group {
-            if let url = frontURL {
-                CachedAsyncImage(url: url, bucket: bucket) { phase in
-                    switch phase {
-                    case .empty:
-                        placeholder
-
-                    case let .success(image):
-                        image
-                            .resizable()
-                            .scaledToFit()
-
-                    case .failure:
-                        placeholder
-
-                    @unknown default:
-                        placeholder
+            if let artwork = MalieBallFinishArtwork.images(for: card), let front = artwork.front, let etch = artwork.etch {
+                CachedAsyncImage(url: front, bucket: bucket) { phase in
+                    if case let .success(image) = phase {
+                        image.resizable().scaledToFit()
+                            .overlay { StaticCardEtchPreview(url: etch, bucket: bucket) }
+                            .compositingGroup()
+                    } else {
+                        plainArtwork
                     }
                 }
+                .id(artwork)
             } else {
-                placeholder
+                plainArtwork
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius))
+    }
+
+    @ViewBuilder
+    private var plainArtwork: some View {
+        if let front = card.images.front {
+            CachedAsyncImage(url: front, bucket: bucket) { phase in
+                if case let .success(image) = phase {
+                    image.resizable().scaledToFit()
+                } else {
+                    placeholder
+                }
+            }
+            .id(front)
+        } else {
+            placeholder
+        }
     }
 
     private var placeholder: some View {
@@ -178,7 +182,7 @@ struct CardThumbnailImageView: View {
             .fill(appTheme.palette.accentSoft)
             .overlay {
                 VStack(spacing: PTLSpacing.xs) {
-                    Text(collectorNumber)
+                    Text(card.collectorNumber.numerator)
                         .font(.title3.weight(.bold))
                         .foregroundStyle(appTheme.palette.accentText)
 
@@ -187,6 +191,25 @@ struct CardThumbnailImageView: View {
                         .foregroundStyle(appTheme.palette.accentText)
                 }
             }
+    }
+}
+
+/// One downsampled texture, with no animation, motion access or Metal in thumbnails.
+struct StaticCardEtchPreview: View {
+    let url: URL
+    let bucket: PTLImageDisplayBucket
+
+    var body: some View {
+        CachedAsyncImage(url: url, bucket: bucket) { phase in
+            if case let .success(image) = phase {
+                image.resizable().scaledToFit()
+                    .blendMode(.softLight)
+                    .opacity(0.35)
+            }
+        }
+        .id(url)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

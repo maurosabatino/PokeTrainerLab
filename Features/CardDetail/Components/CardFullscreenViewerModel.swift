@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import PokeTrainerLabData
 import PokeTrainerLabDomain
 
 /// How much holographic shine a printing earns in the fullscreen viewer.
@@ -97,10 +98,6 @@ struct CardShineInput: Equatable, Sendable {
 }
 
 enum CardShinePatternMapper {
-    /// Sets whose reverse printings carry the Poké Ball pattern
-    /// (151, Prismatic Evolutions). Master Ball is a distinct
-    /// subtype token when the source provides it.
-    private static let pokeBallReverseSets: Set<String> = ["sv03.5", "sv08.5"]
     /// Vintage eras whose holo printings use the cosmos/galaxy foil.
     private static let vintageSetPrefixes = [
         "base", "gym", "neo", "ecard", "ex", "dp", "pl", "hgss", "col", "bw"
@@ -114,12 +111,11 @@ enum CardShinePatternMapper {
         let rarity = (input.rarityDesignation ?? "").lowercased()
         let setCode = input.setCode.lowercased()
 
-        // Explicit foil/subtype tokens win over every heuristic.
-        if slug.contains("master-ball") || slug.contains("masterball") {
-            return .masterBall
-        }
-        if slug.contains("poke-ball") || slug.contains("pokeball") {
-            return .pokeBall
+        // A ball pattern comes from the explicit physical variant, not the set.
+        switch foil.ballPattern {
+        case .masterBall: return .masterBall
+        case .pokeBall: return .pokeBall
+        case nil: break
         }
         if slug.contains("cosmos") || slug.contains("galaxy") {
             return .cosmos
@@ -132,9 +128,6 @@ enum CardShinePatternMapper {
         }
 
         if head == "reverse" || foil.isReverse {
-            if pokeBallReverseSets.contains(setCode) {
-                return .pokeBall
-            }
             return .reverseFrame
         }
 
@@ -182,11 +175,18 @@ enum CardShinePatternMapper {
 struct CardFullscreenVariantOption: Identifiable, Equatable {
     let card: PokemonCard
     let title: String
+    let malieBallArtwork: CardImages?
+
+    init(card: PokemonCard, title: String) {
+        self.card = card
+        self.title = title
+        malieBallArtwork = MalieBallFinishArtwork.images(for: CardSummary(card: card))
+    }
 
     var id: String { card.id }
     var shineKind: CardShineKind { CardShineKind.kind(for: card.foil) }
     var shineSource: CardShineSource {
-        CardShineSource.resolve(images: card.images, pattern: shinePattern)
+        CardShineSource.resolve(images: malieBallArtwork ?? card.images, pattern: shinePattern)
     }
     var shinePattern: CardShinePattern {
         CardShinePatternMapper.pattern(for: CardShineInput(
