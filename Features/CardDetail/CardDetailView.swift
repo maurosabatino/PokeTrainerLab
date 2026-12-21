@@ -3,21 +3,26 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 struct CardDetailView: View {
-    @Environment(\.appTheme) private var appTheme
+    @Environment(\.appTheme) var appTheme
     @Environment(\.cardPricingProvider) private var pricingProvider
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.marketplacePreferencesStore) private var marketplaceStore
     @Environment(\.banListRepository) private var banListRepository
-    @Environment(\.deepCollectionRepository) private var deepCollectionRepository
-    @State private var viewModel: CardDetailViewModel
-    @State private var isFullscreenPresented = false
-    @State private var rulesExpanded = false
-    @State private var pricesExpanded = false
+    @Environment(\.deepCollectionRepository) var deepCollectionRepository
+    @State var viewModel: CardDetailViewModel
+    @State var isFullscreenPresented = false
+    @State var isSheetFullscreenPresented = false
+    @State var isLensPresented = false
+    @State var isComparisonPresented = false
+    @State var activeSection: CardLensSection = .play
+    @State var lensDetent: PresentationDetent = .large
+    @State var comparisonSelection: PokemonCard?
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
     private let cardRepository: CardRepository
-    private let cardOwnershipRepository: CardOwnershipRepository?
+    let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
-    private let logger: AppLogger?
+    let logger: AppLogger?
 
     init(
         cardID: PokemonCard.ID,
@@ -64,8 +69,13 @@ struct CardDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             viewModel.configure(deepRepository: deepCollectionRepository)
-            await viewModel.load()
+            await viewModel.load(loadSupplementary: false)
+        }
+        .task(id: viewModel.card?.identity.variantID) {
+            guard viewModel.card != nil else { return }
+            async let supplemental: Void = viewModel.loadSelectedSupplementary()
             await loadPrices()
+            await supplemental
         }
         // Re-enabling CardTrader (or changing the condition/language
         // filters) in Settings > Prezzi while this detail exists
@@ -85,89 +95,19 @@ struct CardDetailView: View {
                 Task { await loadCardTraderQuote() }
             }
         }
-        .fullScreenCover(isPresented: $isFullscreenPresented) {
+        .fullScreenCover(isPresented: $isFullscreenPresented) { fullscreenArtwork }
+        .sheet(isPresented: $isLensPresented) {
             if let card = viewModel.card {
-                CardDetailFullscreenSheet(
-                    card: card,
-                    options: viewModel.variants.map { variant in
-                        CardFullscreenVariantOption(card: variant, title: viewModel.variantTitle(for: variant))
-                    }
-                )
+                lensSheet(card: card)
+                    .presentationDetents([.medium, .large], selection: $lensDetent)
+                    .presentationDragIndicator(.visible)
+                    .fullScreenCover(isPresented: $isSheetFullscreenPresented) { fullscreenArtwork }
             }
         }
+        .sheet(isPresented: $isComparisonPresented) { comparisonSheet }
     }
 
-    // MARK: - Main layout
-
-    private func mainLayout(card: PokemonCard) -> some View {
-        ScrollView {
-            LazyVStack(spacing: PTLSpacing.lg) {
-                CardDetailHeroView(
-                    card: card,
-                    variants: viewModel.variants,
-                    copiesCount: viewModel.copiesCount(for:),
-                    variantTitle: viewModel.variantTitle(for:),
-                    onThumbnailTapped: { isFullscreenPresented = true }
-                )
-
-                pokedexSection(card: card)
-
-                if let error = viewModel.errorMessage {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .foregroundStyle(appTheme.palette.warning)
-                }
-
-                // One Studio pulito structure for every theme: Album and
-                // Arena differ only in palette and corner radius.
-                unifiedContent(card: card)
-            }
-            .padding(PTLSpacing.md)
-            .padding(.bottom, PTLSpacing.lg)
-            .frame(maxWidth: 700)
-            .frame(maxWidth: .infinity)
-        }
-        .tint(appTheme.palette.accent)
-        .refreshable {
-            await loadPrices(forceCardTraderRefresh: true)
-        }
-    }
-
-    @ViewBuilder
-    private func unifiedContent(card: PokemonCard) -> some View {
-        sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
-        variantsContent
-        CardDeepCollectionSection(
-            deepRepository: deepCollectionRepository,
-            cardOwnershipRepository: cardOwnershipRepository,
-            variants: viewModel.variants,
-            copiesCount: viewModel.copiesCount(for:),
-            variantTitle: viewModel.variantTitle(for:),
-            logger: logger
-        )
-        PTLCardContainer {
-            DisclosureGroup(isExpanded: $rulesExpanded) {
-                infoTabContent(card: card).padding(.top, PTLSpacing.md)
-            } label: {
-                Label(L10n.CardDetail.rules, systemImage: "text.alignleft")
-                    .font(.headline)
-            }
-        }
-        PTLCardContainer {
-            DisclosureGroup(isExpanded: $pricesExpanded) {
-                pricingContent.padding(.top, PTLSpacing.md)
-            } label: {
-                Label(L10n.CardDetail.pricesTitle, systemImage: "chart.line.uptrend.xyaxis")
-                    .font(.headline)
-            }
-        }
-        if viewModel.showsDeckUsage {
-            sectionHeading(L10n.CardDetail.Section.decks, icon: "square.stack.3d.up")
-            decksContent
-        }
-    }
-
-    private var decksContent: some View {
+    var decksContent: some View {
         CardDeckUsageSection(usages: viewModel.deckUsages) { deck in
             DeckDetailView(
                 deck: deck,
@@ -193,10 +133,11 @@ struct CardDetailView: View {
         marketplacePreferences.selection(for: marketplaceCatalog)
     }
 
-    private func loadPrices(forceCardTraderRefresh: Bool = false) async {
+    func loadPrices(forceCardTraderRefresh: Bool = false) async {
         await viewModel.loadPricing(
             using: pricingProvider, selection: marketplaceSelection
         )
+        guard !Task.isCancelled else { return }
         await loadCardTraderQuote(forceRefresh: forceCardTraderRefresh)
     }
 
@@ -216,7 +157,7 @@ struct CardDetailView: View {
     /// per-source detail underneath. Marketplaces disabled for
     /// this card's catalog in Settings > Prezzi stay hidden in all
     /// of it.
-    private var pricingContent: some View {
+    var pricingContent: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.md) {
             CardMarketHeroView(
                 pricing: viewModel.pricing,
@@ -266,7 +207,7 @@ struct CardDetailView: View {
         }
     }
 
-    private func sectionHeading(_ title: String, icon: String) -> some View {
+    func sectionHeading(_ title: String, icon: String) -> some View {
         Label(title, systemImage: icon)
             .font(PTLTypography.headline)
             .foregroundStyle(appTheme.palette.accent)
@@ -288,7 +229,7 @@ struct CardDetailView: View {
     /// its printings. Cards whose source declares no dex number say so
     /// honestly instead of guessing the species from the name.
     @ViewBuilder
-    private func pokedexSection(card: PokemonCard) -> some View {
+    func pokedexSection(card: PokemonCard) -> some View {
         let dexIDs = card.pokemonDetails?.dexIDs ?? []
         if !dexIDs.isEmpty {
             PTLCardContainer {
@@ -338,8 +279,8 @@ struct CardDetailView: View {
 
 // MARK: - Card detail sections
 
-private extension CardDetailView {
-    private func statsCard(details: PokemonDetails) -> some View {
+extension CardDetailView {
+    func statsCard(details: PokemonDetails) -> some View {
         PTLCardContainer {
             VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                 Label(L10n.CardDetail.statistics, systemImage: "chart.bar.fill")
@@ -363,7 +304,7 @@ private extension CardDetailView {
         }
     }
 
-    private func statCell(label: String, @ViewBuilder content: () -> some View) -> some View {
+    func statCell(label: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(.caption)
@@ -377,7 +318,7 @@ private extension CardDetailView {
     }
 
     @ViewBuilder
-    private func energyRow(types: [EnergyType]) -> some View {
+    func energyRow(types: [EnergyType]) -> some View {
         if types.isEmpty {
             Text("—")
                 .font(.subheadline.weight(.semibold))
@@ -420,28 +361,18 @@ private extension CardDetailView {
         }
     }
 
-    private func movesCard(card: PokemonCard) -> some View {
-        PTLCardContainer {
-            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                Label(L10n.CardDetail.rules, systemImage: "doc.text.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textPrimary)
-
-                VStack(spacing: 0) {
-                    ForEach(Array(card.rules.enumerated()), id: \.offset) { index, rule in
-                        if index > 0 {
-                            Divider()
-                        }
-                        CardRuleBlockView(rule: rule)
-                    }
-                }
+    func movesCard(card: PokemonCard) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            ForEach(Array(card.rules.enumerated()), id: \.offset) { index, rule in
+                if index > 0 { Divider() }
+                CardRuleBlockView(rule: rule)
             }
         }
     }
 
     // MARK: - Printings
 
-    private var variantsContent: some View {
+    var variantsContent: some View {
         PTLCardContainer {
             VStack(spacing: 0) {
                 ownershipLanguageSelector
@@ -460,7 +391,7 @@ private extension CardDetailView {
     /// the chosen copy language (catalog/Italian by default) and
     /// opens a menu with every other supported language. Tracked
     /// languages carry their total copy count in the menu.
-    private var ownershipLanguageSelector: some View {
+    var ownershipLanguageSelector: some View {
         HStack(spacing: PTLSpacing.sm) {
             Text(L10n.CardDetail.ownedLanguage)
                 .font(.subheadline.weight(.semibold))
@@ -537,7 +468,7 @@ private extension CardDetailView {
     /// printing, so no tracked language disappears when the stepper
     /// is switched to another one. Tapping a chip selects it.
     @ViewBuilder
-    private func trackedLanguageChips(_ variant: PokemonCard) -> some View {
+    func trackedLanguageChips(_ variant: PokemonCard) -> some View {
         let tracked = viewModel.trackedLanguages(for: variant)
         if !tracked.isEmpty {
             HStack(spacing: PTLSpacing.xs) {

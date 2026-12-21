@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 
 struct CardMetadataView: View {
     let card: PokemonCard
+    var flat = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -20,6 +21,10 @@ struct CardMetadataView: View {
 
             if let rarity = card.rarity {
                 metadataRow(title: L10n.CardDetail.rarity, value: rarity.designation)
+            }
+
+            if let illustrator = card.illustrator {
+                metadataRow(title: L10n.CardDetail.lensIllustrator, value: illustrator)
             }
 
             if let foil = card.foil {
@@ -43,8 +48,8 @@ struct CardMetadataView: View {
                 )
             }
         }
-        .padding()
-        .background(.gray.opacity(0.08))
+        .padding(flat ? 0 : 16)
+        .background(.gray.opacity(flat ? 0 : 0.08))
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 

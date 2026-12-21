@@ -21,6 +21,9 @@ final class CardDetailViewModel {
     private(set) var priceHistory: [PriceSnapshot] = []
     private(set) var card: PokemonCard?
     private(set) var variants: [PokemonCard] = []
+    private(set) var lensPrintings: [PokemonCard] = []
+    private var pricingRequest: UUID?
+    private var cardTraderRequest: UUID?
     /// Language the ownership steppers edit. One selector for the
     /// whole printings section, defaulting to the catalog language
     /// (Italian for the international catalog); other tracked
@@ -76,7 +79,7 @@ final class CardDetailViewModel {
         self.logger = logger
     }
 
-    func load() async {
+    func load(loadSupplementary: Bool = true) async {
         isLoading = true
         errorMessage = nil
 
@@ -87,40 +90,33 @@ final class CardDetailViewModel {
         }
         do {
             let loadedCard = try await cardRepository.card(id: cardID, language: cardLanguage)
-            let allPrintings = knownVariants.isEmpty ? await siblingVariants(of: loadedCard) : knownVariants
-            // Drop stale phantom rows (pre-fix `__holo` /
-            // `__normal+stamp-…`) when the canonical stamped holo is
-            // the primary printing (the 30th sole-variant case);
-            // their ownership merges into it in `loadOwnerships`
-            // instead of showing duplicate steppers. A non-primary
-            // stamped holo can legitimately sit beside a real plain
-            // holo, so those rows are never dropped here.
-            let phantomIDs = Set(
-                allPrintings
-                    .filter { !$0.identity.variantID.contains("__") }
-                    .flatMap { Self.legacyAliasIDs(for: $0) }
-            )
-            let printings = sortedVariants(
-                allPrintings.filter { !phantomIDs.contains($0.identity.variantID) }
-            )
+            let siblings = knownVariants.isEmpty ? await siblingVariants(of: loadedCard) : knownVariants
+            let related = await relatedPrintings(of: loadedCard)
+            let printings = canonicalPrintings([loadedCard] + siblings + related)
             try Task.checkCancellation()
-            card = loadedCard
-            variants = printings
-
             if let cardOwnershipRepository {
                 ownershipsByVariantID = try await loadOwnerships(
                     for: printings, loadedCard: loadedCard,
                     repository: cardOwnershipRepository
                 )
             }
-            await loadDeckUsages(for: loadedCard)
-            await loadPriceHistory()
+            try Task.checkCancellation()
+            lensPrintings = printings
+            let initial = printings.first { $0.identity.variantID == loadedCard.identity.variantID }
+                ?? printings.first { Self.legacyAliasIDs(for: $0).contains(loadedCard.identity.variantID) }
+                ?? loadedCard
+            variants = printings.filter { samePrintingNumber($0, initial) }
+            card = initial
+            if loadSupplementary {
+                await loadSelectedSupplementary()
+            }
         } catch is CancellationError {
             return
         } catch {
             logger?.error("Failed loading card detail \(cardID): \(error)")
             card = nil
             variants = []
+            lensPrintings = []
             ownershipsByVariantID = [:]
             deckUsages = []
             priceHistory = []
@@ -138,9 +134,11 @@ final class CardDetailViewModel {
         }
         do {
             let decks = try await deckRepository.decks()
+            guard !Task.isCancelled, self.card?.identity.variantID == card.identity.variantID else { return }
             deckUsages = findDecksUsingCardUseCase.execute(card: card, decks: decks)
         } catch {
             // Deck usage is supplementary: log and keep the detail usable.
+            guard !Task.isCancelled, self.card?.identity.variantID == card.identity.variantID else { return }
             logger?.error("Failed loading decks for card \(card.id): \(error)")
             deckUsages = []
         }
@@ -153,23 +151,29 @@ final class CardDetailViewModel {
         guard let card, let provider, card.sourceMetadata.provider == .tcgDex, !isLoadingPricing else { return }
         // The identity suffix also includes foil variants; the API ID uses set and collector number.
         let remoteID = "\(card.setCode)-\(card.collectorNumber.numerator)"
+        let request = UUID()
+        pricingRequest = request
         isLoadingPricing = true
         pricingErrorMessage = nil
-        defer { isLoadingPricing = false }
+        defer {
+            if pricingRequest == request { isLoadingPricing = false }
+        }
         do {
-            pricing = try await provider.cachedPricing(cardID: remoteID, language: card.language)
+            let cached = try await provider.cachedPricing(cardID: remoteID, language: card.language)
+            guard pricingRequest == request, !Task.isCancelled else { return }
+            pricing = cached
         } catch {
             logger?.error("Failed loading cached prices: \(error)")
         }
         do {
             let refreshed = try await provider.refreshPricing(cardID: remoteID, language: card.language)
-            try Task.checkCancellation()
+            guard pricingRequest == request, !Task.isCancelled else { return }
             pricing = refreshed
             await capturePriceSnapshots(from: refreshed, selection: selection)
         } catch is CancellationError {
             return
         } catch {
-            guard !Task.isCancelled else { return }
+            guard pricingRequest == request, !Task.isCancelled else { return }
             logger?.error("Failed refreshing prices: \(error)")
             pricingErrorMessage = L10n.CardDetail.pricingError
         }
@@ -180,26 +184,34 @@ final class CardDetailViewModel {
         marketplacePreferences: MarketplacePreferences? = nil
     ) async {
         guard let card, let workspace, !isLoadingCardTrader else { return }
+        let request = UUID()
+        cardTraderRequest = request
         isLoadingCardTrader = true
         cardTraderErrorMessage = nil
-        defer { isLoadingCardTrader = false }
+        defer {
+            if cardTraderRequest == request { isLoadingCardTrader = false }
+        }
         do {
-            cardTraderOutcome = try await CardTraderQuoteService(
+            let outcome = try await CardTraderQuoteService(
                 workspace: workspace
             ).outcome(
                 for: CardTraderCardReference(card: card),
                 forceRefresh: forceRefresh,
                 marketplacePreferences: marketplacePreferences
             )
-            if case let .quote(quote) = cardTraderOutcome,
+            guard cardTraderRequest == request, !Task.isCancelled else { return }
+            cardTraderOutcome = outcome
+            if case let .quote(quote) = outcome,
                let snapshot = deepUseCase.snapshot(
                    from: quote, variantID: card.identity.variantID
                ) {
                 await appendSnapshots([snapshot])
             }
         } catch let error as CardTraderError {
+            guard cardTraderRequest == request, !Task.isCancelled else { return }
             cardTraderErrorMessage = L10n.CardTrader.errorText(error)
         } catch {
+            guard cardTraderRequest == request, !Task.isCancelled else { return }
             logger?.error("CardTrader quote failed: \(type(of: error))")
             cardTraderErrorMessage = L10n.CardTrader.errorNetwork
         }
@@ -497,14 +509,13 @@ final class CardDetailViewModel {
         }
         do {
             let wanted = priceHistoryVariantIDs
-            priceHistory = try await deepRepository.priceSnapshots()
-                .filter { wanted.contains($0.variantID) && $0.amount > 0 }
+            let snapshots = try await deepRepository.priceSnapshots()
+            guard !Task.isCancelled, wanted == priceHistoryVariantIDs else { return }
+            priceHistory = snapshots.filter { wanted.contains($0.variantID) && $0.amount > 0 }
                 .sorted { $0.capturedAt < $1.capturedAt }
         } catch {
-            // History is supplementary: the hero declares its
-            // absence instead of failing the whole pricing section.
+            // Keep the selected printing's state on cancellation/failure.
             logger?.warning("Price history load failed: \(error)")
-            priceHistory = []
         }
     }
 
@@ -542,6 +553,60 @@ final class CardDetailViewModel {
             (lhs.foil?.sortPriority ?? 0) < (rhs.foil?.sortPriority ?? 0)
         }
     }
+}
+
+extension CardDetailViewModel {
+    func selectPrinting(_ printing: PokemonCard) {
+        guard printing.identity.variantID != card?.identity.variantID,
+              lensPrintings.contains(where: { $0.identity.variantID == printing.identity.variantID }) else { return }
+        pricingRequest = nil
+        cardTraderRequest = nil
+        pricing = nil
+        cardTraderOutcome = nil
+        pricingErrorMessage = nil
+        cardTraderErrorMessage = nil
+        isLoadingPricing = false
+        isLoadingCardTrader = false
+        priceHistory = []
+        deckUsages = []
+        variants = lensPrintings.filter { samePrintingNumber($0, printing) }
+        card = printing
+    }
+
+    func loadSelectedSupplementary() async {
+        guard let card else { return }
+        await loadDeckUsages(for: card)
+        guard !Task.isCancelled, self.card?.identity.variantID == card.identity.variantID else { return }
+        await loadPriceHistory()
+    }
+
+    private func samePrintingNumber(_ lhs: PokemonCard, _ rhs: PokemonCard) -> Bool {
+        lhs.setCode == rhs.setCode && lhs.collectorNumber.numerator == rhs.collectorNumber.numerator
+    }
+
+    private func relatedPrintings(of card: PokemonCard) async -> [PokemonCard] {
+        let matches = try? await cardRepository.cards(matchingName: card.name, language: card.language)
+        return (matches ?? []).filter {
+            $0.language == card.language && $0.name == card.name && $0.setCode == card.setCode
+                && $0.identity.functionalCardID == card.identity.functionalCardID
+        }
+    }
+
+    private func canonicalPrintings(_ printings: [PokemonCard]) -> [PokemonCard] {
+        let aliases = Set(printings.filter { !$0.identity.variantID.contains("__") }
+            .flatMap { Self.legacyAliasIDs(for: $0) })
+        var seen = Set<String>()
+        return sortedVariants(printings.filter {
+            !aliases.contains($0.identity.variantID) && seen.insert($0.identity.variantID).inserted
+        })
+        .sorted { lhs, rhs in
+            if lhs.collectorNumber.numerator != rhs.collectorNumber.numerator {
+                return lhs.collectorNumber.numerator.localizedStandardCompare(rhs.collectorNumber.numerator) == .orderedAscending
+            }
+            return (lhs.foil?.sortPriority ?? 0) < (rhs.foil?.sortPriority ?? 0)
+        }
+    }
+
 }
 
 private enum OwnershipUpdateOperation {

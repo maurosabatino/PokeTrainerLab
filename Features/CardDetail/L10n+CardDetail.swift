@@ -94,6 +94,13 @@ extension L10n {
             String(format: String(localized: "card_detail.fullscreen.zoom_value"), percent)
         }
 
+        static let lensCompare = String(localized: "card_detail.lens.compare")
+        static let lensIllustrator = String(localized: "card_detail.lens.illustrator")
+        static let lensMarket = String(localized: "card_detail.lens.market")
+        static let lensOpenPrinting = String(localized: "card_detail.lens.open_printing")
+        static let lensPlay = String(localized: "card_detail.lens.play")
+        static let lensSheet = String(localized: "card_detail.lens.sheet")
+
         static let printings = String(localized: "card_detail.layout.printings")
         static let rules = String(localized: "card_detail.layout.rules")
         static let ownedCopies = String(localized: "card_detail.layout.ownedCopies")

@@ -133,6 +133,38 @@ final class CardBrowsingViewModelTests: XCTestCase {
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isLoadingPricing)
     }
+
+    func test_lensSwitchKeepsCopiesScopedAndIgnoresLateQuote() async {
+        let first = LensCardRepository.printing(138)
+        let second = LensCardRepository.printing(141)
+        let model = CardDetailViewModel(
+            cardID: first.id, cardLanguage: .appDefault,
+            cardRepository: LensCardRepository(printings: [first, second]),
+            cardOwnershipRepository: RecordingOwnershipRepository(rows: [
+                CardOwnership(variantID: first.identity.variantID, copiesByLanguage: [CardLanguage.appDefault.identifier: 1]),
+                CardOwnership(variantID: second.identity.variantID, copiesByLanguage: [CardLanguage.english.identifier: 2])
+            ])
+        )
+        await model.load()
+        XCTAssertEqual(model.lensPrintings.map(\.id), [first.id, second.id])
+        let provider = LensPricingProvider()
+        let oldLoad = Task { await model.loadPricing(using: provider) }
+        await provider.waitForFirstRefresh()
+
+        model.selectPrinting(second)
+        XCTAssertEqual(model.card?.id, second.id)
+        XCTAssertEqual(model.variants.map(\.id), [second.id])
+        XCTAssertNil(model.pricing)
+        XCTAssertEqual(model.copiesCount(for: second, language: .appDefault), 0)
+        XCTAssertEqual(model.copiesCount(for: second, language: .english), 2)
+        await model.loadPricing(using: provider)
+        await provider.finishFirstRefresh()
+        await oldLoad.value
+        XCTAssertEqual(model.card?.id, second.id)
+        XCTAssertEqual(model.pricing?.variantID, second.identity.variantID)
+        XCTAssertFalse(model.isLoadingPricing)
+    }
+
 }
 
 private struct BrowsingCardRepository: CardRepository {
@@ -223,5 +255,72 @@ private struct OfflinePricingProvider: CardPricingProvider {
 
     func refreshPricing(cardID _: String, language _: CardLanguage) async throws -> CardPricing? {
         throw URLError(.notConnectedToInternet)
+    }
+}
+
+
+private struct LensCardRepository: CardRepository {
+    let printings: [PokemonCard]
+
+    static func printing(_ number: Int) -> PokemonCard {
+        let id = "me06-\(number)_\(CardLanguage.appDefault.identifier)"
+        return PokemonCard(
+            id: id,
+            identity: CardIdentity(
+                variantID: id, functionalCardID: "mega-rayquaza-ex", deckLimitID: "mega-rayquaza-ex",
+                localizedNameKey: "mega-rayquaza-ex", archetypeID: "rayquaza"
+            ),
+            name: "Mega Rayquaza-ex", cardType: .pokemon, language: .appDefault, setCode: "me06",
+            collectorNumber: CollectorNumber(
+                full: "\(number)/103", numerator: String(number), denominator: "103", numeric: number
+            ),
+            sourceMetadata: CardSourceMetadata(provider: .tcgDex), images: CardImages(front: nil)
+        )
+    }
+
+    func cards() async throws -> [PokemonCard] { printings }
+    func cards(set _: CardSet) async throws -> [PokemonCard] { printings }
+    func card(id: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard {
+        try XCTUnwrap(printings.first { $0.id == id })
+    }
+    func cards(matchingDeckLimitID _: String, language _: CardLanguage) async throws -> [PokemonCard] {
+        printings
+    }
+    func cards(matchingName _: String, language _: CardLanguage) async throws -> [PokemonCard] { printings }
+    func cards(
+        setAbbreviation _: String, collectorNumber: String, language _: CardLanguage
+    ) async throws -> [PokemonCard] {
+        printings.filter { $0.collectorNumber.numerator == collectorNumber }
+    }
+}
+
+private actor LensPricingProvider: CardPricingProvider {
+    private var firstRefresh: CheckedContinuation<Void, Never>?
+    private var startWaiter: CheckedContinuation<Void, Never>?
+
+    func cachedPricing(cardID _: String, language _: CardLanguage) async throws -> CardPricing? { nil }
+
+    func refreshPricing(cardID: String, language: CardLanguage) async throws -> CardPricing? {
+        if cardID == "me06-138" {
+            await withCheckedContinuation { continuation in
+                firstRefresh = continuation
+                startWaiter?.resume()
+                startWaiter = nil
+            }
+        }
+        return CardPricing(
+            variantID: "\(cardID)_\(language.identifier)", language: language, sourceProvider: .tcgDex,
+            entries: [CardPriceEntry(market: .cardmarket, currencyCode: "EUR", low: 0.02)]
+        )
+    }
+
+    func waitForFirstRefresh() async {
+        guard firstRefresh == nil else { return }
+        await withCheckedContinuation { startWaiter = $0 }
+    }
+
+    func finishFirstRefresh() {
+        firstRefresh?.resume()
+        firstRefresh = nil
     }
 }

@@ -12,6 +12,7 @@ import PokeTrainerLabDesignSystem
 struct CardDetailFullscreenSheet: View {
     @Environment(\.appTheme) private var appTheme
     private let options: [CardFullscreenVariantOption]
+    private let onSelection: ((PokemonCard) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,7 +30,12 @@ struct CardDetailFullscreenSheet: View {
         return manager
     }()
 
-    init(card: PokemonCard, options: [CardFullscreenVariantOption]) {
+    init(
+        card: PokemonCard,
+        options: [CardFullscreenVariantOption],
+        onSelection: ((PokemonCard) -> Void)? = nil
+    ) {
+        self.onSelection = onSelection
         self.options = options.isEmpty
             ? [CardFullscreenVariantOption(card: card, title: card.name)]
             : options
@@ -626,6 +632,7 @@ struct CardDetailFullscreenSheet: View {
             selection = next
             transform.reset()
         }
+        onSelection?(options[next.index].card)
     }
 
     // MARK: - CoreMotion tilt
