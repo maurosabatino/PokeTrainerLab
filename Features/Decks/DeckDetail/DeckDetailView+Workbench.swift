@@ -55,7 +55,8 @@ extension DeckDetailView {
                 .fixedSize()
                 .accessibilityLabel(L10n.Decks.Detail.totalCards)
                 .accessibilityValue("\(viewModel.deck.totalCardsCount) / 60")
-                .accessibilityIdentifier("decks.builder.total")
+                .accessibilityHidden(viewModel.canEdit)
+                .accessibilityIdentifier("decks.builder.headerTotal")
         }
     }
 
@@ -133,21 +134,44 @@ extension DeckDetailView {
     @ViewBuilder
     var addCardDock: some View {
         if viewModel.canEdit {
-            Button {
-                isAddCardPresented = true
-            } label: {
-                Label(L10n.Decks.Builder.addCard, systemImage: "plus")
-                    .foregroundStyle(appTheme.palette.onAccent)
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: PTLSpacing.md) { dockTotal; addCardAction }
+                VStack(alignment: .leading, spacing: PTLSpacing.xs) { dockTotal; addCardAction }
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(viewModel.isLoading)
             .padding(.horizontal, PTLSpacing.screen)
             .padding(.vertical, PTLSpacing.xs)
             .background(.bar)
-            .accessibilityIdentifier("decks.detail.addCard")
         }
+    }
+
+    private var dockTotal: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            Text(L10n.Decks.Detail.totalCards)
+                .font(PTLTypography.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+            Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
+                .font(PTLTypography.headline.monospacedDigit())
+                .foregroundStyle(appTheme.palette.textPrimary)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.Decks.Detail.totalCards)
+        .accessibilityValue("\(viewModel.deck.totalCardsCount) / 60")
+        .accessibilityIdentifier("decks.builder.total")
+    }
+
+    private var addCardAction: some View {
+        Button {
+            isAddCardPresented = true
+        } label: {
+            Label(L10n.Decks.Builder.addCard, systemImage: "plus")
+                .foregroundStyle(appTheme.palette.onAccent)
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(viewModel.isLoading)
+        .accessibilityIdentifier("decks.detail.addCard")
     }
 }
 
