@@ -4,6 +4,7 @@ import PokeTrainerLabDesignSystem
 
 struct CardDetailView: View {
     @Environment(\.appTheme) var appTheme
+    @Environment(\.userProfileRepository) private var userProfileRepository
     @Environment(\.cardPricingProvider) private var pricingProvider
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.marketplacePreferencesStore) private var marketplaceStore
@@ -236,7 +237,7 @@ struct CardDetailView: View {
                                 cardRepository: cardRepository,
                                 cardOwnershipRepository: cardOwnershipRepository,
                                 deckRepository: deckRepository,
-                                preferredLanguage: card.language,
+                                preferredLanguage: userProfileRepository?.load().cardLanguage ?? card.language,
                                 logger: logger
                             )
                         } label: {

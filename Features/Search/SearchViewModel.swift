@@ -112,7 +112,8 @@ final class SearchViewModel {
             async let global = loadGlobalSections()
             let cards = try await cardRepository.cards()
             let built = try await Self.buildIndexes(
-                cards: cards, useCase: buildCardSearchIndexUseCase, sets: sets, global: global
+                cards: cards, useCase: buildCardSearchIndexUseCase, sets: sets, global: global,
+                speciesLanguage: userProfileRepository?.load().cardLanguage.identifier
             )
             try Task.checkCancellation()
             allCards = cards
@@ -138,13 +139,13 @@ final class SearchViewModel {
 
     private nonisolated static func buildIndexes(
         cards: [PokemonCard], useCase: BuildCardSearchIndexUseCase, sets: [CardSet],
-        global: LoadedGlobalSections
+        global: LoadedGlobalSections, speciesLanguage: String?
     ) async throws -> Indexes {
         let interval = PerformanceSignpost.begin("SearchIndexBuild")
         defer { PerformanceSignpost.end("SearchIndexBuild", interval) }
         let index = try await useCase.buildCancellable(cards: cards)
         let species = try BuildPokedexUseCase().executeCancellable(.init(
-            cards: cards, speciesLanguageCode: Bundle.main.preferredLocalizations.first ?? "en"
+            cards: cards, speciesLanguageCode: speciesLanguage ?? Bundle.main.preferredLocalizations.first ?? "en"
         )).species
         return Indexes(
             cards: index,
