@@ -82,10 +82,9 @@ struct ExpansionCardsGrid: View {
         guard prefetchBox.shouldSchedule(anchor: index, fingerprint: fingerprint) else {
             return
         }
-        let urls = PTLImagePrefetchWindow.urls(
-            in: slots.map { $0.representativeCard.images.front },
-            after: index
-        )
+        let urls = PTLImagePrefetchWindow.urls(in: slots, after: index) {
+            $0.representativeCard.images.front
+        }
         guard !urls.isEmpty else { return }
         let pipeline = imagePipeline
         prefetchBox.replace(with: Task(priority: .background) {

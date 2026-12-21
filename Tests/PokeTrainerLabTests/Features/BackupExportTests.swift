@@ -1,10 +1,28 @@
+import CoreTransferable
 import Foundation
 import PokeTrainerLabData
 import PokeTrainerLabDomain
+import UniformTypeIdentifiers
 import XCTest
 @testable import PokeTrainerLab
 
 final class BackupExportTests: XCTestCase {
+    func testDeckShareProducesCurrentFilesWithTheRightTypeAndName() async throws {
+        let deck = Deck(name: "Charizard / ex")
+        let csv = DeckFileExporter.CSV(deck: deck, cardsByVariantID: [:])
+        let json = DeckFileExporter.JSON(deck: deck, cardsByVariantID: [:], logger: nil)
+
+        XCTAssertEqual(csv.suggestedFilename, "Charizard-ex.csv")
+        XCTAssertEqual(json.suggestedFilename, "Charizard-ex.json")
+
+        let actualCSV = try await csv.exported(as: .commaSeparatedText)
+        let actualJSON = try await json.exported(as: .json)
+        let expectedCSV = ExportDeckCSVUseCase().execute(deck: deck, cardsByVariantID: [:])
+        let expectedJSON = try ExportDeckJSONUseCase().execute(deck: deck, cardsByVariantID: [:])
+        XCTAssertEqual(String(decoding: actualCSV, as: UTF8.self), expectedCSV)
+        XCTAssertEqual(actualJSON, expectedJSON)
+    }
+
     func test_backupEnvelopeRoundTripsDecksAndProfile() throws {
         let deck = Deck(name: "Charizard ex", cards: [])
         let backup = UserDataBackup(

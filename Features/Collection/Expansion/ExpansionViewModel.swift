@@ -83,6 +83,13 @@ final class ExpansionViewModel {
     }
 
     @ObservationIgnored private var filterTask: Task<Void, Never>?
+    @ObservationIgnored private var ownershipRevision = UUID()
+
+    @discardableResult
+    func advanceOwnershipRevision() -> UUID {
+        ownershipRevision = UUID()
+        return ownershipRevision
+    }
 
     var selectedCardType: CardType? {
         didSet {
@@ -284,7 +291,8 @@ final class ExpansionViewModel {
     /// Targeted retry for a partial set: re-syncs only this set/language,
     /// even when some cards are already persisted.
     func retrySync() async {
-        guard let syncOrchestrator, !isDownloadingCards else { return }
+        guard let syncOrchestrator, !isDownloadingCards, !isQuickEditing, !isApplyingBulkOwnership else { return }
+        advanceOwnershipRevision()
         isDownloadingCards = true
         errorMessage = nil
         let result = await syncOrchestrator.syncCards(setCode: set.code, language: set.language)
@@ -338,7 +346,9 @@ final class ExpansionViewModel {
     /// hidden (filtered-out) selections count too. Ownership and
     /// placement trims persist as batches, with feedback.
     func applyBulkOwnershipDelta(_ delta: Int) async {
-        guard let cardOwnershipRepository, !selectedSlotIDs.isEmpty, !isQuickEditing else { return }
+        guard let cardOwnershipRepository, !selectedSlotIDs.isEmpty,
+              !isQuickEditing, !isDownloadingCards, !isApplyingBulkOwnership else { return }
+        advanceOwnershipRevision()
         isApplyingBulkOwnership = true
         defer { isApplyingBulkOwnership = false }
         do {
@@ -478,15 +488,17 @@ final class ExpansionViewModel {
 
     func refreshOwnership() async {
         guard let cardOwnershipRepository,
-              !allCards.isEmpty
+              !allCards.isEmpty, !isQuickEditing, !isApplyingBulkOwnership, !isDownloadingCards
         else {
             return
         }
 
+        let revision = advanceOwnershipRevision()
         do {
             let ids = Set(allCards.map(\.identity.variantID))
             let ownerships = try await cardOwnershipRepository.ownerships(for: ids)
             try Task.checkCancellation()
+            guard revision == ownershipRevision else { return }
             let updated = ownerships.dictionaryByVariantID()
             guard updated != ownershipsByVariantID else { return }
             ownershipsByVariantID = updated
@@ -495,6 +507,7 @@ final class ExpansionViewModel {
         } catch is CancellationError {
             return
         } catch {
+            guard revision == ownershipRevision else { return }
             logger?.error("Failed refreshing ownership for set \(set.code): \(error)")
             errorMessage = L10n.Collection.Expansion.updateError
         }

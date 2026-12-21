@@ -170,13 +170,21 @@ public enum PTLImagePrefetchWindow {
         after anchor: Int,
         lookahead: Int = lookahead
     ) -> [URL] {
-        guard anchor >= 0, anchor < candidates.count, lookahead > 0 else {
+        urls(in: candidates, after: anchor, lookahead: lookahead, getURL: { $0 })
+    }
+
+    /// Resolve artwork only for the slice that the user is approaching.
+    public static func urls<Element>(
+        in items: [Element], after anchor: Int, lookahead: Int = lookahead,
+        getURL: (Element) -> URL?
+    ) -> [URL] {
+        guard anchor >= 0, anchor < items.count, lookahead > 0 else {
             return []
         }
         var seen: Set<URL> = []
-        return candidates[(anchor + 1)...]
+        return items[(anchor + 1)...]
             .prefix(lookahead)
-            .compactMap { $0 }
+            .compactMap(getURL)
             .filter { seen.insert($0).inserted }
     }
 }

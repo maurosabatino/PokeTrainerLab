@@ -131,6 +131,17 @@ final class PTLImageDisplayBucketTests: XCTestCase {
         XCTAssertEqual(window, Array(urls[6 ..< 24]))
     }
 
+    func testPrefetchResolvesOnlyTheBoundedLookahead() {
+        var requested = [Int]()
+        let result = PTLImagePrefetchWindow.urls(in: Array(0 ..< 20_000), after: 100) { index in
+            requested.append(index)
+            return URL(string: "https://example.test/\(index)")
+        }
+
+        XCTAssertEqual(requested, Array(101 ... 118))
+        XCTAssertEqual(result.count, 18)
+    }
+
     func test_prefetchWindowSkipsMissingAndDuplicates() throws {
         let first = try XCTUnwrap(URL(string: "https://example.com/a.webp"))
         let second = try XCTUnwrap(URL(string: "https://example.com/b.webp"))

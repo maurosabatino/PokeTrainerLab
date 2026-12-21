@@ -38,9 +38,10 @@ extension ExpansionViewModel {
     }
 
     func quickEditOwnership(_ card: PokemonCard, delta: Int) async {
-        guard !isQuickEditing, !isApplyingBulkOwnership, [-1, 1].contains(delta),
+        guard !isQuickEditing, !isApplyingBulkOwnership, !isDownloadingCards, [-1, 1].contains(delta),
               let repository = cardOwnershipRepository else { return }
         let language = quickEditLanguage
+        advanceOwnershipRevision()
         isQuickEditing = true
         quickEditError = nil
         defer { isQuickEditing = false }
