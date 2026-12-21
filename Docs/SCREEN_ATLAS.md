@@ -45,7 +45,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | La mia collezione — seguito | Scorri oltre la Vetrina: «Vicino al completo», riepilogo e carte possedute con raggruppamento. È lo stesso percorso, non un tab separato. | [Chiaro](screenshots/collection/my-collection-progress-light.jpg) · [Scuro](screenshots/collection/my-collection-progress-dark.jpg) |
 | Filtri della collezione | La mia collezione → filtri: limita la collezione personale; ricerca e raggruppamento restano nel relativo elenco. | **Da catturare**. |
 | Collezione avanzata | Espansioni → «…» → **Collezione profonda**: posizioni, distribuzione delle copie, movimenti, analisi delle aperture, prezzi e scansione in serie. | [Scuro](screenshots/collection/deep-collection-dark.jpg) (prima vista; gestione completa **Fixture**) · [Esempi](screenshots/collection/deep-collection-populated-dark.jpg) (posizioni sintetiche) |
-| Dettaglio posizione | Collezione avanzata → posizione: contenuto, capacità/organizzazione, assegnazioni e azioni per le copie. | **Fixture**: posizione con almeno una carta. |
+| Dettaglio posizione | Collezione avanzata → posizione: contenuto, capacità/organizzazione, assegnazioni e azioni per le copie. | [Scuro](screenshots/collection/location-detail-dark.jpg) (contenitore fittizio) |
 | Editor posizione / Assegna copia | Collezione avanzata → nuova posizione/modifica; oppure Lente → Collezione → assegnazione. Crea/modifica contenitori e indica dove si trova una copia; sono due pannelli distinti dello stesso flusso. | [Nuovo luogo](screenshots/collection/location-editor-dark.jpg) |
 | Registra movimento | Collezione avanzata o Collezione di Lente: acquisto, vendita, scambio o altri movimenti, quantità e valore. | [Scuro](screenshots/collection/ledger-editor-dark.jpg) (scelta della carta prima di registrare il movimento) |
 | Watchlist prezzi | Mazzi → Watchlist; Home → avviso quando esiste. Elenco prezzi/soglie, collegamenti alla carta e alle fonti. | [Scuro](screenshots/collection/price-watch-dark.jpg) (stato vuoto; quotazioni e soglie **Fixture**) · [Esempi](screenshots/collection/price-watch-populated-dark.jpg) (soglia demo, senza offerte da account esterni) |
@@ -80,18 +80,18 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Schermata / rotta | Come si raggiunge e a cosa serve | Screenshot |
 |---|---|---|
 | Mazzi | Tab Mazzi: mazzo attivo, libreria lista/griglia, creazione, importazione e accessi a strumenti competitivi, acquisti e watchlist. Per trovare un mazzo per nome si usa Ricerca globale. | [Chiaro](screenshots/decks/decks-light.jpg) · [Scuro](screenshots/decks/decks-dark.jpg) |
-| Nuovo mazzo | Mazzi → «+»/Nuovo: dialogo per nome creazione e passaggio al dettaglio. | **Da catturare**. |
+| Nuovo mazzo | Mazzi → «+»/Nuovo: dialogo per nome creazione e passaggio al dettaglio. | [Scuro](screenshots/decks/new-deck-dark.jpg) (dialogo prima della creazione) |
 | Dettaglio mazzo · Banco | Seleziona un mazzo: griglia o lista con artwork e quantità per stampa, filtri per categoria e mancanti, totale e validità. Il totale resta visibile accanto al tasto di aggiunta; esportazione e dettaglio delle carte restano accessibili. | [Chiaro](screenshots/decks/deck-detail-light.jpg) · [Scuro](screenshots/decks/deck-detail-dark.jpg) |
 | Aggiungi o sostituisci carta | Mazzo → modifica/aggiungi: ricerca e selezione delle carte da aggiungere o risolvere, quantità e scelte compatibili. | [Chiaro](screenshots/decks/banco-ricerca-light.jpg) · [Scuro](screenshots/decks/banco-ricerca-dark.jpg) (ricerca di aggiunta; sostituzione e risoluzione righe nella vista lista) |
-| Probabilità e mano di prova | Nel dettaglio mazzo, scorri fino agli strumenti di preparazione: calcola probabilità per quantità e simula pesca/rimescolamento. | **Fixture**: mazzo con carte risolte. |
+| Probabilità e mano di prova | Nel dettaglio mazzo, scorri fino agli strumenti di preparazione: calcola probabilità per quantità e simula pesca/rimescolamento. | [Mano di prova](screenshots/decks/deck-hand-dark.jpg) (risultato sintetico di pesca) |
 | Strumenti del mazzo | Banco → Strumenti: formato, dettagli della validazione, lista mancanti, note, probabilità, simulatore della mano e collegamento all’area competitiva. | [Scuro](screenshots/decks/banco-strumenti-dark.jpg) |
-| Note del mazzo | Mazzo → Note: leggi, modifica e salva note del mazzo. | **Da catturare**; usare testo fittizio. |
+| Note del mazzo | Mazzo → Note: leggi, modifica e salva note del mazzo. | [Scuro](screenshots/decks/deck-notes-dark.jpg) |
 | Importa mazzo e anteprima | Mazzi → Importa oppure anteprima di una classifica torneo: testo/file/URL supportati, riconoscimento righe, avvisi, riepilogo e conferma. | **Fixture**: lista demo con righe risolte e non risolte; URL remoto facoltativo. |
-| Importa mazzo da foto | Da Importa mazzo: scegli foto o fotocamera, rivedi risultato OCR e righe non riconosciute prima dell’importazione. | **Dispositivo / Fixture** per fotocamera e immagine di esempio. |
-| Importa mazzo condiviso | Da Importa → condivisione: URL/testo condiviso o codice secondo il flusso, anteprima e conferma. | **Fixture**: payload pubblico dimostrativo o locale. |
+| Importa mazzo da foto | Da Importa mazzo: scegli foto o fotocamera, rivedi risultato OCR e righe non riconosciute prima dell’importazione. | [Avvio](screenshots/decks/deck-photo-import-dark.jpg) (camera non disponibile nel simulatore) |
+| Importa mazzo condiviso | Da Importa → condivisione: URL/testo condiviso o codice secondo il flusso, anteprima e conferma. | [Scuro](screenshots/decks/deck-qr-import-dark.jpg) (inserimento del codice; scansione live non fotografata) |
 | Condividi mazzo via QR | Mazzo → Esporta/condividi: QR o link per portare la lista su un altro dispositivo. | **Fixture**: mazzo demo; nessun QR con dati personali. |
 | Esportazione lista ufficiale PDF | Mazzo → Esporta → lista ufficiale: identità/parametri del torneo, anteprima ed esportazione attraverso il foglio sistema. | **Fixture**: nome e Player ID fittizi. |
-| Lista acquisti | Mazzi → lista acquisti, se c’è almeno un mazzo: mancanti aggregati, filtri e prezzi/collegamenti dove disponibili. | **Fixture**: mazzi con mancanti. |
+| Lista acquisti | Mazzi → lista acquisti, se c’è almeno un mazzo: mancanti aggregati, filtri e prezzi/collegamenti dove disponibili. | [Scuro](screenshots/decks/shopping-list-dark.jpg) (carte mancanti da mazzi demo) |
 | Preventivo CardTrader | Mazzo/lista acquisti → quotazione dove abilitata: disponibilità, costo e possibili corrispondenze da confermare. | **Servizio / Fixture**, senza collegare account reali. |
 
 ### Competizione
@@ -113,7 +113,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Tornei personali | Mazzi o Competizione → Tornei personali: archivio ed azione per crearne uno. | [Scuro](screenshots/competition/personal-tournaments-dark.jpg) (stato vuoto; dettaglio torneo **Fixture**) · [Esempi](screenshots/competition/personal-tournaments-populated-dark.jpg) (tornei sintetici) |
 | Dettaglio torneo personale | Tornei personali → evento: classifica, giocatori, registrazione risultati e turni. | [Scuro](screenshots/competition/personal-tournament-detail-dark.jpg) (classifica di giocatori fittizi) |
 | Giorno di lega | Mazzi → **Giorno lega**: sessioni, punti campionato, prestiti e accesso al diario della sessione. | [Scuro](screenshots/competition/league-day-dark.jpg) (vista iniziale; sessione popolata **Fixture**) |
-| Sessione di lega e turni | Giorno di lega → avvia o apri sessione: scelta del mazzo, turni con esiti e modifica, chiusura con riepilogo. | [Chiusura](screenshots/competition/league-finish-dark.jpg) (foglio prima del salvataggio) |
+| Sessione di lega e turni | Giorno di lega → avvia o apri sessione: scelta del mazzo, turni con esiti e modifica, chiusura con riepilogo. | [Chiusura](screenshots/competition/league-finish-dark.jpg) (foglio prima del salvataggio) · [Sessione attiva](screenshots/competition/league-session-dark.jpg) (turni demo; sessione conclusa non fotografata) |
 | Editor campionato e prestiti | Giorno di lega → aggiungi/modifica voce: registra punti campionato o un prestito di carte. | [Punti campionato](screenshots/competition/league-cp-dark.jpg) · [Prestito](screenshots/competition/league-loan-dark.jpg) |
 
 ### Profilo e impostazioni
