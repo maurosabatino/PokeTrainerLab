@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
@@ -12,10 +13,12 @@ struct DeckDetailView: View {
     @State private var viewModel: DeckDetailViewModel
     @State private var showCopiedFeedback = false
     @State private var isAddCardPresented = false
+    @State private var hasLoadedDeck = false
 
     /// Called with the (possibly edited) deck when the detail disappears,
     /// so the deck list can refresh its row without reloading.
     private let logger: AppLogger?
+    private let featuredArtworkURL: URL?
     private let onDeckChanged: ((Deck) -> Void)?
 
     init(
@@ -24,10 +27,12 @@ struct DeckDetailView: View {
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
         banListRepository: (any BanListRepository)? = nil,
+        featuredArtworkURL: URL? = nil,
         logger: AppLogger? = nil,
         onDeckChanged: ((Deck) -> Void)? = nil
     ) {
         self.logger = logger
+        self.featuredArtworkURL = featuredArtworkURL
         self.onDeckChanged = onDeckChanged
         _viewModel = State(
             initialValue: DeckDetailViewModel(
@@ -43,7 +48,14 @@ struct DeckDetailView: View {
 
     var body: some View {
         List {
-            headerSection
+            DeckMatchOverview(
+                viewModel: viewModel,
+                hasLoadedDeck: hasLoadedDeck,
+                featuredArtworkURL: featuredArtworkURL
+            ) {
+                isAddCardPresented = true
+            }
+            formatSection
             editMessageSection
             DeckValidationSection(
                 issues: viewModel.validationIssues,
@@ -74,6 +86,8 @@ struct DeckDetailView: View {
             emptyDeckSection
             cardSections
         }
+        .scrollContentBackground(.hidden)
+        .background(appTheme.palette.background)
         .navigationTitle(viewModel.deck.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -110,6 +124,7 @@ struct DeckDetailView: View {
             // as no loans rather than blocking the deck screen.
             let loans = (try? await leagueDayWorkspace?.repository.outstandingLoans()) ?? []
             await viewModel.load(loans: loans)
+            if !Task.isCancelled { hasLoadedDeck = true }
         }
         .onDisappear { onDeckChanged?(viewModel.deck) }
         .overlay {
@@ -136,18 +151,8 @@ struct DeckDetailView: View {
 
     // MARK: - Header
 
-    private var headerSection: some View {
+    private var formatSection: some View {
         Section {
-            LabeledContent(L10n.Decks.Detail.totalCards) {
-                Text(verbatim: "\(viewModel.deck.totalCardsCount)/60")
-                    .foregroundStyle(
-                        viewModel.deck.totalCardsCount == 60 ? appTheme.palette.textPrimary : appTheme.palette.warning
-                    )
-            }
-            LabeledContent(L10n.Decks.Detail.pokemon, value: "\(viewModel.deck.pokemonCount)")
-            LabeledContent(L10n.Decks.Detail.trainer, value: "\(viewModel.deck.trainerCount)")
-            LabeledContent(L10n.Decks.Detail.energy, value: "\(viewModel.deck.energyCount)")
-
             Picker(L10n.Decks.Detail.format, selection: Bindable(viewModel).format) {
                 ForEach(DeckFormat.allCases, id: \.self) { format in
                     Text(format.displayName).tag(format)
@@ -268,6 +273,9 @@ struct DeckDetailView: View {
         }
     }
 
+}
+
+private extension DeckDetailView {
     // MARK: - Card sections
 
     private var cardSections: some View {

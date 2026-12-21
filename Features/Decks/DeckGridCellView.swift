@@ -1,3 +1,4 @@
+import Foundation
 import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
@@ -94,5 +95,207 @@ struct DeckGridCellView: View {
             parts.append(L10n.Decks.Detail.unresolved(deck.unresolvedImportLines.count))
         }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// A deck's build counts are shared by the resume card and the editor.
+struct DeckCompositionStrip: View {
+    @Environment(\.appTheme) private var appTheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let deck: Deck
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: PTLSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: PTLSpacing.sm))
+        layout {
+            metric(L10n.Decks.Detail.pokemon, count: deck.pokemonCount, icon: "circle.hexagongrid")
+            metric(L10n.Decks.Detail.trainer, count: deck.trainerCount, icon: "person.crop.rectangle")
+            metric(L10n.Decks.Detail.energy, count: deck.energyCount, icon: "bolt")
+        }
+        .padding(.vertical, PTLSpacing.sm)
+    }
+
+    private func metric(_ label: String, count: Int, icon: String) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            Label(label, systemImage: icon)
+                .font(.subheadline)
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(count, format: .number)
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(appTheme.palette.textPrimary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(Text(count, format: .number))
+    }
+}
+
+struct DeckMatchHero: View {
+    @Environment(\.appTheme) private var appTheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let deck: Deck
+    let artworkURL: URL?
+    var eyebrow: String?
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: PTLSpacing.md))
+            : AnyLayout(HStackLayout(spacing: PTLSpacing.md))
+        layout {
+            heading.frame(maxWidth: .infinity, alignment: .leading)
+            poster.frame(width: 100, height: 138)
+        }
+        .padding(PTLSpacing.screen)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+                .fill(
+                    LinearGradient(
+                        colors: [appTheme.palette.hero, appTheme.palette.heroEnd],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                )
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            if let eyebrow {
+                Text(eyebrow)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(appTheme.palette.heroSecondary)
+            }
+            Text(deck.name)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(appTheme.palette.heroText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Label {
+                Text(verbatim: "\(deck.totalCardsCount) / 60")
+                    .font(.subheadline.monospacedDigit())
+            } icon: {
+                Image(systemName: "rectangle.stack")
+            }
+            .foregroundStyle(appTheme.palette.heroSecondary)
+            .accessibilityLabel(L10n.Decks.Detail.totalCards)
+            .accessibilityValue("\(deck.totalCardsCount) / 60")
+        }
+    }
+
+    @ViewBuilder
+    private var poster: some View {
+        if let artworkURL {
+            CachedAsyncImage(url: artworkURL, bucket: .thumbnail) { phase in
+                switch phase {
+                case let .success(image):
+                    image.resizable().scaledToFit()
+                default:
+                    placeholder
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.tile))
+            .accessibilityHidden(true)
+        } else {
+            placeholder.accessibilityHidden(true)
+        }
+    }
+
+    private var placeholder: some View {
+        Image(systemName: "rectangle.stack")
+            .font(.title2)
+            .foregroundStyle(appTheme.palette.heroSecondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(appTheme.palette.heroText.opacity(0.08), in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile))
+    }
+}
+
+/// The summary is read-only except for the entry into the established builder.
+struct DeckMatchOverview: View {
+    @Environment(\.appTheme) private var appTheme
+    let viewModel: DeckDetailViewModel
+    let hasLoadedDeck: Bool
+    let featuredArtworkURL: URL?
+    let onAddCard: () -> Void
+
+    var body: some View {
+        let cards = previewCards
+        let artworkURL = cards.first?.images.front ?? (hasLoadedDeck ? nil : featuredArtworkURL)
+        return Section {
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                DeckMatchHero(deck: viewModel.deck, artworkURL: artworkURL)
+                DeckCompositionStrip(deck: viewModel.deck)
+                deckSummary
+                if viewModel.canEdit {
+                    Button {
+                        onAddCard()
+                    } label: {
+                        Label(L10n.Decks.Builder.addCard, systemImage: "plus")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(viewModel.isLoading)
+                    .accessibilityIdentifier("decks.detail.addCard")
+                }
+                if !cards.isEmpty {
+                    HStack(spacing: PTLSpacing.sm) {
+                        ForEach(cards) { card in
+                            CardThumbnailImageView(card: card)
+                                .frame(width: 42, height: 58)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, PTLSpacing.xs)
+            .listRowInsets(EdgeInsets(top: 0, leading: PTLSpacing.screen, bottom: 0, trailing: PTLSpacing.screen))
+            .listRowBackground(appTheme.palette.background)
+            .listRowSeparator(.hidden)
+        }
+    }
+
+    private var previewCards: [PokemonCard] {
+        let ordered = viewModel.deck.cards.sorted { lhs, rhs in
+            if (lhs.section == .pokemon) != (rhs.section == .pokemon) {
+                return lhs.section == .pokemon
+            }
+            if lhs.quantity != rhs.quantity { return lhs.quantity > rhs.quantity }
+            return lhs.variantID < rhs.variantID
+        }
+        let illustrated = ordered.lazy.compactMap { viewModel.cardsByVariantID[$0.variantID] }
+            .filter { $0.images.front != nil }
+        return Array(illustrated.prefix(3))
+    }
+
+    @ViewBuilder
+    private var deckSummary: some View {
+        if let message = viewModel.errorMessage {
+            Label(message, systemImage: "exclamationmark.triangle")
+                .font(.subheadline)
+                .foregroundStyle(appTheme.palette.warning)
+        } else if hasLoadedDeck && !viewModel.isLoading {
+            let isValid = viewModel.validationIssues.isEmpty
+            let count = viewModel.validationIssues.count
+            Label(
+                isValid ? L10n.Decks.Detail.validDeck : L10n.Home.validationIssues(count),
+                systemImage: isValid ? "checkmark.seal" : "exclamationmark.triangle"
+            )
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(isValid ? appTheme.palette.successText : appTheme.palette.warning)
+            if let analysis = viewModel.gapAnalysis {
+                LabeledContent(L10n.Decks.Detail.ownedCards) {
+                    Text(verbatim: "\(analysis.totalAvailable) / \(analysis.totalRequired)")
+                        .monospacedDigit()
+                }
+                .font(.subheadline)
+                .foregroundStyle(appTheme.palette.textSecondary)
+            }
+        }
     }
 }

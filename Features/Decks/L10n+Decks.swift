@@ -369,3 +369,7 @@ extension DeckSection {
         }
     }
 }
+
+extension L10n.Decks {
+    static let openDeck = String(localized: "decks.open_deck")
+}

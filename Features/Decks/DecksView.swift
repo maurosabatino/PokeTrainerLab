@@ -51,42 +51,28 @@ struct DecksView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
-                    if let tournaments {
-                        NavigationLink {
-                            TournamentBrowserView(repository: tournaments.repository, logger: tournaments.logger)
-                        } label: {
-                            Label(L10n.Tournaments.title, systemImage: "trophy")
-                                .font(PTLTypography.headline)
-                                .foregroundStyle(appTheme.palette.textPrimary)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .padding(PTLSpacing.md)
-                                .ptlCardSurface(
-                                    background: appTheme.palette.surface,
-                                    cornerRadius: appTheme.cornerRadius
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("tournaments.open")
+                LazyVStack(alignment: .leading, spacing: PTLSpacing.section) {
+                    if let error = viewModel.errorMessage {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                            .foregroundStyle(appTheme.palette.warning)
                     }
-                    personalStandingsEntry
-                    leagueDayEntry
-                    priceWatchEntry
                     if viewModel.isLoading {
                         PTLStateView(PTLStateContent(kind: .loading, title: L10n.Decks.loading))
                             .frame(maxWidth: .infinity, minHeight: 200)
-                    } else if viewModel.decks.isEmpty {
-                        emptyState
-                            .padding(.top, PTLSpacing.xxl)
+                    } else if let deck = viewModel.decks.first {
+                        featuredDeck(deck)
+                        if viewModel.decks.count > 1 {
+                            deckListGrid
+                        }
                     } else {
-                        shoppingListEntry
-                        deckListGrid
+                        emptyState
+                            .padding(.top, PTLSpacing.lg)
                     }
+                    deckDestinations
                 }
-                .padding(
-                    .horizontal,
-                    layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
-                )
+                .padding(.top, PTLSpacing.sm)
+                .padding(.horizontal, PTLSpacing.screen)
                 .padding(.bottom, PTLSpacing.xl)
             }
             .background(appTheme.palette.background)
@@ -149,66 +135,92 @@ struct DecksView: View {
         }
     }
 
-    @ViewBuilder
-    private var personalStandingsEntry: some View {
-        if let repository = competitionRepository as? PersonalTournamentRepository {
-            NavigationLink {
-                PersonalTournamentsView(repository: repository, logger: logger)
-            } label: {
-                Label(L10n.PersonalTournaments.title, systemImage: "list.number")
-                    .font(PTLTypography.headline)
-                    .foregroundStyle(appTheme.palette.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(PTLSpacing.md)
-                    .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+}
+
+private extension DecksView {
+    private var deckDestinations: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !viewModel.decks.isEmpty {
+                NavigationLink {
+                    shoppingListScreen
+                } label: {
+                    destinationLabel(
+                        L10n.Decks.Shopping.title, icon: "cart", subtitle: L10n.Decks.Shopping.entrySubtitle
+                    )
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("tournaments.personal.open")
+            if let tournaments {
+                NavigationLink {
+                    TournamentBrowserView(repository: tournaments.repository, logger: tournaments.logger)
+                } label: {
+                    destinationLabel(L10n.Tournaments.title, icon: "trophy")
+                }
+                .accessibilityIdentifier("tournaments.open")
+            }
+            if let repository = competitionRepository as? PersonalTournamentRepository {
+                NavigationLink {
+                    PersonalTournamentsView(repository: repository, logger: logger)
+                } label: {
+                    destinationLabel(L10n.PersonalTournaments.title, icon: "list.number")
+                }
+                .accessibilityIdentifier("tournaments.personal.open")
+            }
+            if let leagueDayWorkspace {
+                NavigationLink {
+                    LeagueDayView(workspace: leagueDayWorkspace)
+                } label: {
+                    destinationLabel(L10n.LeagueDay.title, icon: "trophy")
+                }
+                .accessibilityIdentifier("leagueDay.open")
+            }
+            if let priceWatchRepository {
+                NavigationLink {
+                    PriceWatchView(
+                        repository: priceWatchRepository,
+                        cardRepository: cardRepository,
+                        cardOwnershipRepository: cardOwnershipRepository,
+                        deckRepository: deckRepository,
+                        pricingProvider: cardPricingProvider,
+                        cardTraderWorkspace: cardTraderWorkspace,
+                        logger: logger
+                    )
+                } label: {
+                    destinationLabel(L10n.PriceWatch.title, icon: "tag")
+                }
+                .accessibilityIdentifier("prices.watch.open")
+            }
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, PTLSpacing.md)
+        .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
     }
 
-    @ViewBuilder
-    private var leagueDayEntry: some View {
-        if let leagueDayWorkspace {
-            NavigationLink {
-                LeagueDayView(workspace: leagueDayWorkspace)
-            } label: {
-                Label(L10n.LeagueDay.title, systemImage: "trophy")
-                    .font(PTLTypography.headline)
+    private func destinationLabel(_ title: String, icon: String, subtitle: String? = nil) -> some View {
+        HStack(spacing: PTLSpacing.sm) {
+            Image(systemName: icon)
+                .foregroundStyle(appTheme.palette.accentText)
+                .frame(minWidth: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(appTheme.palette.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(PTLSpacing.md)
-                    .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("leagueDay.open")
+            Spacer(minLength: PTLSpacing.xs)
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .accessibilityHidden(true)
         }
-    }
-
-    @ViewBuilder
-    private var priceWatchEntry: some View {
-        if let priceWatchRepository {
-            NavigationLink {
-                PriceWatchView(
-                    repository: priceWatchRepository,
-                    cardRepository: cardRepository,
-                    cardOwnershipRepository: cardOwnershipRepository,
-                    deckRepository: deckRepository,
-                    pricingProvider: cardPricingProvider,
-                    cardTraderWorkspace: cardTraderWorkspace,
-                    logger: logger
-                )
-            } label: {
-                Label(L10n.PriceWatch.title, systemImage: "tag")
-                    .font(PTLTypography.headline)
-                    .foregroundStyle(appTheme.palette.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(PTLSpacing.md)
-                    .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("prices.watch.open")
-        }
+        .padding(.vertical, PTLSpacing.sm)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private var shoppingListScreen: some View {
@@ -222,34 +234,52 @@ struct DecksView: View {
         )
     }
 
-    private var shoppingListEntry: some View {
-        NavigationLink {
-            shoppingListScreen
-        } label: {
-            HStack(spacing: PTLSpacing.md) {
-                Image(systemName: "cart")
-                    .font(.title2)
-                    .foregroundStyle(appTheme.palette.accent)
-                    .frame(width: 46, height: 56)
-                    .background(appTheme.palette.accentSoft, in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile))
-                VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                    Text(L10n.Decks.Shopping.title)
-                        .font(.headline)
-                        .foregroundStyle(appTheme.palette.textPrimary)
-                    Text(L10n.Decks.Shopping.entrySubtitle)
-                        .font(.caption)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(appTheme.palette.textSecondary)
-                    .accessibilityHidden(true)
-            }
-            .padding(PTLSpacing.md)
-            .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius)
-            .accessibilityElement(children: .combine)
+    private func deckDetail(_ deck: Deck) -> some View {
+        DeckDetailView(
+            deck: deck,
+            cardRepository: cardRepository,
+            cardOwnershipRepository: cardOwnershipRepository,
+            deckRepository: deckRepository,
+            banListRepository: banListRepository,
+            featuredArtworkURL: artworkCardByDeckID[deck.id]?.images.front,
+            logger: logger
+        ) { updatedDeck in
+            viewModel.deckAdded(updatedDeck)
         }
-        .buttonStyle(.plain)
-        .padding(.top, PTLSpacing.xs)
+    }
+
+    private func featuredDeck(_ deck: Deck) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            DeckMatchHero(
+                deck: deck,
+                artworkURL: artworkCardByDeckID[deck.id]?.images.front,
+                eyebrow: L10n.Appearance.activeDeck
+            )
+            DeckCompositionStrip(deck: deck)
+            if !deck.unresolvedImportLines.isEmpty {
+                Label(L10n.Decks.Detail.unresolved(deck.unresolvedImportLines.count), systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(appTheme.palette.warning)
+            }
+            NavigationLink {
+                deckDetail(deck)
+            } label: {
+                Label(L10n.Decks.openDeck, systemImage: "arrow.right")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("decks.featured.open")
+            .contextMenu { deleteDeckAction(deck) }
+        }
+    }
+
+    private func deleteDeckAction(_ deck: Deck) -> some View {
+        Button(role: .destructive) {
+            Task { await viewModel.delete(deck: deck) }
+        } label: {
+            Label(L10n.Decks.deleteDeck, systemImage: "trash")
+        }
     }
 
     private var emptyState: some View {
@@ -274,72 +304,64 @@ struct DecksView: View {
         }
     }
 
+}
+
+private extension DecksView {
     private var deckListGrid: some View {
         LazyVGrid(
             columns: layout == .grid ? PTLCollectionLayout.gridColumns : [GridItem(.flexible())],
             spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md
         ) {
-            ForEach(Array(viewModel.decks.enumerated()), id: \.element.id) { index, deck in
+            ForEach(viewModel.decks.dropFirst()) { deck in
                 NavigationLink {
-                    DeckDetailView(
-                        deck: deck,
-                        cardRepository: cardRepository,
-                        cardOwnershipRepository: cardOwnershipRepository,
-                        deckRepository: deckRepository,
-                        banListRepository: banListRepository,
-                        logger: logger
-                    ) { updatedDeck in
-                        viewModel.deckAdded(updatedDeck)
-                    }
+                    deckDetail(deck)
                 } label: {
                     if layout == .grid {
                         DeckGridCellView(deck: deck, artworkCard: artworkCardByDeckID[deck.id])
                     } else {
-                        deckCardRow(deck: deck, index: index + 1)
+                        deckCardRow(deck: deck)
                     }
                 }
                 .buttonStyle(.plain)
-                .contextMenu {
-                    Button(role: .destructive) {
-                        Task {
-                            await viewModel.delete(deck: deck)
-                        }
-                    } label: {
-                        Label(L10n.Decks.deleteDeck, systemImage: "trash")
-                    }
-                }
+                .contextMenu { deleteDeckAction(deck) }
             }
         }
         .padding(.top, PTLSpacing.xs)
     }
 
-    private func deckCardRow(deck: Deck, index _: Int) -> some View {
+    private func deckCardRow(deck: Deck) -> some View {
         HStack(spacing: PTLSpacing.md) {
-            Image(systemName: "square.stack.3d.up")
-                .font(.title2).foregroundStyle(appTheme.palette.accentText)
-                .frame(width: 46, height: 56)
-                .background(
-                    appTheme.palette.accentSoft,
-                    in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile)
-                )
+            if let artwork = artworkCardByDeckID[deck.id] {
+                CardThumbnailImageView(card: artwork)
+                    .frame(width: 42, height: 58)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: "rectangle.stack")
+                    .font(.title3)
+                    .foregroundStyle(appTheme.palette.accentText)
+                    .frame(width: 42, height: 58)
+                    .background(appTheme.palette.accentSoft, in: RoundedRectangle(cornerRadius: PTLCornerRadius.tile))
+                    .accessibilityHidden(true)
+            }
             deckInformation(deck)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                 .accessibilityHidden(true)
         }
         .padding(PTLSpacing.md)
-        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius, shadow: .gridCell)
+        .ptlCardSurface(background: appTheme.palette.surface, cornerRadius: appTheme.cornerRadius, shadow: .none)
         .accessibilityElement(children: .combine)
     }
 
-    /// Reloads artwork when the grid is selected and whenever the deck
-    /// set changes (decks may still be loading on first appearance).
-    private var artworkTaskID: [Deck]? {
-        layout == .grid ? viewModel.decks : nil
-    }
+    /// Batch once per deck snapshot for the hero, grid and list together.
+    private var artworkTaskID: [Deck] { viewModel.decks }
 
     private func loadDeckArtworkIfNeeded() async {
-        guard let decks = artworkTaskID, !decks.isEmpty else { return }
+        let decks = artworkTaskID
+        guard !decks.isEmpty else {
+            artworkCardByDeckID = [:]
+            return
+        }
         do {
             let result = try await Self.loadArtwork(decks: decks, repository: cardRepository)
             guard !Task.isCancelled, artworkTaskID == decks else { return }
@@ -374,10 +396,22 @@ struct DecksView: View {
     private func deckInformation(_ deck: Deck) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             Text(deck.name).font(PTLTypography.headline).foregroundStyle(appTheme.palette.textPrimary)
-            Text(deck.totalCardsCount, format: .number)
-                .font(PTLTypography.metricSmall).monospacedDigit().foregroundStyle(appTheme.palette.accentText)
+            Text(verbatim: "\(deck.totalCardsCount) / 60")
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(appTheme.palette.textSecondary)
+            if !deck.unresolvedImportLines.isEmpty {
+                Text(L10n.Decks.Detail.unresolved(deck.unresolvedImportLines.count))
+                    .font(.caption)
+                    .foregroundStyle(appTheme.palette.warning)
+            }
             Text(verbatim: "P: \(deck.pokemonCount) · T: \(deck.trainerCount) · E: \(deck.energyCount)")
-                .font(.caption).foregroundStyle(appTheme.palette.textSecondary)
+                .font(.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .accessibilityLabel(
+                    "\(L10n.Decks.Detail.pokemon): \(deck.pokemonCount), "
+                    + "\(L10n.Decks.Detail.trainer): \(deck.trainerCount), "
+                    + "\(L10n.Decks.Detail.energy): \(deck.energyCount)"
+                )
         }
     }
 }
