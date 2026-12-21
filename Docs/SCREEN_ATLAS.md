@@ -2,7 +2,7 @@
 
 Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **Chiaro** e **Scuro** aprono catture della build reale; le altre righe restano nell’inventario con il motivo per cui manca una foto. Una riga può rappresentare una schermata, un pannello con un compito autonomo o una variante significativa dello stesso flusso. Non contiamo ogni riquadro, menu, messaggio di errore o componente SwiftUI come schermata.
 
-**Mappa:** [Avvio e Home](#avvio-e-home) · [Catalogo e ricerca](#catalogo-e-ricerca) · [Collezione e prezzi](#collezione-e-prezzi) · [Dettaglio carta](#dettaglio-carta) · [Scanner e importazione](#scanner-e-importazione) · [Mazzi](#mazzi) · [Competizione](#competizione) · [Profilo e impostazioni](#profilo-e-impostazioni) · [Stati e superfici di sistema](#stati-e-superfici-di-sistema) · [Banco, proposta](#banco-proposta)
+**Mappa:** [Avvio e Home](#avvio-e-home) · [Catalogo e ricerca](#catalogo-e-ricerca) · [Collezione e prezzi](#collezione-e-prezzi) · [Dettaglio carta](#dettaglio-carta) · [Scanner e importazione](#scanner-e-importazione) · [Mazzi](#mazzi) · [Competizione](#competizione) · [Profilo e impostazioni](#profilo-e-impostazioni) · [Stati e superfici di sistema](#stati-e-superfici-di-sistema) · [Banco mazzo](#banco-mazzo)
 
 ## In breve
 
@@ -70,7 +70,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Scanner carte | Ricerca o Espansioni → Scanner: riconoscimento dalla camera e ricerca manuale; su dispositivo non supportato appare il fallback, con istruzioni diverse se il permesso è negato. | [Scuro](screenshots/capture/scanner-dark.jpg) (solo fallback senza fotocamera; acquisizione reale **Dispositivo**) |
 | Conferma risultato scanner | Scanner → scegli il candidato: verifica stampa/lingua e registra le copie, oppure aggiungi alla coda in modalità scansione in serie. | **Dispositivo / Fixture**: candidato univoco o ambiguo. |
 | Scansione in serie (Sweep) | Espansioni → «…» → scansione in serie, o da Collezione avanzata: prepara la coda, rivedi e conferma insieme le acquisizioni. | **Dispositivo / Fixture**: coda sintetica e permessi appropriati. |
-| Importa collezione | Home → Importa collezione oppure Impostazioni: selezione file, analisi, corrispondenze/avvisi e conferma dell’importazione. | **Da catturare**; preview e risultato richiedono file demo. |
+| Importa collezione | Home → Importa collezione oppure Impostazioni: selezione file, analisi, corrispondenze/avvisi e conferma dell’importazione. | [Scuro](screenshots/capture/collection-import-dark.jpg) (prima di selezionare un file; anteprima import **Fixture**) |
 | Selettore documento / foto | Da importazione collezione/mazzo, OCR su foto oppure ripristino: interfaccia iOS di selezione file/immagini. | **Dispositivo / Fixture**: non mostrare Drive, Foto o documenti personali. |
 
 ### Mazzi
@@ -79,9 +79,10 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 |---|---|---|
 | Mazzi | Tab Mazzi: mazzo attivo, libreria lista/griglia, creazione, importazione e accessi a strumenti competitivi, acquisti e watchlist. Per trovare un mazzo per nome si usa Ricerca globale. | [Chiaro](screenshots/decks/decks-light.jpg) · [Scuro](screenshots/decks/decks-dark.jpg) |
 | Nuovo mazzo | Mazzi → «+»/Nuovo: dialogo per nome creazione e passaggio al dettaglio. | **Da catturare**. |
-| Dettaglio mazzo | Seleziona un mazzo: conteggio, formato, validità, mancanti, editing e sostituzione carte, strumenti di probabilità e simulazione mano, collegamento alla competizione ed esportazione. | [Chiaro](screenshots/decks/deck-detail-light.jpg) · [Scuro](screenshots/decks/deck-detail-dark.jpg) |
-| Aggiungi o sostituisci carta | Mazzo → modifica/aggiungi: ricerca e selezione delle carte da aggiungere o risolvere, quantità e scelte compatibili. | **Fixture**: mazzo incompleto e risultati realistici. |
+| Dettaglio mazzo · Banco | Seleziona un mazzo: griglia o lista con artwork e quantità per stampa, filtri per categoria e mancanti, totale e validità. Il totale resta visibile accanto al tasto di aggiunta; esportazione e dettaglio delle carte restano accessibili. | [Chiaro](screenshots/decks/deck-detail-light.jpg) · [Scuro](screenshots/decks/deck-detail-dark.jpg) |
+| Aggiungi o sostituisci carta | Mazzo → modifica/aggiungi: ricerca e selezione delle carte da aggiungere o risolvere, quantità e scelte compatibili. | [Chiaro](screenshots/decks/banco-ricerca-light.jpg) · [Scuro](screenshots/decks/banco-ricerca-dark.jpg) (ricerca di aggiunta; sostituzione e risoluzione righe nella vista lista) |
 | Probabilità e mano di prova | Nel dettaglio mazzo, scorri fino agli strumenti di preparazione: calcola probabilità per quantità e simula pesca/rimescolamento. | **Fixture**: mazzo con carte risolte. |
+| Strumenti del mazzo | Banco → Strumenti: formato, dettagli della validazione, lista mancanti, note, probabilità, simulatore della mano e collegamento all’area competitiva. | [Scuro](screenshots/decks/banco-strumenti-dark.jpg) |
 | Note del mazzo | Mazzo → Note: leggi, modifica e salva note del mazzo. | **Da catturare**; usare testo fittizio. |
 | Importa mazzo e anteprima | Mazzi → Importa oppure anteprima di una classifica torneo: testo/file/URL supportati, riconoscimento righe, avvisi, riepilogo e conferma. | **Fixture**: lista demo con righe risolte e non risolte; URL remoto facoltativo. |
 | Importa mazzo da foto | Da Importa mazzo: scegli foto o fotocamera, rivedi risultato OCR e righe non riconosciute prima dell’importazione. | **Dispositivo / Fixture** per fotocamera e immagine di esempio. |
@@ -104,7 +105,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Game Review e anteprima | Testing Lab → revisione: analizza log e partite; anteprima della richiesta quando la funzione di analisi è disponibile. | **Fixture / Servizio** per l’analisi online. |
 | Coaching AI e anteprima | Competizione → Coaching, quando configurato: prepara e mostra la richiesta prima dell’invio; analisi, risultati e stati d’errore. | **Servizio / Fixture**: usare recap fittizi e mai mostrare chiavi. |
 | Storico giocatore / Trend | Home → riepilogo competitivo → storico giocatore: rendimenti, storico incontri e andamento. | **Fixture**: più partite senza nomi reali. |
-| Tornei | Mazzi → Tornei, quando la sorgente è disponibile: elenca eventi e apre Metagame, risultati o collegamenti esterni. | [Scuro](screenshots/competition/tournaments-dark.jpg) (senza risultati nella fixture; classifiche **Servizio / Fixture**) |
+| Tornei | Mazzi → Tornei, quando la sorgente è disponibile: elenca eventi e apre Metagame, risultati o collegamenti esterni. | [Scuro](screenshots/competition/tournaments-dark.jpg) (lista di eventi pubblici disponibile al momento della cattura; classifiche non fotografate) |
 | Risultati torneo / Mazzo classificato | Tornei → evento → classifica; seleziona una posizione per vedere/importare la relativa lista. | **Fixture / Servizio**: torneo+classifica dimostrativi o dati pubblici verificati. |
 | Metagame / Confronto col proprio mazzo | Da Tornei o Competizione: filtri formato, archetipi e confronto con un mazzo. | **Fixture / Servizio**: statistiche rappresentative. |
 | Tornei personali | Mazzi o Competizione → Tornei personali: archivio ed azione per crearne uno. | [Scuro](screenshots/competition/personal-tournaments-dark.jpg) (stato vuoto; dettaglio torneo **Fixture**) |
@@ -121,7 +122,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Impostazioni | Profilo → Impostazioni: identità e formato, lingue, tema, importazioni, backup, cloud, prezzi, notifiche, assistenza e manutenzione catalogo. | [Chiaro](screenshots/settings/settings-light.jpg) · [Scuro](screenshots/settings/settings-dark.jpg) |
 | Aspetto e anteprime | Impostazioni → Aspetto: selettore e anteprime dei temi; nel Profilo c’è anche l’accesso veloce. Non è una scheda globale separata. | [Scuro](screenshots/settings/themes-dark.jpg) |
 | Profilo Play! e lingua | Impostazioni → Profilo / Play!: identità da torneo, lingua delle carte e formato; il cambio lingua può far partire una sincronizzazione. | **Fixture**: identità fittizia. |
-| Sorgenti prezzi, CardTrader e Coaching AI | Sezioni Impostazioni: attivazione sorgenti, lingue/condizioni, configurazione e test delle integrazioni. | [Scuro](screenshots/settings/marketplace-dark.jpg) (sorgenti prezzi, non il dettaglio delle altre integrazioni) |
+| Sorgenti prezzi, CardTrader e Coaching AI | Sezioni Impostazioni: attivazione sorgenti, lingue/condizioni, configurazione e test delle integrazioni. | [Scuro](screenshots/settings/marketplace-dark.jpg) (sorgenti prezzi e stato del portachiavi del simulatore, senza credenziali) |
 | Backup e ripristino / Cloud | Impostazioni → Backup o Cloud: export/import dati e gestione sincronizzazione iCloud. | **Fixture / Servizio**; non usare un account iCloud personale. |
 | Catalogo, offline e banlist | Sezioni Impostazioni: spazio/cache, download offline, import banlist, salute e riparazione del catalogo, aggiornamento database e reset con conferma. | **Fixture**: spazio e stato riproducibili; reset solo in ambiente effimero. |
 | Notifiche rotazione | Impostazioni → Notifiche: configurazione degli avvisi di rotazione relativi al catalogo e ai mazzi. | **Dispositivo / Fixture** per il permesso e l’avviso iOS. |
@@ -137,14 +138,15 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Comandi Rapidi / Siri | L’azione passa alla scheda Mazzi, apre la vista competitiva e può precompilare l’editor partita; nessuna schermata Siri proprietaria. | **Dispositivo / Fixture**. |
 | Condivisione, link esterni e autorizzazioni iOS | Share sheet per file/mazzi, browser/app esterne, permessi fotocamera/notifiche e selezione file/foto sono gestiti da iOS. | **Dispositivo**; documentare il punto di entrata, non dati privati. |
 
-### Banco, proposta
+### Banco mazzo
 
-**Banco** è il nuovo editor del mazzo, in implementazione. Griglia e lista raggruppano Pokémon, Allenatori ed Energie; la ricerca trova o aggiunge carte all’interno del mazzo, mentre filtro per mancanti e controlli `+`/`−` agiscono sulla stampa mostrata. Le immagini e i conteggi sono legati alla variante esatta, mentre il totale e i limiti competitivi rimangono condivisi tra stampe con la stessa identità di gioco. Gli strumenti già presenti nel dettaglio mazzo restano raggiungibili. Le immagini sopra mostrano il percorso già catturato; Banco sarà indicato come fotografato solo dopo la verifica della build reale.
+**Banco mazzo** è l’editor del singolo mazzo, non un nuovo tab. La griglia mostra le stampe effettive e, quando disponibile, il numero di copie possedute per quella stampa. I pulsanti quantità e il filtro dei mancanti usano gli stessi dati del conteggio: i limiti competitivi rimangono condivisi tra ristampe equivalenti. Il layout lista resta disponibile e conserva i controlli di modifica e le alternative; Strumenti raccoglie formato, validazione, probabilità, simulatore, note e area competitiva. Condivisione ed export rimangono nella barra del mazzo.
 
 ## Provenienza e aggiornamento
 
 - Catture in italiano, iPhone 17/iOS 27.2 su simulatore. Due mazzi e 156 possessi sintetici; nessuna credenziale, profilo reale o prezzo inventato nelle catture dell’app.
 - Navigazione principale: build `b1e167e`. Ricerca, Lente e Indice: `df99e88`; in Arena, Mazzi, dettaglio Lente, confronto, Gioco e Mercato sono stati ricatturati a `32d33cd` dopo la correzione di contrasto. I due temi accompagnano la stessa mappa dei percorsi ma non costituiscono copertura di tutti i temi e stati.
 - Le catture delle schermate secondarie in Arena provengono dalla build `32d33cd` avviata sullo stesso simulatore; calendario e altri archivi locali possono essere vuoti nella fixture. Lo scanner illustrato è il fallback del simulatore, non una prova della fotocamera.
+- Banco: catture dalla build `43c5a20` con il mazzo sintetico Dragapult ex · Demo; quantità effettive della fixture, nessuna collezione personale.
 - Per aggiungere una cattura: avvia un simulatore pulito, usa fixture sintetiche, raggiungi la rotta dall’interfaccia, verifica il contenuto, esporta in JPEG ottimizzato e indica commit, dispositivo, tema e stato verificato. Formato file: `Docs/screenshots/<workflow>/<route>-<light|dark>.jpg`. Non archiviare video di test, dump di accessibilità, DB o schermate con dati personali.
 - Fonti della mappa: [RootView](../App/RootView.swift) e [avvio dell’app](../App/PokeTrainerLabApp.swift) per le entrate; [Features](../Features/) per le destinazioni, le condizioni di accesso e le azioni locali. Il [piano screenshot App Store](release/screenshot-plan.md) è separato: questo è un atlante di prodotto, non il materiale promozionale.
