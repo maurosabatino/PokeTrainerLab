@@ -15,7 +15,7 @@ struct AbilityRuleView: View {
                 .font(PTLTypography.headline)
                 .foregroundStyle(appTheme.palette.textPrimary)
             if let text = ability.text, !text.isEmpty {
-                Text(text)
+                Text(verbatim: CardRuleDisplayText.plainText(text))
                     .font(PTLTypography.subheadline)
                     .foregroundStyle(appTheme.palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

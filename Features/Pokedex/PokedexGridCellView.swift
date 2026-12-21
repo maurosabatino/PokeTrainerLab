@@ -39,8 +39,9 @@ struct PokedexGridCellView: View {
     private var sprite: some View {
         PokedexArtworkView(
             artwork: species.artwork,
-            presentation: .lightweight,
-            fallbackCard: species.representativeCard
+            presentation: .detailed,
+            fallbackCard: species.representativeCard,
+            displayBucket: .rowThumbnail
         )
         .frame(maxWidth: .infinity)
         .frame(height: Self.artworkHeight)

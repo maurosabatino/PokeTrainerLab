@@ -118,10 +118,14 @@ struct DeckCompositionStrip: View {
 
     private func metric(_ label: String, count: Int, icon: String) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-            Label(label, systemImage: icon)
-                .font(.subheadline)
-                .foregroundStyle(appTheme.palette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: PTLSpacing.xxs) {
+                Image(systemName: icon)
+                    .accessibilityHidden(true)
+                Text(label)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(PTLTypography.caption)
+            .foregroundStyle(appTheme.palette.textSecondary)
             Text(count, format: .number)
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
@@ -261,10 +265,16 @@ struct DeckMatchOverview: View {
     }
 
     private var previewCards: [PokemonCard] {
-        let ordered = viewModel.deck.cards.sorted { lhs, rhs in
+        let deck = viewModel.deck
+        let ordered = deck.cards.sorted { lhs, rhs in
             if (lhs.section == .pokemon) != (rhs.section == .pokemon) {
                 return lhs.section == .pokemon
             }
+            let leftMatches = viewModel.cardsByVariantID[lhs.variantID]
+                .map { DeckArtworkNameMatch.matches($0.name, in: deck.name) } ?? false
+            let rightMatches = viewModel.cardsByVariantID[rhs.variantID]
+                .map { DeckArtworkNameMatch.matches($0.name, in: deck.name) } ?? false
+            if leftMatches != rightMatches { return leftMatches }
             if lhs.quantity != rhs.quantity { return lhs.quantity > rhs.quantity }
             return lhs.variantID < rhs.variantID
         }
@@ -297,5 +307,20 @@ struct DeckMatchOverview: View {
                 .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
+    }
+}
+
+/// Prefer the actual Pokémon whose name the player used for the deck.
+enum DeckArtworkNameMatch {
+    nonisolated static func matches(_ cardName: String, in deckName: String) -> Bool {
+        let card = words(cardName)
+        guard !card.isEmpty else { return false }
+        let deck = words(deckName)
+        return (" " + deck + " ").contains(" " + card + " ")
+    }
+
+    private nonisolated static func words(_ name: String) -> String {
+        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
     }
 }

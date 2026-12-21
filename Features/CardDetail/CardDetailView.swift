@@ -12,9 +12,9 @@ struct CardDetailView: View {
     @State var viewModel: CardDetailViewModel
     @State var isFullscreenPresented = false
     @State var isSheetFullscreenPresented = false
-    @State var isLensPresented = false
-    @State var isComparisonPresented = false
-    @State var activeSection: CardLensSection = .play
+    @State var lensRequest: CardLensSection?
+    @State var activeSection: CardLensSection?
+    @State var comparisonRequest: CardComparisonRequest?
     @State var lensDetent: PresentationDetent = .large
     @State var comparisonSelection: PokemonCard?
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
@@ -96,15 +96,17 @@ struct CardDetailView: View {
             }
         }
         .fullScreenCover(isPresented: $isFullscreenPresented) { fullscreenArtwork }
-        .sheet(isPresented: $isLensPresented) {
+        .sheet(item: $lensRequest, onDismiss: { activeSection = nil }) { initial in
             if let card = viewModel.card {
-                lensSheet(card: card)
+                lensSheet(card: card, initial: initial)
                     .presentationDetents([.medium, .large], selection: $lensDetent)
                     .presentationDragIndicator(.visible)
                     .fullScreenCover(isPresented: $isSheetFullscreenPresented) { fullscreenArtwork }
             }
         }
-        .sheet(isPresented: $isComparisonPresented) { comparisonSheet }
+        .sheet(item: $comparisonRequest, onDismiss: { comparisonSelection = nil }) { initial in
+            comparisonSheet(initial: initial.printing)
+        }
     }
 
     var decksContent: some View {
@@ -270,32 +272,7 @@ struct CardDetailView: View {
 // MARK: - Card detail sections
 
 extension CardDetailView {
-    func defenseStats(details: PokemonDetails, includeIdentity: Bool) -> some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.md) {
-            Text(L10n.CardDetail.statistics)
-                .font(PTLTypography.headline)
-                .accessibilityAddTraits(.isHeader)
-            LazyVGrid(
-                columns: dynamicTypeSize.isAccessibilitySize
-                    ? [GridItem(.flexible())]
-                    : [GridItem(.flexible()), GridItem(.flexible())],
-                spacing: PTLSpacing.md
-            ) {
-                if includeIdentity {
-                    statCell(label: L10n.CardDetail.hp) {
-                        Text(details.hp.map(String.init) ?? "—")
-                            .font(PTLTypography.subheadlineSemibold)
-                    }
-                    statCell(label: L10n.CardDetail.type) { energyRow(types: details.types) }
-                }
-                statCell(label: L10n.CardDetail.weakness) { weaknessContent(details.weakness) }
-                statCell(label: L10n.CardDetail.retreat) { retreatContent(details.retreatCost) }
-            }
-        }
-        .foregroundStyle(appTheme.palette.textPrimary)
-    }
-
-    func statCell(label: String, @ViewBuilder content: () -> some View) -> some View {
+    func statCell(label: String, flat: Bool = false, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(.caption)
@@ -303,9 +280,8 @@ extension CardDetailView {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(PTLSpacing.sm)
-        .background(appTheme.palette.tint)
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
+        .padding(flat ? 0 : PTLSpacing.sm)
+        .background(flat ? Color.clear : appTheme.palette.tint, in: RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
     }
 
     @ViewBuilder
@@ -322,7 +298,7 @@ extension CardDetailView {
     }
 
     @ViewBuilder
-    private func weaknessContent(_ weakness: CardWeakness?) -> some View {
+    func weaknessContent(_ weakness: CardWeakness?) -> some View {
         if let weakness {
             HStack(spacing: 4) {
                 ForEach(weakness.types, id: \.self) { EnergyCircle(type: $0, size: 20) }
@@ -340,7 +316,7 @@ extension CardDetailView {
     }
 
     @ViewBuilder
-    private func retreatContent(_ cost: Int?) -> some View {
+    func retreatContent(_ cost: Int?) -> some View {
         if let cost, cost > 0 {
             HStack(spacing: 2) {
                 ForEach(0 ..< min(cost, 5), id: \.self) { _ in EnergyCircle(type: .colorless, size: 20) }
@@ -353,8 +329,10 @@ extension CardDetailView {
     }
 
     func movesCard(card: PokemonCard) -> some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.md) {
-            ForEach(Array(card.rules.enumerated()), id: \.offset) { index, rule in
+        let rules = card.rules.filter { if case .ability = $0 { return true }; return false }
+            + card.rules.filter { if case .ability = $0 { return false }; return true }
+        return VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            ForEach(Array(rules.enumerated()), id: \.offset) { index, rule in
                 if index > 0 { Divider() }
                 CardRuleBlockView(rule: rule)
             }

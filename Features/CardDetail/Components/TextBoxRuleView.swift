@@ -1,3 +1,4 @@
+import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 
@@ -33,7 +34,7 @@ struct TextBoxRuleView: View {
             }
 
             if let text, !text.isEmpty {
-                Text(text)
+                Text(verbatim: CardRuleDisplayText.plainText(text))
                     .font(.subheadline)
                     .foregroundStyle(appTheme.palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

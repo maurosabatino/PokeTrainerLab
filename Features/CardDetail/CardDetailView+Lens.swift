@@ -3,8 +3,15 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 extension CardDetailView {
-    enum CardLensSection: String, CaseIterable {
+    struct CardComparisonRequest: Identifiable {
+        let printing: PokemonCard
+        var id: String { printing.identity.variantID }
+    }
+
+    enum CardLensSection: String, CaseIterable, Identifiable {
         case collection, play, market
+
+        var id: String { rawValue }
 
         var title: String {
             switch self {
@@ -120,10 +127,11 @@ extension CardDetailView {
 
     private func comparisonButton(card: PokemonCard) -> some View {
         Button {
-            comparisonSelection = viewModel.lensPrintings.first {
+            guard let alternate = viewModel.lensPrintings.first(where: {
                 $0.identity.variantID != card.identity.variantID
-            }
-            isComparisonPresented = true
+            }) else { return }
+            comparisonSelection = nil
+            comparisonRequest = CardComparisonRequest(printing: alternate)
         } label: {
             Label(L10n.CardDetail.lensCompare, systemImage: "rectangle.split.2x1")
                 .font(.subheadline.weight(.semibold))
@@ -184,8 +192,10 @@ extension CardDetailView {
             let language = viewModel.selectedOwnershipLanguage
             Label {
                 let count = viewModel.copiesCount(for: card, language: language)
-                Text(verbatim: "\(count) \(L10n.CardDetail.ownedCopies) · \(language.shortCode)")
+                Text(verbatim: "\(L10n.MyCollection.copiesBadge(count)) · \(language.shortCode)")
                     .monospacedDigit()
+                    .accessibilityLabel(L10n.Common.Accessibility.ownedCopies(name: card.name, count: count))
+                    .accessibilityValue(language.localizedName)
             } icon: {
                 Image(systemName: "square.stack")
             }
@@ -205,9 +215,9 @@ extension CardDetailView {
     }
 
     private func presentLens(_ section: CardLensSection) {
-        activeSection = section
+        activeSection = nil
         lensDetent = .large
-        isLensPresented = true
+        lensRequest = section
     }
 
     @ViewBuilder
@@ -225,14 +235,15 @@ extension CardDetailView {
 
     // MARK: - Indice
 
-    func lensSheet(card: PokemonCard) -> some View {
-        NavigationStack {
+    func lensSheet(card: PokemonCard, initial: CardLensSection) -> some View {
+        let selection = activeSection ?? initial
+        return NavigationStack {
             VStack(spacing: 0) {
                 lensSheetHeader(card: card)
-                lensSectionTabs
+                lensSectionTabs(selection: selection)
                 ScrollView {
                     VStack(alignment: .leading, spacing: PTLSpacing.lg) {
-                        switch activeSection {
+                        switch selection {
                         case .collection: lensCollection(card: card)
                         case .play: lensGame(card: card)
                         case .market: pricingContent
@@ -243,10 +254,10 @@ extension CardDetailView {
                     .frame(maxWidth: 700)
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
-                .id(activeSection)
-                .accessibilityIdentifier("cardLens.content.\(activeSection.rawValue)")
+                .id(selection)
+                .accessibilityIdentifier("cardLens.content.\(selection.rawValue)")
                 .refreshable {
-                    if activeSection == .market {
+                    if selection == .market {
                         await loadPrices(forceCardTraderRefresh: true)
                     }
                 }
@@ -272,7 +283,7 @@ extension CardDetailView {
             lensIdentity(card: card, compact: true)
             Spacer(minLength: 0)
             Button {
-                isLensPresented = false
+                lensRequest = nil
             } label: {
                 Image(systemName: "xmark")
                     .font(.subheadline.weight(.semibold))
@@ -290,12 +301,12 @@ extension CardDetailView {
         .frame(maxWidth: 700)
     }
 
-    private var lensSectionTabs: some View {
+    private func lensSectionTabs(selection: CardLensSection) -> some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
-                ScrollView(.horizontal) { HStack(spacing: PTLSpacing.lg) { lensSectionButtons } }
+                ScrollView(.horizontal) { HStack(spacing: PTLSpacing.lg) { lensSectionButtons(selection: selection) } }
             } else {
-                HStack(spacing: 0) { lensSectionButtons }
+                HStack(spacing: 0) { lensSectionButtons(selection: selection) }
             }
         }
         .frame(maxWidth: 700)
@@ -303,27 +314,27 @@ extension CardDetailView {
         .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
     }
 
-    private var lensSectionButtons: some View {
+    private func lensSectionButtons(selection: CardLensSection) -> some View {
         ForEach(CardLensSection.allCases, id: \.self) { section in
             Button {
                 activeSection = section
             } label: {
                 Text(section.title)
-                    .font(.subheadline.weight(activeSection == section ? .semibold : .regular))
+                    .font(.subheadline.weight(selection == section ? .semibold : .regular))
                     .lineLimit(1)
                     .foregroundStyle(
-                        activeSection == section ? appTheme.palette.accentText : appTheme.palette.textSecondary
+                        selection == section ? appTheme.palette.accentText : appTheme.palette.textSecondary
                     )
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .overlay(alignment: .bottom) {
                         Rectangle()
-                            .fill(activeSection == section ? appTheme.palette.accent : .clear)
+                            .fill(selection == section ? appTheme.palette.accent : .clear)
                             .frame(height: 2)
                     }
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(activeSection == section ? .isSelected : [])
+            .accessibilityAddTraits(selection == section ? .isSelected : [])
             .accessibilityIdentifier("cardLens.tab.\(section.rawValue)")
         }
     }
@@ -379,10 +390,11 @@ extension CardDetailView {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: PTLSpacing.md))
                 : AnyLayout(HStackLayout(alignment: .top, spacing: PTLSpacing.lg))
             layout {
-                statCell(label: L10n.CardDetail.hp) { Text(hp, format: .number).font(.title3.weight(.semibold)) }
-                statCell(label: L10n.CardDetail.type) { energyRow(types: details.types) }
-                if let mark = card.regulationMark {
-                    statCell(label: L10n.CardDetail.regulationMark) { Text(mark).font(.title3.weight(.semibold)) }
+                statCell(label: L10n.CardDetail.hp, flat: true) {
+                    Text(hp, format: .number).font(PTLTypography.title3)
+                }
+                statCell(label: L10n.CardDetail.type, flat: true) {
+                    energyRow(types: details.types).accessibilityLabel(details.types.map(\.italianName).joined(separator: ", "))
                 }
             }
         }
@@ -404,12 +416,46 @@ extension CardDetailView {
         }
     }
 
+    func defenseStats(details: PokemonDetails, includeIdentity: Bool) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) {
+                Text(L10n.CardDetail.statistics)
+                    .font(PTLTypography.headline)
+                    .accessibilityAddTraits(.isHeader)
+                if let mark = viewModel.card?.regulationMark {
+                    Spacer(minLength: PTLSpacing.xs)
+                    Text(verbatim: "Reg. \(mark)")
+                        .font(PTLTypography.caption)
+                        .accessibilityLabel("\(L10n.CardDetail.regulationMark): \(mark)")
+                }
+            }
+            LazyVGrid(
+                columns: dynamicTypeSize.isAccessibilitySize
+                    ? [GridItem(.flexible())]
+                    : [GridItem(.flexible()), GridItem(.flexible())],
+                spacing: PTLSpacing.md
+            ) {
+                if includeIdentity {
+                    statCell(label: L10n.CardDetail.hp) {
+                        Text(details.hp.map(String.init) ?? "—")
+                            .font(PTLTypography.subheadlineSemibold)
+                    }
+                    statCell(label: L10n.CardDetail.type) { energyRow(types: details.types) }
+                }
+                statCell(label: L10n.CardDetail.weakness) { weaknessContent(details.weakness) }
+                statCell(label: L10n.CardDetail.retreat) { retreatContent(details.retreatCost) }
+            }
+        }
+        .foregroundStyle(appTheme.palette.textPrimary)
+    }
+
     // MARK: - Confronto
 
-    var comparisonSheet: some View {
-        NavigationStack {
+    func comparisonSheet(initial: PokemonCard) -> some View {
+        let alternate = comparisonSelection ?? initial
+        return NavigationStack {
             ScrollView {
-                if let current = viewModel.card, let alternate = comparisonSelection {
+                if let current = viewModel.card {
                     VStack(alignment: .leading, spacing: PTLSpacing.xl) {
                         LazyVGrid(
                             columns: comparisonColumns,
@@ -419,10 +465,13 @@ extension CardDetailView {
                             comparedPrinting(current)
                             comparedPrinting(alternate)
                         }
-                        Picker(L10n.CardDetail.printings, selection: $comparisonSelection) {
+                        Picker(L10n.CardDetail.printings, selection: Binding(
+                            get: { comparisonSelection ?? initial },
+                            set: { comparisonSelection = $0 }
+                        )) {
                             ForEach(viewModel.lensPrintings.filter { $0.identity.variantID != current.identity.variantID },
                                     id: \.identity.variantID) { printing in
-                                Text(printingLabel(printing)).tag(Optional(printing))
+                                Text(printingLabel(printing)).tag(printing)
                             }
                         }
                         .pickerStyle(.menu)
@@ -433,10 +482,9 @@ extension CardDetailView {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let alternate = comparisonSelection {
-                    Button {
+                Button {
                         viewModel.selectPrinting(alternate)
-                        isComparisonPresented = false
+                        comparisonRequest = nil
                     } label: {
                         Text(L10n.CardDetail.lensOpenPrinting)
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -448,14 +496,13 @@ extension CardDetailView {
                     .frame(maxWidth: .infinity)
                     .background(appTheme.palette.surface)
                     .overlay(alignment: .top) { Divider() }
-                }
             }
             .background(appTheme.palette.background)
             .navigationTitle(L10n.CardDetail.lensCompare)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.Common.close) { isComparisonPresented = false }
+                    Button(L10n.Common.close) { comparisonRequest = nil }
                 }
             }
         }

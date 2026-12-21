@@ -30,7 +30,7 @@ struct AttackRuleView: View {
             .foregroundStyle(appTheme.palette.textPrimary)
 
             if let text = attack.text, !text.isEmpty {
-                Text(text)
+                Text(verbatim: CardRuleDisplayText.plainText(text))
                     .font(PTLTypography.subheadline)
                     .foregroundStyle(appTheme.palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

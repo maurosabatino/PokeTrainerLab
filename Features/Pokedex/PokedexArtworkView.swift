@@ -21,12 +21,13 @@ struct PokedexArtworkView: View {
     /// VoiceOver label, e.g. "Artwork di Charizard"; nil hides the
     /// image when the surrounding row already names the species.
     var accessibilityLabel: String?
+    var displayBucket: PTLImageDisplayBucket?
 
     /// Lightweight surfaces (grid sprite 72pt, list 56pt, evolution)
     /// decode the row bucket (256px covers 85pt at 3x); detailed
     /// surfaces (hero, forms) decode the detail bucket (slice J).
     private var bucket: PTLImageDisplayBucket {
-        presentation == .lightweight ? .rowThumbnail : .detail
+        displayBucket ?? (presentation == .lightweight ? .rowThumbnail : .detail)
     }
 
     private var candidates: [URL] {

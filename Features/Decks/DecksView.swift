@@ -387,7 +387,11 @@ private extension DecksView {
                 let lhsIsPokemon = lhs.section == .pokemon
                 let rhsIsPokemon = rhs.section == .pokemon
                 if lhsIsPokemon != rhsIsPokemon { return lhsIsPokemon }
-                return lhs.quantity > rhs.quantity
+                let leftMatches = byID[lhs.variantID].map { DeckArtworkNameMatch.matches($0.name, in: deck.name) } ?? false
+                let rightMatches = byID[rhs.variantID].map { DeckArtworkNameMatch.matches($0.name, in: deck.name) } ?? false
+                if leftMatches != rightMatches { return leftMatches }
+                if lhs.quantity != rhs.quantity { return lhs.quantity > rhs.quantity }
+                return lhs.variantID < rhs.variantID
             }.compactMap { byID[$0.variantID] }
             return (candidates.first { $0.images.front != nil } ?? candidates.first).map { (deck.id, $0) }
         }, uniquingKeysWith: { first, _ in first })

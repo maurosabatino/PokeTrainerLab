@@ -141,6 +141,7 @@ enum HomeDashboardBuilder {
                     card: card,
                     isPokemon: deckCard.section == .pokemon,
                     hasArtwork: card.images.front != nil,
+                    matchesDeckName: DeckArtworkNameMatch.matches(card.name, in: deck.name),
                     quantity: deckCard.quantity,
                     offset: offset
                 )
@@ -153,6 +154,7 @@ enum HomeDashboardBuilder {
         let card: PokemonCard
         let isPokemon: Bool
         let hasArtwork: Bool
+        let matchesDeckName: Bool
         let quantity: Int
         let offset: Int
     }
@@ -163,6 +165,7 @@ enum HomeDashboardBuilder {
     ) -> Bool {
         if lhs.isPokemon != rhs.isPokemon { return !lhs.isPokemon }
         if lhs.hasArtwork != rhs.hasArtwork { return !lhs.hasArtwork }
+        if lhs.matchesDeckName != rhs.matchesDeckName { return !lhs.matchesDeckName }
         if lhs.quantity != rhs.quantity { return lhs.quantity < rhs.quantity }
         return lhs.offset > rhs.offset
     }
