@@ -12,6 +12,7 @@ Deck validation must use `deckLimitID`. See [Card Identity Model](Docs/03%20Arch
 
 Full documentation lives in [`Docs/`](Docs/README.md):
 
+- [Atlante delle schermate](Docs/SCREEN_ATLAS.md) — inventario dei flussi e screenshot reali chiari/scuri
 - [Product Operating Model](Docs/01%20Product/Product%20Operating%20Model.md) — vision, persona, roadmap
 - [Architecture Overview](Docs/03%20Architecture/Overview.md) — layers, modules, dependency flow
 - [Data Flow](Docs/03%20Architecture/DataFlow.md) — loading strategy, caching, threading

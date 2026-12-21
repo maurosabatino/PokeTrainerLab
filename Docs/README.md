@@ -4,6 +4,8 @@
 
 ## Agent-Ready Entry Points
 
+- [Atlante delle schermate](SCREEN_ATLAS.md) — navigazione, funzioni e catture reali; include stati non fotografati.
+
 - [Product Vision](product/vision.md) - what Poké TrainerLab is, who it serves, and what it optimizes for.
 - [Architecture Overview](architecture/overview.md) - SwiftUI, MVVM, dependency container, repositories, persistence, dataset, and sync direction.
 - [Manuale di performance](architecture/performance.md) - concorrenza, cataloghi grandi, audit dei flussi e verifica con Instruments.
@@ -31,7 +33,7 @@ The single source of truth for product vision, persona, principles, and roadmap.
 
 User research, flows, wireframes, and UX decisions.
 
-In progress.
+- [Atlante delle schermate](SCREEN_ATLAS.md) — mappa della UI navigabile e copertura delle catture.
 
 ### 03 Architecture
 
@@ -71,6 +73,7 @@ In progress.
 | I want to... | Go to |
 |---|---|
 | Understand the product vision | [[Product Operating Model]] and [Product Vision](product/vision.md) |
+| Look up a screen or its screenshot | [Atlante delle schermate](SCREEN_ATLAS.md) |
 | See what's next on the roadmap | [[Product Operating Model#Roadmap]] and [Frontend Roadmap](tasks/frontend-roadmap.md) |
 | Understand the app architecture | [[Overview]] and [Architecture Overview](architecture/overview.md) |
 | Add a new feature slice | [Feature Slice](architecture/feature-slice.md) |
