@@ -70,9 +70,8 @@ public struct PurchasePlan: Sendable, Hashable {
     }
 }
 
-/// Marketplaces the app links out to for a card search. The app only builds
-/// a search URL and opens it in the browser: it never scrapes offers and
-/// never shows a marketplace price it did not already store.
+/// Marketplace destinations. Deck purchase plans use card-name searches;
+/// card detail can use a verified product ID through MarketplacePrintingLink.
 public enum MarketplaceSearch: String, Sendable, Hashable, CaseIterable {
     case cardTrader
     case cardmarket
@@ -109,14 +108,10 @@ public enum MarketplaceSearch: String, Sendable, Hashable, CaseIterable {
     /// preferences *where the marketplace search page really
     /// supports them*. Neither search page exposes verified
     /// condition/language URL parameters (Cardmarket's
-    /// `language=`/`minCondition=` are product-page offer filters,
-    /// and the app stores no verified product-page URL), so today
-    /// this returns the plain search URL for both marketplaces
-    /// rather than appending parameters that would silently do
-    /// nothing. The preferences still filter the CardTrader quote
-    /// in card detail, where support is real. Revisit if a
-    /// marketplace documents search filters or the app gains a
-    /// verified exact card-page link.
+    /// `language=`/`minCondition=` are product-page offer filters),
+    /// so this returns the plain search URL for both marketplaces.
+    /// The preferences still filter the CardTrader quote in card detail,
+    /// where support is real.
     public func searchURL(
         cardName: String,
         preferences: MarketplacePreferences
