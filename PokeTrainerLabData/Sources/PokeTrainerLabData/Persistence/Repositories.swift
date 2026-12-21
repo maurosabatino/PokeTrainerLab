@@ -77,13 +77,14 @@ struct GRDBCardRepository: CardRepository {
 
     func cards() async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
-            try cardResolver.resolve(PokemonCardRecord.fetchAll(db), in: db)
+            try cardResolver.resolve(PokemonCardRecord.filter(AnniversaryCatalogAliases.visible).fetchAll(db), in: db)
         }
     }
 
     func cards(language: CardLanguage) async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
-            let records = try PokemonCardRecord.filter(Column("language") == language.identifier).fetchAll(db)
+            let records = try PokemonCardRecord.filter(Column("language") == language.identifier)
+                .filter(AnniversaryCatalogAliases.visible).fetchAll(db)
             return try cardResolver.resolve(records, in: db)
         }
     }
@@ -97,7 +98,8 @@ struct GRDBCardRepository: CardRepository {
                 let keys = Array(values)
                 for offset in stride(from: 0, to: keys.count, by: 500) {
                     let chunk = Array(keys[offset ..< min(offset + 500, keys.count)])
-                    let matches = try PokemonCardRecord.filter(chunk.contains(Column(column))).fetchAll(db)
+                    let request = PokemonCardRecord.filter(chunk.contains(Column(column)))
+                    let matches = try (column == "id" ? request : request.filter(AnniversaryCatalogAliases.visible)).fetchAll(db)
                     for record in matches where seen[record.id, default: []].insert(record.language).inserted {
                         records.append(record)
                     }
@@ -118,6 +120,7 @@ struct GRDBCardRepository: CardRepository {
         try await database.dbWriter.read { db in
             let records = try PokemonCardRecord
                 .filter(Column("set_code") == setCode && Column("language") == language.identifier)
+                .filter(AnniversaryCatalogAliases.visible)
                 .fetchAll(db)
             return try cardResolver.resolve(records, in: db)
         }
@@ -141,6 +144,7 @@ struct GRDBCardRepository: CardRepository {
         try await database.dbWriter.read { db in
             let records = try PokemonCardRecord
                 .filter(Column("deck_limit_id") == deckLimitID && Column("language") == language.identifier)
+                .filter(AnniversaryCatalogAliases.visible)
                 .fetchAll(db)
             return try cardResolver.resolve(records, in: db)
         }
@@ -155,6 +159,7 @@ struct GRDBCardRepository: CardRepository {
             let records = try PokemonCardRecord
                 .filter(sql: "name LIKE ? ESCAPE '\\' AND language = ?",
                         arguments: ["%\(safeName)%", language.identifier])
+                .filter(AnniversaryCatalogAliases.visible)
                 .fetchAll(db)
             return try cardResolver.resolve(records, in: db)
         }
@@ -179,6 +184,7 @@ struct GRDBCardRepository: CardRepository {
                 .filter(Column("set_code") == setCode
                         && Column("language") == language.identifier
                         && Column("collector_number_numerator") == collectorNumber)
+                .filter(AnniversaryCatalogAliases.visible)
                 .fetchAll(db)
             return try cardResolver.resolve(records, in: db)
         }
@@ -202,7 +208,7 @@ struct GRDBCardRepository: CardRepository {
     func cardSummaries() async throws -> [CardSummary] {
         try await database.dbWriter.read { db in
             try PokemonCardSummaryRecord.fetchAll(
-                db, sql: "SELECT \(Self.summaryColumns) FROM pokemon_card"
+                db, sql: "SELECT \(Self.summaryColumns) FROM pokemon_card WHERE \(AnniversaryCatalogAliases.visibleSQL)"
             ).map(RecordMappers.summary(from:))
         }
     }
@@ -211,7 +217,10 @@ struct GRDBCardRepository: CardRepository {
         try await database.dbWriter.read { db in
             try PokemonCardSummaryRecord.fetchAll(
                 db,
-                sql: "SELECT \(Self.summaryColumns) FROM pokemon_card WHERE set_code = ? AND language = ?",
+                sql: """
+                    SELECT \(Self.summaryColumns) FROM pokemon_card
+                    WHERE set_code = ? AND language = ? AND \(AnniversaryCatalogAliases.visibleSQL)
+                    """,
                 arguments: [set.code, set.language.identifier]
             ).map(RecordMappers.summary(from:))
         }
@@ -221,7 +230,7 @@ struct GRDBCardRepository: CardRepository {
         try await database.dbWriter.read { db in
             try PokemonCardSummaryRecord.fetchAll(
                 db,
-                sql: "SELECT \(Self.summaryColumns) FROM pokemon_card WHERE language = ?",
+                sql: "SELECT \(Self.summaryColumns) FROM pokemon_card WHERE language = ? AND \(AnniversaryCatalogAliases.visibleSQL)",
                 arguments: [language.identifier]
             ).map(RecordMappers.summary(from:))
         }
@@ -262,6 +271,9 @@ struct GRDBCardRepository: CardRepository {
         try await database.dbWriter.write { db in
             for card in cards {
                 try RecordMappers.record(from: card).upsert(db)
+            }
+            if cards.contains(where: { $0.setCode == "30th" }) {
+                try AnniversaryCatalogAliases.consolidateOwnership(in: db)
             }
         }
     }

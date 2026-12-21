@@ -41,3 +41,14 @@ some Trainer cards and the “Basic” prefix on basic Energy are catalog
 aliases for browsing, not new ownership keys or evidence of format legality.
 Pokémon keep the existing within-set grouping; switching prints still
 selects a distinct `variantID` for ownership, prices and artwork.
+
+## Legacy 30th Celebration aliases
+
+Older TCGdex imports could store both `__holo` and
+`__normal+stamp-30th-anniversary` beside one stamped printing.
+`AnniversaryCatalogAliases` hides only exact aliases of a current
+stamped primary with the same set, language, number, deck identity and
+artwork. It consolidates ownership by language in one transaction at
+database open and after a relevant catalog upsert. Historical card IDs
+remain addressable by exact ID so saved decks, prices, and collection
+references are not discarded. No schema change or reset is needed.

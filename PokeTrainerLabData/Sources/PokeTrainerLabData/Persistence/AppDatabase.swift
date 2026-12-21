@@ -18,6 +18,7 @@ public final class AppDatabase: @unchecked Sendable {
         self.dbWriter = dbWriter
         self.recovery = recovery
         try AppDatabase.migrator.migrate(dbWriter)
+        try dbWriter.write { try AnniversaryCatalogAliases.consolidateOwnership(in: $0) }
     }
 
     /// In-memory store, ideal for tests. Schema identical to production.
