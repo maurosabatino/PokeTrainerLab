@@ -14,14 +14,14 @@ extension ExpansionViewModel {
         )
     }
 
-    func regularSlotIdentity(_ card: PokemonCard) -> CollectionSlotIdentity {
+    nonisolated static func regularSlotIdentity(_ card: PokemonCard) -> CollectionSlotIdentity {
         CollectionSlotIdentity(
             setCode: card.setCode, collectorNumber: card.collectorNumber.full,
             functionalCardID: card.identity.functionalCardID
         )
     }
 
-    func separateSlot(_ slot: CardCollectionSlot) -> [CardCollectionSlot] {
+    nonisolated static func separateSlot(_ slot: CardCollectionSlot) -> [CardCollectionSlot] {
         slot.variants.map { card in
             CardCollectionSlot(
                 identity: CollectionSlotIdentity(

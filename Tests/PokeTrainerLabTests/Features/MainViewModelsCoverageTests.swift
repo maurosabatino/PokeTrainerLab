@@ -91,6 +91,42 @@ final class MainViewModelsCoverageTests: XCTestCase {
         XCTAssertFalse(model.isLoading)
     }
 
+    func testExpansionLatestFilterWinsAndBinderKeepsEveryPocket() async {
+        let weedle = pokemon(id: "sv01-013", name: "Weedle", dexID: 13)
+        let kakuna = pokemon(id: "sv01-014", name: "Kakuna", dexID: 14)
+        let set = CardSet(
+            id: "sv01", code: "sv01", name: "Fixture", abbreviation: "SVI",
+            language: .english, recordsCount: 2, seriesID: "sv", sortOrder: 0
+        )
+        let ownership = CardOwnership(variantID: weedle.id, copiesCount: 2)
+        let model = ExpansionViewModel(
+            set: set,
+            cardRepository: CardStub(stored: [weedle, kakuna]),
+            cardOwnershipRepository: OwnershipStub(stored: [ownership])
+        )
+        await model.load()
+        XCTAssertEqual(model.binderSlots.count, 2)
+        XCTAssertEqual(model.binderOwnedIDs.count, 1)
+
+        model.searchText = "weedle"
+        let superseded = model.applyFilters(debounce: true)
+        model.searchText = "kakuna"
+        await model.applyFilters().value
+        await superseded.value
+        XCTAssertEqual(model.filteredCards.map(\.id), [kakuna.id])
+        XCTAssertEqual(model.binderVisibleIDs.count, 1)
+        XCTAssertEqual(model.binderSlots.count, 2)
+
+        await model.refreshOwnership()
+        XCTAssertEqual(model.filteredCards.map(\.id), [kakuna.id])
+        XCTAssertEqual(model.binderOwnedIDs.count, 1)
+
+        model.searchText = ""
+        model.ownershipFilter = .owned
+        await model.applyFilters().value
+        XCTAssertEqual(model.filteredSlots.map(\.representativeCard.id), [weedle.id])
+    }
+
     // MARK: - Tournaments
 
     private final class TournamentStub: TournamentRepository, @unchecked Sendable {

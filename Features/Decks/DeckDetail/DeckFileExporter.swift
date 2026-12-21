@@ -1,25 +1,39 @@
+import CoreTransferable
 import Foundation
 import PokeTrainerLabDomain
+import UniformTypeIdentifiers
 
-/// Writes the standalone CSV/JSON deck files to the temporary
-/// directory for `ShareLink`. Sharing copies them out; nothing is
-/// kept as a second source of truth.
-struct DeckFileExporter {
-    struct Output {
-        let csvURL: URL
-        let jsonURL: URL
+/// The system requests just the selected representation when sharing.
+enum DeckFileExporter {
+    struct CSV: Transferable {
+        let deck: Deck
+        let cardsByVariantID: [String: PokemonCard]
+
+        static var transferRepresentation: some TransferRepresentation {
+            DataRepresentation(exportedContentType: .commaSeparatedText) { item in
+                let csv = ExportDeckCSVUseCase().execute(deck: item.deck, cardsByVariantID: item.cardsByVariantID)
+                return Data(csv.utf8)
+            }
+            .suggestedFileName { item in DeckFileExporter.fileBaseName(for: item.deck.name) + ".csv" }
+        }
     }
 
-    func export(deck: Deck, cardsByVariantID: [String: PokemonCard]) throws -> Output {
-        let baseName = Self.fileBaseName(for: deck.name)
-        let directory = FileManager.default.temporaryDirectory
-        let csvURL = directory.appendingPathComponent("\(baseName).csv")
-        let jsonURL = directory.appendingPathComponent("\(baseName).json")
-        try ExportDeckCSVUseCase().execute(deck: deck, cardsByVariantID: cardsByVariantID)
-            .write(to: csvURL, atomically: true, encoding: .utf8)
-        try ExportDeckJSONUseCase().execute(deck: deck, cardsByVariantID: cardsByVariantID)
-            .write(to: jsonURL, options: .atomic)
-        return Output(csvURL: csvURL, jsonURL: jsonURL)
+    struct JSON: Transferable {
+        let deck: Deck
+        let cardsByVariantID: [String: PokemonCard]
+        let logger: AppLogger?
+
+        static var transferRepresentation: some TransferRepresentation {
+            DataRepresentation(exportedContentType: .json) { item in
+                do {
+                    return try ExportDeckJSONUseCase().execute(deck: item.deck, cardsByVariantID: item.cardsByVariantID)
+                } catch {
+                    item.logger?.error("Could not encode deck JSON export: \(error)")
+                    throw error
+                }
+            }
+            .suggestedFileName { item in DeckFileExporter.fileBaseName(for: item.deck.name) + ".json" }
+        }
     }
 
     private static func fileBaseName(for deckName: String) -> String {

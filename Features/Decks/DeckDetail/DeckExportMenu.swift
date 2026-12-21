@@ -7,7 +7,6 @@ struct DeckExportMenu: View {
     @State private var statistics: MatchStatistics?
     @State private var isShareQRPresented = false
     @State private var isDeckListPDFPresented = false
-    @State private var fileExport: DeckFileExporter.Output?
 
     let deck: Deck
     let cardsByVariantID: [String: PokemonCard]
@@ -27,13 +26,17 @@ struct DeckExportMenu: View {
             ShareLink(item: report) {
                 Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")
             }
-            if let fileExport {
-                ShareLink(item: fileExport.csvURL) {
-                    Label(L10n.Decks.Export.csv, systemImage: "tablecells")
-                }
-                ShareLink(item: fileExport.jsonURL) {
-                    Label(L10n.Decks.Export.json, systemImage: "curlybraces")
-                }
+            ShareLink(
+                item: DeckFileExporter.CSV(deck: deck, cardsByVariantID: cardsByVariantID),
+                preview: SharePreview(Text(L10n.Decks.Export.csv))
+            ) {
+                Label(L10n.Decks.Export.csv, systemImage: "tablecells")
+            }
+            ShareLink(
+                item: DeckFileExporter.JSON(deck: deck, cardsByVariantID: cardsByVariantID, logger: logger),
+                preview: SharePreview(Text(L10n.Decks.Export.json))
+            ) {
+                Label(L10n.Decks.Export.json, systemImage: "curlybraces")
             }
             Button { isShareQRPresented = true } label: {
                 Label(L10n.DeckShare.menu, systemImage: "qrcode")
@@ -55,16 +58,6 @@ struct DeckExportMenu: View {
                 userProfileRepository: userProfileRepository, logger: logger
             )
         }
-        .task(id: fileExportKey) {
-            do {
-                fileExport = try DeckFileExporter().export(
-                    deck: deck, cardsByVariantID: cardsByVariantID
-                )
-            } catch {
-                logger?.error("Could not write deck CSV/JSON export: \(error)")
-                fileExport = nil
-            }
-        }
         .task(id: deck.id) {
             do {
                 guard let repository else { return }
@@ -77,12 +70,6 @@ struct DeckExportMenu: View {
                 logger?.error("Could not load results for deck sharing: \(error)")
             }
         }
-    }
-
-    /// Regenerates the CSV/JSON files when the deck content or the
-    /// loaded catalog metadata changes.
-    private var fileExportKey: String {
-        "\(deck.id)-\(deck.totalCardsCount)-\(deck.unresolvedImportLines.count)-\(cardsByVariantID.count)"
     }
 
     private var report: String {

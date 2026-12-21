@@ -356,6 +356,28 @@ final class MyCollectionTests: XCTestCase {
         func save(_: [CardPricing]) async throws {}
     }
 
+    func testLargeCollectionMakesOneSummaryRequestAndKeepsFilterOptions() async {
+        let log = CallLog()
+        let summaries = (0 ..< 1_003).map { (index: Int) in
+            summary(id: "bulk-\(index)", name: "Card \(index)", number: "\(index)", numeric: index)
+        }
+        let model = MyCollectionViewModel(
+            cardRepository: CardStub(stored: summaries, log: log),
+            cardOwnershipRepository: OwnershipStub(stored: summaries.map {
+                CardOwnership(variantID: $0.id, copiesCount: 1)
+            })
+        )
+
+        await model.load()
+
+        XCTAssertEqual(log.summaryBatchSizes, [1_003])
+        XCTAssertEqual(log.fullCatalogCalls, 0)
+        XCTAssertEqual(model.totalCopies, 1_003)
+        XCTAssertEqual(model.availableSets.map(\.code), Array(Set(summaries.map(\.setCode))).sorted())
+        XCTAssertEqual(model.availableCardTypes, [.pokemon])
+        XCTAssertEqual(model.availableLanguages, Array(Set(summaries.map(\.language))).sorted())
+    }
+
     func testViewModelLoadsOwnedBatchOnlyAndPaginates() async {
         let log = CallLog()
         let summaries = [summary(id: "g1")]

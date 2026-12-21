@@ -54,13 +54,13 @@ final class ExpansionViewModel {
     var bulkLanguage: CardLanguage?
     /// Show only slots owned in this copy language.
     var ownedLanguageFilter: CardLanguage? {
-        didSet { applyFilters() }
+        didSet { if self.ownedLanguageFilter != oldValue { applyFilters() } }
     }
     /// Visible Tutte/Possedute/Mancanti segment. A slot counts as
     /// owned when any of its variants has copies, matching the
     /// regular completion in the statistics header.
     var ownershipFilter: ExpansionOwnershipFilter = .all {
-        didSet { applyFilters() }
+        didSet { if ownershipFilter != oldValue { applyFilters() } }
     }
     private(set) var isCardImageOptedIn: Bool
 
@@ -79,25 +79,10 @@ final class ExpansionViewModel {
     }
 
     var searchText = "" {
-        didSet {
-            scheduleSearchFilter()
-        }
+        didSet { if searchText != oldValue { applyFilters(debounce: true) } }
     }
 
-    @ObservationIgnored private var searchFilterTask: Task<Void, Never>?
-
-    /// Debounced search filtering: `applyFilters()` rebuilds slots
-    /// and ownership summaries on the MainActor, so running it on
-    /// every keystroke froze the grid while typing. 250 ms after
-    /// the last keystroke is imperceptible and coalesces bursts.
-    private func scheduleSearchFilter() {
-        searchFilterTask?.cancel()
-        searchFilterTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            self?.applyFilters()
-        }
-    }
+    @ObservationIgnored private var filterTask: Task<Void, Never>?
 
     var selectedCardType: CardType? {
         didSet {
@@ -231,7 +216,7 @@ final class ExpansionViewModel {
         guard allCards.isEmpty else {
             await refreshOwnership()
             await loadCompetitiveRelevance()
-            applyFilters()
+            await applyFilters().value
             return
         }
         isLoading = true
@@ -269,12 +254,13 @@ final class ExpansionViewModel {
 
             rebuildExpansionOwnershipSummary()
             await loadCompetitiveRelevance()
-            applyFilters()
+            await applyFilters().value
         } catch is CancellationError {
             isDownloadingCards = false
         } catch {
             logger?.error("Failed loading expansion \(set.code): \(error)")
 
+            filterTask?.cancel()
             allCards = []
             rebuildBinderSlots()
             filteredCards = []
@@ -304,13 +290,18 @@ final class ExpansionViewModel {
         let result = await syncOrchestrator.syncCards(setCode: set.code, language: set.language)
         applySyncResult(result)
         do {
-            allCards = try await cardRepository.cards(set: set)
+            let cards = try await cardRepository.cards(set: set)
+            async let index = buildCardSearchIndexUseCase.buildCancellable(cards: cards)
+            let ids = Set(cards.map(\.id))
+            let ownerships = try await cardOwnershipRepository?.ownerships(for: ids) ?? []
+            let loadedIndex = try await index
+            try Task.checkCancellation()
+            allCards = cards
             rebuildBinderSlots()
-            let ownerships = try await cardOwnershipRepository?.ownerships() ?? []
             ownershipsByVariantID = ownerships.dictionaryByVariantID()
-            cardSearchIndex = buildCardSearchIndexUseCase.execute(cards: allCards)
+            cardSearchIndex = loadedIndex
             rebuildExpansionOwnershipSummary()
-            applyFilters()
+            await applyFilters().value
             if allCards.isEmpty, result.isPartial {
                 errorMessage = syncWarningMessage ?? L10n.Collection.Expansion.loadError
             }
@@ -496,23 +487,17 @@ final class ExpansionViewModel {
             let ids = Set(allCards.map(\.identity.variantID))
             let ownerships = try await cardOwnershipRepository.ownerships(for: ids)
             try Task.checkCancellation()
-            ownershipsByVariantID = ownerships.dictionaryByVariantID()
-
+            let updated = ownerships.dictionaryByVariantID()
+            guard updated != ownershipsByVariantID else { return }
+            ownershipsByVariantID = updated
             rebuildExpansionOwnershipSummary()
-            applyFilters()
+            await applyFilters().value
         } catch is CancellationError {
             return
         } catch {
             logger?.error("Failed refreshing ownership for set \(set.code): \(error)")
             errorMessage = L10n.Collection.Expansion.updateError
         }
-    }
-
-    private func rebuildSlotOwnershipSummaries() {
-        slotOwnershipSummariesByID = ownershipSummaryBuilder.slotSummaries(
-            slots: filteredSlots,
-            ownershipsByVariantID: ownershipsByVariantID
-        )
     }
 
     private func loadCompetitiveRelevance() async {
@@ -529,54 +514,113 @@ final class ExpansionViewModel {
         }
     }
 
-    // Internal (not private) because resetFilters() in
-    // ExpansionViewModel+Selection.swift calls it from another file.
-    func applyFilters() {
-        filteredCards = filterCardsUseCase.execute(
-            cards: allCards,
-            index: cardSearchIndex,
-            filter: CardFilter(
-                query: searchText,
-                cardTypes: selectedCardType.map { [$0] } ?? [],
-                tags: selectedTags
-            )
+    /// Compute from immutable snapshots and publish only the latest result.
+    /// The detail sheet can close while indexing, searching or editing copies.
+    @discardableResult
+    func applyFilters(debounce: Bool = false) -> Task<Void, Never> {
+        filterTask?.cancel()
+        let input = FilterInput(
+            cards: allCards, index: cardSearchIndex, binderSlots: binderSlots,
+            cardFilter: CardFilter(query: searchText, cardTypes: selectedCardType.map { [$0] } ?? [],
+                                   tags: selectedTags),
+            competitiveIDs: competitiveOnly ? Set(relevanceByDeckLimitID.keys) : nil,
+            displayMode: displayMode, sort: sortMode, ownershipFilter: ownershipFilter,
+            ownerships: ownershipsByVariantID, ownedLanguage: ownedLanguageFilter,
+            catalogLanguage: set.language
         )
-        if competitiveOnly {
-            filteredCards = filteredCards.filter { relevance(for: $0) != nil }
-        }
-
-        let grouped = buildCollectionSlotsUseCase.execute(cards: filteredCards)
-        filteredSlots = ExpansionSlotSorter.sort(
-            displayMode == .regular ? grouped : grouped.flatMap(separateSlot),
-            mode: sortMode
-        )
-        if let ownedLanguageFilter {
-            filteredSlots = filteredSlots.filter { slot in
-                slot.variants.contains { variant in
-                    (ownershipsByVariantID[variant.identity.variantID]?
-                        .copies(in: ownedLanguageFilter, catalogLanguage: set.language) ?? 0) > 0
-                }
+        let task = Task { [weak self, filterCardsUseCase, buildCollectionSlotsUseCase, ownershipSummaryBuilder] in
+            if debounce {
+                try? await Task.sleep(for: .milliseconds(250))
             }
+            guard !Task.isCancelled else { return }
+            let worker = Task.detached(priority: .userInitiated) {
+                Self.computeFilter(input, filter: filterCardsUseCase, grouping: buildCollectionSlotsUseCase,
+                                   summaries: ownershipSummaryBuilder)
+            }
+            let output = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: { worker.cancel() }
+            guard let self, !Task.isCancelled, let output else { return }
+            // Avoid invalidating the grid when the detail sheet was read-only.
+            if filteredCards != output.cards { filteredCards = output.cards }
+            if filteredSlots != output.slots { filteredSlots = output.slots }
+            if slotOwnershipSummariesByID != output.summaries { slotOwnershipSummariesByID = output.summaries }
+            if binderOwnedIDs != output.ownedIDs { binderOwnedIDs = output.ownedIDs }
+            if binderVisibleIDs != output.visibleIDs { binderVisibleIDs = output.visibleIDs }
         }
-        switch ownershipFilter {
-        case .all:
-            break
-        case .owned:
-            filteredSlots = filteredSlots.filter { isSlotOwned($0) }
-        case .missing:
-            filteredSlots = filteredSlots.filter { !isSlotOwned($0) }
-        }
-
-        rebuildSlotOwnershipSummaries()
-        // Filtering may dim an album pocket, never move it.
-        binderVisibleIDs = Set(filteredSlots.map { regularSlotIdentity($0.representativeCard).rawValue })
-        binderOwnedIDs = Set(binderSlots.lazy.filter(isSlotOwned).map(\.id))
+        filterTask = task
+        return task
     }
 
-    private func isSlotOwned(_ slot: CardCollectionSlot) -> Bool {
-        slot.variants.contains {
-            ownershipsByVariantID[$0.identity.variantID]?.isOwned == true
+    private struct FilterInput: Sendable {
+        let cards: [PokemonCard]
+        let index: [PokemonCard.ID: CardSearchIndex]
+        let binderSlots: [CardCollectionSlot]
+        let cardFilter: CardFilter
+        let competitiveIDs: Set<String>?
+        let displayMode: CollectionDisplayMode
+        let sort: ExpansionSortMode
+        let ownershipFilter: ExpansionOwnershipFilter
+        let ownerships: [String: CardOwnership]
+        let ownedLanguage: CardLanguage?
+        let catalogLanguage: CardLanguage
+    }
+
+    private struct FilterOutput: Sendable {
+        let cards: [PokemonCard]
+        let slots: [CardCollectionSlot]
+        let summaries: [String: CardCollectionSlotOwnershipSummary]
+        let visibleIDs: Set<String>
+        let ownedIDs: Set<String>
+    }
+
+    private nonisolated static func computeFilter(
+        _ input: FilterInput,
+        filter: FilterCardsUseCase,
+        grouping: BuildCollectionSlotsUseCase,
+        summaries: ExpansionOwnershipSummaryBuilder
+    ) -> FilterOutput? {
+        let interval = PerformanceSignpost.begin("ExpansionFilter")
+        defer { PerformanceSignpost.end("ExpansionFilter", interval) }
+        let unfiltered = input.competitiveIDs == nil && input.cardFilter.query.normalizedForSearch.isEmpty
+            && input.cardFilter.cardTypes.isEmpty && input.cardFilter.tags.isEmpty
+        let cards: [PokemonCard]
+        let grouped: [CardCollectionSlot]
+        if unfiltered {
+            cards = input.cards
+            grouped = input.binderSlots
+        } else {
+            guard let results = filter.execute(
+                cards: input.cards, index: input.index, filter: input.cardFilter, limit: input.cards.count
+            ) else { return nil }
+            cards = results.cards.filter { input.competitiveIDs?.contains($0.identity.deckLimitID) ?? true }
+            grouped = grouping.execute(cards: cards)
         }
+        guard !Task.isCancelled else { return nil }
+        let slots = input.displayMode == .regular ? grouped : grouped.flatMap(Self.separateSlot)
+        let sorted = unfiltered && input.displayMode == .regular && input.sort == .collectorNumber
+            ? slots : ExpansionSlotSorter.sort(slots, mode: input.sort)
+        let ownedIDs = Set(input.binderSlots.lazy.filter {
+            $0.variants.contains { input.ownerships[$0.id]?.isOwned == true }
+        }.map(\.id))
+        let visible = sorted.filter { slot in
+            if let language = input.ownedLanguage,
+               !slot.variants.contains(where: {
+                   (input.ownerships[$0.id]?.copies(in: language, catalogLanguage: input.catalogLanguage) ?? 0) > 0
+               }) { return false }
+            switch input.ownershipFilter {
+            case .all: return true
+            case .owned: return slot.variants.contains { input.ownerships[$0.id]?.isOwned == true }
+            case .missing: return !slot.variants.contains { input.ownerships[$0.id]?.isOwned == true }
+            }
+        }
+        guard !Task.isCancelled else { return nil }
+        return FilterOutput(
+            cards: cards, slots: visible,
+            summaries: summaries.slotSummaries(slots: visible, ownershipsByVariantID: input.ownerships),
+            visibleIDs: Set(visible.map { Self.regularSlotIdentity($0.representativeCard).rawValue }),
+            ownedIDs: ownedIDs
+        )
     }
 
     /// Single choke point for ownership-derived state: every load,

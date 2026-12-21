@@ -16,6 +16,16 @@ struct MyCollectionView: View {
     @State private var viewModel: MyCollectionViewModel
     @State private var isFiltersPresented = false
 
+    private struct CardRoute: Hashable {
+        let id: String
+        let language: CardLanguage
+
+        init(_ summary: CardSummary) {
+            id = summary.id
+            language = summary.language
+        }
+    }
+
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository
     private let deckRepository: DeckRepository?
@@ -56,6 +66,7 @@ struct MyCollectionView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: L10n.MyCollection.searchPrompt
             )
+            .navigationDestination(for: CardRoute.self) { detail(for: $0) }
             .toolbar { toolbarContent }
             .sheet(isPresented: $isFiltersPresented) {
                 MyCollectionFiltersSheet(viewModel: viewModel)
@@ -166,7 +177,7 @@ struct MyCollectionView: View {
                             recent: viewModel.showcase.recent,
                             featuredProgress: viewModel.featuredProgress,
                             nearComplete: viewModel.nearComplete,
-                            cardDestination: { detail(for: $0.summary) },
+                            cardDestination: { detail(for: CardRoute($0.summary)) },
                             setDestination: { set in
                                 ExpansionView(
                                     set: set,
@@ -300,9 +311,7 @@ struct MyCollectionView: View {
             spacing: layout == .grid ? PTLSpacing.md : PTLSpacing.sm
         ) {
             ForEach(viewModel.visibleItems) { item in
-                NavigationLink {
-                    detail(for: item.representative.summary)
-                } label: {
+                NavigationLink(value: CardRoute(item.representative.summary)) {
                     MyCollectionCardView(item: item, layout: layout)
                 }
                 .buttonStyle(.plain)
@@ -311,10 +320,10 @@ struct MyCollectionView: View {
         }
     }
 
-    private func detail(for summary: CardSummary) -> some View {
+    private func detail(for route: CardRoute) -> some View {
         CardDetailView(
-            cardID: summary.id,
-            cardLanguage: summary.language,
+            cardID: route.id,
+            cardLanguage: route.language,
             cardRepository: cardRepository,
             cardOwnershipRepository: cardOwnershipRepository,
             deckRepository: deckRepository,

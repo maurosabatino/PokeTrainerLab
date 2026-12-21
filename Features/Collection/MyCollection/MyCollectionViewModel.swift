@@ -5,8 +5,8 @@ import PokeTrainerLabDomain
 /// "La mia collezione": every owned card in one artwork-first grid.
 ///
 /// Data path (performance budget): ownership rows first (only what
-/// the user owns), then `cardSummaries(variantIDs:)` in batches of
-/// 500 for exactly those printings, then cached prices for their IDs. The full catalog is never loaded. Search, filters,
+/// the user owns), then `cardSummaries(variantIDs:)` for exactly those printings,
+/// then cached prices for their IDs. The full catalog is never loaded. Search, filters,
 /// grouping and sorting run in memory over the owned entries; the
 /// view renders a paginated prefix (`MyCollectionLogic.pageSize`)
 /// in a lazy grid/stack.
@@ -103,31 +103,38 @@ final class MyCollectionViewModel {
 
     // MARK: - Filter options present in the owned entries
 
-    var availableSets: [(code: String, label: String)] {
-        var labels: [String: String] = [:]
-        for entry in entries {
-            let summary = entry.summary
-            labels[summary.setCode] = summary.setAbbreviation.isEmpty
-                ? summary.setCode.uppercased() : summary.setAbbreviation
+    var availableSets: [(code: String, label: String)] { filterOptions.sets }
+    var availableRarities: [String] { filterOptions.rarities }
+    var availableCardTypes: [CardType] { filterOptions.cardTypes }
+    var availableLanguages: [CardLanguage] { filterOptions.languages }
+
+    private struct FilterOptions: Sendable {
+        let sets: [(code: String, label: String)]
+        let rarities: [String]
+        let cardTypes: [CardType]
+        let languages: [CardLanguage]
+
+        init(entries: [MyCollectionEntry]) {
+            var labels: [String: String] = [:]
+            var rarities = Set<String>()
+            var types = Set<CardType>()
+            var languages = Set<CardLanguage>()
+            for entry in entries {
+                let summary = entry.summary
+                labels[summary.setCode] = summary.setAbbreviation.isEmpty
+                    ? summary.setCode.uppercased() : summary.setAbbreviation
+                if let rarity = summary.rarity?.designation { rarities.insert(rarity) }
+                types.insert(summary.cardType)
+                languages.insert(summary.language)
+            }
+            sets = labels.map { (code: $0.key, label: $0.value) }.sorted { ($0.label, $0.code) < ($1.label, $1.code) }
+            self.rarities = rarities.sorted()
+            cardTypes = CardType.allCases.filter { types.contains($0) }
+            self.languages = languages.sorted()
         }
-        return labels
-            .map { (code: $0.key, label: $0.value) }
-            .sorted { $0.label < $1.label }
     }
 
-    var availableRarities: [String] {
-        Array(Set(entries.compactMap { $0.summary.rarity?.designation })).sorted()
-    }
-
-    var availableCardTypes: [CardType] {
-        CardType.allCases.filter { type in
-            entries.contains { $0.summary.cardType == type }
-        }
-    }
-
-    var availableLanguages: [CardLanguage] {
-        Array(Set(entries.map { $0.summary.language })).sorted()
-    }
+    private var filterOptions = FilterOptions(entries: [])
 
     // MARK: - Loading
 
@@ -146,22 +153,10 @@ final class MyCollectionViewModel {
                 .filter { $0.copiesCount > 0 }
             guard isCurrent(generation) else { return }
 
-            // Batch summary lookup for exactly the owned printings,
-            // chunked so a huge collection stays one bounded query
-            // per 500 variant IDs (the GRDB implementation chunks
-            // again under SQLite's parameter limit).
-            let variantIDs = ownerships.map(\.variantID)
-            var summaries: [CardSummary] = []
-            for offset in stride(from: 0, to: variantIDs.count, by: 500) {
-                try Task.checkCancellation()
-                let chunk = Array(
-                    variantIDs[offset ..< min(offset + 500, variantIDs.count)]
-                )
-                summaries.append(
-                    contentsOf: try await cardRepository.cardSummaries(variantIDs: chunk)
-                )
-                guard isCurrent(generation) else { return }
-            }
+            // The repository chunks within a single consistent read. Do not
+            // schedule one database transaction per 500 IDs at the call site.
+            let summaries = try await cardRepository.cardSummaries(variantIDs: ownerships.map(\.variantID))
+            guard isCurrent(generation) else { return }
 
             let priceRows = await loadPrices(variantIDs: summaries.map(\.id))
             guard isCurrent(generation) else { return }
@@ -173,6 +168,7 @@ final class MyCollectionViewModel {
             guard isCurrent(generation) else { return }
             entries = prepared.entries
             showcase = prepared.showcase
+            filterOptions = prepared.filterOptions
             featuredProgress = nil
             nearComplete = []
             totalCopies = prepared.copies
@@ -225,6 +221,7 @@ final class MyCollectionViewModel {
         let pricedCopies: Int
         let value: Double
         let showcase: MyCollectionShowcase
+        let filterOptions: FilterOptions
     }
 
     private nonisolated static func prepareEntries(
@@ -259,7 +256,7 @@ final class MyCollectionViewModel {
             }
             return PreparedEntries(
                 entries: entries, copies: copies, pricedCopies: pricedCopies, value: value,
-                showcase: MyCollectionShowcase(entries: entries)
+                showcase: MyCollectionShowcase(entries: entries), filterOptions: FilterOptions(entries: entries)
             )
         }
         return try await withTaskCancellationHandler {
