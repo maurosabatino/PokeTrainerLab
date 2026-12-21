@@ -8,6 +8,11 @@ final class ExpansionViewModel {
     private(set) var allCards: [PokemonCard] = []
     private(set) var filteredCards: [PokemonCard] = []
     private(set) var filteredSlots: [CardCollectionSlot] = []
+    var binderSlots: [CardCollectionSlot] = []
+    private(set) var binderOwnedIDs: Set<String> = []
+    private(set) var binderVisibleIDs: Set<String> = []
+    var isQuickEditing = false
+    var quickEditError: String?
     private(set) var slotOwnershipSummariesByID: [String: CardCollectionSlotOwnershipSummary] = [:]
     private(set) var ownershipSummary: ExpansionOwnershipSummary?
     /// Dex-style set statistics for the dedicated stats screen,
@@ -129,20 +134,20 @@ final class ExpansionViewModel {
     }
 
     private let cardRepository: CardRepository
-    private let cardOwnershipRepository: CardOwnershipRepository?
+    let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
     private let syncOrchestrator: (any CardSyncService)?
     private let filterCardsUseCase: FilterCardsUseCase
     private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
-    private let buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase
+    let buildCollectionSlotsUseCase: BuildCollectionSlotsUseCase
     private let ownershipSummaryBuilder: ExpansionOwnershipSummaryBuilder
     private let preferencesStore: ExpansionViewPreferencesStore?
-    private let logger: AppLogger?
+    let logger: AppLogger?
     private let addCardsToCollectionUseCase: AddCardsToCollectionUseCase
     private let offlineDownloads: OfflineDownloadManager?
-    private var deepRepository: (any DeepCollectionRepository)?
+    var deepRepository: (any DeepCollectionRepository)?
     private var priceWatchRepository: (any PriceWatchRepository)?
-    private let deepUseCase = DeepCollectionUseCase()
+    let deepUseCase = DeepCollectionUseCase()
 
     var canManageOfflineImages: Bool { offlineDownloads != nil }
 
@@ -154,7 +159,7 @@ final class ExpansionViewModel {
 
     private(set) var isDownloadingCards = false
 
-    private var ownershipsByVariantID: [String: CardOwnership] = [:]
+    var ownershipsByVariantID: [String: CardOwnership] = [:]
     private var cardSearchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
 
     init(
@@ -258,6 +263,7 @@ final class ExpansionViewModel {
             let loadedIndex = try await index
             try Task.checkCancellation()
             allCards = loadedCards
+            rebuildBinderSlots()
             ownershipsByVariantID = ownerships.dictionaryByVariantID()
             cardSearchIndex = loadedIndex
 
@@ -270,6 +276,7 @@ final class ExpansionViewModel {
             logger?.error("Failed loading expansion \(set.code): \(error)")
 
             allCards = []
+            rebuildBinderSlots()
             filteredCards = []
             filteredSlots = []
             slotOwnershipSummariesByID = [:]
@@ -298,6 +305,7 @@ final class ExpansionViewModel {
         applySyncResult(result)
         do {
             allCards = try await cardRepository.cards(set: set)
+            rebuildBinderSlots()
             let ownerships = try await cardOwnershipRepository?.ownerships() ?? []
             ownershipsByVariantID = ownerships.dictionaryByVariantID()
             cardSearchIndex = buildCardSearchIndexUseCase.execute(cards: allCards)
@@ -339,7 +347,7 @@ final class ExpansionViewModel {
     /// hidden (filtered-out) selections count too. Ownership and
     /// placement trims persist as batches, with feedback.
     func applyBulkOwnershipDelta(_ delta: Int) async {
-        guard let cardOwnershipRepository, !selectedSlotIDs.isEmpty else { return }
+        guard let cardOwnershipRepository, !selectedSlotIDs.isEmpty, !isQuickEditing else { return }
         isApplyingBulkOwnership = true
         defer { isApplyingBulkOwnership = false }
         do {
@@ -521,10 +529,6 @@ final class ExpansionViewModel {
         }
     }
 
-    func relevance(for card: PokemonCard) -> CompetitiveRelevance? {
-        relevanceByDeckLimitID[card.identity.deckLimitID]
-    }
-
     // Internal (not private) because resetFilters() in
     // ExpansionViewModel+Selection.swift calls it from another file.
     func applyFilters() {
@@ -541,8 +545,9 @@ final class ExpansionViewModel {
             filteredCards = filteredCards.filter { relevance(for: $0) != nil }
         }
 
+        let grouped = buildCollectionSlotsUseCase.execute(cards: filteredCards)
         filteredSlots = ExpansionSlotSorter.sort(
-            buildCollectionSlotsUseCase.execute(cards: filteredCards),
+            displayMode == .regular ? grouped : grouped.flatMap(separateSlot),
             mode: sortMode
         )
         if let ownedLanguageFilter {
@@ -563,6 +568,9 @@ final class ExpansionViewModel {
         }
 
         rebuildSlotOwnershipSummaries()
+        // Filtering may dim an album pocket, never move it.
+        binderVisibleIDs = Set(filteredSlots.map { regularSlotIdentity($0.representativeCard).rawValue })
+        binderOwnedIDs = Set(binderSlots.lazy.filter(isSlotOwned).map(\.id))
     }
 
     private func isSlotOwned(_ slot: CardCollectionSlot) -> Bool {
@@ -575,7 +583,7 @@ final class ExpansionViewModel {
     /// retry, bulk edit and external refresh lands here. Only the
     /// cheap summary rebuilds; breakdown statistics wait until the
     /// dedicated stats screen asks for them.
-    private func rebuildExpansionOwnershipSummary() {
+    func rebuildExpansionOwnershipSummary() {
         ownershipSummary = ownershipSummaryBuilder.expansionSummary(
             set: set,
             cards: allCards,

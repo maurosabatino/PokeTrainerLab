@@ -29,7 +29,7 @@ struct ExpansionPresentationSheet: View {
                     case .binder: binderOptions
                     }
                     preview
-                    Text("expansion.presentation.preferences_hint")
+                    Text(String(localized: "expansion.presentation.preferences_hint"))
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
@@ -40,7 +40,7 @@ struct ExpansionPresentationSheet: View {
                 .padding(.bottom, PTLSpacing.xl)
             }
             .background(palette.background)
-            .navigationTitle(Text("expansion.presentation.title"))
+            .navigationTitle(Text(String(localized: "expansion.presentation.title")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -74,9 +74,9 @@ struct ExpansionPresentationSheet: View {
                 L10n.Common.view,
                 selection: $draft.layout
             ) {
-                Text(L10n.Common.layoutGrid).tag(ExpansionCardLayout.grid)
+                Text(ExpansionPresentationText.grid).tag(ExpansionCardLayout.grid)
                 Text(L10n.Common.layoutList).tag(ExpansionCardLayout.list)
-                Text("expansion.presentation.binder").tag(ExpansionCardLayout.binder)
+                Text(String(localized: "expansion.presentation.binder")).tag(ExpansionCardLayout.binder)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("expansion.presentation.layout")
@@ -110,8 +110,8 @@ struct ExpansionPresentationSheet: View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             pickerRow("expansion.presentation.density") {
                 Picker("expansion.presentation.density", selection: $draft.list.isCompact) {
-                    Text("expansion.presentation.compact").tag(true)
-                    Text("expansion.presentation.spacious").tag(false)
+                    Text(String(localized: "expansion.presentation.compact")).tag(true)
+                    Text(String(localized: "expansion.presentation.spacious")).tag(false)
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
@@ -138,8 +138,8 @@ struct ExpansionPresentationSheet: View {
 
             sectionHeading("expansion.presentation.first_page")
             Picker("expansion.presentation.first_page", selection: $draft.binder.skipFirstPage) {
-                Text("expansion.presentation.use_first_page").tag(false)
-                Text("expansion.presentation.skip_first_page").tag(true)
+                Text(String(localized: "expansion.presentation.use_first_page")).tag(false)
+                Text(String(localized: "expansion.presentation.skip_first_page")).tag(true)
             }
             .labelsHidden()
             .pickerStyle(.segmented)
@@ -278,7 +278,7 @@ private struct BinderPocketPicker: View {
                 if additionalValues.contains(selection) {
                     pocketLabel(selection)
                 } else {
-                    Text("expansion.presentation.more_pockets")
+                    Text(String(localized: "expansion.presentation.more_pockets"))
                         .font(.caption.weight(.medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -324,7 +324,7 @@ private struct ExpansionPresentationPreview: View {
 
     var body: some View {
         if sampleSlots.isEmpty {
-            Text("expansion.presentation.no_preview")
+            Text(String(localized: "expansion.presentation.no_preview"))
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 66)
@@ -396,7 +396,7 @@ private struct ExpansionPresentationPreview: View {
                     Text(verbatim: "—")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accentText)
-                        .accessibilityLabel(Text("expansion.presentation.price"))
+                        .accessibilityLabel(Text(String(localized: "expansion.presentation.price")))
                 }
             }
             Spacer(minLength: PTLSpacing.xxs)
@@ -405,7 +405,7 @@ private struct ExpansionPresentationPreview: View {
                 if options.showQuantity {
                     Text(verbatim: "—")
                         .font(.caption.monospacedDigit())
-                        .accessibilityLabel(Text("expansion.presentation.quantity"))
+                        .accessibilityLabel(Text(String(localized: "expansion.presentation.quantity")))
                 }
                 if options.quickEdit { quickEditIcon("plus") }
             }

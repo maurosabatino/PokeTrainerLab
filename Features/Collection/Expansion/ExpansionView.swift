@@ -2,16 +2,17 @@ import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 struct ExpansionView: View {
-    @Environment(\.appTheme) private var appTheme
+    @Environment(\.appTheme) var appTheme
     @Environment(\.deepCollectionRepository) private var deepCollectionRepository
     @Environment(\.priceWatchRepository) private var priceWatchRepository
-    /// Defaults to the mosaic so the screen keeps its current
-    /// presentation; the row list is opt-in from the toolbar toggle.
-    @PTLStoredLayout("expansionCards", default: .grid) private var layout
-    @State private var viewModel: ExpansionViewModel
+    @State private var presentation: ExpansionPresentation
+    @State private var binderPage: Int
+    @State var isPresentationSheetPresented = false
+    private let presentationStore = ExpansionPresentationStore()
+    @State var viewModel: ExpansionViewModel
     @State private var selectedCard: ExpansionCardSelection?
-    @State private var isViewOptionsPresented = false
-    @State private var isWatchlistThresholdPresented = false
+    @State var isViewOptionsPresented = false
+    @State var isWatchlistThresholdPresented = false
     @State private var isDragSelecting = false
     @State private var watchlistThresholdText = ""
 
@@ -36,6 +37,10 @@ struct ExpansionView: View {
         self.deckRepository = deckRepository
         self.preferencesStore = preferencesStore
         self.logger = logger
+        let savedPresentation = presentationStore.load(set: set)
+        _presentation = State(initialValue: savedPresentation)
+        let page = savedPresentation.binder.rememberPage ? presentationStore.page(set: set) : 0
+        _binderPage = State(initialValue: page)
 
         _viewModel = State(
             initialValue: ExpansionViewModel(
@@ -67,6 +72,21 @@ struct ExpansionView: View {
                 prompt: L10n.Collection.expansionSearchPrompt
             )
             .toolbar { navigationToolbar }
+            .sheet(isPresented: $isPresentationSheetPresented) {
+                ExpansionPresentationSheet(
+                    presentation: $presentation,
+                    sampleSlots: Array(viewModel.binderSlots.prefix(25))
+                )
+            }
+            .onChange(of: presentation) { _, new in
+                presentationStore.save(new, set: viewModel.set)
+                presentationStore.savePage(new.binder.rememberPage ? binderPage : 0, set: viewModel.set)
+            }
+            .onChange(of: binderPage) { _, page in
+                if presentation.binder.rememberPage {
+                    presentationStore.savePage(page, set: viewModel.set)
+                }
+            }
             .sheet(isPresented: $isViewOptionsPresented) {
                 ExpansionViewOptionsSheet(
                     selectedDisplayMode: viewModel.displayMode,
@@ -109,7 +129,9 @@ struct ExpansionView: View {
                     watchlistThresholdText.replacingOccurrences(of: ",", with: ".")
                 ) == nil)
             }
-            .sheet(item: $selectedCard) { selection in
+            .sheet(item: $selectedCard, onDismiss: {
+                Task { await viewModel.refreshOwnership() }
+            }, content: { selection in
                 NavigationStack {
                     CardDetailView(
                         cardID: selection.slot.representativeCard.id,
@@ -126,7 +148,7 @@ struct ExpansionView: View {
                         }
                     }
                 }
-            }
+            })
             .task {
                 viewModel.configure(
                     deepRepository: deepCollectionRepository,
@@ -137,203 +159,15 @@ struct ExpansionView: View {
             }
     }
 
-    @ToolbarContentBuilder
-    private var navigationToolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            if viewModel.isSelectionModeEnabled {
-                Button(L10n.Common.cancel) {
-                    viewModel.exitSelectionMode()
-                }
-            }
-        }
-
-        if viewModel.isSelectionModeEnabled {
-            ToolbarItem(placement: .topBarTrailing) {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(L10n.Deep.Bulk.selected(
-                        viewModel.selectedSlotIDs.count
-                    ))
-                    .font(.headline)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    if viewModel.hiddenSelectedCount > 0 {
-                        Text(L10n.Deep.Bulk.hiddenSelected(
-                            viewModel.hiddenSelectedCount
-                        ))
-                        .font(.caption2)
-                        .foregroundStyle(appTheme.palette.warning)
-                    }
-                }
-            }
-        } else {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    isViewOptionsPresented = true
-                } label: {
-                    viewOptionsToolbarIcon
-                }
-                .accessibilityLabel(L10n.Collection.viewOptionsAccessibility)
-            }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                AppOverflowMenu {
-                    PTLLayoutPicker(
-                        layout: $layout,
-                        viewLabel: L10n.Common.view,
-                        listLabel: L10n.Common.layoutList,
-                        gridLabel: L10n.Common.layoutGrid
-                    )
-                    Menu {
-                        Button(L10n.Common.all) {
-                            viewModel.ownedLanguageFilter = nil
-                        }
-                        ForEach(CardLanguage.ownedCopyLanguages, id: \.identifier) { language in
-                            Button {
-                                viewModel.ownedLanguageFilter = language
-                            } label: {
-                                Text(verbatim: language.shortCode)
-                            }
-                        }
-                    } label: {
-                        Label(L10n.CardDetail.ownedLanguage, systemImage: "globe")
-                    }
-                    Button {
-                        viewModel.enterSelectionMode()
-                    } label: {
-                        Label(
-                            L10n.Collection.selectCardsAccessibility,
-                            systemImage: "checkmark.circle"
-                        )
-                    }
-                    if let stats = viewModel.makeStats() {
-                        NavigationLink {
-                            ExpansionStatsView(
-                                setName: viewModel.set.name,
-                                stats: stats
-                            )
-                        } label: {
-                            Label(
-                                L10n.Collection.Expansion.Stats.title,
-                                systemImage: "chart.bar"
-                            )
-                        }
-                    }
-                    if viewModel.canManageOfflineImages {
-                        Toggle(
-                            L10n.Collection.Expansion.offlineImagesToggle,
-                            isOn: Binding(
-                                get: { viewModel.isCardImageOptedIn },
-                                set: { viewModel.setCardImageOptIn($0) }
-                            )
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var selectionToolbar: some ToolbarContent {
-        if viewModel.isSelectionModeEnabled {
-            ToolbarItem(placement: .bottomBar) {
-                Button(viewModel.allVisibleSelected
-                    ? L10n.Deep.Bulk.deselectAll
-                    : L10n.Deep.Bulk.selectAll) {
-                    if viewModel.allVisibleSelected {
-                        viewModel.deselectAll()
-                    } else {
-                        viewModel.selectAllVisible()
-                    }
-                }
-            }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Menu {
-                    ForEach(CardLanguage.ownedCopyLanguages, id: \.identifier) { language in
-                        Button {
-                            viewModel.bulkLanguage = language
-                        } label: {
-                            Text(verbatim: language.shortCode)
-                        }
-                    }
-                } label: {
-                    Text(verbatim: (viewModel.bulkLanguage ?? viewModel.set.language).shortCode)
-                }
-                .accessibilityLabel(L10n.CardDetail.ownedLanguage)
-            }
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Button {
-                    Task { await viewModel.applyBulkOwnershipDelta(-1) }
-                } label: {
-                    Image(systemName: "minus.circle")
-                }
-                .accessibilityLabel(L10n.Deep.Bulk.removeOne)
-                .disabled(viewModel.selectedSlotIDs.isEmpty
-                    || viewModel.isApplyingBulkOwnership)
-            }
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Button {
-                    Task { await viewModel.applyBulkOwnershipDelta(1) }
-                } label: {
-                    Image(systemName: "plus.circle")
-                }
-                .accessibilityLabel(L10n.Deep.Bulk.addOne)
-                .disabled(viewModel.selectedSlotIDs.isEmpty
-                    || viewModel.isApplyingBulkOwnership)
-            }
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Menu {
-                    ForEach(viewModel.bulkLocations) { location in
-                        Button {
-                            Task {
-                                await viewModel.assignSelectedToLocation(location.id)
-                            }
-                        } label: {
-                            Text(verbatim: location.name)
-                        }
-                    }
-                } label: {
-                    Image(systemName: "tray.full")
-                }
-                .accessibilityLabel(L10n.Deep.Bulk.assignLocation)
-                .disabled(viewModel.selectedSlotIDs.isEmpty
-                    || viewModel.bulkLocations.isEmpty
-                    || viewModel.isApplyingBulkOwnership)
-            }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var watchlistToolbar: some ToolbarContent {
-        if viewModel.isSelectionModeEnabled {
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Button {
-                    isWatchlistThresholdPresented = true
-                } label: {
-                    Image(systemName: "bell.badge")
-                }
-                .accessibilityLabel(L10n.Deep.Bulk.watchlist)
-                .disabled(viewModel.selectedSlotIDs.isEmpty
-                    || viewModel.isApplyingBulkOwnership)
-            }
-        }
-    }
-
-    private var viewOptionsToolbarIcon: some View {
-        Image(
-            systemName: viewModel.activeFiltersCount > 0
-                ? "line.3.horizontal.decrease.circle.fill"
-                : "line.3.horizontal.decrease"
-        )
-    }
-
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.md) {
                 expansionHeader
+                if let quickEditError = viewModel.quickEditError {
+                    Label(quickEditError, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(appTheme.palette.warning)
+                }
                 if let bulkStatusMessage = viewModel.bulkStatusMessage {
                     Label(bulkStatusMessage, systemImage: "checkmark.circle.fill")
                         .font(.footnote.weight(.semibold))
@@ -348,7 +182,7 @@ struct ExpansionView: View {
             // artwork fills the width; list keeps regular padding.
             .padding(
                 .horizontal,
-                layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
+                presentation.layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
             )
             .padding(.vertical, PTLSpacing.md)
         }
@@ -383,6 +217,15 @@ struct ExpansionView: View {
                 Task { await viewModel.retrySync() }
             }
             .padding(.top, PTLSpacing.lg)
+        } else if presentation.layout == .binder, !viewModel.isSelectionModeEnabled, !viewModel.binderSlots.isEmpty {
+            ExpansionBinderView(
+                slots: viewModel.binderSlots,
+                visibleSlotIDs: viewModel.binderVisibleIDs,
+                ownedSlotIDs: viewModel.binderOwnedIDs,
+                options: presentation.binder,
+                page: $binderPage,
+                onOpen: { selectedCard = ExpansionCardSelection(slot: $0) }
+            )
         } else if viewModel.filteredSlots.isEmpty {
             PTLStateView(
                 PTLStateContent(
@@ -426,17 +269,89 @@ struct ExpansionView: View {
     /// screen; the offline toggle lives in the overflow menu.
     private var expansionHeader: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-            ownershipFilterSegment
-
-            HStack(spacing: PTLSpacing.sm) {
-                Text(summaryText)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textPrimary)
-                if viewModel.isLoading, !viewModel.filteredSlots.isEmpty {
-                    PTLInlineLoadingText(text: "Aggiornamento espansione...")
-                }
+            if !viewModel.isSelectionModeEnabled {
+                presentationControls
             }
-            .padding(.horizontal, PTLSpacing.xs)
+            completionLine
+                .padding(.horizontal, PTLSpacing.xs)
+            ownershipFilterSegment
+        }
+    }
+
+    private var presentationControls: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: PTLSpacing.xs) {
+                Button {
+                    isPresentationSheetPresented = true
+                } label: {
+                    presentationChip(ExpansionPresentationText.title(presentation.layout), icon: "rectangle.3.group", selected: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.Common.view)
+                .accessibilityValue(ExpansionPresentationText.title(presentation.layout))
+                .accessibilityIdentifier("expansion.presentation.open")
+
+                Menu {
+                    Button {
+                        viewModel.selectDisplayMode(.regular)
+                    } label: {
+                        selectionLabel(ExpansionPresentationText.grouped, selected: viewModel.displayMode == .regular)
+                    }
+                    Button {
+                        viewModel.selectDisplayMode(.master)
+                    } label: {
+                        selectionLabel(ExpansionPresentationText.separated, selected: viewModel.displayMode == .master)
+                    }
+                } label: {
+                    presentationChip(ExpansionPresentationText.variants, icon: "square.on.square")
+                }
+                .accessibilityValue(viewModel.displayMode == .regular
+                    ? ExpansionPresentationText.grouped : ExpansionPresentationText.separated)
+                .accessibilityIdentifier("expansion.presentation.variants")
+
+                Menu {
+                    ForEach(ExpansionSortMode.allCases, id: \.self) { mode in
+                        Button {
+                            viewModel.selectSortMode(mode)
+                        } label: {
+                            selectionLabel(mode.title, selected: viewModel.sortMode == mode)
+                        }
+                    }
+                } label: {
+                    presentationChip(L10n.Collection.sort, icon: "arrow.up.arrow.down")
+                }
+                .accessibilityValue(viewModel.sortMode.title)
+                .accessibilityIdentifier("expansion.presentation.sort")
+                .disabled(presentation.layout == .binder)
+            }
+            .padding(.horizontal, PTLSpacing.xxs)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func presentationChip(_ title: String, icon: String, selected: Bool = false) -> some View {
+        HStack(spacing: PTLSpacing.xxs) {
+            Image(systemName: icon)
+            Text(title)
+            Image(systemName: "chevron.down")
+                .font(.caption2.weight(.medium))
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(selected ? appTheme.palette.accentText : appTheme.palette.textSecondary)
+        .padding(.horizontal, PTLSpacing.xs)
+        .padding(.vertical, PTLSpacing.xxs)
+        .background(selected ? appTheme.palette.accentSoft : appTheme.palette.surfaceMuted, in: Capsule())
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    @ViewBuilder
+    private func selectionLabel(_ title: String, selected: Bool) -> some View {
+        if selected {
+            Label(title, systemImage: "checkmark")
+        } else {
+            Text(title)
         }
     }
 
@@ -465,33 +380,46 @@ struct ExpansionView: View {
         return "\(filter.label) \(count)"
     }
 
-    private var summaryText: String {
-        if viewModel.isLoading, viewModel.filteredSlots.isEmpty {
-            return L10n.Collection.preparingCards
-        }
-
-        switch viewModel.displayMode {
-        case .regular:
-            if let ownershipSummary = viewModel.ownershipSummary {
-                let owned = "\(ownershipSummary.ownedRegularSlotsCount)/\(ownershipSummary.totalRegularSlotsCount)"
-                return "Regular · \(owned) slot · \(viewModel.filteredCards.count) varianti"
+    @ViewBuilder
+    private var completionLine: some View {
+        if let summary = viewModel.ownershipSummary {
+            let countsPrintings = viewModel.displayMode == .master && presentation.layout != .binder
+            let owned = countsPrintings ? summary.ownedMasterVariantsCount : summary.ownedRegularSlotsCount
+            let total = countsPrintings ? summary.totalMasterVariantsCount : summary.totalRegularSlotsCount
+            if total > 0 {
+                let caption = countsPrintings ? ExpansionPresentationText.collectedPrintings : ExpansionPresentationText.collectedCards
+                HStack(spacing: PTLSpacing.sm) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "\(owned) / \(total)")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                        Text(caption)
+                            .font(.caption2)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    ProgressView(value: Double(min(owned, total)), total: Double(total))
+                        .tint(appTheme.palette.accent)
+                        .accessibilityHidden(true)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("expansion.presentation.progress")
             }
-
-            return "Regular · \(viewModel.filteredSlots.count) slot · \(viewModel.filteredCards.count) varianti"
-
-        case .master:
-            if let ownershipSummary = viewModel.ownershipSummary {
-                let owned = "\(ownershipSummary.ownedMasterVariantsCount)/\(ownershipSummary.totalMasterVariantsCount)"
-                return "Master · \(owned) varianti · \(viewModel.filteredSlots.count) slot"
-            }
-
-            return "Master · \(viewModel.filteredCards.count) varianti · \(viewModel.filteredSlots.count) slot"
         }
     }
 
     private var cardsContent: some View {
         ExpansionCardsGrid(
-            layout: layout,
+            layout: presentation.layout == .list ? .list : .grid,
+            gridOptions: presentation.grid,
+            listOptions: presentation.list,
+            canEdit: viewModel.canQuickEdit,
+            isEditing: viewModel.isQuickEditing || viewModel.isApplyingBulkOwnership,
+            editLanguage: viewModel.quickEditLanguage,
+            countFor: { viewModel.quickEditCount(for: $0) },
+            updateCopies: { card, delta in
+                Task { await viewModel.quickEditOwnership(card, delta: delta) }
+            },
             slots: viewModel.filteredSlots,
             ownershipBySlotID: viewModel.slotOwnershipSummariesByID,
             relevanceByDeckLimitID: viewModel.relevanceByDeckLimitID,
@@ -514,276 +442,4 @@ struct ExpansionView: View {
 private struct ExpansionCardSelection: Identifiable {
     let slot: CardCollectionSlot
     var id: CollectionSlotIdentity { slot.identity }
-}
-
-private struct ExpansionCardsGrid: View {
-    @Environment(\.appTheme) private var appTheme
-    @Environment(\.ptlImagePipeline) private var imagePipeline
-    let layout: PTLCollectionLayout
-    let slots: [CardCollectionSlot]
-    let ownershipBySlotID: [String: CardCollectionSlotOwnershipSummary]
-    let relevanceByDeckLimitID: [String: CompetitiveRelevance]
-    let isSelecting: Bool
-    let selectedSlotIDs: Set<String>
-    let onOpen: (CardCollectionSlot) -> Void
-    let onSelect: (String) -> Void
-    let onBeginSelection: (String) -> Void
-    @Binding var isDragSelecting: Bool
-    let onDragBegin: (String) -> Void
-    let onDragUpdate: (String) -> Void
-    let onDragEnd: () -> Void
-    /// Cell frames for drag hit-testing, held in a reference box so
-    /// preference updates never invalidate the grid: storing them in
-    /// `@State` fed a preference -> state -> body -> preference loop
-    /// that re-rendered every visible cell on each layout pass while
-    /// selecting, which hung the screen even in Release.
-    @State private var cellFrameBox = ExpansionCellFrameBox()
-    /// Scroll-driven artwork prefetch state, in a reference box for
-    /// the same reason as `cellFrameBox`: anchor updates from cell
-    /// appearance must never invalidate the grid (slice J).
-    @State private var prefetchBox = ExpansionPrefetchBox()
-
-    private func slotThumbnail(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
-        CollectionSlotThumbnailView(
-            slot: slot,
-            ownershipSummary: ownershipBySlotID[slot.id],
-            isSelectionModeEnabled: isSelection,
-            isSelected: isSelection && selectedSlotIDs.contains(slot.id)
-        )
-        .overlay(alignment: .topLeading) {
-            if let relevance = relevanceByDeckLimitID[slot.representativeCard.identity.deckLimitID] {
-                Label(
-                    L10n.Collection.Expansion.inDecks(relevance.requiredCopies),
-                    systemImage: "square.stack.3d.up.fill"
-                )
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(appTheme.palette.accent, in: Capsule())
-                .foregroundStyle(appTheme.palette.onAccent)
-                .padding(PTLCardGridLayout.badgeInset)
-                .accessibilityLabel(
-                    L10n.Collection.Expansion.inDecksAccessibility(
-                        copies: relevance.requiredCopies,
-                        decks: relevance.deckNames.joined(separator: ", ")
-                    )
-                )
-            }
-        }
-    }
-
-    var body: some View {
-        LazyVGrid(
-            columns: layout == .grid
-                ? PTLCollectionLayout.gridColumns
-                : [GridItem(.flexible())],
-            spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.sm
-        ) {
-            ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
-                slotCell(slot)
-                    .background(cellFrameReporter(slot.id))
-                    .onAppear { schedulePrefetch(after: index) }
-            }
-        }
-        .coordinateSpace(name: Self.gridCoordinateSpace)
-        .onPreferenceChange(ExpansionCellFramePreferenceKey.self) { frames in
-            // Only tracked while selecting; visible cells only. The
-            // box mutation does not invalidate any view.
-            if isSelecting, cellFrameBox.frames != frames {
-                cellFrameBox.frames = frames
-            }
-        }
-        .simultaneousGesture(dragSelectionGesture, isEnabled: isSelecting)
-        .sensoryFeedback(.selection, trigger: selectedSlotIDs.count)
-        .onDisappear { prefetchBox.cancel() }
-    }
-
-    /// Warms artwork for the bounded window just past the furthest
-    /// materialised cell (`PTLImagePrefetchWindow`), subordinate to
-    /// visible work on every axis: debounced so a fast fling cancels
-    /// before anything starts, at most two disk-only prefetches at a
-    /// time, all at `.prefetch` priority behind visible cells in the
-    /// shared download gate, and cancelled on leaving the screen.
-    /// Never the whole set (slice J; artwork stays on-demand per
-    /// `ImageDownloadPolicy`, this only looks one window ahead of
-    /// where the user actually scrolled).
-    private func schedulePrefetch(after index: Int) {
-        let fingerprint = "\(slots.count)|\(slots.first?.id ?? "")"
-        guard prefetchBox.shouldSchedule(anchor: index, fingerprint: fingerprint) else {
-            return
-        }
-        let urls = PTLImagePrefetchWindow.urls(
-            in: slots.map { $0.representativeCard.images.front },
-            after: index
-        )
-        guard !urls.isEmpty else { return }
-        let pipeline = imagePipeline
-        prefetchBox.replace(with: Task(priority: .background) {
-            // Debounce: the next anchor update cancels this task, so
-            // prefetch only starts once scrolling settles.
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            for pairStart in stride(from: 0, to: urls.count, by: 2) {
-                guard !Task.isCancelled else { return }
-                let pair = Array(urls[pairStart ..< min(pairStart + 2, urls.count)])
-                await withTaskGroup(of: Void.self) { group in
-                    for url in pair {
-                        group.addTask {
-                            _ = await pipeline.prefetch(.prefetch(url: url))
-                        }
-                    }
-                }
-            }
-        })
-    }
-
-    private static let gridCoordinateSpace = "expansionCardsGrid"
-
-    @ViewBuilder
-    private func cellFrameReporter(_ slotID: String) -> some View {
-        if isSelecting {
-            GeometryReader { proxy in
-                Color.clear.preference(
-                    key: ExpansionCellFramePreferenceKey.self,
-                    value: [slotID: proxy.frame(in: .named(Self.gridCoordinateSpace))]
-                )
-            }
-        }
-    }
-
-    /// Photos-style swipe selection: a mostly-horizontal drag across
-    /// cells sweeps a range; a mostly-vertical drag stays a scroll.
-    /// Once active, the parent disables scrolling until the drag ends.
-    private var dragSelectionGesture: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .named(Self.gridCoordinateSpace))
-            .onChanged { value in
-                if isDragSelecting {
-                    if let slotID = slotID(at: value.location) {
-                        onDragUpdate(slotID)
-                    }
-                    return
-                }
-                let horizontal = abs(value.translation.width)
-                let vertical = abs(value.translation.height)
-                guard horizontal > 14, horizontal > vertical * 1.2,
-                      let anchorID = slotID(at: value.startLocation) else {
-                    return
-                }
-                isDragSelecting = true
-                onDragBegin(anchorID)
-                if let slotID = slotID(at: value.location) {
-                    onDragUpdate(slotID)
-                }
-            }
-            .onEnded { _ in
-                if isDragSelecting {
-                    onDragEnd()
-                }
-                isDragSelecting = false
-            }
-    }
-
-    private func slotID(at point: CGPoint) -> String? {
-        cellFrameBox.frames.first { $0.value.contains(point) }?.key
-    }
-
-    @ViewBuilder
-    private func slotCell(_ slot: CardCollectionSlot) -> some View {
-        if isSelecting {
-            Button {
-                onSelect(slot.id)
-            } label: {
-                slotContent(slot, isSelection: true)
-            }
-            .buttonStyle(.plain)
-        } else {
-            Button {
-                onOpen(slot)
-            } label: {
-                slotContent(slot, isSelection: false)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                Button {
-                    onBeginSelection(slot.id)
-                } label: {
-                    Label(
-                        L10n.Collection.selectCardsAccessibility,
-                        systemImage: "checkmark.circle"
-                    )
-                }
-            }
-        }
-    }
-    @ViewBuilder
-    private func slotContent(_ slot: CardCollectionSlot, isSelection: Bool) -> some View {
-        switch layout {
-        case .grid:
-            slotThumbnail(slot, isSelection: isSelection)
-        case .list:
-            ExpansionCardRowView(
-                slot: slot,
-                ownershipSummary: ownershipBySlotID[slot.id],
-                relevance: relevanceByDeckLimitID[slot.representativeCard.identity.deckLimitID],
-                isSelectionModeEnabled: isSelection,
-                isSelected: isSelection && selectedSlotIDs.contains(slot.id)
-            )
-        }
-    }
-}
-
-
-/// Prefetch anchor/task store deliberately outside SwiftUI
-/// observation: cell appearance updates it, nothing renders from it.
-/// The anchor only moves in steps, so appearing cells do not restart
-/// the debounce for every row; a fingerprint change (filter/sort)
-/// resets it, and scrolling far back up re-anchors instead of
-/// warming a segment the user already left. Only touched from view
-/// appearance callbacks, like `ExpansionCellFrameBox`.
-private final class ExpansionPrefetchBox {
-    private var anchor = -1
-    private var fingerprint = ""
-    private var task: Task<Void, Never>?
-
-    func shouldSchedule(anchor index: Int, fingerprint: String) -> Bool {
-        if fingerprint != self.fingerprint {
-            self.fingerprint = fingerprint
-            anchor = -1
-            task?.cancel()
-            task = nil
-        }
-        if index > anchor + 2 || anchor - index > PTLImagePrefetchWindow.lookahead {
-            anchor = index
-            return true
-        }
-        return false
-    }
-
-    func replace(with task: Task<Void, Never>) {
-        self.task?.cancel()
-        self.task = task
-    }
-
-    func cancel() {
-        task?.cancel()
-        task = nil
-        anchor = -1
-    }
-}
-
-/// Mutable cell-frame store deliberately outside SwiftUI observation:
-/// hit-testing reads it from the drag gesture, nothing renders from it.
-private final class ExpansionCellFrameBox {
-    var frames: [String: CGRect] = [:]
-}
-
-/// Visible cell frames in grid coordinates, reported only while
-/// selection mode is on so drag selection can hit-test swept cells
-/// without tracking geometry during normal scrolling.
-private struct ExpansionCellFramePreferenceKey: PreferenceKey {
-    static let defaultValue: [String: CGRect] = [:]
-
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
-        value.merge(nextValue()) { _, new in new }
-    }
 }
