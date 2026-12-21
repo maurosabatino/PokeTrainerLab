@@ -23,11 +23,15 @@ enum AnniversaryCatalogAliases {
             """
     }
 
+    // The older unknown-finish encoder used the UTF-8 bytes of the
+    // normalized "holo" label for the row ID but kept its raw "Holo" foil.
+    // Match that exact legacy suffix, not arbitrary __dex_* printings.
     static let isAlias = """
         pokemon_card.set_code = '30th'
         AND lower(pokemon_card.source_provider) = 'tcgdex'
         AND (
             (pokemon_card.foil_type = 'holo' AND pokemon_card.id = \(primaryID) || '__holo')
+            OR (lower(pokemon_card.foil_type) = 'holo' AND pokemon_card.id = \(primaryID) || '__dex_686f6c6f')
             OR (pokemon_card.foil_type = 'normal+stamp-30th-anniversary'
                 AND pokemon_card.id = \(primaryID) || '__normal+stamp-30th-anniversary')
         )
