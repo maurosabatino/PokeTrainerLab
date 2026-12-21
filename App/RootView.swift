@@ -56,20 +56,13 @@ struct RootView: View {
             openProfile: { isProfilePresented = true },
             avatarInitial: avatarInitial
         ))
-        .environment(\.cardPricingProvider, dependencyContainer.cardPricingProvider)
         .environment(\.deckNoteRepository, dependencyContainer.deckNoteRepository)
         .environment(\.banListRepository, dependencyContainer.banListRepository)
         .environment(\.userProfileRepository, dependencyContainer.userProfileRepository)
         .environment(\.decklistURLFetcher, dependencyContainer.decklistURLFetcher)
         .environment(\.competitionRepository, dependencyContainer.competitionRepository)
-        .environment(\.priceWatchRepository, dependencyContainer.priceWatchRepository)
         .environment(\.deepCollectionRepository, dependencyContainer.deepCollectionRepository)
         .environment(\.cardPricingRepository, dependencyContainer.cardPricingRepository)
-        .environment(\.cardTraderWorkspace, dependencyContainer.cardTraderWorkspace)
-        .environment(
-            \.marketplacePreferencesStore,
-            dependencyContainer.marketplacePreferencesStore
-        )
         .environment(\.pokedexEnrichmentRepository, dependencyContainer.pokedexEnrichmentRepository)
         .environment(\.personalCalendarWorkspace, PersonalCalendarWorkspace(
             repository: dependencyContainer.personalEventRepository,
@@ -183,6 +176,15 @@ struct RootView: View {
             }
             }
         }
+        // Apply marketplace dependencies outside the root sheets, so
+        // Search → card uses the same lookup as the catalog tab.
+        .environment(\.cardPricingProvider, dependencyContainer.cardPricingProvider)
+        .environment(\.priceWatchRepository, dependencyContainer.priceWatchRepository)
+        .environment(\.cardTraderWorkspace, dependencyContainer.cardTraderWorkspace)
+        .environment(
+            \.marketplacePreferencesStore,
+            dependencyContainer.marketplacePreferencesStore
+        )
     }
 
     private var tabs: some View {
