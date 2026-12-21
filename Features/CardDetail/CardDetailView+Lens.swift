@@ -208,6 +208,7 @@ extension CardDetailView {
             presentLens(.play)
         } label: {
             Label(L10n.CardDetail.lensSheet, systemImage: "info.circle")
+                .foregroundStyle(appTheme.palette.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)

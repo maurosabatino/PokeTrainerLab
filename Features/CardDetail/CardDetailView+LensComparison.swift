@@ -37,19 +37,20 @@ extension CardDetailView {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Button {
-                        viewModel.selectPrinting(alternate)
-                        comparisonRequest = nil
-                    } label: {
-                        Text(L10n.CardDetail.lensOpenPrinting)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("cardLens.openComparedPrinting")
-                    .padding(PTLSpacing.md)
-                    .frame(maxWidth: 700)
-                    .frame(maxWidth: .infinity)
-                    .background(appTheme.palette.surface)
-                    .overlay(alignment: .top) { Divider() }
+                    viewModel.selectPrinting(alternate)
+                    comparisonRequest = nil
+                } label: {
+                    Text(L10n.CardDetail.lensOpenPrinting)
+                        .foregroundStyle(appTheme.palette.onAccent)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("cardLens.openComparedPrinting")
+                .padding(PTLSpacing.md)
+                .frame(maxWidth: 700)
+                .frame(maxWidth: .infinity)
+                .background(appTheme.palette.surface)
+                .overlay(alignment: .top) { Divider() }
             }
             .background(appTheme.palette.background)
             .navigationTitle(L10n.CardDetail.lensCompare)

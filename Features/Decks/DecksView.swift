@@ -265,6 +265,7 @@ private extension DecksView {
                 deckDetail(deck)
             } label: {
                 Label(L10n.Decks.openDeck, systemImage: "arrow.right")
+                    .foregroundStyle(appTheme.palette.onAccent)
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }

@@ -240,6 +240,7 @@ struct DeckMatchOverview: View {
                         onAddCard()
                     } label: {
                         Label(L10n.Decks.Builder.addCard, systemImage: "plus")
+                            .foregroundStyle(appTheme.palette.onAccent)
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
