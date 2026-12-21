@@ -196,7 +196,6 @@ private struct StubDeckRepository: DeckRepository {
     func deleteAll(ids _: [Deck.ID]) async throws {}
 }
 
-
 private actor CatalogGate {
     private var continuation: CheckedContinuation<Void, Never>?
     private var isOpen = false

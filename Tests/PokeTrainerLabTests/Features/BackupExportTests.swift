@@ -19,7 +19,7 @@ final class BackupExportTests: XCTestCase {
         let actualJSON = try await json.exported(as: .json)
         let expectedCSV = ExportDeckCSVUseCase().execute(deck: deck, cardsByVariantID: [:])
         let expectedJSON = try ExportDeckJSONUseCase().execute(deck: deck, cardsByVariantID: [:])
-        XCTAssertEqual(String(decoding: actualCSV, as: UTF8.self), expectedCSV)
+        XCTAssertEqual(String(data: actualCSV, encoding: .utf8), expectedCSV)
         XCTAssertEqual(actualJSON, expectedJSON)
     }
 
