@@ -43,6 +43,25 @@ final class VerifiedCatalogArtworkTests: XCTestCase {
         )
     }
 
+    func testMissingItalianMcDonaldsScansDoNotSubstituteEnglish() throws {
+        for (set, number) in [("2016xy", "005"), ("2021swsh", "18")] {
+            let english = try XCTUnwrap(URL(string: "https://assets.tcgdex.net/en/mc/\(set)/\(number)/high.webp"))
+            let italian = try XCTUnwrap(URL(string: "https://assets.tcgdex.net/it/mc/\(set)/\(number)/high.webp"))
+            XCTAssertNil(VerifiedCatalogArtwork.frontURL(
+                english, provider: .tcgDex, setCode: set, collectorNumber: number, language: .appDefault
+            ))
+            XCTAssertEqual(VerifiedCatalogArtwork.frontURL(
+                italian, provider: .tcgDex, setCode: set, collectorNumber: number, language: .appDefault
+            ), italian)
+            XCTAssertEqual(VerifiedCatalogArtwork.frontURL(
+                english, provider: .tcgDex, setCode: set, collectorNumber: number, language: .english
+            ), english)
+            XCTAssertEqual(VerifiedCatalogArtwork.frontURL(
+                english, provider: .tcgDex, setCode: set, collectorNumber: "007", language: .appDefault
+            ), english)
+        }
+    }
+
     func testOlderJapaneseCatalogPicksUpArtworkOnDetailAndSummaryRead() async throws {
         let json = """
             {"id":"MF-014","localId":"014","name":"エーフィex","category":"ポケモン",

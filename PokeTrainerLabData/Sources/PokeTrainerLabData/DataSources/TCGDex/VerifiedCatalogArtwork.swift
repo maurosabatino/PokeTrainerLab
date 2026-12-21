@@ -13,6 +13,15 @@ enum VerifiedCatalogArtwork {
         collectorNumber: String,
         language: CardLanguage
     ) -> URL? {
+        if provider == .tcgDex, language == .appDefault,
+           isItalianTotodileWithoutVerifiedArtwork(set: setCode, number: collectorNumber),
+           upstream?.host?.lowercased() == "assets.tcgdex.net",
+           upstream?.path.hasPrefix("/en/") == true {
+            // The synthesized or upstream English picture is not an
+            // Italian scan. Keep the slot visible without requesting
+            // known-missing URLs or taking a future English image.
+            return nil
+        }
         guard provider == .tcgDex, language == .japanese else {
             return ClassicCollectionArtwork.frontURL(
                 upstream, provider: provider, setCode: setCode,
@@ -131,6 +140,12 @@ enum VerifiedCatalogArtwork {
             "156": "/assets/images/card_images/large/M6a/050732_P_MSANAITOIEKKUSU.jpg",
         ],
     ]
+
+    private static func isItalianTotodileWithoutVerifiedArtwork(set: String, number: String) -> Bool {
+        let localNumber = Int(number.trimmingCharacters(in: .whitespacesAndNewlines))
+        return (set.lowercased() == "2016xy" && localNumber == 5)
+            || (set.lowercased() == "2021swsh" && localNumber == 18)
+    }
 
     // Card detail pages in the official MF 30th Premium Deck checklist (pg=959).
     private static let mf: [String: String] = [
