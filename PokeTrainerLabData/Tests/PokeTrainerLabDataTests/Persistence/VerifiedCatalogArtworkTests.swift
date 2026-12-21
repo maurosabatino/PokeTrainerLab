@@ -57,11 +57,11 @@ final class VerifiedCatalogArtworkTests: XCTestCase {
     }
 
     func testReferencedJapaneseSetsCoverEveryPublishedCatalogID() {
-        let expected = [
-            ("M5", (1...118).map(String.init)),
-            ("M6", (1...113).map(String.init)),
-            ("M6a", (1...165).map(String.init) + ["B", "DAR", "FIG", "FIR", "G", "GRA", "LIG", "MET", "PSY", "R", "WAT"])
-        ]
+        let m5 = (1...118).map { String($0) }
+        let m6 = (1...113).map { String($0) }
+        let specials = ["B", "DAR", "FIG", "FIR", "G", "GRA", "LIG", "MET", "PSY", "R", "WAT"]
+        let m6a = (1...165).map { String($0) } + specials
+        let expected: [(String, [String])] = [("M5", m5), ("M6", m6), ("M6a", m6a)]
         for (set, numbers) in expected {
             let urls = numbers.compactMap { art(set: set, number: $0) }
             XCTAssertEqual(urls.count, numbers.count, set)
