@@ -48,7 +48,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Dettaglio posizione | Collezione avanzata → posizione: contenuto, capacità/organizzazione, assegnazioni e azioni per le copie. | **Fixture**: posizione con almeno una carta. |
 | Editor posizione / Assegna copia | Collezione avanzata → nuova posizione/modifica; oppure Lente → Collezione → assegnazione. Crea/modifica contenitori e indica dove si trova una copia; sono due pannelli distinti dello stesso flusso. | **Fixture**: contenitore e copie, inclusa una non assegnata. |
 | Registra movimento | Collezione avanzata o Collezione di Lente: acquisto, vendita, scambio o altri movimenti, quantità e valore. | **Fixture**: una carta posseduta e nessun dato reale. |
-| Watchlist prezzi | Mazzi → Watchlist; Home → avviso quando esiste. Elenco prezzi/soglie, collegamenti alla carta e alle fonti. | [Scuro](screenshots/collection/price-watch-dark.jpg) (stato vuoto; quotazioni e soglie **Fixture**) |
+| Watchlist prezzi | Mazzi → Watchlist; Home → avviso quando esiste. Elenco prezzi/soglie, collegamenti alla carta e alle fonti. | [Scuro](screenshots/collection/price-watch-dark.jpg) (stato vuoto; quotazioni e soglie **Fixture**) · [Esempi](screenshots/collection/price-watch-populated-dark.jpg) (soglia demo, senza offerte da account esterni) |
 | Soglia e conferma della watchlist | Watchlist → elemento: modifica soglia o conferma la corrispondenza della fonte; soglia disponibile anche in Lente → Mercato. | **Fixture / Servizio** per le proposte di corrispondenza. |
 
 ### Dettaglio carta
@@ -99,14 +99,14 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Schermata / rotta | Come si raggiunge e a cosa serve | Screenshot |
 |---|---|---|
 | Area competitiva del mazzo | Mazzo → Competizione: varianti, registro, confronto statistiche, consistenza, esportazione e matrice matchup. | [Scuro](screenshots/competition/deck-competition-dark.jpg) (vista iniziale; storico/matchup popolati **Fixture**) · [Esempi](screenshots/competition/deck-competition-populated-dark.jpg) (varianti e statistiche sintetiche) |
-| Nuova partita / Modifica partita | Competizione → «+» oppure partita: avversario, esito, formato, variante, evento, note e log; può essere precompilata da Comandi Rapidi. | **Fixture**: mazzo, variante e partita dimostrativi. |
+| Nuova partita / Modifica partita | Competizione → «+» oppure partita: avversario, esito, formato, variante, evento, note e log; può essere precompilata da Comandi Rapidi. | [Partita demo](screenshots/competition/match-edit-populated-dark.jpg) |
 | Matchup e varianti | Competizione → matrice/varianti: editor del matchup, selezione e confronto delle versioni; rinomina ed eliminazione hanno dialoghi propri. | **Fixture**: più varianti e almeno un matchup. |
 | Battle log | Editor partita → rivedi log: lettura integrale di un log allegato alla partita. | **Fixture**: log privo di nomi reali. |
 | Testing Lab | Dentro Competizione: obiettivi del gauntlet, sessioni e review, progressi e strumenti per confrontare ciò che si sta testando. | [Scuro](screenshots/competition/testing-lab-dark.jpg) (vista iniziale; gauntlet popolato **Fixture**) · [Esempi](screenshots/competition/testing-lab-populated-dark.jpg) (obiettivi gauntlet sintetici) |
 | Aggiungi obiettivo al gauntlet | Testing Lab → aggiungi: seleziona o descrive l’archetipo da testare e i relativi obiettivi. | **Fixture**: archetipo inventato. |
 | Game Review e anteprima | Testing Lab → revisione: analizza log e partite; anteprima della richiesta quando la funzione di analisi è disponibile. | **Fixture / Servizio** per l’analisi online. |
 | Coaching AI e anteprima | Competizione → Coaching, quando configurato: prepara e mostra la richiesta prima dell’invio; analisi, risultati e stati d’errore. | **Servizio / Fixture**: usare recap fittizi e mai mostrare chiavi. |
-| Storico giocatore / Trend | Home → riepilogo competitivo → storico giocatore: rendimenti, storico incontri e andamento. | **Fixture**: più partite senza nomi reali. |
+| Storico giocatore / Trend | Home → riepilogo competitivo → storico giocatore: rendimenti, storico incontri e andamento. | [Scuro](screenshots/competition/player-history-dark.jpg) (storico di partite demo) |
 | Tornei | Mazzi → Tornei, quando la sorgente è disponibile: elenca eventi e apre Metagame, risultati o collegamenti esterni. | [Scuro](screenshots/competition/tournaments-dark.jpg) (lista di eventi pubblici disponibile al momento della cattura; classifiche non fotografate) |
 | Risultati torneo / Mazzo classificato | Tornei → evento → classifica; seleziona una posizione per vedere/importare la relativa lista. | **Fixture / Servizio**: torneo+classifica dimostrativi o dati pubblici verificati. |
 | Metagame / Confronto col proprio mazzo | Da Tornei o Competizione: filtri formato, archetipi e confronto con un mazzo. | **Fixture / Servizio**: statistiche rappresentative. |
