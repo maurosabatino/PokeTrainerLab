@@ -343,7 +343,11 @@ enum TCGDexMapper {
             ruleIdentity: buildRuleIdentity(englishDetail: englishDetail),
             sourceMetadata: CardSourceMetadata(provider: .tcgDex, rawSubtype: englishDetail.trainerType?.nonEmpty),
             images: CardImages(
-                front: imageBase.flatMap { URL(string: "\($0)/high.webp") }
+                front: ClassicCollectionArtwork.frontURL(
+                    imageBase.flatMap { URL(string: "\($0)/high.webp") },
+                    provider: .tcgDex, setCode: setCode,
+                    collectorNumber: englishDetail.localId ?? "", language: language
+                )
             ),
             pokemonDetails: mapPokemonDetails(dto: englishDetail, cardType: cardType),
             trainerDetails: mapTrainerDetails(dto: englishDetail, cardType: cardType),

@@ -138,7 +138,12 @@ enum RecordMappers {
                 provider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex
             ),
             images: CardImages(
-                front: record.imageFront.flatMap(URL.init(string:)),
+                front: ClassicCollectionArtwork.frontURL(
+                    record.imageFront.flatMap(URL.init(string:)),
+                    provider: CardSourceProvider(rawValue: record.sourceProvider),
+                    setCode: record.setCode, collectorNumber: record.collectorNumberNumerator,
+                    language: CardLanguage(identifier: record.language)
+                ),
                 foil: record.imageFoil.flatMap(URL.init(string:)),
                 etch: record.imageEtch.flatMap(URL.init(string:))
             ),
@@ -178,7 +183,12 @@ enum RecordMappers {
             illustrator: record.illustrator,
             sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
             images: CardImages(
-                front: record.imageFront.flatMap(URL.init(string:)),
+                front: ClassicCollectionArtwork.frontURL(
+                    record.imageFront.flatMap(URL.init(string:)),
+                    provider: CardSourceProvider(rawValue: record.sourceProvider),
+                    setCode: record.setCode, collectorNumber: record.collectorNumberNumerator,
+                    language: CardLanguage(identifier: record.language)
+                ),
                 foil: record.imageFoil.flatMap(URL.init(string:)),
                 etch: record.imageEtch.flatMap(URL.init(string:))
             )
