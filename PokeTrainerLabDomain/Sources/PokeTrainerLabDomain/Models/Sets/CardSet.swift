@@ -141,14 +141,33 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
             guard let asset = Self.parseTCGDexAsset(url) else { return false }
             return asset.series == series && asset.setCode == ownCode
         }
+        // Try the publisher's matching-language mark before falling
+        // back to generic branding, but let a future localized TCGDex upload win.
+        if let officialLogo = Self.officialLogoURL(setCode: ownCode, language: localised) {
+            let localizedLogos = ["webp", "png"].map {
+                "https://assets.tcgdex.net/\(localised)/\(series)/\(ownCode)/logo.\($0)"
+            }
+            raw = localizedLogos + [officialLogo] + raw
+        }
         // Last resort: series logo (e.g. `me06` Dominio Delta has no
-        // asset in any language yet, verified 2026-12-20). Never for
+        // TCGDex asset yet). Never for
         // Japanese sets: identical series logos, see above.
         if language != .japanese,
            let seriesLogo = Self.seriesLogoURL(seriesID: seriesID) {
             raw.append(seriesLogo)
         }
         return Self.deduplicated(raw)
+    }
+
+    /// The Italian publisher press release supplies the original transparent
+    /// Dominio Delta mark while the TCGDex Italian/English logo and universal
+    /// symbol are still missing. Use its published 240 px rendition.
+    /// https://pokemon.gamespress.com/it/AVVISO-STAMPA-la-nuova-espansione-del-Gioco-di-Carte-Collezionabili-Po
+    private static func officialLogoURL(setCode: String, language: String) -> String? {
+        guard setCode == "me06", language == "it" else { return nil }
+        return "https://imgeucdn.gamespress.com/cdn/files/Pokemon/2026/08/201050-d89d4c9f/Pokemon_TCG_Mega_Evolution%E2%80%94Delta_Reign_Logo_IT.png" +
+            "?w=240&mode=max&otf=y&quality=90&format=png&bgcolor=transparent&sky=" +
+            "2e02d47484119cf202ef9179be0d2fc29f714dea8a9634fa6fbf82d3f9c021ff"
     }
 
     /// Base-set logo of the series, used only after own logo/symbol

@@ -213,26 +213,34 @@ final class OwnershipUseCaseTests: XCTestCase {
         }
     }
 
-    // `me06` (Dominio Delta) has no branding asset anywhere yet:
-    // the chain stays ready to hook webp or PNG, localised first,
-    // and the UI keeps its honest placeholder until then.
-    func test_brandingCandidates_me06ChainReadyWithoutParent() {
-        let set = brandingSet(
-            code: "me06", seriesID: "me",
-            logo: "https://assets.tcgdex.net/en/me/me06/logo.png",
-            symbol: "https://assets.tcgdex.net/univ/me/me06/symbol.png"
-        )
-        XCTAssertEqual(
-            set.brandingURLCandidates.map(\.absoluteString),
-            [
+    func test_brandingCandidates_dominioDeltaPrefersOwnItalianMarkOverGenericBranding() {
+        for storedExtension in ["png", "webp"] {
+            let set = brandingSet(
+                code: "me06", seriesID: "me",
+                logo: "https://assets.tcgdex.net/en/me/me06/logo.\(storedExtension)",
+                symbol: "https://assets.tcgdex.net/univ/me/me06/symbol.\(storedExtension)"
+            )
+            let candidates = set.brandingURLCandidates
+            XCTAssertGreaterThanOrEqual(candidates.count, 3)
+            XCTAssertEqual(Array(candidates.prefix(2)).map(\.absoluteString), [
                 "https://assets.tcgdex.net/it/me/me06/logo.webp",
-                "https://assets.tcgdex.net/en/me/me06/logo.webp",
-                "https://assets.tcgdex.net/univ/me/me06/symbol.webp",
-                "https://assets.tcgdex.net/it/me/me06/logo.png",
-                "https://assets.tcgdex.net/en/me/me06/logo.png",
-                "https://assets.tcgdex.net/univ/me/me06/symbol.png"
-            ]
+                "https://assets.tcgdex.net/it/me/me06/logo.png"
+            ])
+            let officialLogo = candidates.dropFirst(2).first
+            XCTAssertEqual(officialLogo?.host, "imgeucdn.gamespress.com")
+            XCTAssertEqual(officialLogo?.lastPathComponent, "Pokemon_TCG_Mega_Evolution—Delta_Reign_Logo_IT.png")
+            XCTAssertTrue(candidates.contains { $0.absoluteString == "https://assets.tcgdex.net/univ/me/me06/symbol.png" })
+            XCTAssertEqual(candidates.last?.absoluteString, "https://assets.tcgdex.net/en/me/me01/logo.webp")
+            XCTAssertEqual(Set(candidates).count, candidates.count)
+        }
+    }
+
+    func test_brandingCandidates_dominioDeltaDoesNotUseItalianPublisherLogoInOtherLanguages() {
+        let set = brandingSet(
+            code: "me06", seriesID: "me", logo: "https://assets.tcgdex.net/en/me/me06/logo.png",
+            symbol: nil, language: .english
         )
+        XCTAssertFalse(set.brandingURLCandidates.contains { $0.host == "imgeucdn.gamespress.com" })
     }
 
     func test_brandingCandidates_completeSetGetsNoPNGOrParentTail() {
@@ -259,10 +267,12 @@ final class OwnershipUseCaseTests: XCTestCase {
         )
     }
 
-    private func brandingSet(code: String, seriesID: String, logo: String?, symbol: String?) -> CardSet {
+    private func brandingSet(
+        code: String, seriesID: String, logo: String?, symbol: String?, language: CardLanguage = .appDefault
+    ) -> CardSet {
         CardSet(
             id: code, code: code, name: code, abbreviation: code,
-            language: .appDefault, recordsCount: 1, totalCount: 1,
+            language: language, recordsCount: 1, totalCount: 1,
             logoURL: logo, symbolURL: symbol, seriesID: seriesID, sortOrder: 0
         )
     }
