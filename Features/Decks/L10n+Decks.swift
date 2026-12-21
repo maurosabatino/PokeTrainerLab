@@ -373,3 +373,18 @@ extension DeckSection {
 extension L10n.Decks {
     static let openDeck = String(localized: "decks.open_deck")
 }
+
+extension L10n.Decks.Builder {
+    static let tools = String(localized: "decks.builder.tools")
+    static let openCard = String(localized: "decks.builder.open_card")
+    static let onlyMissing = String(localized: "decks.builder.only_missing")
+    static let onlyOwned = String(localized: "decks.builder.only_owned")
+
+    static func ownedPrinting(_ count: Int) -> String {
+        String(format: String(localized: "decks.builder.owned_printing_format"), Int64(count))
+    }
+
+    static func printingInDeck(_ count: Int) -> String {
+        String(format: String(localized: "decks.builder.printing_in_deck_format"), Int64(count))
+    }
+}

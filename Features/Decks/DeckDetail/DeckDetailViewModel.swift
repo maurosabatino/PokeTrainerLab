@@ -25,6 +25,8 @@ final class DeckDetailViewModel {
     /// Catalog search state for the add-card sheet (slice 3.3). Reuses the
     /// same index + filter pipeline as the Search feature.
     var searchText = ""
+    var searchCardType: CardType?
+    var searchOwnedOnly = false
     private(set) var searchResults: [PokemonCard] = []
     private(set) var isLoadingSearchCatalog = false
     private(set) var searchErrorMessage: String?
@@ -63,6 +65,8 @@ final class DeckDetailViewModel {
     @ObservationIgnored private var searchCatalog: [PokemonCard] = []
     @ObservationIgnored private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
     private var ownerships: [CardOwnership] = []
+    private(set) var ownershipByVariantID: [String: CardOwnership]?
+    private(set) var missingDeckLimitIDs: Set<String> = []
     /// Outstanding card loans (v1.3), loaded by the view from the
     /// league-day store so gap analysis counts what is in hand.
     private var loans: [CardLoan] = []
@@ -165,6 +169,7 @@ final class DeckDetailViewModel {
             try Task.checkCancellation()
             catalog = snapshot.0
             ownerships = snapshot.1
+            ownershipByVariantID = cardOwnershipRepository != nil ? snapshot.1.dictionaryByVariantID() : nil
             cardsByVariantID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             refreshDerivedState()
             simulateHand()
@@ -271,6 +276,15 @@ final class DeckDetailViewModel {
         editDeckCardsUseCase.copiesInDeck(deck, deckLimitID: card.identity.deckLimitID)
     }
 
+    /// Keep printing-level ownership distinct from playable copies pooled across functional equivalents.
+    func ownedCopies(for variantID: String) -> Int? {
+        ownershipByVariantID.map { $0[variantID]?.copiesCount ?? 0 }
+    }
+
+    func copiesOfPrinting(_ variantID: String) -> Int {
+        Int.saturatedSum(deck.cards.lazy.filter { $0.variantID == variantID }.map(\.quantity))
+    }
+
     private func applyEdit(_ edit: DeckCardEdit) async {
         guard let deckRepository, !isSavingEdit else { return }
         isSavingEdit = true
@@ -322,6 +336,7 @@ final class DeckDetailViewModel {
             cardsByVariantID: cardsByVariantID,
             loans: loans
         )
+        missingDeckLimitIDs = Set(relevantGaps.map(\.deckLimitID))
         // Duplicate DeckCard ids (corrupted/restored deck) must not
         // trap here: first entry wins, like the catalog dictionary.
         alternativePrintingsByDeckCardID = Dictionary(
@@ -393,8 +408,12 @@ extension DeckDetailViewModel {
         }
     }
 
+    var builderSearchRequest: BuilderSearchRequest {
+        BuilderSearchRequest(query: searchText, cardType: searchCardType, ownedOnly: searchOwnedOnly)
+    }
+
     func updateSearchResults(debounce: Bool = true) async {
-        let query = searchText
+        let request = builderSearchRequest
         guard isSearchActive, !searchIndex.isEmpty else {
             searchResults = []
             return
@@ -402,17 +421,29 @@ extension DeckDetailViewModel {
         if debounce {
             do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
         }
+        let ownedIDs = request.ownedOnly
+            ? Set((ownershipByVariantID ?? [:]).values.lazy.filter(\.isOwned).map(\.variantID))
+            : nil
         let output = await Self.search(
-            cards: searchCatalog, index: searchIndex, query: query,
-            banLists: banListRepository?.banLists ?? .empty
+            cards: searchCatalog, index: searchIndex, request: request,
+            ownedIDs: ownedIDs, banLists: banListRepository?.banLists ?? .empty
         )
-        guard !Task.isCancelled, query == searchText, let output else { return }
+        guard !Task.isCancelled, request == builderSearchRequest, let output else { return }
         searchResults = output.cards
     }
 
     private nonisolated static func search(
-        cards: [PokemonCard], index: [PokemonCard.ID: CardSearchIndex], query: String, banLists: FormatBanLists
+        cards: [PokemonCard], index: [PokemonCard.ID: CardSearchIndex], request: BuilderSearchRequest,
+        ownedIDs: Set<String>?, banLists: FormatBanLists
     ) async -> FilterCardsUseCase.Output? {
-        FilterCardsUseCase(banLists: banLists).execute(cards: cards, index: index, filter: CardFilter(query: query), limit: 50)
+        let available = ownedIDs.map { ids in cards.filter { ids.contains($0.id) } } ?? cards
+        let filter = CardFilter(query: request.query, cardTypes: request.cardType.map { Set([$0]) } ?? [])
+        return FilterCardsUseCase(banLists: banLists).execute(cards: available, index: index, filter: filter, limit: 50)
     }
+}
+
+struct BuilderSearchRequest: Hashable, Sendable {
+    let query: String
+    let cardType: CardType?
+    let ownedOnly: Bool
 }

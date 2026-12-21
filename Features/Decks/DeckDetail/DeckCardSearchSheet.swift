@@ -14,7 +14,18 @@ struct DeckCardSearchSheet: View {
 
     var body: some View {
         NavigationStack {
-            content
+            VStack(spacing: 0) {
+                searchFilters
+                if let message = viewModel.editMessage {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.subheadline)
+                        .foregroundStyle(appTheme.palette.warning)
+                        .padding(.horizontal, PTLSpacing.screen)
+                        .padding(.vertical, PTLSpacing.xs)
+                }
+                content
+            }
+                .background(appTheme.palette.background)
                 .navigationTitle(L10n.Decks.Builder.addCard)
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(
@@ -23,8 +34,15 @@ struct DeckCardSearchSheet: View {
                     prompt: L10n.Decks.Builder.searchPrompt
                 )
                 .task { await viewModel.loadSearchCatalog() }
-                .task(id: viewModel.searchText) { await viewModel.updateSearchResults() }
+                .task(id: viewModel.builderSearchRequest) { await viewModel.updateSearchResults() }
                 .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(appTheme.palette.accentText)
+                            .accessibilityLabel(L10n.Decks.Detail.totalCards)
+                            .accessibilityValue("\(viewModel.deck.totalCardsCount) / 60")
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.Decks.Builder.done) {
                             dismiss()
@@ -66,47 +84,100 @@ struct DeckCardSearchSheet: View {
             List(viewModel.searchResults) { card in
                 resultRow(card)
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
     }
 
-    private func resultRow(_ card: PokemonCard) -> some View {
-        HStack(spacing: PTLSpacing.md) {
-            SearchResultRowView(card: card)
-
-            copiesBadge(for: card)
-
-            Button {
-                Task { await viewModel.addCard(card) }
+    private var searchFilters: some View {
+        HStack(spacing: PTLSpacing.sm) {
+            Menu {
+                Picker(L10n.Common.filters, selection: Bindable(viewModel).searchCardType) {
+                    Text(L10n.Common.all).tag(CardType?.none)
+                    ForEach([CardType.pokemon, .trainer, .energy, .unknown], id: \.self) { type in
+                        Text(type.localizedName).tag(Optional(type))
+                    }
+                }
             } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(
-                        viewModel.canAddCopy(of: card)
-                            ? appTheme.palette.accent
-                            : appTheme.palette.textSecondary
-                    )
+                Label(viewModel.searchCardType?.localizedName ?? L10n.Common.filters, systemImage: "slider.horizontal.3")
+                    .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
             }
-            .buttonStyle(.plain)
-            .disabled(!viewModel.canAddCopy(of: card) || viewModel.isSavingEdit)
-            .accessibilityLabel(L10n.Decks.Builder.addCard)
+            .accessibilityIdentifier("decks.builder.search.filters")
+            Spacer(minLength: PTLSpacing.xs)
+            if viewModel.ownershipByVariantID != nil {
+                Toggle(L10n.Decks.Builder.onlyOwned, isOn: Bindable(viewModel).searchOwnedOnly)
+                    .font(.subheadline)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("decks.builder.search.ownedOnly")
+            }
         }
+        .padding(.horizontal, PTLSpacing.screen)
     }
 
-    @ViewBuilder
-    private func copiesBadge(for card: PokemonCard) -> some View {
-        let copies = viewModel.copiesInDeck(of: card)
-        if copies > 0 {
-            VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
-                Text(verbatim: "\(copies)x")
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(appTheme.palette.textPrimary)
-                Text(L10n.Decks.Builder.inDeck)
+    private func resultRow(_ card: PokemonCard) -> some View {
+        HStack(alignment: .center, spacing: PTLSpacing.md) {
+            CardThumbnailImageView(card: card)
+                .frame(width: 56, height: 77)
+                .accessibilityHidden(true)
+            resultMetadata(card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            addButton(card)
+        }
+        .padding(.vertical, PTLSpacing.xs)
+        .listRowBackground(appTheme.palette.background)
+        .accessibilityIdentifier("decks.builder.search.result.\(card.id)")
+    }
+
+    private func resultMetadata(_ card: PokemonCard) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            Text(card.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(appTheme.palette.textPrimary)
+
+            Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(appTheme.palette.textSecondary)
+
+            if let rarity = card.rarity?.designation {
+                Text(rarity)
                     .font(.caption2)
                     .foregroundStyle(appTheme.palette.textSecondary)
             }
+            Text(L10n.Decks.Builder.printingInDeck(viewModel.copiesOfPrinting(card.id)))
+                .font(.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+            if let copies = viewModel.ownedCopies(for: card.id) {
+                Text(L10n.Decks.Builder.ownedPrinting(copies))
+                    .font(.caption)
+                    .foregroundStyle(copies > 0 ? appTheme.palette.successText : appTheme.palette.textSecondary)
+            }
+            if !viewModel.canAddCopy(of: card) {
+                Text(L10n.Decks.Builder.copyLimitReached)
+                    .font(.caption)
+                    .foregroundStyle(appTheme.palette.warning)
+            }
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func addButton(_ card: PokemonCard) -> some View {
+        let enabled = viewModel.canAddCopy(of: card) && !viewModel.isSavingEdit
+        return Button {
+            Task { await viewModel.addCard(card) }
+        } label: {
+            Image(systemName: "plus")
+                .font(.headline)
+                .frame(width: 44, height: 44)
+                .foregroundStyle(enabled ? appTheme.palette.accentText : appTheme.palette.textSecondary)
+                .background(appTheme.palette.surfaceMuted, in: RoundedRectangle(cornerRadius: PTLCornerRadius.md))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(L10n.Decks.Builder.addCard)
+        .accessibilityHint(card.name)
+        .accessibilityIdentifier("decks.builder.search.add.\(card.id)")
     }
 }

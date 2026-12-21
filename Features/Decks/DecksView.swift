@@ -241,7 +241,6 @@ private extension DecksView {
             cardOwnershipRepository: cardOwnershipRepository,
             deckRepository: deckRepository,
             banListRepository: banListRepository,
-            featuredArtworkURL: artworkCardByDeckID[deck.id]?.images.front,
             logger: logger
         ) { updatedDeck in
             viewModel.deckAdded(updatedDeck)
