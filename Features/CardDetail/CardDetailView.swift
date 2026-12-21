@@ -96,17 +96,17 @@ struct CardDetailView: View {
             }
         }
         .fullScreenCover(isPresented: $isFullscreenPresented) { fullscreenArtwork }
-        .sheet(item: $lensRequest, onDismiss: { activeSection = nil }) { initial in
+        .sheet(item: $lensRequest, onDismiss: { activeSection = nil }, content: { initial in
             if let card = viewModel.card {
                 lensSheet(card: card, initial: initial)
                     .presentationDetents([.medium, .large], selection: $lensDetent)
                     .presentationDragIndicator(.visible)
                     .fullScreenCover(isPresented: $isSheetFullscreenPresented) { fullscreenArtwork }
             }
-        }
-        .sheet(item: $comparisonRequest, onDismiss: { comparisonSelection = nil }) { initial in
+        })
+        .sheet(item: $comparisonRequest, onDismiss: { comparisonSelection = nil }, content: { initial in
             comparisonSheet(initial: initial.printing)
-        }
+        })
     }
 
     var decksContent: some View {
