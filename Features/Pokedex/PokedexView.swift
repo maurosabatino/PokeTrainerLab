@@ -11,8 +11,9 @@ import PokeTrainerLabDesignSystem
 /// number; cards without one are counted in a footer note, not guessed.
 struct PokedexView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: PokedexViewModel
-    @PTLStoredLayout("pokedex") private var layout
+    @PTLStoredLayout("pokedex", default: .grid) private var layout
 
     private let cardRepository: CardRepository
     private let cardOwnershipRepository: CardOwnershipRepository?
@@ -43,12 +44,18 @@ struct PokedexView: View {
 
     var body: some View {
         NavigationStack {
-            content
+            VStack(spacing: 0) {
+                if viewModel.availableGenerations.count > 1 {
+                    generationFilterBar
+                }
+                content
+            }
+                .background(appTheme.palette.background)
                 .navigationTitle(L10n.Pokedex.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(
                     text: Bindable(viewModel).searchText,
-                    placement: .automatic,
+                    placement: .navigationBarDrawer(displayMode: .always),
                     prompt: L10n.Pokedex.searchPrompt
                 )
                 .toolbar {
@@ -119,7 +126,7 @@ struct PokedexView: View {
     private var skeletonGrid: some View {
         ScrollView {
             if layout == .grid {
-                LazyVGrid(columns: PTLCollectionLayout.gridColumns, spacing: PTLCardGridLayout.rowSpacing) {
+                LazyVGrid(columns: speciesColumns, spacing: PTLSpacing.md) {
                     ForEach(0 ..< 12, id: \.self) { _ in
                         PokedexSkeletonCell()
                     }
@@ -127,7 +134,7 @@ struct PokedexView: View {
                 // One shimmer sweep over the whole skeleton grid,
                 // not one looping animation per cell (slice J).
                 .ptlShimmer()
-                .padding(PTLCardGridLayout.screenInset)
+                .padding(PTLSpacing.screen)
             } else {
                 LazyVStack(spacing: PTLSpacing.md) {
                     ForEach(0 ..< 8, id: \.self) { _ in
@@ -148,39 +155,38 @@ struct PokedexView: View {
     /// identity survive instead of the branch swap destroying both
     /// (performance audit 2026-12-19).
     private var speciesList: some View {
-        VStack(spacing: 0) {
-            if viewModel.availableGenerations.count > 1 {
-                generationFilterBar
-            }
-            ScrollView {
-                LazyVGrid(
-                    columns: layout == .grid
-                        ? PTLCollectionLayout.gridColumns
-                        : [GridItem(.flexible())],
-                    spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md
-                ) {
-                    ForEach(viewModel.visibleSpecies) { species in
-                        NavigationLink {
-                            speciesDetail(species)
-                        } label: {
-                            speciesCell(species)
-                        }
-                        .buttonStyle(.plain)
+        ScrollView {
+            LazyVGrid(columns: speciesColumns, spacing: PTLSpacing.md) {
+                ForEach(viewModel.visibleSpecies) { species in
+                    NavigationLink {
+                        speciesDetail(species)
+                    } label: {
+                        speciesCell(species)
                     }
-                }
-                .padding(layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md)
-                if let catalog = viewModel.catalog, catalog.pokemonCardsWithoutDexID > 0 {
-                    Text(L10n.Pokedex.missingDexNote(catalog.pokemonCardsWithoutDexID))
-                        .font(.caption)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, PTLSpacing.md)
-                        .padding(.bottom, PTLSpacing.md)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("pokedex.species.\(species.dexID)")
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .padding(PTLSpacing.screen)
+            if let catalog = viewModel.catalog, catalog.pokemonCardsWithoutDexID > 0 {
+                Text(L10n.Pokedex.missingDexNote(catalog.pokemonCardsWithoutDexID))
+                    .font(.caption)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, PTLSpacing.screen)
+                    .padding(.bottom, PTLSpacing.section)
+            }
         }
-        .background(appTheme.palette.background)
+        .frame(maxWidth: 850)
+        .frame(maxWidth: .infinity)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var speciesColumns: [GridItem] {
+        if layout == .list || dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible())]
+        }
+        return [GridItem(.adaptive(minimum: 146), spacing: PTLSpacing.md)]
     }
 
     private func speciesDetail(_ species: PokedexSpecies) -> some View {
@@ -217,11 +223,11 @@ struct PokedexView: View {
         }
     }
 
-    /// Native filter chips (not a second toolbar): All + the
-    /// generations actually present in the local catalog.
+    /// Content filters remain visible even when the current query has
+    /// no matches, so it is always possible to reset the generation.
     private var generationFilterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: PTLSpacing.xs) {
+            HStack(spacing: PTLSpacing.md) {
                 generationChip(generation: nil, label: L10n.Pokedex.allGenerations)
                 ForEach(viewModel.availableGenerations, id: \.self) { generation in
                     generationChip(
@@ -231,8 +237,10 @@ struct PokedexView: View {
                     )
                 }
             }
-            .padding(.horizontal, PTLSpacing.md)
-            .padding(.vertical, PTLSpacing.xs)
+            .padding(.horizontal, PTLSpacing.screen)
+        }
+        .overlay(alignment: .bottom) {
+            Divider().accessibilityHidden(true)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Pokedex.generationFilterTitle)
@@ -244,19 +252,24 @@ struct PokedexView: View {
             viewModel.selectedGeneration = generation
         } label: {
             Text(label)
-                .font(PTLTypography.chip)
-                .foregroundStyle(
-                    isSelected ? appTheme.palette.onAccent : appTheme.palette.textPrimary
-                )
-                .padding(.horizontal, PTLSpacing.md)
-                .frame(minHeight: 44)
-                .background(
-                    isSelected ? appTheme.palette.accent : appTheme.palette.surfaceMuted,
-                    in: Capsule()
-                )
+                .font(isSelected ? PTLTypography.subheadlineSemibold : PTLTypography.subheadline)
+                .foregroundStyle(isSelected ? appTheme.palette.accentText : appTheme.palette.textSecondary)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, PTLSpacing.xs)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+                .overlay(alignment: .bottom) {
+                    if isSelected {
+                        Capsule()
+                            .fill(appTheme.palette.accent)
+                            .frame(height: 2)
+                            .accessibilityHidden(true)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("pokedex.generation.\(generation.map(String.init) ?? "all")")
     }
 
     private func speciesRow(_ species: PokedexSpecies) -> some View {
@@ -319,13 +332,13 @@ private struct PokedexSkeletonCell: View {
             RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
                 .fill(appTheme.palette.surfaceMuted)
                 .frame(maxWidth: .infinity)
-                .frame(height: PTLCardGridLayout.speciesArtworkHeight)
+                .frame(height: PokedexGridCellView.artworkHeight)
             placeholderLine(width: 44, height: 10)
             placeholderLine(width: nil, height: 28)
             placeholderLine(width: 64, height: 20)
             placeholderLine(width: nil, height: 20)
         }
-        .padding(PTLSpacing.xs)
+        .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             appTheme.palette.surface,

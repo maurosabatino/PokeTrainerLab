@@ -82,7 +82,7 @@ struct CardScannerView: View {
 
     private var scanningContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 DataScannerRepresentable(viewModel: viewModel, isActive: viewModel.isScanningActive)
                     .frame(height: 400)
                     .clipShape(RoundedRectangle(cornerRadius: 24))
@@ -100,7 +100,7 @@ struct CardScannerView: View {
                 manualSearchSection
                 sweepSection
             }
-            .padding(PTLSpacing.md)
+            .padding(PTLSpacing.screen)
         }
     }
 
@@ -121,7 +121,7 @@ struct CardScannerView: View {
 
     private var confirmationContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 Text(L10n.CardScanner.confirmTitle)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(appTheme.palette.textPrimary)
@@ -167,7 +167,7 @@ struct CardScannerView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .padding(PTLSpacing.md)
+            .padding(PTLSpacing.screen)
         }
     }
 

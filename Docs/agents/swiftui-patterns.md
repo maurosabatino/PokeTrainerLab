@@ -105,7 +105,7 @@ theme catalog (`PokeTrainerLabDesignSystem/.../Tokens/ThemeRegistry.swift`).
 "Studio pulito" (approved 2026-12-15): cold clean neutrals, indigo accent,
 mint for OK states, soft round shapes (card radius 24-28, grid cards
 16-20, capsules, floating tab bar radius ~32 / margin 16), soft cold
-shadows instead of hard borders, SF Rounded titles/numbers + SF Pro body
+shadows instead of hard borders, SF Pro titles/numbers/body with semibold titles
 via `PTLTypography` (Dynamic Type styles only). Themes are modes with
 identical structure; the catalog is Studio pulito (clean default,
 `#F4F6F9` bg, white surface, `#E9EDF3` muted, `#17233B`/`#55657D`

@@ -159,6 +159,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            .listSectionSpacing(.custom(PTLSpacing.lg))
             .scrollContentBackground(.hidden)
             .background(appTheme.palette.background)
             .navigationTitle(L10n.Settings.title)

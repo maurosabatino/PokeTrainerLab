@@ -2,15 +2,14 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 
-/// Mosaic cell for a Pokédex species: sprite, dex number and name,
-/// printings badge and owned copies when present. The sprite is not
-/// card artwork, so info stays under it — but on the shared grid
-/// tokens: minimal cell padding, tight spacing, normalized heights,
-/// and no shadow (the surface is flat; only card-artwork cells carry
-/// the single artwork shadow).
+/// Airy species tile: the sprite provides recognition, the text preserves
+/// the dex number, printings and ownership without stacking background badges.
 struct PokedexGridCellView: View {
     @Environment(\.appTheme) private var appTheme
 
+    static let artworkHeight: CGFloat = 100
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let species: PokedexSpecies
 
     var body: some View {
@@ -22,12 +21,12 @@ struct PokedexGridCellView: View {
                 .foregroundStyle(appTheme.palette.textSecondary)
                 .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
             Text(species.displayName)
-                .font(.caption.weight(.semibold))
+                .font(PTLTypography.subheadlineSemibold)
                 .foregroundStyle(appTheme.palette.textPrimary)
-                .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
-            badges
+                .modifier(PokedexTileTextRows(count: PTLCardGridLayout.nameLineLimit, unbounded: dynamicTypeSize.isAccessibilitySize))
+            metadata
         }
-        .padding(PTLSpacing.xs)
+        .padding(PTLSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             appTheme.palette.surface,
@@ -44,25 +43,24 @@ struct PokedexGridCellView: View {
             fallbackCard: species.representativeCard
         )
         .frame(maxWidth: .infinity)
-        .frame(height: PTLCardGridLayout.speciesArtworkHeight)
+        .frame(height: Self.artworkHeight)
         .accessibilityHidden(true)
     }
 
-    /// Stacked, never side by side: in a three-column mosaic the
-    /// printings chip and the ownership badge squeezed each other
-    /// into "25 st…". The chip now gets the full cell width and
-    /// wraps legibly over two reserved lines, and the ownership
-    /// row is always laid out (invisible when nothing is owned),
-    /// so every cell has exactly the same height.
-    private var badges: some View {
+    private var metadata: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-            PTLBadge(
-                L10n.Pokedex.printingsCount(species.printingsCount),
-                reservesTwoLines: true
-            )
-            PTLOwnershipBadge(copiesCount: max(1, species.ownedCopies))
-                .opacity(species.ownedCopies > 0 ? 1 : 0)
-                .accessibilityHidden(true)
+            Text(L10n.Pokedex.printingsCount(species.printingsCount))
+                .font(PTLTypography.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .modifier(PokedexTileTextRows(count: 2, unbounded: dynamicTypeSize.isAccessibilitySize))
+            HStack(spacing: PTLSpacing.xxs) {
+                Image(systemName: "checkmark.circle")
+                Text(species.ownedCopies, format: .number)
+                    .monospacedDigit()
+            }
+            .font(PTLTypography.caption)
+            .foregroundStyle(appTheme.palette.successText)
+            .opacity(species.ownedCopies > 0 ? 1 : 0)
         }
     }
 
@@ -75,5 +73,19 @@ struct PokedexGridCellView: View {
         let number = L10n.Pokedex.dexNumberLabel(species.dexID)
         let printings = L10n.Pokedex.printingsCount(species.printingsCount)
         return "\(number) \(species.displayName), \(printings), \(owned)"
+    }
+}
+
+private struct PokedexTileTextRows: ViewModifier {
+    let count: Int
+    let unbounded: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if unbounded {
+            content.fixedSize(horizontal: false, vertical: true)
+        } else {
+            content.lineLimit(count, reservesSpace: true)
+        }
     }
 }

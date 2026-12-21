@@ -40,7 +40,7 @@ struct ProfileView<SettingsDestination: View>: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
+            LazyVStack(alignment: .leading, spacing: PTLSpacing.section) {
                 header
                 settingsCTA
                 myCollectionEntry
@@ -59,7 +59,7 @@ struct ProfileView<SettingsDestination: View>: View {
                     loadingSkeleton
                 }
             }
-            .padding(.horizontal, PTLSpacing.md)
+            .padding(.horizontal, PTLSpacing.screen)
             .padding(.top, PTLSpacing.sm)
             .padding(.bottom, PTLSpacing.xl)
             .frame(maxWidth: 780)

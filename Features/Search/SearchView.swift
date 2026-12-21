@@ -179,7 +179,7 @@ struct SearchView: View {
     }
 
     private var resultsList: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: PTLSpacing.sm) {
             if !viewModel.globalResults.isEmpty {
                 globalResultsList
             }
@@ -265,7 +265,7 @@ struct SearchView: View {
                     .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
-            .padding(.horizontal, PTLSpacing.md)
+            .padding(.horizontal, PTLSpacing.screen)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: PTLSpacing.sm) {
                     ForEach(viewModel.expansionResults) { set in
@@ -294,7 +294,7 @@ struct SearchView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, PTLSpacing.md)
+                .padding(.horizontal, PTLSpacing.screen)
             }
         }
         .padding(.vertical, PTLSpacing.sm)
@@ -320,7 +320,7 @@ struct SearchView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md)
+            .padding(layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.screen)
         }
         .background(appTheme.palette.background)
         .scrollDismissesKeyboard(.interactively)
