@@ -147,7 +147,7 @@ enum PokemonReprintEquivalence {
               let number = Int(card.collectorNumber.numerator) else { return false }
         let text = normalizedText(box.text)
         switch (card.identity.deckLimitID, card.setCode, number) {
-        case ("decklimit_pokemon_munkidori", "sv06", 95):
+        case ("decklimit_pokemon_munkidori", "sv06", 95), ("decklimit_pokemon_munkidori", "me02.5", 99):
             return text == "munkidori keeps itself somewhere safe while it toys with its foes, using psychokinesis to induce intense dizziness."
         case ("decklimit_pokemon_budew", "me02.5", 16), ("decklimit_pokemon_budew", "me02.5", 221):
             return text == "the pollen it releases contains poison. if this pokémon is raised on clean water, the poison's toxicity is increased."
@@ -164,7 +164,8 @@ enum PokemonReprintEquivalence {
         switch (card.identity.deckLimitID, card.setCode, number) {
         case ("decklimit_pokemon_munkidori", "sv06", 95),
              ("decklimit_pokemon_munkidori", "sv06.5", 72),
-             ("decklimit_pokemon_munkidori", "sv08.5", 44):
+             ("decklimit_pokemon_munkidori", "sv08.5", 44),
+             ("decklimit_pokemon_munkidori", "me02.5", 99):
             return [CardWeakness(types: [.fighting], operatorSymbol: "-", amount: 30)]
         case ("decklimit_pokemon_budew", "sv08.5", 4),
              ("decklimit_pokemon_budew", "me02.5", 16),
