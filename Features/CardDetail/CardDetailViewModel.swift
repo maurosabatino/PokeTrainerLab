@@ -585,10 +585,17 @@ extension CardDetailViewModel {
     }
 
     private func relatedPrintings(of card: PokemonCard) async -> [PokemonCard] {
-        let matches = try? await cardRepository.cards(matchingName: card.name, language: card.language)
-        return (matches ?? []).filter {
-            $0.language == card.language && $0.name == card.name && $0.setCode == card.setCode
-                && $0.identity.functionalCardID == card.identity.functionalCardID
+        do {
+            let matches = try await cardRepository.cards(matchingName: card.name, language: card.language)
+            return matches.filter {
+                $0.language == card.language && $0.name == card.name && $0.setCode == card.setCode
+                    && $0.identity.functionalCardID == card.identity.functionalCardID
+            }
+        } catch is CancellationError {
+            return []
+        } catch {
+            logger?.warning("Failed loading related printings for \(card.id): \(error)")
+            return []
         }
     }
 

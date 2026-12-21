@@ -83,10 +83,12 @@ extension CardDetailView {
                 card.cardType.italianName, card.pokemonDetails?.italianStage, card.rarity?.italianName,
                 card.foil?.italianTypeName, card.regulationMark.map { "Reg. \($0)" }
             ].compactMap { $0 }
-            Text(verbatim: details.joined(separator: " · "))
-                .font(.footnote)
-                .foregroundStyle(appTheme.palette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !compact, !details.isEmpty {
+                Text(verbatim: details.joined(separator: " · "))
+                    .font(.footnote)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("cardLens.identity")
@@ -388,7 +390,8 @@ extension CardDetailView {
             movesCard(card: card)
         }
         if let details = card.pokemonDetails {
-            statsCard(details: details)
+            Divider()
+            defenseStats(details: details, includeIdentity: details.hp == nil)
         }
         pokedexSection(card: card)
         if viewModel.showsDeckUsage {
@@ -408,15 +411,13 @@ extension CardDetailView {
             ScrollView {
                 if let current = viewModel.card, let alternate = comparisonSelection {
                     VStack(alignment: .leading, spacing: PTLSpacing.xl) {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .top, spacing: PTLSpacing.md) {
-                                comparedPrinting(current)
-                                comparedPrinting(alternate)
-                            }
-                            VStack(alignment: .leading, spacing: PTLSpacing.xl) {
-                                comparedPrinting(current)
-                                comparedPrinting(alternate)
-                            }
+                        LazyVGrid(
+                            columns: comparisonColumns,
+                            alignment: .leading,
+                            spacing: PTLSpacing.lg
+                        ) {
+                            comparedPrinting(current)
+                            comparedPrinting(alternate)
                         }
                         Picker(L10n.CardDetail.printings, selection: $comparisonSelection) {
                             ForEach(viewModel.lensPrintings.filter { $0.identity.variantID != current.identity.variantID },
@@ -425,19 +426,28 @@ extension CardDetailView {
                             }
                         }
                         .pickerStyle(.menu)
-                        Button {
-                            viewModel.selectPrinting(alternate)
-                            isComparisonPresented = false
-                        } label: {
-                            Text(L10n.CardDetail.lensOpenPrinting)
-                                .frame(maxWidth: .infinity, minHeight: 35)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("cardLens.openComparedPrinting")
                     }
                     .padding(PTLSpacing.lg)
                     .frame(maxWidth: 700)
                     .frame(maxWidth: .infinity)
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let alternate = comparisonSelection {
+                    Button {
+                        viewModel.selectPrinting(alternate)
+                        isComparisonPresented = false
+                    } label: {
+                        Text(L10n.CardDetail.lensOpenPrinting)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("cardLens.openComparedPrinting")
+                    .padding(PTLSpacing.md)
+                    .frame(maxWidth: 700)
+                    .frame(maxWidth: .infinity)
+                    .background(appTheme.palette.surface)
+                    .overlay(alignment: .top) { Divider() }
                 }
             }
             .background(appTheme.palette.background)
@@ -452,6 +462,13 @@ extension CardDetailView {
         .accessibilityIdentifier("cardLens.comparison")
     }
 
+    private var comparisonColumns: [GridItem] {
+        Array(
+            repeating: GridItem(.flexible(minimum: 0), spacing: PTLSpacing.md, alignment: .top),
+            count: dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        )
+    }
+
     private func comparedPrinting(_ card: PokemonCard) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             CardThumbnailImageView(card: card, bucket: .detail)
@@ -459,7 +476,7 @@ extension CardDetailView {
                 .frame(maxWidth: 220)
                 .ptlShadow(.card)
             Text(card.collectorNumber.full).font(.headline.monospacedDigit())
-            Text(printingLabel(card))
+            Text(printingLabel(card, includeNumber: false))
                 .font(.footnote)
                 .foregroundStyle(appTheme.palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -468,8 +485,8 @@ extension CardDetailView {
         .accessibilityElement(children: .combine)
     }
 
-    private func printingLabel(_ card: PokemonCard) -> String {
-        [card.collectorNumber.full, card.rarity?.italianName, card.foil?.italianTypeName]
+    private func printingLabel(_ card: PokemonCard, includeNumber: Bool = true) -> String {
+        [includeNumber ? card.collectorNumber.full : nil, card.rarity?.italianName, card.foil?.italianTypeName]
             .compactMap { $0 }
             .joined(separator: " · ")
     }

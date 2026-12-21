@@ -1,25 +1,26 @@
-import SwiftUI
+import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
+import SwiftUI
 
 struct AbilityRuleView: View {
+    @Environment(\.appTheme) private var appTheme
     let ability: CardAbility
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             Text(L10n.CardDetail.ability)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
+                .font(PTLTypography.captionSemibold)
+                .foregroundStyle(appTheme.palette.accentText)
             Text(ability.name)
-                .font(.headline)
-
+                .font(PTLTypography.headline)
+                .foregroundStyle(appTheme.palette.textPrimary)
             if let text = ability.text, !text.isEmpty {
                 Text(text)
-                    .font(.body)
+                    .font(PTLTypography.subheadline)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding()
-        .background(.purple.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

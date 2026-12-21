@@ -258,7 +258,6 @@ private struct OfflinePricingProvider: CardPricingProvider {
     }
 }
 
-
 private struct LensCardRepository: CardRepository {
     let printings: [PokemonCard]
 

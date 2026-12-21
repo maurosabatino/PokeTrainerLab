@@ -215,16 +215,6 @@ struct CardDetailView: View {
 
     // MARK: - Rules and statistics
 
-    @ViewBuilder
-    private func infoTabContent(card: PokemonCard) -> some View {
-        if let details = card.pokemonDetails {
-            statsCard(details: details)
-        }
-        if !card.rules.isEmpty {
-            movesCard(card: card)
-        }
-    }
-
     /// Bidirectional Pokédex entry: from this card to its species and all
     /// its printings. Cards whose source declares no dex number say so
     /// honestly instead of guessing the species from the name.
@@ -280,28 +270,29 @@ struct CardDetailView: View {
 // MARK: - Card detail sections
 
 extension CardDetailView {
-    func statsCard(details: PokemonDetails) -> some View {
-        PTLCardContainer {
-            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                Label(L10n.CardDetail.statistics, systemImage: "chart.bar.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textPrimary)
-
-                LazyVGrid(
-                    columns: [GridItem(.flexible()), GridItem(.flexible())],
-                    spacing: PTLSpacing.sm
-                ) {
+    func defenseStats(details: PokemonDetails, includeIdentity: Bool) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            Text(L10n.CardDetail.statistics)
+                .font(PTLTypography.headline)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(
+                columns: dynamicTypeSize.isAccessibilitySize
+                    ? [GridItem(.flexible())]
+                    : [GridItem(.flexible()), GridItem(.flexible())],
+                spacing: PTLSpacing.md
+            ) {
+                if includeIdentity {
                     statCell(label: L10n.CardDetail.hp) {
                         Text(details.hp.map(String.init) ?? "—")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(appTheme.palette.textPrimary)
+                            .font(PTLTypography.subheadlineSemibold)
                     }
                     statCell(label: L10n.CardDetail.type) { energyRow(types: details.types) }
-                    statCell(label: L10n.CardDetail.weakness) { weaknessContent(details.weakness) }
-                    statCell(label: L10n.CardDetail.retreat) { retreatContent(details.retreatCost) }
                 }
+                statCell(label: L10n.CardDetail.weakness) { weaknessContent(details.weakness) }
+                statCell(label: L10n.CardDetail.retreat) { retreatContent(details.retreatCost) }
             }
         }
+        .foregroundStyle(appTheme.palette.textPrimary)
     }
 
     func statCell(label: String, @ViewBuilder content: () -> some View) -> some View {
