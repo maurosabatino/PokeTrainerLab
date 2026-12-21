@@ -171,7 +171,8 @@ enum TCGDexMapper {
                 variantID: descriptor.variantID(base: baseIdentity.variantID, offset: index),
                 functionalCardID: baseIdentity.functionalCardID,
                 deckLimitID: baseIdentity.deckLimitID,
-                localizedNameKey: baseIdentity.localizedNameKey
+                localizedNameKey: baseIdentity.localizedNameKey,
+                archetypeID: baseIdentity.archetypeID
             )
             return makeCard(
                 englishDetail: englishDetail, localizedDetail: localizedDetail,
@@ -400,11 +401,13 @@ enum TCGDexMapper {
         cardType: CardType
     ) -> CardIdentity {
         let canonicalName = normalizeCanonical(englishName)
+        let deckLimitID = "decklimit_\(cardType.rawValue)_\(canonicalName)"
         return CardIdentity(
             variantID: "\(baseID)_\(language.identifier)",
             functionalCardID: "tcgdex_func_\(canonicalName)",
-            deckLimitID: "decklimit_\(cardType.rawValue)_\(canonicalName)",
-            localizedNameKey: "tcgdex_loc_\(cardType.rawValue)_\(canonicalName)"
+            deckLimitID: deckLimitID,
+            localizedNameKey: "tcgdex_loc_\(cardType.rawValue)_\(canonicalName)",
+            archetypeID: MalieReprintIndex.archetypeID(baseID: baseID, deckLimitID: deckLimitID, language: language)
         )
     }
 

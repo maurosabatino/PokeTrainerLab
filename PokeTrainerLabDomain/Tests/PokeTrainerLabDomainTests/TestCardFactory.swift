@@ -28,6 +28,7 @@ enum TestCardFactory {
         var language: CardLanguage = .english
         var attacks: [CardAttack] = []
         var abilities: [CardAbility] = []
+        var archetypeID: String?
     }
 
     static func make(_ config: Config = .init()) -> PokemonCard {
@@ -37,7 +38,8 @@ enum TestCardFactory {
             variantID: config.id,
             functionalCardID: funcID,
             deckLimitID: deckLimitID,
-            localizedNameKey: "loc_\(config.name.lowercased())"
+            localizedNameKey: "loc_\(config.name.lowercased())",
+            archetypeID: config.archetypeID
         )
         var rules: [CardRuleBlock] = config.attacks.map { .attack($0) }
         rules.append(contentsOf: config.abilities.map { .ability($0) })

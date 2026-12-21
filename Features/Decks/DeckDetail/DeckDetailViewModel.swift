@@ -165,8 +165,12 @@ final class DeckDetailViewModel {
             )
             async let loadedOwnerships = cardOwnershipRepository?.ownerships() ?? []
             let snapshot = try await (relevantCards, loadedOwnerships)
+            let wanted = Set(deck.cards.map(\.variantID))
+            let archetypes = Set(snapshot.0.lazy.filter { wanted.contains($0.id) }.compactMap { $0.identity.archetypeID })
+            let relatedCards = try await cardRepository.cards(matchingArchetypeIDs: archetypes, language: nil)
             try Task.checkCancellation()
-            catalog = snapshot.0
+            var seen = Set<PokemonCard.ID>()
+            catalog = (snapshot.0 + relatedCards).filter { seen.insert($0.id).inserted }
             ownerships = snapshot.1
             ownershipByVariantID = cardOwnershipRepository != nil ? snapshot.1.dictionaryByVariantID() : nil
             cardsByVariantID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -294,7 +298,9 @@ final class DeckDetailViewModel {
                 additionalCards = try await cardRepository.cards(
                     variantIDs: [card.id], deckLimitIDs: [card.identity.deckLimitID],
                     functionalCardIDs: [card.identity.functionalCardID]
-                ) + [card]
+                ) + (try await cardRepository.cards(
+                    matchingArchetypeIDs: Set([card.identity.archetypeID].compactMap { $0 }), language: card.language
+                )) + [card]
             } else {
                 additionalCards = []
             }

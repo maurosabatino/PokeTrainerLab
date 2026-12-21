@@ -14,6 +14,7 @@ public protocol CardRepository: Sendable {
     /// Browsing may follow a display alias; exact stored-ID lookups remain unchanged.
     func cardForBrowsing(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard
     func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard]
+    func cards(matchingArchetypeIDs ids: Set<String>, language: CardLanguage?) async throws -> [PokemonCard]
     func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard]
     /// Returns all variants (regular, reverse-holo, etch, …) for the given set
     /// abbreviation and collector-number numerator in the requested language.
@@ -70,6 +71,14 @@ public extension CardRepository {
         return try await cards().filter {
             variantIDs.contains($0.id) || deckLimitIDs.contains($0.identity.deckLimitID)
                 || functionalCardIDs.contains($0.identity.functionalCardID)
+        }
+    }
+
+    func cards(matchingArchetypeIDs ids: Set<String>, language: CardLanguage? = nil) async throws -> [PokemonCard] {
+        guard !ids.isEmpty else { return [] }
+        return try await cards().filter { card in
+            (language == nil || card.language == language)
+                && card.identity.archetypeID.map(ids.contains) == true
         }
     }
 

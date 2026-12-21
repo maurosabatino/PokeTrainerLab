@@ -21,7 +21,7 @@ enum PokemonReprintEquivalence {
                   let hp = details.hp, let retreat = details.retreatCost,
                   !details.types.isEmpty, !details.types.contains(.unknown),
                   let stage = normalizedStage(details.stage),
-                  let resistances = details.resistances ?? verifiedLegacyResistances(card) else { return nil }
+                  let resistances = details.resistances else { return nil }
 
             let evolution = normalizedText(details.evolvesFrom)
             guard stage == "basic" || evolution != nil else { return nil }
@@ -32,7 +32,7 @@ enum PokemonReprintEquivalence {
             var ruleCounts: [Rule: Int] = [:]
             var hasAttackOrAbility = false
             for block in card.rules {
-                if isFlavor(block, card: card) { continue }
+                if case let .textBox(box) = block, box.kind == "flavor" { continue }
                 guard let rule = Rule(block) else { return nil }
                 switch rule {
                 case .attack, .ability: hasAttackOrAbility = true
@@ -136,52 +136,5 @@ enum PokemonReprintEquivalence {
             .replacingOccurrences(of: "x", with: "×")
             .replacingOccurrences(of: "−", with: "-")
             .filter { !$0.isWhitespace }
-    }
-
-    private static func isFlavor(_ block: CardRuleBlock, card: PokemonCard) -> Bool {
-        guard case let .textBox(box) = block, card.sourceMetadata.provider == .tcgDex else { return false }
-        if box.kind == "flavor" { return true }
-        // Older TCGdex mapping conflated description and effect. Ignore only
-        // verified Pokédex text for these exact English printings.
-        guard box.kind == "effect", card.language == .english,
-              let number = Int(card.collectorNumber.numerator) else { return false }
-        let text = normalizedText(box.text)
-        switch (card.identity.deckLimitID, card.setCode, number) {
-        case ("decklimit_pokemon_munkidori", "sv06", 95), ("decklimit_pokemon_munkidori", "me02.5", 99):
-            return text == "munkidori keeps itself somewhere safe while it toys with its foes, using psychokinesis to induce intense dizziness."
-        case ("decklimit_pokemon_budew", "me02.5", 16), ("decklimit_pokemon_budew", "me02.5", 221):
-            return text == "the pollen it releases contains poison. if this pokémon is raised on clean water, the poison's toxicity is increased."
-        default:
-            return false
-        }
-    }
-
-    private static func verifiedLegacyResistances(_ card: PokemonCard) -> [CardWeakness]? {
-        // These exact records were checked against both Italian and English
-        // TCGdex /v2/{lang}/cards. Legacy rows did not persist resistances.
-        // Leave all other unknowns unverified until their normal refresh.
-        guard card.sourceMetadata.provider == .tcgDex, let number = Int(card.collectorNumber.numerator) else { return nil }
-        switch (card.identity.deckLimitID, card.setCode, number) {
-        case ("decklimit_pokemon_munkidori", "sv06", 95),
-             ("decklimit_pokemon_munkidori", "sv06.5", 72),
-             ("decklimit_pokemon_munkidori", "sv08.5", 44),
-             ("decklimit_pokemon_munkidori", "me02.5", 99):
-            return [CardWeakness(types: [.fighting], operatorSymbol: "-", amount: 30)]
-        case ("decklimit_pokemon_budew", "sv08.5", 4),
-             ("decklimit_pokemon_budew", "me02.5", 16),
-             ("decklimit_pokemon_budew", "me02.5", 221),
-             ("decklimit_pokemon_charmander", "sv03.5", 4),
-             ("decklimit_pokemon_charmander", "sv03.5", 168),
-             ("decklimit_pokemon_charmander", "sv04.5", 109),
-             ("decklimit_pokemon_charmander", "svp", 44),
-             ("decklimit_pokemon_charmander", "svp", 47),
-             ("decklimit_pokemon_fezandipiti-ex", "sv06.5", 38),
-             ("decklimit_pokemon_fezandipiti-ex", "sv06.5", 84),
-             ("decklimit_pokemon_fezandipiti-ex", "me02.5", 142),
-             ("decklimit_pokemon_fezandipiti-ex", "me02.5", 288):
-            return []
-        default:
-            return nil
-        }
     }
 }

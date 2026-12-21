@@ -2,34 +2,18 @@ import XCTest
 @testable import PokeTrainerLabDomain
 
 final class FindCatalogPrintingsUseCaseTests: XCTestCase {
-    func testBossOrdersAcrossSetsAndCharacterSubtitles() async throws {
-        let current = TestCardFactory.make(.init(id: "me01-114", name: "Ordini del Capo", cardType: .trainer,
-            setCode: "me01", deckLimitID: "decklimit_trainer_boss's-orders", language: .appDefault))
-        let paldea = TestCardFactory.make(.init(id: "sv02-265", name: "Ordini del Capo", cardType: .trainer,
-            setCode: "sv02", deckLimitID: "decklimit_trainer_boss's-orders", language: .appDefault))
-        let giovanni = TestCardFactory.make(.init(id: "swsh2-189", name: "Ordini del Capo", cardType: .trainer,
-            setCode: "swsh2", deckLimitID: "decklimit_trainer_boss's-orders-(giovanni)", language: .appDefault))
-        let english = TestCardFactory.make(.init(id: "swsh2-189-en", name: "Boss's Orders", cardType: .trainer,
-            setCode: "swsh2", deckLimitID: "decklimit_trainer_boss's-orders-(giovanni)", language: .english))
-        let repository = InMemoryCardRepository(cards: [current, paldea, giovanni, english])
-
-        for source in [current, giovanni] {
-            let result = try await FindCatalogPrintingsUseCase().execute(for: source, in: repository)
-            XCTAssertEqual(Set(result.map(\.id)), Set([current.id, paldea.id, giovanni.id]))
+    func testTrainerFamilyCrossesSubtitlesButNotLanguagesOrOtherFamilies() async throws {
+        func card(_ id: String, deck: String, archetype: String, language: CardLanguage = .english) -> PokemonCard {
+            TestCardFactory.make(.init(id: id, name: "Generic Supporter", cardType: .trainer,
+                setCode: id, deckLimitID: deck, language: language, archetypeID: archetype))
         }
-    }
-
-    func testProfessorOakHistoricalCardIsNotProfessorsResearch() async throws {
-        let current = TestCardFactory.make(.init(id: "sv01-189", cardType: .trainer,
-            deckLimitID: "decklimit_trainer_professor's-research"))
-        let alternate = TestCardFactory.make(.init(id: "swsh1-178", cardType: .trainer,
-            deckLimitID: "decklimit_trainer_professor's-research-(professor-magnolia)"))
-        let different = TestCardFactory.make(.init(id: "ecard-149", cardType: .trainer,
-            deckLimitID: "decklimit_trainer_professor-oak's-research"))
-        let repository = InMemoryCardRepository(cards: [current, alternate, different])
-
-        let result = try await FindCatalogPrintingsUseCase().execute(for: current, in: repository)
-        XCTAssertEqual(Set(result.map(\.id)), Set([current.id, alternate.id]))
+        let source = card("older", deck: "supporter-alice", archetype: "external-1")
+        let reprint = card("current", deck: "supporter-bob", archetype: "external-1")
+        let different = card("other", deck: "supporter-alice", archetype: "external-2")
+        let italian = card("translated", deck: "supporter-alice", archetype: "external-1", language: .appDefault)
+        let repository = InMemoryCardRepository(cards: [source, reprint, different, italian])
+        let result = try await FindCatalogPrintingsUseCase().execute(for: source, in: repository)
+        XCTAssertEqual(Set(result.map(\.id)), [source.id, reprint.id])
     }
 
     func testBasicEnergyAliasesDoNotMixTypesOrSpecialEnergy() async throws {
@@ -57,83 +41,24 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         XCTAssertEqual(Set(result.map(\.id)), Set([current.id, alternate.id]))
     }
 
-    func testVerifiedMunkidoriCollectsPrismaticAndOtherSetsFromAnOlderCatalog() async throws {
-        let flavor: CardRuleBlock = .textBox(.init(
-            kind: "effect",
-            text: "Munkidori keeps itself somewhere safe while it toys with its foes, using psychokinesis to induce intense dizziness."
-        ))
-        for language in [CardLanguage.appDefault, .english] {
-            let legacyRules = language == .english ? [flavor] : []
-            let oldTWM = pokemon("sv06", "095", family: "munkidori", knownResistance: nil,
-                                 language: language, extraRules: legacyRules)
-            let oldSFA = pokemon("sv06.5", "072", family: "munkidori", knownResistance: nil, language: language)
-            let oldPRE = pokemon("sv08.5", "044", family: "munkidori", knownResistance: nil, language: language)
-            let oldASC = pokemon("me02.5", "099", family: "munkidori", knownResistance: nil,
-                                 language: language, extraRules: legacyRules)
-            let different = pokemon("future", "010", family: "munkidori",
-                                    attackText: "A different effect.", language: language)
-            let known = [oldTWM, oldSFA, oldPRE, oldASC]
-            let repository = InMemoryCardRepository(cards: known + [different])
-            for card in known {
-                let printings = try await FindCatalogPrintingsUseCase().execute(for: card, in: repository)
-                XCTAssertEqual(Set(printings.map(\.id)), Set(known.map(\.id)))
-            }
-        }
+    func testCatalogFamilyWorksWithoutLegacyGameplayDetailsAndRejectsOtherKnownIDs() async throws {
+        let original = pokemon("invented-a", "101", knownResistance: nil, archetypeID: "external-42")
+        let reprint = pokemon("invented-b", "203", knownResistance: nil, archetypeID: "external-42")
+        let different = pokemon("invented-c", "401", archetypeID: "external-99")
+        let incomplete = pokemon("invented-d", "502", knownResistance: nil)
+        let repository = InMemoryCardRepository(cards: [original, reprint, different, incomplete])
+        let result = try await FindCatalogPrintingsUseCase().execute(for: original, in: repository)
+        XCTAssertEqual(Set(result.map(\.id)), [original.id, reprint.id])
+        let knownConflict = pokemon("invented-e", "601", archetypeID: "external-42")
+        XCTAssertFalse(CardReprintEquivalence.matches(knownConflict, different))
     }
 
-    func testVerifiedBudewCollectsPrismaticInBothLanguagesWithoutConfusingLegacyFlavorWithRules() async throws {
-        func card(set: String, number: String, language: CardLanguage, extraRules: [CardRuleBlock] = []) -> PokemonCard {
-            let id = "\(set)-\(number)_\(language.identifier)"
-            let en = language == .english
-            return PokemonCard(
-                id: id, identity: CardIdentity(
-                    variantID: id, functionalCardID: "different-for-\(set)", deckLimitID: "decklimit_pokemon_budew",
-                    localizedNameKey: "budew"
-                ), name: "Budew", cardType: .pokemon, language: language, setCode: set,
-                regulationMark: "H",
-                collectorNumber: CollectorNumber(full: number, numerator: number, denominator: "", numeric: Int(number)),
-                sourceMetadata: CardSourceMetadata(provider: .tcgDex),
-                images: CardImages(front: nil), pokemonDetails: PokemonDetails(
-                    stage: en ? "Basic" : "Base", hp: 30, types: [.grass],
-                    weakness: CardWeakness(types: [.fire], operatorSymbol: "×", amount: 2), retreatCost: 0
-                ), rules: [.attack(CardAttack(
-                    name: en ? "Itchy Pollen" : "Polline Urticante",
-                    text: en ? "During your opponent's next turn, they can't play any Item cards from their hand."
-                        : "Durante il suo prossimo turno, il tuo avversario non può giocare le carte Strumento che ha in mano.",
-                    cost: [], damage: CardDamage(amount: 10, rawValue: "10")
-                ))] + extraRules
-            )
-        }
-        let flavor: CardRuleBlock = .textBox(.init(
-            kind: "effect",
-            text: "The pollen it releases contains poison. If this Pokémon is raised on clean water, the poison’s toxicity is increased."
-        ))
-        for language in [CardLanguage.appDefault, .english] {
-            let pre = card(set: "sv08.5", number: "004", language: language)
-            let legacyRules = language == .english ? [flavor] : []
-            let asc = card(set: "me02.5", number: "016", language: language, extraRules: legacyRules)
-            let ascAlt = card(set: "me02.5", number: "221", language: language, extraRules: legacyRules)
-            let unknown = card(set: "future", number: "004", language: language)
-            let repository = InMemoryCardRepository(cards: [pre, asc, ascAlt, unknown])
-            for source in [pre, asc, ascAlt] {
-                let printings = try await FindCatalogPrintingsUseCase().execute(for: source, in: repository)
-                XCTAssertEqual(Set(printings.map(\.id)), [pre.id, asc.id, ascAlt.id])
-            }
-            let altered = card(set: "me02.5", number: "221", language: language,
-                               extraRules: [.textBox(.init(kind: "effect", text: "Draw a card."))])
-            XCTAssertFalse(PokemonReprintEquivalence.matches(pre, altered))
-        }
-    }
-
-    func testVerifiedFezandipitiLegacyAndFreshPrintingsCoexist() async throws {
-        let asc = pokemon("me02.5", "142", family: "fezandipiti-ex", knownResistance: nil)
-        let ascAlt = pokemon("me02.5", "288", family: "fezandipiti-ex", knownResistance: [])
-        let sfa = pokemon("sv06.5", "038", family: "fezandipiti-ex", knownResistance: nil)
-        let sfaAlt = pokemon("sv06.5", "084", family: "fezandipiti-ex", knownResistance: [])
-        let cards = [asc, ascAlt, sfa, sfaAlt]
-        let repository = InMemoryCardRepository(cards: cards)
-        let printings = try await FindCatalogPrintingsUseCase().execute(for: asc, in: repository)
-        XCTAssertEqual(Set(printings.map(\.id)), Set(cards.map(\.id)))
+    func testFallbackUsesRulesWhenOnlyOneCardHasProviderIdentity() {
+        let known = pokemon("a", "001", archetypeID: "outside-catalog")
+        let same = pokemon("b", "002", extraRules: [.textBox(.init(kind: "flavor", text: "Not game text"))])
+        let different = pokemon("b", "003", attackText: "Draw 9 cards.")
+        XCTAssertTrue(CardReprintEquivalence.matches(known, same))
+        XCTAssertFalse(CardReprintEquivalence.matches(known, different))
     }
 
     func testSameNameDoesNotBypassAnyBattleFieldOrMissingEvidence() async throws {
@@ -268,7 +193,7 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
             pokemonDetails: PokemonDetails(
                 stage: "Basic", hp: number == "044" ? 60 : 70, types: [.fire],
                 weakness: CardWeakness(types: [.water], operatorSymbol: "×", amount: 2), retreatCost: 1,
-                resistances: set == "future" ? [] : nil
+                resistances: []
             ),
             rules: moves.map(CardRuleBlock.attack)
         )
@@ -305,13 +230,13 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         attackText: String = "The defending Pokémon is Confused.", abilityText: String = "Draw 2 cards.",
         knownResistance: [CardWeakness]? = [], cost: [EnergyType] = [.psychic], damage: String = "60",
         retreat: Int = 1, type: EnergyType = .psychic, weakness: EnergyType = .darkness,
-        language: CardLanguage = .appDefault, extraRules: [CardRuleBlock] = []
+        language: CardLanguage = .appDefault, extraRules: [CardRuleBlock] = [], archetypeID: String? = nil
     ) -> PokemonCard {
         let id = "\(set)-\(number)_\(language.identifier)"
         return PokemonCard(
             id: id, identity: CardIdentity(
                 variantID: id, functionalCardID: "different-for-\(set)", deckLimitID: "decklimit_pokemon_\(family)",
-                localizedNameKey: family
+                localizedNameKey: family, archetypeID: archetypeID
             ),
             name: family, cardType: .pokemon, language: language, setCode: set,
             regulationMark: set == "b" ? "J" : "H",

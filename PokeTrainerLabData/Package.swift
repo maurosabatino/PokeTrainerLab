@@ -22,7 +22,8 @@ let package = Package(
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "PokeTrainerLabDomain", package: "PokeTrainerLabDomain")
             ],
-            path: "Sources/PokeTrainerLabData"
+            path: "Sources/PokeTrainerLabData",
+            resources: [.process("Resources")]
         ),
         .executableTarget(
             name: "PokeTrainerDataCLI",

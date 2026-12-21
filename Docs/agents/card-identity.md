@@ -7,7 +7,7 @@ Defined in `PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/Models/Cards/CardI
 ```swift
 public struct CardIdentity: Sendable, Hashable, Codable {
     public let variantID: String         // physical printing — ownership, image URLs, DB PK
-    public let functionalCardID: String  // groups equivalent printings across sets
+    public let functionalCardID: String  // legacy catalog identity; not proof of gameplay equivalence
     public let deckLimitID: String       // deck copy-limit validation — derived from canonical EN name
     public let localizedNameKey: String  // stable key for grouping by localised name
     public let archetypeID: String?      // upstream archetype id (when provided by data source)
@@ -33,14 +33,29 @@ if card.cardType == .energy { ... }
 
 `EnergyCardKind` (in `Models/Cards/EnergyDetails.swift`) cases: `.basic` (unlimited), `.special` (copy-limited, usually 4), `.unknown`.
 
-## Browsing printings in card detail
+## Browsing printings and checking deck substitutes
 
-`FindCatalogPrintingsUseCase` expands Trainer and Energy printings across
-sets in the current catalog language. Historical character subtitles on
-some Trainer cards and the “Basic” prefix on basic Energy are catalog
-aliases for browsing, not new ownership keys or evidence of format legality.
-Pokémon keep the existing within-set grouping; switching prints still
-selects a distinct `variantID` for ownership, prices and artwork.
+`CardReprintEquivalence` uses the TCG Live `ext.tcgl.archetypeID` published
+by Malie. TCGdex remains the primary catalog. The resource
+`malie-reprints-v1.json` contains only metadata: TCGdex base IDs, the
+guarded canonical deck-limit name and the provider family ID. Refresh it
+with `python3 scripts/generate-malie-reprint-index.py`. The generator joins
+unambiguous set and collector numbers, checks English names/category and
+rejects ambiguous provider IDs. Review the diff before shipping updates.
+No artwork is bundled and no runtime Malie request is needed.
+
+Migration v7 fills the existing `archetype_id` column for covered
+international TCGdex rows, without changing primary keys, variant IDs,
+deck-limit IDs, collection slots, quantities, deck rows or pricing.
+The same lookup runs when mapping future TCGdex syncs. A newer snapshot
+would need a subsequent migration to enrich rows already saved.
+
+Two known, different provider IDs never merge. If a family ID is
+unavailable, fall back to complete normalized mechanics, not the name
+alone. Unknown legacy gameplay data is not assumed to be empty. Browsing
+does not certify legality: the deck still needs a directly legal
+printing, and format bans win. Basic Energy retains its separate lookup.
+Japanese and other non-covered cards use only the mechanics fallback.
 
 ## Legacy 30th Celebration aliases
 

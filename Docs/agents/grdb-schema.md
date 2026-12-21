@@ -4,18 +4,17 @@ Read this when working on: database schema, records, GRDB queries, migrations.
 
 Schema and migrations live in `PokeTrainerLabData/Sources/PokeTrainerLabData/Persistence/`:
 - `AppDatabase.swift` — handle factory (`inMemory()`, `onDisk(at:)`, `eraseAllRows()`)
-- `AppDatabase+Migrations.swift` — `v1` schema block + additive `v2` block
-  (`card_ownership.updated_at`) + additive `v3` block (performance indexes only)
+- `AppDatabase+Migrations.swift` — ordered migrations and migration identifiers
 - `Records.swift` — `Codable` record types
 - `RecordMappers.swift` — Record ↔ Domain mappers
 - `Repositories.swift` — `GRDBSeriesRepository`, `GRDBCardSetRepository`, `GRDBCardRepository`, `GRDBCardOwnershipRepository`, `GRDBCardPricingRepository`
 
 Database file (production): `~/Library/Application Support/PokeTrainerLab/poketrainerlab.sqlite`
-Current migration: **v3** (`v1` catalog/ownership/pricing, `v2` adds
-`card_ownership.updated_at`, `v3` adds performance indexes only — no table
-or column changes). In DEBUG, `eraseDatabaseOnSchemaChange = true`.
-`AppDatabase.migrationIdentifiers` lists every migration in order; the
-pre-migration backup compares against it and a test asserts they match.
+Current migration: **v7**. It backfills the existing `pokemon_card.archetype_id`
+from the bundled Malie/TCGDex crosswalk and adds an index on
+`(archetype_id, language)`. No physical identity or ownership rows are rewritten.
+In DEBUG, `eraseDatabaseOnSchemaChange = true`. The pre-migration backup
+uses the identifiers in `AppDatabase.migrationIdentifiers`.
 
 ## Tables (snake_case, exactly as in `v1`)
 
@@ -106,6 +105,6 @@ Index: `card_pricing_language` on `(language)`.
 
 ## Migration rule
 
-**Do not add a new `registerMigration` block without explicit user request.** Never edit the shipped `v1`/`v2`/`v3` blocks: schema changes are new additive `registerMigration` blocks with an upgrade test from a populated prior version (DEBUG erases the DB on schema change, which can mask a broken upgrade locally).
+**Do not add a new `registerMigration` block without explicit user request.** Never edit shipped migration blocks: schema changes are new additive `registerMigration` blocks with an upgrade test from a populated prior version (DEBUG erases the DB on schema change, which can mask a broken upgrade locally).
 
-`AppDatabaseMigrationTests` seeds a populated v1 database and reopens it through `AppDatabase`, exercising the real v1 -> v3 upgrade (ownership preserved, `updated_at` backfilled to epoch, v3 indexes present, applied migrations equal `migrationIdentifiers`); keep seeding at v1. Before any pending migration runs on a disk database, `DatabasePreMigrationBackup` copies it to `Backups/` beside the database file (see `Docs/architecture/data-robustness.md`). `card_ownership.updated_at` landed as schema v2 (assessment P1.8) for iCloud sync conflict resolution: every ownership write stamps it (repository save, CSV import on real change), sync applies preserve the remote timestamp.
+`AppDatabaseMigrationTests` seeds a populated v1 database and reopens it through `AppDatabase`, exercising the real v1 -> current upgrade (ownership preserved, `updated_at` backfilled to epoch, v3 indexes present, applied migrations equal `migrationIdentifiers`); keep seeding at v1. Before any pending migration runs on a disk database, `DatabasePreMigrationBackup` copies it to `Backups/` beside the database file (see `Docs/architecture/data-robustness.md`). `card_ownership.updated_at` landed as schema v2 (assessment P1.8) for iCloud sync conflict resolution: every ownership write stamps it (repository save, CSV import on real change), sync applies preserve the remote timestamp.

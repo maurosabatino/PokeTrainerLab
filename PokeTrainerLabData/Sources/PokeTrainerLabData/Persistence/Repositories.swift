@@ -168,6 +168,22 @@ struct GRDBCardRepository: CardRepository {
         }
     }
 
+    func cards(matchingArchetypeIDs ids: Set<String>, language: CardLanguage?) async throws -> [PokemonCard] {
+        guard !ids.isEmpty else { return [] }
+        let sorted = ids.sorted()
+        return try await database.dbWriter.read { db in
+            var records: [PokemonCardRecord] = []
+            for start in stride(from: 0, to: sorted.count, by: 400) {
+                let chunk = Array(sorted[start..<min(start + 400, sorted.count)])
+                var query = PokemonCardRecord.filter(chunk.contains(Column("archetype_id")))
+                    .filter(AnniversaryCatalogAliases.visible)
+                if let language { query = query.filter(Column("language") == language.identifier) }
+                records += try query.fetchAll(db)
+            }
+            return try cardResolver.resolve(records, in: db)
+        }
+    }
+
     func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard] {
         let safeName = name
             .replacingOccurrences(of: "\\", with: "\\\\")

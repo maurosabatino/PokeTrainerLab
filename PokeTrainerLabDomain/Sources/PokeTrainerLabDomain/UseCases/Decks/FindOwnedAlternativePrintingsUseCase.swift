@@ -27,6 +27,9 @@ public struct FindOwnedAlternativePrintingsUseCase: Sendable {
             excluding: deckVariantIDs
         )
 
+        let ownedByArchetype = Dictionary(grouping: ownedByDeckLimitID.values.joined().filter {
+            $0.card.identity.archetypeID != nil
+        }, by: { $0.card.identity.archetypeID ?? "" })
         var shown: Set<PokemonCard.ID> = []
         return deck.cards.compactMap { deckCard in
             let current = cardsByVariantID[deckCard.variantID]
@@ -35,7 +38,8 @@ public struct FindOwnedAlternativePrintingsUseCase: Sendable {
             let alternatives: [OwnedAlternativePrinting]
             if let legality {
                 guard let current else { return nil }
-                alternatives = candidates.filter {
+                let family = current.identity.archetypeID.flatMap { ownedByArchetype[$0] } ?? []
+                alternatives = (candidates + family).sorted(by: areInDisplayOrder).filter {
                     DeckPrintingLegality.canSubstitute($0.card, for: current)
                         && legality.isLegal($0.card) && shown.insert($0.card.id).inserted
                 }
