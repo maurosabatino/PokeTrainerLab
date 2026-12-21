@@ -42,6 +42,10 @@ extension L10n {
             localized: "card_detail.pricing.marketplace.allDisabledHint"
         )
 
+        static func openOnMarketplace(_ marketplace: String) -> String {
+            String(format: String(localized: "card_detail.pricing.marketplace.openOn"), marketplace)
+        }
+
         static func searchOnMarketplace(_ marketplace: String) -> String {
             String(
                 format: String(

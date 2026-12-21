@@ -67277,6 +67277,47 @@
           }
         }
       },
+      "card_detail.pricing.marketplace.openOn" : {
+        "extractionState" : "manual",
+        "localizations" : {
+          "de" : {
+            "stringUnit" : {
+              "state" : "translated",
+              "value" : "Auf %@ öffnen"
+            }
+          },
+          "en" : {
+            "stringUnit" : {
+              "state" : "translated",
+              "value" : "Open on %@"
+            }
+          },
+          "es" : {
+            "stringUnit" : {
+              "state" : "translated",
+              "value" : "Abrir en %@"
+            }
+          },
+          "fr" : {
+            "stringUnit" : {
+              "state" : "translated",
+              "value" : "Ouvrir sur %@"
+            }
+          },
+          "it" : {
+            "stringUnit" : {
+              "state" : "translated",
+              "value" : "Apri su %@"
+            }
+          },
+          "pt" : {
+            "stringUnit" : {
+              "state" : "translated",
+              "value" : "Abrir em %@"
+            }
+          }
+        }
+      },
       "card_detail.pricing.marketplace.searchOn" : {
         "extractionState" : "manual",
         "localizations" : {

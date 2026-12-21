@@ -166,9 +166,8 @@ struct CardMarketHeroView<WatchContent: View>: View {
     /// Real recorded snapshots for this card (all sources); the
     /// sparkline picks the winning source's homogeneous series.
     let history: [PriceSnapshot]
-    /// Card name for the existing marketplace search links; empty
-    /// hides the browser buttons rather than linking a blank search.
-    var cardName: String = ""
+    var card: PokemonCard?
+    var cardTraderMapping: CardTraderMapping?
     var marketplacePreferences: MarketplacePreferences = .default
     /// Catalog the card belongs to; marketplace visibility is
     /// selected per catalog in Settings.
@@ -347,23 +346,16 @@ struct CardMarketHeroView<WatchContent: View>: View {
 
     // MARK: - Marketplace browser links
 
-    /// External-link buttons for the marketplaces enabled for this
-    /// catalog, CardTrader (primary) first, opening in-app or in
-    /// the browser per the user's preference. These use the
-    /// existing `MarketplaceSearch.searchURL(cardName:)` links —
-    /// the only marketplace URLs the app already builds. No exact
-    /// card-page URL is invented from the CardTrader blueprint
-    /// mapping or the Cardmarket product ID: neither has a verified
-    /// URL pattern in the app, so the buttons honestly say
-    /// "search on …".
     @ViewBuilder
     private var marketplaceLinks: some View {
-        let links = selection.enabledMarketplaces.compactMap {
-            marketplace in
-            marketplace.searchURL(
-                cardName: cardName, preferences: marketplacePreferences
-            ).map { (marketplace, $0) }
-        }
+        let links = card.map { currentCard in
+            selection.enabledMarketplaces.compactMap {
+                MarketplacePrintingLink(
+                    marketplace: $0, card: currentCard, pricing: pricing,
+                    cardTraderMapping: cardTraderMapping
+                )
+            }
+        } ?? []
         if !links.isEmpty {
             VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                 Text(marketplacePreferences.linkOpening == .inApp
@@ -374,14 +366,10 @@ struct CardMarketHeroView<WatchContent: View>: View {
                     .textCase(.uppercase)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: PTLSpacing.sm) {
-                        ForEach(links, id: \.0) { marketplace, url in
-                            marketplaceLink(marketplace, url: url)
-                        }
+                        ForEach(links) { marketplaceLink($0) }
                     }
                     VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                        ForEach(links, id: \.0) { marketplace, url in
-                            marketplaceLink(marketplace, url: url)
-                        }
+                        ForEach(links) { marketplaceLink($0) }
                     }
                 }
             }
@@ -394,22 +382,21 @@ struct CardMarketHeroView<WatchContent: View>: View {
     }
 
     @ViewBuilder
-    private func marketplaceLink(
-        _ marketplace: MarketplaceSearch, url: URL
-    ) -> some View {
+    private func marketplaceLink(_ link: MarketplacePrintingLink) -> some View {
+        let name = link.marketplace.displayName
         let label = Label(
-            L10n.CardDetail.searchOnMarketplace(marketplace.displayName),
+            link.kind == .exactProduct ? L10n.CardDetail.openOnMarketplace(name) : L10n.CardDetail.searchOnMarketplace(name),
             systemImage: "arrow.up.right.square"
         )
         .font(.subheadline.weight(.semibold))
         Group {
             switch marketplacePreferences.linkOpening {
             case .browser:
-                Link(destination: url) { label }
+                Link(destination: link.url) { label }
             case .inApp:
                 Button {
                     presentedLink = MarketplaceLinkItem(
-                        marketplace: marketplace, url: url
+                        marketplace: link.marketplace, url: link.url
                     )
                 } label: {
                     label
@@ -418,7 +405,7 @@ struct CardMarketHeroView<WatchContent: View>: View {
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier(
-            "cardDetail.marketHero.open.\(marketplace.rawValue)"
+            "cardDetail.marketHero.open.\(link.marketplace.rawValue)"
         )
     }
 

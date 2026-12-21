@@ -167,7 +167,10 @@ struct CardDetailView: View {
                 isLoadingPricing: viewModel.isLoadingPricing,
                 isLoadingCardTrader: viewModel.isLoadingCardTrader,
                 history: viewModel.priceHistory,
-                cardName: viewModel.card?.name ?? "",
+                card: viewModel.card,
+                cardTraderMapping: viewModel.card.flatMap {
+                    cardTraderWorkspace?.mappingStore.mapping(forVariantID: $0.id)
+                },
                 marketplacePreferences: marketplacePreferences,
                 catalog: marketplaceCatalog
             ) {
