@@ -49,6 +49,7 @@ final class BackgroundCardSyncCoordinator {
     private(set) var failedSetCodes: [String] = []
     @ObservationIgnored private var task: Task<Bool, Never>?
     @ObservationIgnored private var runID = UUID()
+    @ObservationIgnored private var progressStageID: UUID?
     @ObservationIgnored var onProgress: ((Progress) -> Void)?
 
     @discardableResult
@@ -73,7 +74,8 @@ final class BackgroundCardSyncCoordinator {
         task?.cancel()
         task = nil
         isRunning = false
-        progress = nil
+        progressStageID = nil
+        if progress != nil { progress = nil }
     }
 
     private func run(id: UUID, configuration config: BackgroundDownloadConfiguration) async -> Bool {
@@ -81,7 +83,8 @@ final class BackgroundCardSyncCoordinator {
             if runID == id {
                 runID = UUID()
                 isRunning = false
-                progress = nil
+                progressStageID = nil
+                if progress != nil { progress = nil }
                 task = nil
                 config.imageProgress.update(nil)
             }
@@ -138,10 +141,17 @@ final class BackgroundCardSyncCoordinator {
             config.checkpoints.markComplete(set)
             return true
         }
+        try Task.checkCancellation()
+        guard runID == id else { throw CancellationError() }
         update(completed: index, total: total, set: set, fraction: 0, phase: .cardData)
+        let stage = UUID()
+        progressStageID = stage
+        defer { if progressStageID == stage { progressStageID = nil } }
+        let limiter = OfflineProgressLimiter()
         let result = await config.orchestrator.syncCards(setCode: set.code, language: config.language) { [weak self] done, count in
+            guard limiter.admit() else { return }
             Task { @MainActor in
-                guard let self, self.runID == id else { return }
+                guard let self, self.runID == id, self.progressStageID == stage else { return }
                 let fraction = count > 0 ? Double(done) / Double(count) : 0
                 self.update(completed: index, total: total, set: set, fraction: fraction * 0.85, phase: .cardData)
             }
@@ -172,9 +182,14 @@ final class BackgroundCardSyncCoordinator {
         let span = optedIn ? 0.05 : 0.15
         update(completed: index, total: total, set: set, fraction: base, phase: .setBranding)
         let request = ImagePrefetchRequest(sets: [set], kind: .setBranding, maxConcurrent: 2)
+        let stage = UUID()
+        progressStageID = stage
+        defer { if progressStageID == stage { progressStageID = nil } }
+        let limiter = OfflineProgressLimiter()
         let result = await imagePrefetch.execute(request: request, language: config.language) { [weak self] value in
+            guard limiter.admit() else { return }
             Task { @MainActor in
-                guard let self, self.runID == id else { return }
+                guard let self, self.runID == id, self.progressStageID == stage else { return }
                 self.update(
                     completed: index, total: total, set: set,
                     fraction: base + value.fraction * span, phase: .setBranding
@@ -202,9 +217,14 @@ final class BackgroundCardSyncCoordinator {
               !config.checkpoints.isCardArtworkSettled(set) else { return true }
         guard let imagePrefetch = config.imagePrefetch else { return true }
         let request = ImagePrefetchRequest(sets: [set], kind: .cardImages, maxConcurrent: 6)
+        let stage = UUID()
+        progressStageID = stage
+        defer { if progressStageID == stage { progressStageID = nil } }
+        let limiter = OfflineProgressLimiter()
         let result = await imagePrefetch.execute(request: request, language: config.language) { [weak self] value in
+            guard limiter.admit() else { return }
             Task { @MainActor in
-                guard let self, self.runID == id else { return }
+                guard let self, self.runID == id, self.progressStageID == stage else { return }
                 config.imageProgress.update(value)
                 self.update(
                     completed: index, total: total, set: set,
@@ -213,6 +233,14 @@ final class BackgroundCardSyncCoordinator {
             }
         }
         try Task.checkCancellation()
+        if result.total > 0 {
+            // Terminal counts are not sampled; they also update iOS's
+            // continued-processing progress before task completion.
+            let value = ImagePrefetchProgress(total: result.total, completed: result.completed)
+            config.imageProgress.update(value)
+            update(completed: index, total: total, set: set,
+                   fraction: 0.9 + value.fraction * 0.1, phase: .cardImages)
+        }
         config.imageProgress.update(nil)
         if !result.succeeded || config.checkpoints.isComplete(set) {
             config.checkpoints.recordCardArtworkAttempt(set, succeeded: result.succeeded)
@@ -228,7 +256,29 @@ final class BackgroundCardSyncCoordinator {
             completed: completed, total: total, currentSetName: set.name,
             currentSetFraction: fraction, phase: phase
         )
+        guard value != progress else { return }
+        // Unstructured observation tasks may reach MainActor out of
+        // order. Once a newer count is visible, don't step backwards.
+        if let progress, value.completed == progress.completed, value.phase == progress.phase,
+           value.currentSetFraction < progress.currentSetFraction { return }
         progress = value
         onProgress?(value)
+    }
+}
+
+// Sample before creating MainActor tasks, not merely before assigning
+// observable state. Bursts of sync callbacks must not enqueue thousands
+// of UI jobs while the user is navigating. Start/end/phase transitions
+// are published explicitly by the coordinator, never through this gate.
+final class OfflineProgressLimiter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var next: ContinuousClock.Instant?
+
+    func admit(now: ContinuousClock.Instant = .now) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if let next, now < next { return false }
+        next = now + .milliseconds(125)
+        return true
     }
 }

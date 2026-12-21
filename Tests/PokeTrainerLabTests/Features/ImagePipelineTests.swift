@@ -79,6 +79,52 @@ final class ImagePipelineTests: XCTestCase {
         XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/card.png"), 1)
     }
 
+    func test_diskCapRetainsRecentlyReadFileAndEvictsOldestAfterSuccessiveWrites() async throws {
+        let first = try url("card-first.png")
+        let second = try url("card-second.png")
+        let third = try url("card-third.png")
+        let fourth = try url("card-fourth.png")
+        _ = await pipeline.prefetchCandidate(first, priority: .prefetch)
+        let firstUsage = await pipeline.usage()
+        XCTAssertGreaterThan(firstUsage.totalBytes, 0)
+        let limited = ImagePipeline(
+            directory: directory, maxDiskBytes: firstUsage.totalBytes * 2,
+            winnerStore: ImageChainWinnerStore(defaults: defaults), session: session
+        )
+        _ = await limited.prefetchCandidate(second, priority: .prefetch)
+        _ = try await limited.image(forCandidate: first, bucket: .thumbnail, priority: .visible)
+        _ = await limited.prefetchCandidate(third, priority: .prefetch)
+        let cachedAfterThird = await limited.cachedURLs(among: [first, second, third])
+        XCTAssertEqual(cachedAfterThird, [first, third])
+
+        _ = await limited.prefetchCandidate(fourth, priority: .prefetch)
+        let cachedAfterFourth = await limited.cachedURLs(among: [first, second, third, fourth])
+        XCTAssertEqual(cachedAfterFourth, [third, fourth])
+        let finalUsage = await limited.usage()
+        XCTAssertEqual(finalUsage.fileCount, 2)
+        XCTAssertLessThanOrEqual(finalUsage.totalBytes, limited.maxDiskBytes)
+        XCTAssertEqual(ImageFixtureProtocol.count(forPath: first.path), 1)
+    }
+
+    func test_clearCacheAndExplicitEnforcementStillAccountForExistingFiles() async throws {
+        let card = try url("card.png")
+        let limited = ImagePipeline(
+            directory: directory, maxDiskBytes: 1,
+            winnerStore: ImageChainWinnerStore(defaults: defaults), session: session
+        )
+        let stored = await limited.prefetchCandidate(card, priority: .prefetch)
+        let oversized = await limited.usage()
+        XCTAssertTrue(stored)
+        XCTAssertEqual(oversized.fileCount, 1, "The active write remains protected")
+        await limited.enforceDiskCap()
+        let enforced = await limited.usage()
+        XCTAssertEqual(enforced.fileCount, 0)
+        _ = await limited.prefetchCandidate(card, priority: .prefetch)
+        try await limited.clearCache()
+        let cleared = await limited.usage()
+        XCTAssertEqual(cleared.totalBytes, 0)
+    }
+
     func test_prefetchFailureIsNotCached() async throws {
         let missing = try url("missing.png")
         let warmed = await pipeline.prefetch(.prefetch(url: missing))

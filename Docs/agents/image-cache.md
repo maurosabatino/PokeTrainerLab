@@ -64,7 +64,7 @@ public protocol PTLImagePipeline: Sendable {
 
 ## The implementation (app target)
 
-`Data/ImageCache/ImagePipeline.swift` — `actor ImagePipeline: PTLImagePipeline`
+`Data/ImageCache/ImageDiskCache.swift` — `actor ImagePipeline: PTLImagePipeline`
 (kept outside the SPM packages because it depends on UIKit and the
 Domain signpost). Exactly one instance, owned by
 `AppDependencyContainer.imagePipeline`; `nil` in `.bundled` or if
@@ -90,7 +90,11 @@ the file modification date, refreshed on every disk read (memory
 hits do not touch the file). The just-written file is never evicted
 by its own write, so a single image larger than the cap is kept. A
 pre-existing over-cap cache shrinks at the first write, or
-immediately via `enforceDiskCap()`. Reading file size / timestamps
+immediately via `enforceDiskCap()`. The actor indexes file sizes and
+LRU links after one metadata scan, then updates them on writes and
+disk hits; crossing the cap no longer traverses the directory for
+each new image. An explicit usage read reconciles files purged by iOS.
+Reading file size / timestamps
 inside the app container is declared in
 `Resources/PrivacyInfo.xcprivacy` (reason `C617.1`). `usage()` scans
 the directory: call it when displaying the value, not per image.
@@ -151,7 +155,10 @@ concurrency, clamped 1...8, `.background` priority via
 `ImagePrefetchCoordinator` is `@Observable` and bridges progress
 updates from the use case to the UI. It is passed by reference to
 `CollectionView` and exposed via
-`imagePrefetchCoordinator.progress: ImagePrefetchProgress?`.
+`imagePrefetchCoordinator.progress: ImagePrefetchProgress?`. Bulk
+offline progress samples item callbacks at up to eight updates per
+second before hopping to the main actor; start, phase transitions
+and completion are independent of sampling.
 
 Offline/Settings accounting goes through the same API:
 `OfflineDownloadManager.refreshCacheStats()` reads `usage()` +

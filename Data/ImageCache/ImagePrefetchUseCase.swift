@@ -2,7 +2,7 @@ import Foundation
 import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 
-struct ImagePrefetchProgress: Sendable {
+struct ImagePrefetchProgress: Equatable, Sendable {
     let total: Int
     let completed: Int
 

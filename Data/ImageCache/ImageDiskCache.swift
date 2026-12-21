@@ -3,22 +3,10 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import UIKit
 
-/// The app's single image service: the disk-backed `PTLImagePipeline`.
-/// It owns the memory cache (decoded bitmaps per display bucket), the
-/// disk cache (original bytes, LRU-capped), downsampling, download
-/// coalescing with refcounted cancellation, disk-only prefetch and
-/// cache accounting. Network downloads additionally pass through the
-/// shared `DownloadConcurrencyGate`, so the prefetch (4), offline
-/// artwork (6), branding (2) and visible-cell windows no longer sum:
-/// the gate caps the total and grants visible work ahead of queued
-/// background warming. The candidate fallback chain lives in the
-/// protocol extension; this actor implements the per-candidate
-/// surface. Exactly one instance exists, owned by
-/// `AppDependencyContainer` and injected through the SwiftUI
-/// environment (`\.ptlImagePipeline`) plus constructor injection for
-/// the prefetch use case / Offline / Settings. Never create a second
-/// one: two instances would split the memory cache and the in-flight
-/// download table while writing the same directory.
+/// Disk-backed image service owned by AppDependencyContainer. One actor
+/// coalesces downloads, retains original bytes and per-bucket bitmaps,
+/// and owns cache accounting. It shares the global DownloadConcurrencyGate
+/// with catalog sync, so visible cells can promote queued prefetch work.
 actor ImagePipeline: PTLImagePipeline {
     /// Default on-disk cap: 512 MiB. Card artwork for a full offline
     /// catalog (possibly several languages) can otherwise grow to
@@ -41,13 +29,9 @@ actor ImagePipeline: PTLImagePipeline {
         return cache
     }()
 
-    /// Approximate on-disk size, tracked incrementally so the common
-    /// write path does not rescan the whole directory. `nil` until the
-    /// first scan (first write over an unknown state, or a prune).
-    /// Overwrites of an existing file overcount until the next scan,
-    /// which only makes pruning happen slightly early, never late
-    /// beyond one write.
-    private var knownDiskBytes: Int64?
+    /// Rebuilt once from file metadata, then maintained by this actor.
+    /// Evicting a file no longer scans or sorts the whole directory.
+    private var diskIndex: DiskLRU?
 
     /// Downloads already running, by URL. Grid cells and the prefetcher
     /// routinely ask for the same artwork at the same time; without
@@ -115,7 +99,7 @@ actor ImagePipeline: PTLImagePipeline {
             // Header-valid bytes that do not decode would poison the
             // disk cache: drop the file so the next attempt retries
             // the download instead of failing on the same bytes.
-            try? FileManager.default.removeItem(at: file)
+            if deleteFile(file) { diskIndex?.remove(file) }
             throw PTLImagePipelineError.invalidImageData
         }
         remember(image, for: url, bucket: bucket)
@@ -186,10 +170,8 @@ actor ImagePipeline: PTLImagePipeline {
         }
     }
 
-    /// One coalesced download under the global gate: the permit covers
-    /// fetch + validation + disk write, and is returned before the
-    /// (potentially scanning) disk-cap accounting so a prune never
-    /// holds a download slot. Cancelling the last waiter cancels this
+    /// One coalesced download under the global gate. Release the network
+    /// permit after fetch + validation, before touching the disk index. Cancelling the last waiter cancels this
     /// task; a still-queued waiter is removed from the gate and never
     /// reaches the session.
     private func downloadAndStore(
@@ -210,14 +192,19 @@ actor ImagePipeline: PTLImagePipeline {
             guard PTLImageDecoder.isDecodableImage(bytes) else {
                 throw PTLImagePipelineError.invalidImageData
             }
-            try bytes.write(to: file, options: .atomic)
             data = bytes
         } catch {
             await gate.release()
             throw error
         }
         await gate.release()
-        noteWrite(bytes: Int64(data.count), protecting: file)
+        try Task.checkCancellation()
+        // File contents and accounting change in one actor turn so two
+        // downloads cannot evict each other's as-yet unaccounted writes.
+        try data.write(to: file, options: .atomic)
+        if diskIndex == nil { rebuildDiskIndex() }
+        diskIndex?.insert(file, size: Int64(data.count))
+        pruneToCap(protecting: file)
         return data
     }
 
@@ -258,10 +245,12 @@ actor ImagePipeline: PTLImagePipeline {
     /// Total occupancy for Settings/Profile. Scans the directory;
     /// call it when showing the value, not per image.
     func usage() -> PTLImageCacheUsage {
-        let files = cachedFiles()
+        // iOS may purge Caches files outside this actor; Settings accounting
+        // reflects disk reality and refreshes the index at the same time.
+        rebuildDiskIndex()
         return PTLImageCacheUsage(
-            totalBytes: files.reduce(0) { $0 + $1.size },
-            fileCount: files.count
+            totalBytes: diskIndex?.totalBytes ?? 0,
+            fileCount: diskIndex?.count ?? 0
         )
     }
 
@@ -283,6 +272,7 @@ actor ImagePipeline: PTLImagePipeline {
     /// cap; call explicitly to shrink a pre-existing over-cap cache
     /// (e.g. once at launch) without waiting for the next download.
     func enforceDiskCap() {
+        rebuildDiskIndex()
         pruneToCap(protecting: nil)
     }
 
@@ -314,67 +304,60 @@ actor ImagePipeline: PTLImagePipeline {
         for file in files {
             try? FileManager.default.removeItem(at: file)
         }
-        knownDiskBytes = 0
+        diskIndex = nil
     }
 
     // MARK: - Disk cap (LRU)
 
-    private struct CachedFile {
+    private func pruneToCap(protecting protectedFile: URL?) {
+        guard (diskIndex?.totalBytes ?? 0) > maxDiskBytes else { return }
+        let interval = PerformanceSignpost.begin("ImageCache.Eviction")
+        defer { PerformanceSignpost.end("ImageCache.Eviction", interval) }
+        var candidate = diskIndex?.oldest
+        while let file = candidate, (diskIndex?.totalBytes ?? 0) > maxDiskBytes {
+            candidate = diskIndex?.newer(than: file)
+            // Keep a single just-written image even if it exceeds the
+            // cap, matching the existing cache-policy exception.
+            if file != protectedFile, deleteFile(file) {
+                diskIndex?.remove(file)
+            }
+        }
+    }
+
+    private func deleteFile(_ file: URL) -> Bool {
+        do {
+            try FileManager.default.removeItem(at: file)
+            return true
+        } catch {
+            // iOS may have removed it itself. Do not retain phantom bytes.
+            return !FileManager.default.fileExists(atPath: file.path)
+        }
+    }
+
+    private struct IndexedFile {
         let url: URL
         let size: Int64
         let modifiedAt: Date
     }
 
-    private func noteWrite(bytes: Int64, protecting file: URL) {
-        knownDiskBytes? += bytes
-        // Unknown state (first write of this process) or over the cap:
-        // scan once and evict oldest-first. The just-written file is
-        // protected so a single image larger than the cap is kept
-        // instead of being downloaded and immediately deleted.
-        if knownDiskBytes == nil || (knownDiskBytes ?? 0) > maxDiskBytes {
-            pruneToCap(protecting: file)
+    private func rebuildDiskIndex() {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles
+        )) ?? []
+        let files = urls.compactMap { url -> IndexedFile? in
+            guard let values = try? url.resourceValues(forKeys: keys),
+                  values.isRegularFile == true, let size = values.fileSize else { return nil }
+            return IndexedFile(url: url, size: Int64(size), modifiedAt: values.contentModificationDate ?? .distantPast)
         }
-    }
-
-    private func pruneToCap(protecting protectedFile: URL?) {
-        let interval = PerformanceSignpost.begin("ImageCache.Eviction")
-        defer { PerformanceSignpost.end("ImageCache.Eviction", interval) }
-        let files = cachedFiles()
-        var totalBytes = files.reduce(0) { $0 + $1.size }
-        if totalBytes > maxDiskBytes {
-            for file in files.sorted { $0.modifiedAt < $1.modifiedAt } {
-                if totalBytes <= maxDiskBytes {
-                    break
-                }
-                if file.url == protectedFile {
-                    continue
-                }
-                if (try? FileManager.default.removeItem(at: file.url)) != nil {
-                    totalBytes -= file.size
-                }
-            }
+        var index = DiskLRU()
+        for file in files.sorted(by: { $0.modifiedAt < $1.modifiedAt }) {
+            // Drop enumeration's cached resource values so these index keys
+            // do not also retain filesystem metadata.
+            let url = URL(fileURLWithPath: file.url.path, isDirectory: false)
+            index.insert(url, size: file.size)
         }
-        knownDiskBytes = totalBytes
-    }
-
-    private func cachedFiles() -> [CachedFile] {
-        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
-        guard let urls = try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: keys
-        ) else {
-            return []
-        }
-        return urls.compactMap { url in
-            guard let values = try? url.resourceValues(forKeys: Set(keys)),
-                  values.isRegularFile == true else {
-                return nil
-            }
-            return CachedFile(
-                url: url,
-                size: Int64(values.fileSize ?? 0),
-                modifiedAt: values.contentModificationDate ?? .distantPast
-            )
-        }
+        diskIndex = index
     }
 
     /// Marks a file as recently used by refreshing its modification
@@ -382,10 +365,11 @@ actor ImagePipeline: PTLImagePipeline {
     /// files inside the app container is declared in
     /// Resources/PrivacyInfo.xcprivacy (reason C617.1).
     private func touch(_ file: URL) {
-        try? FileManager.default.setAttributes(
-            [.modificationDate: Date()],
-            ofItemAtPath: file.path
-        )
+        if (try? FileManager.default.setAttributes(
+            [.modificationDate: Date()], ofItemAtPath: file.path
+        )) != nil {
+            diskIndex?.touch(file)
+        }
     }
 
     /// Disk read + decode off this actor, so a visible cell never queues
@@ -435,6 +419,56 @@ actor ImagePipeline: PTLImagePipeline {
     }
 }
 
+/// A doubly-linked LRU backed by keyed nodes. Space is proportional to
+/// current files (repeated touches do not accumulate stale heap entries).
+private struct DiskLRU {
+    private struct Node {
+        let size: Int64
+        var older: URL?
+        var newer: URL?
+    }
+
+    private var nodes: [URL: Node] = [:]
+    private var newest: URL?
+    private(set) var oldest: URL?
+    private(set) var totalBytes: Int64 = 0
+    var count: Int { nodes.count }
+
+    func newer(than file: URL) -> URL? { nodes[file]?.newer }
+
+    mutating func insert(_ file: URL, size: Int64) {
+        remove(file)
+        nodes[file] = Node(size: size, older: newest)
+        if let newest {
+            nodes[newest]?.newer = file
+        } else {
+            oldest = file
+        }
+        newest = file
+        totalBytes += size
+    }
+
+    mutating func touch(_ file: URL) {
+        guard file != newest, let size = nodes[file]?.size else { return }
+        insert(file, size: size)
+    }
+
+    mutating func remove(_ file: URL) {
+        guard let node = nodes.removeValue(forKey: file) else { return }
+        if let older = node.older {
+            nodes[older]?.newer = node.newer
+        } else {
+            oldest = node.newer
+        }
+        if let newer = node.newer {
+            nodes[newer]?.older = node.older
+        } else {
+            newest = node.older
+        }
+        totalBytes -= node.size
+    }
+}
+
 private extension PTLImagePriority {
     /// Visible work is granted ahead of sync details, which run ahead
     /// of background warming (prefetch / offline / branding).
@@ -461,4 +495,3 @@ private final class WaiterRelease: @unchecked Sendable {
         return true
     }
 }
-

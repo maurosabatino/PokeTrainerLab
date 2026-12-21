@@ -5,6 +5,15 @@ import XCTest
 
 @MainActor
 final class OfflineDownloadTests: XCTestCase {
+    func test_offlineProgressLimiterCoalescesBurstsBeforeMainActorDelivery() {
+        let limiter = OfflineProgressLimiter()
+        let start = ContinuousClock.now
+        XCTAssertTrue(limiter.admit(now: start))
+        XCTAssertEqual((0..<20_000).count { _ in limiter.admit(now: start) }, 0)
+        XCTAssertFalse(limiter.admit(now: start + .milliseconds(124)))
+        XCTAssertTrue(limiter.admit(now: start + .milliseconds(125)))
+    }
+
     func test_completedSetsResumeWithoutRefetchingBrandingOrBulkDownloadingCardImages() async throws {
         let fixture = try state()
         let state = fixture.state
