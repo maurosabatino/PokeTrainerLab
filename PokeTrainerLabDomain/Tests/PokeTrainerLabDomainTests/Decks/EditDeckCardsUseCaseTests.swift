@@ -99,6 +99,19 @@ final class EditDeckCardsUseCaseTests: XCTestCase {
         XCTAssertEqual(useCase.copiesInDeck(deck, deckLimitID: first.identity.deckLimitID), 4)
     }
 
+    func test_invalidNegativePrintingNeverOffsetsCopyLimit() {
+        let first = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let second = TestCardFactory.make(.init(id: "p2", name: "Dreepy"))
+        let deck = Deck(name: "Test", cards: [deckCard(first, quantity: 4), deckCard(second, quantity: -9)])
+
+        XCTAssertEqual(useCase.copiesInDeck(deck, deckLimitID: first.identity.deckLimitID), 4)
+        XCTAssertFalse(useCase.canAddCopy(of: second, to: deck))
+        XCTAssertEqual(
+            useCase.execute(deck: deck, edit: .setQuantity(variantID: second.id, quantity: 1), catalog: [first, second]),
+            .copyLimitReached(deckLimitID: first.identity.deckLimitID, maximum: 4)
+        )
+    }
+
     func test_addBasicEnergy_beyondFourIsAllowed() {
         let energy = TestCardFactory.make(.init(
             id: "e1", name: "Basic Darkness Energy", cardType: .energy, energyKind: .basic
