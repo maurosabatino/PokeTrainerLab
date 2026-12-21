@@ -89,6 +89,22 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
         "30th", "me06", "mee", "mep"
     ]
 
+    /// Publisher product artwork, not a standalone title wordmark. For
+    /// these Japanese sets TCGDex supplies no logo. Use exact packaging
+    /// rather than an English set logo or identical series branding.
+    public var officialJapanesePackageURL: URL? {
+        guard language == .japanese else { return nil }
+        let source: String
+        switch code.uppercased() {
+        case "M5": source = "https://www.pokemon-card.com/ex/m5/assets/images/product_pack-fid5o1xq.png"
+        case "M6": source = "https://www.pokemon-card.com/ex/m6/assets/images/product_pack-f5i4dgqs.png"
+        case "M6A": source = "https://www.30th.pokemon-card.com/images/m6a/m6a_pillow_4f272152.webp"
+        case "MF": source = "https://www.30th.pokemon-card.com/images/mf/thumb_16471c73.webp"
+        default: return nil
+        }
+        return URL(string: source)
+    }
+
     /// Branding image candidates in fallback order: own localised
     /// logo, English logo, universal symbol; PNG variants of the
     /// same when branding is incomplete (see `pngFallbackCodes`);
@@ -103,6 +119,7 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
     /// layer, so a candidate hooks up the day the asset appears.
     public var brandingURLCandidates: [URL] {
         let stored = [logoURL, symbolURL].compactMap { $0 }
+        let package = [officialJapanesePackageURL?.absoluteString].compactMap { $0 }
         let parsed = stored.compactMap(Self.parseTCGDexAsset)
         let knownCode = Self.parentSetCode[code] != nil
             || Self.assetSeriesOverride[code] != nil
@@ -114,7 +131,7 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
             // every JP tile made them indistinguishable, so the UI
             // renders a typographic code+symbol tile for them.
             guard language != .japanese else {
-                return Self.deduplicated(stored)
+                return Self.deduplicated(stored + package)
             }
             return Self.deduplicated(stored + [Self.seriesLogoURL(seriesID: seriesID)].compactMap { $0 })
         }
@@ -156,7 +173,7 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
            let seriesLogo = Self.seriesLogoURL(seriesID: seriesID) {
             raw.append(seriesLogo)
         }
-        return Self.deduplicated(raw)
+        return Self.deduplicated(raw + package)
     }
 
     /// The Italian publisher press release supplies the original transparent

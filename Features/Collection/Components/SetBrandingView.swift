@@ -3,22 +3,21 @@ import PokeTrainerLabDomain
 import SwiftUI
 
 /// Set branding for collection cells. International sets show their
-/// logo chain. Japanese sets almost never have a logo on TCGDex and
-/// the old series-logo fallback made every JP tile identical, so
-/// they get a typographic tile instead: set code as the artwork,
-/// with the set symbol beside it when upstream publishes one
-/// (neo era). Distinct at a glance, zero network when no symbol.
+/// logo chain. Japanese sets can show verified publisher packaging
+/// when no standalone logo is published. Otherwise they use the set
+/// code with its symbol when present, never a generic series logo.
 struct SetBrandingView: View {
     @Environment(\.appTheme) private var theme
     let cardSet: CardSet
 
     var body: some View {
-        if cardSet.language == .japanese, cardSet.logoURL == nil {
+        if cardSet.language == .japanese,
+           cardSet.logoURL == nil, cardSet.officialJapanesePackageURL == nil {
             typographicTile
         } else {
             CachedAsyncImage(urls: cardSet.brandingURLCandidates, bucket: .thumbnail) { phase in
                 if case let .success(image) = phase {
-                    image.resizable().scaledToFit()
+                    image.resizable().scaledToFit().accessibilityHidden(true)
                 } else if cardSet.language == .japanese {
                     typographicTile
                 } else {
