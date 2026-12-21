@@ -17,6 +17,16 @@ public struct FindCatalogPrintingsUseCase: Sendable {
                     && ids.contains($0.identity.deckLimitID)
                     && (card.cardType != .energy || $0.energyDetails?.kind == card.energyDetails?.kind)
             }
+        case .pokemon:
+            // Canonical name identity is only an indexed candidate bucket, not proof.
+            let matches = try await repository.cards(
+                matchingDeckLimitID: card.identity.deckLimitID, language: card.language
+            )
+            return matches.filter {
+                $0.cardType == .pokemon && $0.language == card.language
+                    && (Self.isSamePhysicalPrinting($0, card)
+                        || PokemonReprintEquivalence.matches(card, $0))
+            }
         default:
             let matches = try await repository.cards(matchingName: card.name, language: card.language)
             return matches.filter {
@@ -24,6 +34,17 @@ public struct FindCatalogPrintingsUseCase: Sendable {
                     && $0.identity.functionalCardID == card.identity.functionalCardID
             }
         }
+    }
+
+    /// Includes holo/reverse variants of an exact catalog printing, not other
+    /// collector numbers supplied in a navigation snapshot.
+    public static func isSamePhysicalPrinting(_ candidate: PokemonCard, _ card: PokemonCard) -> Bool {
+        guard candidate.language == card.language, candidate.cardType == card.cardType else { return false }
+        if candidate.id == card.id { return true }
+        return candidate.setCode == card.setCode
+            && !card.collectorNumber.numerator.isEmpty
+            && candidate.collectorNumber.numerator == card.collectorNumber.numerator
+            && candidate.identity.deckLimitID == card.identity.deckLimitID
     }
 
     private func lookupIDs(for card: PokemonCard) -> Set<String> {

@@ -18,6 +18,10 @@ public struct PokemonDetails: Sendable, Hashable, Codable {
     public let hp: Int?
     public let types: [EnergyType]
     public let weakness: CardWeakness?
+    /// Source-declared previous evolution. Nil is natural for Basic cards.
+    public let evolvesFrom: String?
+    /// Nil means unavailable in the catalog; an empty array means no resistances.
+    public let resistances: [CardWeakness]?
     public let retreatCost: Int?
     /// National Pokédex numbers of the species depicted (TCGDex `dexId`).
     /// Usually one; TAG TEAM / multi-Pokémon cards carry several. Empty when
@@ -32,13 +36,17 @@ public struct PokemonDetails: Sendable, Hashable, Codable {
         types: [EnergyType] = [],
         weakness: CardWeakness? = nil,
         retreatCost: Int? = nil,
-        dexIDs: [Int] = []
+        dexIDs: [Int] = [],
+        evolvesFrom: String? = nil,
+        resistances: [CardWeakness]? = nil
     ) {
         self.stage = stage
         self.stageText = stageText
         self.hp = hp
         self.types = types
         self.weakness = weakness
+        self.evolvesFrom = evolvesFrom
+        self.resistances = resistances
         self.retreatCost = retreatCost
         self.dexIDs = Self.sanitized(dexIDs)
     }
@@ -58,7 +66,7 @@ public struct PokemonDetails: Sendable, Hashable, Codable {
             types: types,
             weakness: weakness,
             retreatCost: retreatCost,
-            dexIDs: dexIDs
+            dexIDs: dexIDs, evolvesFrom: evolvesFrom, resistances: resistances
         )
     }
 
@@ -68,6 +76,8 @@ public struct PokemonDetails: Sendable, Hashable, Codable {
         case hp
         case types
         case weakness
+        case evolvesFrom
+        case resistances
         case retreatCost
         case dexIDs
     }
@@ -79,6 +89,8 @@ public struct PokemonDetails: Sendable, Hashable, Codable {
         hp = try container.decodeIfPresent(Int.self, forKey: .hp)
         types = try container.decodeIfPresent([EnergyType].self, forKey: .types) ?? []
         weakness = try container.decodeIfPresent(CardWeakness.self, forKey: .weakness)
+        evolvesFrom = try container.decodeIfPresent(String.self, forKey: .evolvesFrom)
+        resistances = try container.decodeIfPresent([CardWeakness].self, forKey: .resistances)
         retreatCost = try container.decodeIfPresent(Int.self, forKey: .retreatCost)
         // Absent in rows synced before the Pokédex existed: decode as unknown
         // instead of failing, so old catalogs keep loading and a resync
@@ -93,6 +105,8 @@ public struct PokemonDetails: Sendable, Hashable, Codable {
         try container.encodeIfPresent(hp, forKey: .hp)
         try container.encode(types, forKey: .types)
         try container.encodeIfPresent(weakness, forKey: .weakness)
+        try container.encodeIfPresent(evolvesFrom, forKey: .evolvesFrom)
+        try container.encodeIfPresent(resistances, forKey: .resistances)
         try container.encodeIfPresent(retreatCost, forKey: .retreatCost)
         if !dexIDs.isEmpty {
             try container.encode(dexIDs, forKey: .dexIDs)

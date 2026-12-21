@@ -477,7 +477,9 @@ enum TCGDexMapper {
             types: (dto.types ?? []).map { EnergyType(rawValue: $0.uppercased()) },
             weakness: mapWeakness(dto.weaknesses?.first),
             retreatCost: dto.retreat,
-            dexIDs: dto.dexId ?? []
+            dexIDs: dto.dexId ?? [],
+            evolvesFrom: dto.evolveFrom?.nonEmpty,
+            resistances: (dto.resistances ?? []).compactMap(mapWeakness)
         )
     }
 
@@ -522,8 +524,15 @@ enum TCGDexMapper {
         localizedDetail: TCGDexCardDetailDTO
     ) -> [CardRuleBlock] {
         var rules: [CardRuleBlock] = []
-        if let effect = (localizedDetail.description?.nonEmpty ?? localizedDetail.effect?.nonEmpty) {
-            rules.append(.textBox(CardTextBox(kind: "effect", name: nil, text: effect)))
+        if resolveCardType(englishDetail.category) == .pokemon {
+            if let description = localizedDetail.description?.nonEmpty {
+                rules.append(.textBox(CardTextBox(kind: "flavor", text: description)))
+            }
+            if let effect = localizedDetail.effect?.nonEmpty {
+                rules.append(.textBox(CardTextBox(kind: "effect", text: effect)))
+            }
+        } else if let effect = (localizedDetail.description?.nonEmpty ?? localizedDetail.effect?.nonEmpty) {
+            rules.append(.textBox(CardTextBox(kind: "effect", text: effect)))
         }
         for (index, localizedAttack) in (localizedDetail.attacks ?? []).enumerated() {
             guard let name = localizedAttack.name?.nonEmpty else { continue }

@@ -93,7 +93,9 @@ final class CardDetailViewModel {
             // The navigation payload is a snapshot. Anniversary aliases
             // must use the same current classification as catalog browsing.
             let useCatalogSiblings = knownVariants.isEmpty || loadedCard.setCode == "30th"
-            let siblings = useCatalogSiblings ? await siblingVariants(of: loadedCard) : knownVariants
+            let siblings = useCatalogSiblings
+                ? await siblingVariants(of: loadedCard)
+                : knownVariants.filter { FindCatalogPrintingsUseCase.isSamePhysicalPrinting($0, loadedCard) }
             let related = await relatedPrintings(of: loadedCard)
             let printings = canonicalPrintings([loadedCard] + siblings + related, preferredSet: loadedCard.setCode)
             try Task.checkCancellation()
@@ -411,8 +413,7 @@ final class CardDetailViewModel {
             language: cardLanguage
         )
         let matching = (siblings ?? []).filter {
-            $0.setCode == card.setCode
-                && $0.collectorNumber.numerator == card.collectorNumber.numerator
+            FindCatalogPrintingsUseCase.isSamePhysicalPrinting($0, card)
         }
         return matching.isEmpty ? [card] : matching
     }
