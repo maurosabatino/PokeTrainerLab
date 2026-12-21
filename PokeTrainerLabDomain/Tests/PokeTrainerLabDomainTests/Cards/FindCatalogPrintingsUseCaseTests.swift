@@ -217,6 +217,31 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         )
     }
 
+    func testOlderTrainerOrSpecialEnergyRequiresMatchingCurrentRules() {
+        func card(id: String, mark: String, text: String?, type: CardType) -> PokemonCard {
+            PokemonCard(
+                id: id, identity: CardIdentity(
+                    variantID: id, functionalCardID: "effect-fixture", deckLimitID: "effect-fixture",
+                    localizedNameKey: "fixture"
+                ), name: "Fixture", cardType: type, language: .english, setCode: id,
+                regulationMark: mark, collectorNumber: CollectorNumber(
+                    full: "001", numerator: "001", denominator: "010", numeric: 1
+                ),
+                sourceMetadata: CardSourceMetadata(provider: .tcgDex),
+                images: CardImages(front: nil), trainerDetails: .init(subtype: .supporter),
+                energyDetails: .init(kind: .special),
+                rules: text.map { [.textBox(.init(kind: "effect", text: $0))] } ?? []
+            )
+        }
+        for type in [CardType.trainer, .energy] {
+            let recent = card(id: "recent", mark: "H", text: "Draw  2 cards.", type: type)
+            let legality = DeckPrintingLegality(format: .standard, catalog: [recent])
+            XCTAssertTrue(legality.isLegal(card(id: "matching", mark: "G", text: "Draw 2 cards.", type: type)))
+            XCTAssertFalse(legality.isLegal(card(id: "different", mark: "G", text: "Draw 3 cards.", type: type)))
+            XCTAssertFalse(legality.isLegal(card(id: "unknown", mark: "G", text: nil, type: type)))
+        }
+    }
+
     private func pokemon(
         _ set: String, _ number: String, family: String = "fixture",
         from: String? = nil, stage: String = "Basic", hp: Int = 110,
