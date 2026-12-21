@@ -2,16 +2,13 @@
 
 The [product roadmap](../01%20Product/Product%20Operating%20Model.md#roadmap) tracks feature scope, delivery status, and open items. This document describes the foundation and UI milestones. Each milestone should ship in small feature slices: Domain -> Repository -> Mock -> ViewModel -> View -> Preview -> Test.
 
-Status note (2026-12-18, PR #14 `feature/deck-variants`, not merged): the
-branch **compiles on Mauro's Mac** (head `b200748`, his "Fix iOS build and
-consolidate CardTrader Zero integration" commit). Compilation is not full
-verification: zero-warning `make lint` and green tests are **not yet
-confirmed**, and functional checks remain — on a Mac, and for
-scanner/iCloud/widget/AI/CardTrader on a real device with real keys, plus
-Apple Developer portal work for App Group/CloudKit if wanted. Before merge,
-remove the old `DesignSystem/` folder with `git rm -r DesignSystem` (outside
-every target, beside the SPM package). "Verify on Mac" below means
-functional/device verification, no longer compilation.
+Status (2026-12-21, `roadmap/vnext`, `cbb0318`): Release builds for
+the iOS simulator. Collection, deck card search and expansion/card-detail
+navigation were exercised with synthetic data. Real-device camera/OCR,
+VoiceOver/Dynamic Type, iCloud/widget entitlements and real AI/CardTrader
+transactions remain separate checks. The PR #14 references below are
+historical provenance, not prerequisites to finding those features on
+this branch.
 
 ## 1. Foundation
 
@@ -190,17 +187,17 @@ functional/device verification, no longer compilation.
 
 ## 14. Roadmap vNext — inverted order chosen by Mauro
 
-Status: **planned, not implemented**. This section records the order Mauro
-chose on 2026-12-19. It is a sequence, not a schedule: **no delivery dates
-are promised**, and each milestone still ships in small, independently
-verifiable feature slices (Domain -> Repository -> Mock -> ViewModel ->
-View -> Preview -> Test). The order is deliberate: first the physical
-collection becomes trustworthy and findable (v1.1), then testing builds on
-owned cards, variants and meta data (v1.2), and only then league day
-consumes both (v1.3). One small standalone item jumps the queue before
-v1.1 because it depends on none of it.
+Status: **core of the four milestones implemented** on `roadmap/vnext`.
+This section preserves Mauro's original feature order and scope, not a
+remaining queue or delivery calendar. For the specific open work and
+recommended order, see the [product roadmap status](../01%20Product/Product%20Operating%20Model.md#roadmap-vnext--ordine-invertito-scelto-da-mauro-2026-12-19)
+and the [screen atlas](../SCREEN_ATLAS.md).
 
 ### Immediate queue — Official decklist PDF
+
+Status: A4 generation, preview and sharing are implemented. Checking the
+current Play! Pokémon form and a printed copy before tournament use remains
+a distinct check, not a feature build.
 
 - **Scope:** generate a print/share-ready PDF decklist from a chosen deck
   variant snapshot, in the current official tournament decklist layout:
@@ -288,6 +285,11 @@ worth over time.
 
 ### v1.2 — Testing lab
 
+Status: gauntlet, meta diff and per-match BYOK review are implemented.
+Real PTCG Live logs, a live key and an available published-list sample
+still need verification. Targets and reviews remain local, outside
+backup/sync.
+
 Testing becomes a plan with coverage, instead of random games remembered
 afterwards.
 
@@ -333,7 +335,7 @@ afterwards.
 One low-friction flow for the day itself, offline-first, usable
 one-handed between rounds.
 
-Status: **implemented locally (2026-12-19), not yet compiled on Mac.**
+Status: **implemented, built on Mac and reached in the simulator with synthetic data.**
 Tournament mode (start from personal calendar or free title, locked
 deck variant, per-round table/opponent/archetype/result in a few taps,
 running record + end-of-day summary, rounds kept in step with the

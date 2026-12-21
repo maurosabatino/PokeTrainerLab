@@ -56,10 +56,10 @@ current list.
 
 ## Limits / manual checks (Mac/device)
 
-- Nothing was compiled in the authoring environment (no Swift
-  toolchain): build, `make lint`, domain + app tests are the first Mac
-  checks. New files are picked up by existing `project.yml` source
-  globs; no project change was needed.
+- Built on Mac as part of the Release simulator build on `roadmap/vnext`.
+  The screen atlas shows the lab and gauntlet editor with synthetic
+  data; that does not verify a paid/live service or the quality of its
+  output.
 - Battle-log parser is still validated on synthetic fixtures: review
   quality on real PTCG Live exports is unverified, and the UI disclaimer
   says so.

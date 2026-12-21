@@ -88,9 +88,13 @@ TabBar
 
 ## Roadmap
 
-Stato sul codice di `main` (milestone v0.2–v0.8 mergiate) più la PR #14 su `feature/deck-variants`, non ancora mergiata. **La PR #14 compila sul Mac di Mauro** (2026-12-18, head `b200748` con il suo commit "Fix iOS build and consolidate CardTrader Zero integration"). Compilazione riuscita non equivale a verifica completa: **`make lint` a zero warning e test verdi non sono ancora confermati**, e restano le verifiche funzionali su Mac, quelle su dispositivo reale (scanner, widget, iCloud, AI/CardTrader con chiavi reali) e l'eventuale lavoro nel portale Apple Developer per App Group/CloudKit. Prima del merge va inoltre rimossa la vecchia cartella `DesignSystem/` con `git rm -r DesignSystem` (fuori da ogni target, accanto al package SPM). Le voci "da verificare" sotto indicano quindi verifica funzionale/device, non più compilazione. I numeri indicano i milestone già concordati e il backlog raccoglie le idee senza una versione assegnata.
-
-Blocchi PR #14 (2026-12-17/18), compilati sul Mac di Mauro e da verificare funzionalmente come sopra: **Studio pulito** (token, temi, floating tab bar, test di contrasto AA), **scanner VisionKit** (solo dispositivo reale), **`updated_at` + iCloud opt-in** (portale Apple + due dispositivi), **ban list a import manuale validato** (nessuna fonte automatica), **AI coaching v0.6 BYOK Gemini free** (chiave gratuita dell'utente, prova con chiave reale) e **Pokédex bidirezionale** (popolato dopo un resync del catalogo), **release readiness** (privacy/disclaimer, metadati App Store, TestFlight checklist, 1.0.0), **accessibilità** (VoiceOver/Dynamic Type/contrasto/reduce motion/haptics, audit statico), **performance** (signpost Instruments, indici GRDB schema v3, nessuna misura su device), **robustezza dati** (archivi JSON resilienti con backup/quarantena, backup pre-migrazione, fuzz import), **UX polish** (CardDetail unificato Studio pulito, stati condivisi `PTLStateView`, stringhe residue localizzate), **localizzazione QA** (`tools/verify-l10n.sh` strict, glossario TCG 6 lingue) e **feature nuove** (confronto varianti A/B descrittivo, piano acquisti con budget e link marketplace, calendario personale leghe/tornei con promemoria opt-in, export statistiche CSV/PDF).
+Stato verificato il 2026-12-21 su `roadmap/vnext`, commit
+`cbb0318`. La build Release per simulatore è riuscita; i flussi
+Collezione, Banco e navigazione Espansioni sono stati provati con una
+collezione sintetica da 30.274 stampe possedute. Restano distinti
+la prova sul dispositivo reale, i servizi con credenziali/entitlement
+e le idee non implementate. I riferimenti storici alla PR #14 non
+indicano che una funzione manchi dal branch.
 
 ### Già disponibile
 
@@ -181,7 +185,7 @@ Il piano originale proponeva Claude API a carico dello sviluppatore; la scelta f
 | 7.1 | **Import log PTCG Live** · Parziale — incolla il Battle Log nella partita del tracker: anteprima di conferma obbligatoria con esito/primo-secondo/premi estratti (proposte, mai applicate in silenzio), avvisi per log troncato o righe non riconosciute, deduplica per hash del log e proposta di variante dalle carte giocate. Parser per l'esportazione inglese; fixture sintetiche dichiarate finché non arrivano log reali anonimizzati. | Storico oggettivo di ogni partita, non soggettivo | Molto alta — da investigare formato log |
 | 7.2 | **Turn-by-turn analysis** · Parziale — cronologia raggruppata per turno e giocatore (anche header senza numero delle esportazioni recenti), più metriche di setup per giocatore: Pokémon attivo e panchina al setup, mulligan, chi ha iniziato, premi e turno del primo premio. Solo ciò che il log dichiara: campi assenti restano vuoti. | Identifica pattern: "perdi quasi sempre quando non apri con Poffin" | Alta — dipende da 7.1 |
 | 7.3 | **Consistency analytics** · Parziale — aggregati per variante dai Battle Log registrati: tasso di mulligan, panchina al setup (e solo-attivo come proxy dichiarato, non "dead hand": dal log non è osservabile), primo premio, premi medi presi/concessi, turni medi, record per Pokémon di apertura. Ogni percentuale con il suo n; partite senza log o non identificabili conteggiate come escluse. | Valida o smentisce l'intuizione sulla consistenza del mazzo | Alta — dipende da 7.1 |
-| 7.4 | **AI game review** · Non implementata, pianificata in v1.2 (Testing lab) — il coaching v0.6 non riceve Battle Log grezzi (solo aggregati anonimizzati); la review per partita va progettata con consenso dedicato sul log. | "Al turno 3 avevi una linea di gioco migliore con X" | Molto alta — dipende da 7.1 + v0.6 |
+| 7.4 | **AI game review** · Implementata in v1.2 (Testing lab), da provare con log reali anonimizzati e chiave propria. La richiesta per partita usa anteprima e consenso dedicati; il coaching v0.6 resta separato. | "Al turno 3 avevi una linea di gioco migliore con X" | Molto alta — dipende da 7.1 + v0.6 |
 | 7.5 | **Player profile** · Disponibile — storico dal tracker con risultati per mazzo, formato ed evento e grafico mensile, accessibile dalla Home. | Vede la propria curva di miglioramento | Media — dipende da 4.1 + 7.1 |
 
 > **Note tecniche per v0.7:**
@@ -203,13 +207,28 @@ Il piano originale proponeva Claude API a carico dello sviluppatore; la scelta f
 
 ### Roadmap vNext — ordine invertito scelto da Mauro (2026-12-19)
 
-Pianificata, non implementata. È una **sequenza, non un calendario: nessuna
-data di consegna è promessa**. L'ordine è voluto: prima la collezione fisica
-diventa affidabile e ritrovabile (v1.1), poi il testing si appoggia a carte
-possedute, varianti e meta (v1.2), infine il giorno lega consuma entrambi
-(v1.3). Un elemento piccolo e indipendente precede v1.1 perché non dipende
-da nulla di tutto questo. Dettaglio scope/valore/dipendenze in
+Le quattro tappe hanno già una prima implementazione su
+`roadmap/vnext`. Il seguente elenco conserva lo scope originario, non
+rappresenta un piano di lavori ancora da iniziare. Non ci sono date
+promesse. Le differenze rispetto allo scope sono riportate qui e nella
 [Frontend Roadmap](../tasks/frontend-roadmap.md#14-roadmap-vnext--inverted-order-chosen-by-mauro).
+
+| Tappa | Implementato | Resta da verificare o completare |
+|---|---|---|
+| PDF decklist | Anteprima A4, campi giocatore/evento, condivisione e avvisi. | Prima dell'uso in torneo, confronto con il [modulo A4 Play! Pokémon](https://play.pokemon.com/it-it/resources/documents/) e stampa di prova; l’app non invia la lista. |
+| v1.1 Collezione profonda | Posizioni e prelievo/rientro, registro movimenti, prezzi storici, scansione a raffica e backup locale. | OCR di una pila reale; iCloud sincronizza le quantità, non ancora posizioni, registro e sessioni. |
+| v1.2 Testing Lab | Gauntlet, confronto con il meta e review con chiave propria. | Log PTCG Live reali anonimizzati, prova con chiave e disponibilità del campione Limitless. Obiettivi e review restano locali, fuori da backup e iCloud. |
+| v1.3 Giorno lega | Sessioni, variante bloccata, turni, punti campionato manuali e prestiti. | Piano di prova end-to-end con una sessione reale. Restano locali, fuori da backup/iCloud; notifiche prestiti e integrazione con classifiche personali non implementate. |
+
+**Priorità proposta:** prima provare su iPhone i rientri dal dettaglio
+carta e i flussi con la collezione reale; come nuova implementazione,
+estendere prima il backup locale a Giorno lega e Testing Lab
+(punti, prestiti, obiettivi e review), con ripristino senza duplicati.
+La sincronizzazione iCloud della Collezione profonda è una tappa
+separata: richiede merge e prove su due dispositivi. Timer/Live Activity,
+base di conoscenza AI locale e automazione delle ban list restano
+opzioni, non impegni. La pubblicazione su App Store non fa parte
+dell'obiettivo dell'app personale.
 
 - **Coda immediata — PDF ufficiale decklist.** PDF pronto da stampare/
   condividere dalla variante scelta, nel layout ufficiale corrente:
@@ -294,10 +313,10 @@ da nulla di tutto questo. Dettaglio scope/valore/dipendenze in
 - **Rilevanza competitiva in collezione** · Disponibile — badge "Nei mazzi · xN" (copie massime in un mazzo, per `deckLimitID`, qualsiasi stampa) e filtro "Solo carte nei mazzi" nelle opzioni dell'espansione.
 - **Notifiche rotazione** · Disponibile opt-in — notifiche locali attivate solo dall'utente in Impostazioni, autorizzazione richiesta al toggle; promemoria settimanale finché carte con la marca in rotazione restano nei mazzi. Nessuna data di rotazione è nota all'app e nessuna viene dichiarata.
 - **Scanner per la collezione** · Disponibile in PR #14, da verificare su dispositivo reale — VisionKit (`DataScannerViewController`) legge abbreviazione set e numero stampati, parser/matcher puri nel Domain, aggiunta a collezione o mazzo solo dopo conferma esplicita; dispositivi non supportati, simulatore e permesso negato ricadono su ricerca manuale nome/codice. Tuning OCR su carte reali e permesso fotocamera da provare su device.
-- **Pokédex bidirezionale** · Disponibile in PR #14 con limiti dichiarati, da verificare su Mac — tab Pokédex con le specie presenti nel catalogo locale (numero `dexId` TCGDex salvato nei dettagli carta, ricerca per nome/numero, stampe raggruppate con varianti e possesso) e link "Vedi nel Pokédex" dal dettaglio carta. Nome specie derivato dai nomi carta del catalogo, nessuna artwork ufficiale oltre le immagini carta. Carte senza `dexId` dichiarato (sync precedenti a questa feature, sole fonti senza il campo) sono escluse e conteggiate in UI: una nuova sincronizzazione le popola, nessuna migrazione DB (dettagli carta in JSON retrocompatibile).
+- **Pokédex bidirezionale** · Disponibile in PR #14 con limiti dichiarati, da verificare su Mac — tab Pokédex con le specie presenti nel catalogo locale (numero `dexId` TCGDex salvato nei dettagli carta, ricerca per nome/numero, stampe raggruppate con varianti e possesso) e link "Vedi nel Pokédex" dal dettaglio carta. I nomi delle specie usano la lingua del profilo indipendentemente da quella delle stampe; le stampe giapponesi restano ricercabili. Carte senza `dexId` dichiarato (sync precedenti a questa feature, sole fonti senza il campo) sono escluse e conteggiate in UI: una nuova sincronizzazione le popola, nessuna migrazione DB (dettagli carta in JSON retrocompatibile).
 - **Release readiness** · Disponibile in PR #14, da verificare su Mac/device/portale — privacy policy IT/EN e disclaimer IP in repo e in Impostazioni (Legale, 6 lingue), bozza metadati App Store IT/EN con privacy label ed export compliance (`ITSAppUsesNonExemptEncryption=false`, solo crittografia di sistema), piano screenshot, checklist TestFlight, versione 1.0.0 build 1 in `project.yml`, `PrivacyInfo.xcprivacy` rivisto per Gemini/CloudKit/Limitless/TCGDex (aggiunta ragione UserDefaults `1C8F.1` per l'App Group del widget). App personale di Mauro, mai su App Store: URL privacy, email supporto e metadati store non sono necessari (materiale opzionale in `Docs/release/`). Dettagli in `Docs/release/`.
 - **Accessibilità** · Disponibile in PR #14, da verificare su Mac/device — audit statico (`Docs/architecture/accessibility.md`): label VoiceOver localizzate e righe combinate (Pokédex, lista della spesa, chevron decorativi nascosti), Dynamic Type accessibility (tab bar due righe, picker formato a menu, badge filtri elastico), contrasto AA ricalcolato su tutte le coppie reali con tre token chiari scuriti (Studio accent/textSecondary, Album textSecondary) e test estesi, Reduce Motion su carta fullscreen e toast "copiato", haptics coerenti `.selection`/`.success` via `sensoryFeedback`. Restano: giro VoiceOver e XXL su device, Accessibility Inspector, annuncio VoiceOver del toast.
-- **Performance** · Disponibile in PR #14, da misurare su Mac/device — signpost `PerformanceSignpost` per ricerca/Pokédex/sync/immagini, indici GRDB additivi schema v3, cache e filtri rivisti; nessun profilo Instruments eseguito nell'ambiente di sviluppo, quindi nessun miglioramento è dichiarato come misurato. Dettagli in `Docs/architecture/performance.md`.
+- **Performance** · Disponibile in PR #14, da misurare su Mac/device — signpost `PerformanceSignpost` per ricerca/Pokédex/sync/immagini, indici GRDB additivi schema v3, cache e filtri rivisti; tracce Instruments su simulatore con dati sintetici; il freeze intermittente sul dispositivo non è ancora verificato. Dettagli in `Docs/architecture/performance.md`.
 - **Robustezza dati** · Disponibile in PR #14, da verificare su Mac — archivi JSON utente resilienti (`.bak` a ogni salvataggio, quarantena `.corrupt-*` mai cancellata, errore esplicito se primario e backup sono illeggibili, versioni future intoccate), backup del DB prima delle migrazioni, test fuzz su import; percorsi coperti da test il cui esito non è ancora confermato. Dettagli in `Docs/architecture/data-robustness.md`.
 - **UX polish** · Disponibile in PR #14, da verificare su Mac — CardDetail con un'unica struttura Studio pulito per i tre temi (cambiano palette e raggio, non il layout), stati vuoti/errore/caricamento condivisi con `PTLStateView` a contenuto tipizzato, onboarding scrollabile a Dynamic Type grande, stringhe italiane residue in Search/Mazzi localizzate.
 - **Localizzazione QA** · Disponibile in PR #14 — `tools/verify-l10n.sh` con controlli strict (chiavi mancanti, 6 lingue `translated`, placeholder coerenti, niente `%d` nudo) e advisory (lunghezze, orfane), glossario TCG in `Docs/architecture/localization-glossary.md`; catalogo a 711 chiavi in 6 lingue dopo le feature nuove.
