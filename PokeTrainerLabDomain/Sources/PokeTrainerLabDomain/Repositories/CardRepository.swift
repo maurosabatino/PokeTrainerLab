@@ -2,6 +2,8 @@ import Foundation
 
 public protocol CardRepository: Sendable {
     func cards() async throws -> [PokemonCard]
+    /// Cards and their gameplay-aware search index from the same catalog revision.
+    func searchCatalog() async throws -> CardSearchCatalog
     func cards(language: CardLanguage) async throws -> [PokemonCard]
     func cards(variantIDs: Set<String>, deckLimitIDs: Set<String>, functionalCardIDs: Set<String>) async throws -> [PokemonCard]
     func cards(set: CardSet) async throws -> [PokemonCard]
@@ -36,7 +38,25 @@ public protocol CardRepository: Sendable {
     func catalogLanguages() async throws -> [CardLanguage]
 }
 
+public struct CardSearchCatalog: Sendable {
+    public let cards: [PokemonCard]
+    public let index: [PokemonCard.ID: CardSearchIndex]
+
+    public init(cards: [PokemonCard], index: [PokemonCard.ID: CardSearchIndex]) {
+        self.cards = cards
+        self.index = index
+    }
+
+    public static let empty = CardSearchCatalog(cards: [], index: [:])
+}
+
 public extension CardRepository {
+    func searchCatalog() async throws -> CardSearchCatalog {
+        let cards = try await cards()
+        let index = try await BuildCardSearchIndexUseCase().buildCancellable(cards: cards)
+        return CardSearchCatalog(cards: cards, index: index)
+    }
+
     func cardForBrowsing(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard {
         try await card(id: id, language: language)
     }

@@ -123,17 +123,16 @@ struct SearchView: View {
                     if hasRequestedSearch { await viewModel.load() }
                 }
                 .task(id: viewModel.criteria) { await viewModel.updateResults() }
-                .task(id: layout) { await loadOwnedCopiesIfNeeded() }
+                .task(id: visibleOwnershipVariantIDs) {
+                    await loadOwnedCopies(for: visibleOwnershipVariantIDs)
+                }
         }
     }
 
     @ViewBuilder
     private var content: some View {
-        if viewModel.isLoading {
-            PTLStateView(PTLStateContent(kind: .loading, title: L10n.Search.loadingCards))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(appTheme.palette.background)
-        } else if let errorMessage = viewModel.errorMessage {
+        if let errorMessage = viewModel.errorMessage,
+           viewModel.expansionResults.isEmpty, viewModel.globalResults.isEmpty {
             PTLStateView(
                 PTLStateContent(kind: .error, title: L10n.Search.loadErrorTitle, message: errorMessage)
             )
@@ -146,7 +145,7 @@ struct SearchView: View {
             // While the debounce/computation runs, empty means "not yet",
             // not "no match": never flash the no-results state per key.
             Group {
-                if viewModel.isSearching {
+                if viewModel.isLoading || viewModel.isSearching {
                     PTLStateView(PTLStateContent(kind: .loading, title: L10n.Search.loadingCards))
                 } else {
                     PTLStateView(
@@ -186,7 +185,17 @@ struct SearchView: View {
             if !viewModel.expansionResults.isEmpty {
                 expansionResultsList
             }
-            cardResults
+            if viewModel.results.isEmpty, viewModel.isLoading {
+                PTLInlineLoadingText(text: L10n.Search.loadingCards)
+                    .padding(PTLSpacing.md)
+            } else if let errorMessage = viewModel.errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .padding(PTLSpacing.md)
+            } else {
+                cardResults
+            }
         }
     }
 
@@ -385,15 +394,23 @@ struct SearchView: View {
         }
     }
 
-    /// Owned copies only feed the mosaic badge, so they load when the
-    /// grid is selected instead of on every search. Kept in the view
-    /// because the search view model does not expose ownership.
-    private func loadOwnedCopiesIfNeeded() async {
-        guard layout == .grid, let cardOwnershipRepository else { return }
+    /// The mosaic needs only the badges for capped results; do not
+    /// read the owner's entire collection as soon as the keyboard opens.
+    private var visibleOwnershipVariantIDs: Set<String> {
+        layout == .grid ? Set(viewModel.results.map(\.id)) : []
+    }
+
+    private func loadOwnedCopies(for ids: Set<String>) async {
+        guard let cardOwnershipRepository, !ids.isEmpty else {
+            ownedCopiesByVariantID = [:]
+            return
+        }
         do {
-            let ownerships = try await cardOwnershipRepository.ownerships()
-            ownedCopiesByVariantID = ownerships.dictionaryByVariantID()
-                .mapValues(\.copiesCount)
+            let ownerships = try await cardOwnershipRepository.ownerships(for: ids)
+            try Task.checkCancellation()
+            ownedCopiesByVariantID = ownerships.dictionaryByVariantID().mapValues(\.copiesCount)
+        } catch is CancellationError {
+            return
         } catch {
             logger?.error("Failed loading owned copies for search grid: \(error)")
         }

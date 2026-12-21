@@ -54,12 +54,10 @@ final class SearchViewModel {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hasActiveFilters
     }
 
-    private var allCards: [PokemonCard] = []
-    private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
-    /// Pre-folded expansion/global indexes, built once at load off the
-    /// main actor: a keystroke never folds a name.
-    private var cardSetIndex = FilterCardSetsUseCase.Index(sets: [])
-    private var globalIndex = GlobalSearchUseCase.Index(decks: [], species: [], events: [])
+    @ObservationIgnored private var cardCatalog = CardSearchCatalog.empty
+    /// Pre-folded expansion/global indexes, built off the main actor.
+    @ObservationIgnored private var cardSetIndex = FilterCardSetsUseCase.Index(sets: [])
+    @ObservationIgnored private var globalIndex = GlobalSearchUseCase.Index(decks: [], species: [], events: [])
     /// Monotonic search generation: only the latest `updateResults`
     /// may publish or clear `isSearching`, even if an older task was
     /// not cancelled (typing back to the same text included).
@@ -68,7 +66,6 @@ final class SearchViewModel {
     private let cardRepository: CardRepository
     private let cardSetRepository: CardSetRepository?
     private let userProfileRepository: (any UserProfileRepository)?
-    private let buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase
     private let banListRepository: (any BanListRepository)?
     private let deckRepository: DeckRepository?
     private let personalEventRepository: PersonalEventRepository?
@@ -79,7 +76,6 @@ final class SearchViewModel {
         cardRepository: CardRepository,
         cardSetRepository: CardSetRepository? = nil,
         userProfileRepository: (any UserProfileRepository)? = nil,
-        buildCardSearchIndexUseCase: BuildCardSearchIndexUseCase = BuildCardSearchIndexUseCase(),
         banListRepository: (any BanListRepository)? = nil,
         deckRepository: DeckRepository? = nil,
         personalEventRepository: PersonalEventRepository? = nil,
@@ -89,7 +85,6 @@ final class SearchViewModel {
         self.cardRepository = cardRepository
         self.cardSetRepository = cardSetRepository
         self.userProfileRepository = userProfileRepository
-        self.buildCardSearchIndexUseCase = buildCardSearchIndexUseCase
         self.banListRepository = banListRepository
         self.deckRepository = deckRepository
         self.personalEventRepository = personalEventRepository
@@ -98,60 +93,68 @@ final class SearchViewModel {
     }
 
     func load() async {
-        // Concurrent .task invocations must not double-fetch or race the
-        // index assignment; a failed load stays retryable (isLoading reset).
-        guard allCards.isEmpty, !isLoading else {
-            return
-        }
-
+        guard cardCatalog.cards.isEmpty, !isLoading else { return }
         isLoading = true
         errorMessage = nil
+        defer { isLoading = false }
 
         do {
+            // The common case of opening an expansion or deck by name
+            // should not wait for the full gameplay-text card index.
+            async let catalog = Self.loadCatalog(from: cardRepository)
             async let sets = loadSets()
             async let global = loadGlobalSections()
-            let cards = try await cardRepository.cards()
-            let built = try await Self.buildIndexes(
-                cards: cards, useCase: buildCardSearchIndexUseCase, sets: sets, global: global,
-                speciesLanguage: userProfileRepository?.load().cardLanguage.identifier
+            let sections = await global
+            let quickIndexes = await Self.buildQuickIndexes(sets: sets, global: sections)
+            try Task.checkCancellation()
+            cardSetIndex = quickIndexes.sets
+            globalIndex = quickIndexes.global
+            await updateResults(debounce: false)
+
+            let loaded = try await catalog
+            try Task.checkCancellation()
+            cardCatalog = loaded
+            await updateResults(debounce: false)
+
+            // Grouping every printing for each species is secondary
+            // even to the card rows. Publish those first.
+            let language = userProfileRepository?.load().cardLanguage.identifier
+                ?? Bundle.main.preferredLocalizations.first ?? "en"
+            let speciesIndex = try await Self.buildSpeciesIndex(
+                cards: loaded.cards, global: sections, speciesLanguageCode: language
             )
             try Task.checkCancellation()
-            allCards = cards
-            searchIndex = built.cards
-            cardSetIndex = built.sets
-            globalIndex = built.global
+            globalIndex = speciesIndex
             await updateResults(debounce: false)
         } catch is CancellationError {
-            // Search disappeared before the index was ready.
+            // A reopened sheet gets its own load, never partial results
+            // from a search whose view disappeared.
+            cardCatalog = .empty
         } catch {
             logger?.error("Failed loading search catalog: \(error)")
             errorMessage = L10n.Search.loadError
         }
-
-        isLoading = false
     }
 
-    private struct Indexes: Sendable {
-        let cards: [PokemonCard.ID: CardSearchIndex]
-        let sets: FilterCardSetsUseCase.Index
-        let global: GlobalSearchUseCase.Index
-    }
-
-    private nonisolated static func buildIndexes(
-        cards: [PokemonCard], useCase: BuildCardSearchIndexUseCase, sets: [CardSet],
-        global: LoadedGlobalSections, speciesLanguage: String?
-    ) async throws -> Indexes {
+    private nonisolated static func loadCatalog(from repository: any CardRepository) async throws -> CardSearchCatalog {
         let interval = PerformanceSignpost.begin("SearchIndexBuild")
         defer { PerformanceSignpost.end("SearchIndexBuild", interval) }
-        let index = try await useCase.buildCancellable(cards: cards)
-        let species = try BuildPokedexUseCase().executeCancellable(.init(
-            cards: cards, speciesLanguageCode: speciesLanguage ?? Bundle.main.preferredLocalizations.first ?? "en"
-        )).species
-        return Indexes(
-            cards: index,
-            sets: .init(sets: sets),
-            global: .init(decks: global.decks, species: species, events: global.events)
-        )
+        return try await repository.searchCatalog()
+    }
+
+    private nonisolated static func buildQuickIndexes(
+        sets: [CardSet], global: LoadedGlobalSections
+    ) async -> (sets: FilterCardSetsUseCase.Index, global: GlobalSearchUseCase.Index) {
+        (.init(sets: sets), .init(decks: global.decks, species: [], events: global.events))
+    }
+
+    private nonisolated static func buildSpeciesIndex(
+        cards: [PokemonCard], global: LoadedGlobalSections, speciesLanguageCode: String
+    ) async throws -> GlobalSearchUseCase.Index {
+        let species = try BuildPokedexUseCase().executeCancellable(
+            .init(cards: cards, speciesLanguageCode: speciesLanguageCode)
+        ).species
+        return .init(decks: global.decks, species: species, events: global.events)
     }
 
     private func loadSets() async -> [CardSet] {
@@ -309,8 +312,8 @@ final class SearchViewModel {
         }
 
         let computation = Computation(
-            cards: allCards,
-            index: searchIndex,
+            cards: cardCatalog.cards,
+            index: cardCatalog.index,
             cardSetIndex: cardSetIndex,
             globalIndex: globalIndex,
             criteria: request,

@@ -75,6 +75,14 @@ struct GRDBCardRepository: CardRepository {
     let database: AppDatabase
     private let cardResolver = LocalizedCardResolver()
 
+    func searchCatalog() async throws -> CardSearchCatalog {
+        try await database.cardSearchCache.snapshot {
+            let cards = try await cards()
+            let index = try await BuildCardSearchIndexUseCase().buildCancellable(cards: cards)
+            return CardSearchCatalog(cards: cards, index: index)
+        }
+    }
+
     func cards() async throws -> [PokemonCard] {
         try await database.dbWriter.read { db in
             try cardResolver.resolve(PokemonCardRecord.filter(AnniversaryCatalogAliases.visible).fetchAll(db), in: db)

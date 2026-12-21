@@ -7,6 +7,7 @@ import PokeTrainerLabDomain
 /// `onDisk(at:)` for production.
 public final class AppDatabase: @unchecked Sendable {
     public let dbWriter: DatabaseWriter
+    let cardSearchCache: CardSearchCatalogCache
     /// Set when `onDisk(at:)` had to quarantine corrupt files to open
     /// at all. The database is then fresh/partial, so callers must
     /// not treat local absence as user deletion — in particular the
@@ -19,6 +20,7 @@ public final class AppDatabase: @unchecked Sendable {
         self.recovery = recovery
         try AppDatabase.migrator.migrate(dbWriter)
         try dbWriter.write { try AnniversaryCatalogAliases.consolidateOwnership(in: $0) }
+        cardSearchCache = CardSearchCatalogCache(writer: dbWriter)
     }
 
     /// In-memory store, ideal for tests. Schema identical to production.

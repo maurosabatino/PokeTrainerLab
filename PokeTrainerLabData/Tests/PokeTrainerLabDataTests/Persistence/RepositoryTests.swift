@@ -84,6 +84,39 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(fetched.identity.deckLimitID, "decklimit_pokemon_bulbasaur")
     }
 
+    func test_searchCatalog_keepsGameplayRulesAndObservesCommittedCardChanges() async throws {
+        let database = try makeDatabase()
+        let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let original = makeCard(CardFixture(
+            baseID: "sv10-001", name: "Bulbasaur", language: italian,
+            rules: [.attack(CardAttack(name: "Spora rarissima", text: "Scarta una carta."))]
+        ))
+        try await repo.upsert([original])
+
+        async let search = repo.searchCatalog()
+        async let deckBuilder = repo.searchCatalog()
+        let (searchSnapshot, builderSnapshot) = try await (search, deckBuilder)
+        XCTAssertEqual(searchSnapshot.cards, builderSnapshot.cards)
+        XCTAssertEqual(searchSnapshot.index, builderSnapshot.index)
+        XCTAssertEqual(searchSnapshot.index[original.id]?.matches("spora rarissima"), true)
+        XCTAssertEqual(searchSnapshot.index[original.id]?.tags.contains(.disruption), true)
+
+        let changed = makeCard(CardFixture(
+            baseID: "sv10-001", name: "Bulbasaur", language: italian,
+            rules: [.attack(CardAttack(name: "Nuovo attacco", text: "Pesca 2 carte."))]
+        ))
+        try await repo.upsert([changed])
+        let updated = try await repo.searchCatalog()
+        XCTAssertEqual(updated.index[changed.id]?.matches("nuovo attacco"), true)
+        XCTAssertEqual(updated.index[changed.id]?.matches("spora rarissima"), false)
+        XCTAssertEqual(updated.index[changed.id]?.tags.contains(.drawSupport), true)
+
+        try await database.eraseAllRows()
+        let cleared = try await repo.searchCatalog()
+        XCTAssertTrue(cleared.cards.isEmpty)
+        XCTAssertTrue(cleared.index.isEmpty)
+    }
+
     func test_card_sameIDInTwoLanguages_lookupIsLanguageScoped() async throws {
         let database = try makeDatabase()
         let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)

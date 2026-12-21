@@ -78,6 +78,38 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertTrue(model.globalResults.isEmpty)
     }
 
+    func test_expansionIsSearchableWhileCardCatalogLoads_thenMoveTextIsStillSearchable() async throws {
+        let gate = CatalogGate()
+        let card = makeCard(
+            id: "sv01-001", name: "Pineco",
+            rules: [.attack(CardAttack(name: "Éclat rare", text: "Scarta una carta."))]
+        )
+        let model = SearchViewModel(
+            cardRepository: StubCardRepository(cards: [card], gate: gate),
+            cardSetRepository: StubCardSetRepository(
+                sets: [makeSet(id: "1", name: "Bosco Ombroso", sortOrder: 1)]
+            )
+        )
+        model.searchText = "bosco"
+        let load = Task { await model.load() }
+        try await waitUntil { !model.expansionResults.isEmpty }
+        let earlyResults = model.expansionResults.map(\.name)
+        let wasLoading = model.isLoading
+        let earlyCardResults = model.results
+        model.searchText = "eclat rare"
+        await model.updateResults(debounce: false)
+        XCTAssertTrue(model.expansionResults.isEmpty)
+
+        await gate.release()
+        await load.value
+        XCTAssertEqual(earlyResults, ["Bosco Ombroso"])
+        XCTAssertTrue(wasLoading)
+        XCTAssertTrue(earlyCardResults.isEmpty)
+        XCTAssertEqual(model.results.map(\.id), [card.id])
+        XCTAssertTrue(model.expansionResults.isEmpty)
+        XCTAssertFalse(model.isLoading)
+    }
+
     // MARK: - Fixtures
 
     private func makeModel(debounce: Duration) -> SearchViewModel {
@@ -100,7 +132,7 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertTrue(condition())
     }
 
-    private func makeCard(id: String, name: String) -> PokemonCard {
+    private func makeCard(id: String, name: String, rules: [CardRuleBlock] = []) -> PokemonCard {
         PokemonCard(
             id: id,
             identity: CardIdentity(
@@ -109,7 +141,7 @@ final class SearchViewModelTests: XCTestCase {
             ),
             name: name, cardType: .pokemon, language: .english, setCode: "sv01",
             collectorNumber: CollectorNumber(full: "001", numerator: "001", denominator: "", numeric: 1),
-            sourceMetadata: CardSourceMetadata(provider: .tcgDex), images: CardImages(front: nil)
+            sourceMetadata: CardSourceMetadata(provider: .tcgDex), images: CardImages(front: nil), rules: rules
         )
     }
 
@@ -123,8 +155,12 @@ final class SearchViewModelTests: XCTestCase {
 
 private struct StubCardRepository: CardRepository {
     let cards: [PokemonCard]
+    var gate: CatalogGate?
 
-    func cards() async throws -> [PokemonCard] { cards }
+    func cards() async throws -> [PokemonCard] {
+        await gate?.wait()
+        return cards
+    }
     func cards(set _: CardSet) async throws -> [PokemonCard] { cards }
     func card(id _: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard {
         cards[0]
@@ -158,4 +194,21 @@ private struct StubDeckRepository: DeckRepository {
     func saveAll(_: [Deck]) async throws {}
     func delete(id _: Deck.ID) async throws {}
     func deleteAll(ids _: [Deck.ID]) async throws {}
+}
+
+
+private actor CatalogGate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var isOpen = false
+
+    func wait() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func release() {
+        isOpen = true
+        continuation?.resume()
+        continuation = nil
+    }
 }
