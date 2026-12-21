@@ -15,6 +15,11 @@ import unicodedata
 
 MALIE = "https://cdn.malie.io/file/malie-io/tcgl/export/"
 TCGDEX = "https://api.tcgdex.net/v2/en/sets"
+# Exact provider set aliases, not individual card exceptions.
+SET_ALIASES = {
+    "svbsp": "svp", "mebsp": "mep", "zsv10-5": "sv10.5b", "rsv10-5": "sv10.5w",
+    "me5-5": "30th",  # both publishers use the same official 30C set abbreviation
+}
 OUT = (pathlib.Path(__file__).resolve().parents[1]
        / "PokeTrainerLabData/Sources/PokeTrainerLabData/Resources/malie-reprints-v1.json")
 
@@ -96,14 +101,12 @@ def main():
     def key(code):
         return re.sub(r"(?<=[a-z-])0+(?=[0-9])", "", code.lower().replace(".", "-"))
     by_code = {key(x["id"]): x["id"] for x in sets}
-    # These are provider set aliases, not card matching exceptions.
-    aliases = {"svbsp": "svp", "mebsp": "mep", "zsv10-5": "sv10.5b", "rsv10-5": "sv10.5w"}
     tasks = []
     for code, entry in sorted(exports.items()):
         if not entry.get("num"):
             continue
         match = by_code.get(key(code))
-        target = match or aliases.get(code)
+        target = match or SET_ALIASES.get(code)
         if target:
             # Promos/energy may have different or blank set abbreviations; a
             # matching normalized code or explicit set alias is authoritative.

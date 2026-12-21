@@ -66,6 +66,10 @@ private extension CardFoil {
         if let ballPattern { return ballPattern.rawValue }
         switch type.normalizedForSearch {
         case "holo", "holofoil", "holo-foil", "etched", "holo+foil-etched", "holo+foil-ace-spec": return "holo"
+        // The localized detail feed has historically used both tokens
+        // for the same stamped 30C holo. Match its dedicated source key.
+        case "holo+stamp-30th-anniversary", "holo+stamp-30th",
+             "olografica+stamp-30th-anniversary", "olografica+stamp-30th": return "anniversaryHolo"
         case "reverse", "reverse-holo", "reverse-holofoil": return "reverse"
         case "holo+foil-cosmos", "holo+foil-galaxy": return "cosmosHolo"
         case "reverse+foil-cosmos", "reverse+foil-galaxy": return "cosmosReverse"

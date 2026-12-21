@@ -42,6 +42,29 @@ final class MalieFinishArtworkTests: XCTestCase {
         XCTAssertNil(ball?.etch)
     }
 
+    func testAnniversaryStampedHoloUsesEachExactItalianPrinting() async throws {
+        let regular = await MalieFinishArtwork.images(for: sample(
+            foil: "olografica+stamp-30th-anniversary", number: "071",
+            archetype: "0xce3a0ed6", deckLimit: "decklimit_pokemon_sylveon-ex", set: "30th"
+        ))
+        let special = await MalieFinishArtwork.images(for: sample(
+            foil: "holo+stamp-30th-anniversary", number: "153",
+            archetype: nil, deckLimit: "decklimit_pokemon_sylveon-ex", set: "30th"
+        ))
+        XCTAssertEqual(regular?.front?.lastPathComponent, "me5-5_it_071_std.png")
+        XCTAssertEqual(regular?.foil?.lastPathComponent, "me5-5_it_071_std.foil.png")
+        XCTAssertNil(regular?.etch)
+        XCTAssertEqual(special?.front?.lastPathComponent, "me5-5_it_153_std.png")
+        XCTAssertEqual(special?.foil?.lastPathComponent, "me5-5_it_153_std.foil.png")
+        XCTAssertEqual(special?.etch?.lastPathComponent, "me5-5_it_153_std.etch.png")
+
+        let plain = await MalieFinishArtwork.images(for: sample(
+            foil: "holo", number: "153", archetype: nil,
+            deckLimit: "decklimit_pokemon_sylveon-ex", set: "30th"
+        ))
+        XCTAssertNil(plain, "Unstamped issues must not borrow a stamped front.")
+    }
+
     func testUnknownAndNonStandardVariantsDoNotBorrowAnyArt() async {
         let disqualified = [
             sample(foil: "regular"),

@@ -8,13 +8,15 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
 
     private func printing(
         number: String = "001", suffix: String = "", foil: String?, image: String = "001",
-        set: String = "30th", language: CardLanguage = .appDefault, front: URL? = nil
+        set: String = "30th", language: CardLanguage = .appDefault, front: URL? = nil,
+        archetypeID: String? = nil
     ) -> PokemonCard {
         let id = "\(set)-\(number)_\(language.identifier)\(suffix)"
         return PokemonCard(
             id: id,
             identity: CardIdentity(
-                variantID: id, functionalCardID: "exeggcute", deckLimitID: "exeggcute", localizedNameKey: "exeggcute"
+                variantID: id, functionalCardID: "exeggcute", deckLimitID: "exeggcute", localizedNameKey: "exeggcute",
+                archetypeID: archetypeID
             ),
             name: printingName(number), cardType: .pokemon, language: language, setCode: set, setAbbreviation: "30C",
             collectorNumber: CollectorNumber(full: number, numerator: number, denominator: "128", numeric: Int(number)),
@@ -130,9 +132,17 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
         let regularArt = URL(string: "https://assets.tcgdex.net/it/me/30th/011/high.webp")
         let alternateArt = URL(string: "https://assets.tcgdex.net/it/me/30th/130/high.webp")
-        let regular = printing(number: "011", foil: "normal+stamp-30th-anniversary", front: regularArt)
+        // The abbreviated fixture has no rules. Use the same verified
+        // family evidence that the actual catalog mapper provides.
+        let regularFamily = try XCTUnwrap(MalieReprintIndex.archetypeID(
+            baseID: "30th-011", deckLimitID: "decklimit_pokemon_moltres", language: italian
+        ))
+        let alternateFamily = try XCTUnwrap(MalieReprintIndex.archetypeID(
+            baseID: "30th-130", deckLimitID: "decklimit_pokemon_moltres", language: italian
+        ))
+        let regular = printing(number: "011", foil: "normal+stamp-30th-anniversary", front: regularArt, archetypeID: regularFamily)
         let phantom = printing(number: "011", suffix: "__dex_686f6c6f", foil: "Holo", front: regularArt)
-        let alternate = printing(number: "130", foil: "holo+stamp-30th-anniversary", front: alternateArt)
+        let alternate = printing(number: "130", foil: "holo+stamp-30th-anniversary", front: alternateArt, archetypeID: alternateFamily)
         let distinctArt = printing(number: "011", suffix: "__holo", foil: "holo", image: "011-special-product")
         try await repo.upsert([regular, phantom, alternate, distinctArt])
         try await db.cardOwnershipRepository.saveAll([

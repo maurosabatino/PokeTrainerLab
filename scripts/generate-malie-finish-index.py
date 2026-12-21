@@ -13,7 +13,7 @@ ROOT = common["OUT"].parent
 MALIE = common["MALIE"]
 ASSET_PREFIX = "https://cdn.malie.io/file/malie-io/tcgl/cards/png/"
 SUPPORTED = {"en-US", "it-IT", "fr-FR", "de-DE", "es-ES", "pt-BR", "es-419"}
-SET_ALIASES = {"svbsp": "svp", "mebsp": "mep", "zsv10-5": "sv10.5b", "rsv10-5": "sv10.5w"}
+SET_ALIASES = common["SET_ALIASES"]
 PLAIN_HOLO_FOILS = {
     "SV_HOLO", "SUN_PILLAR", "SV_ULTRA", "SV_ULTRA_SCODIX", "ACE_FOIL",
     "ULTRA_GOLD_RAINBOW", "TINSEL", "RAINBOW"
@@ -60,6 +60,10 @@ def source_card(card):
         return None
     kind, mask = foil.get("type"), foil.get("mask")
     key = finish(variant or "std", kind, mask, ext.get("longFormID", ""))
+    if SET_ALIASES.get(set_code) == "30th" and key == "holo":
+        # The 30C standard foil is the stamped physical issue. Keep it
+        # separate from plain holo and the unrelated 30C-M RGB export.
+        key = "anniversaryHolo"
     return ((set_code, number, key), (ext["archetypeID"], ext["cardID"], kind, mask)) if key else None
 
 
