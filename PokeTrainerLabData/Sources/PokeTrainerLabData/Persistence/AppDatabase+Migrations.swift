@@ -7,7 +7,7 @@ extension AppDatabase {
     /// list to decide whether opening the database will migrate it, and a
     /// test asserts the two never drift apart: adding a `registerMigration`
     /// without extending this list fails that test.
-    static let migrationIdentifiers = ["v1", "v2", "v3", "v4", "v5"]
+    static let migrationIdentifiers = ["v1", "v2", "v3", "v4", "v5", "v6"]
 
     /// Versioned migrator. Every schema change adds a new `registerMigration("vN")`
     /// block; existing blocks are NEVER edited because once a migration is shipped
@@ -205,6 +205,12 @@ extension AppDatabase {
             // nil as "unknown", never as an empty credit.
             try db.alter(table: "pokemon_card") { table in
                 table.add(column: "illustrator", .text)
+            }
+        }
+
+        migrator.registerMigration("v6") { db in
+            try db.alter(table: "card_pricing") { table in
+                table.add(column: "cardmarket_product_ids_json", .text)
             }
         }
 

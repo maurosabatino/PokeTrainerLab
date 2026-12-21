@@ -228,7 +228,8 @@ enum RecordMappers {
             language: pricing.language.identifier,
             sourceProvider: pricing.sourceProvider.rawValue,
             refreshedAt: pricing.refreshedAt,
-            entriesJSON: encodeJSON(pricing.entries) ?? "[]"
+            entriesJSON: encodeJSON(pricing.entries) ?? "[]",
+            cardmarketProductIDsJSON: encodeJSON(pricing.cardmarketProductIDsByPrinting)
         )
     }
 
@@ -238,7 +239,10 @@ enum RecordMappers {
             language: CardLanguage(identifier: record.language),
             sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
             refreshedAt: record.refreshedAt,
-            entries: decodeJSON([CardPriceEntry].self, from: record.entriesJSON) ?? []
+            entries: decodeJSON([CardPriceEntry].self, from: record.entriesJSON) ?? [],
+            cardmarketProductIDsByPrinting: record.cardmarketProductIDsJSON.map {
+                decodeJSON([String: Int].self, from: $0) ?? [:]
+            }
         )
     }
 

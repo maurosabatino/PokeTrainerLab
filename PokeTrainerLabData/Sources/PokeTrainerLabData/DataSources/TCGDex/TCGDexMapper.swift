@@ -168,7 +168,7 @@ enum TCGDexMapper {
         let descriptors = variantDescriptors(englishDetail)
         return descriptors.enumerated().compactMap { index, descriptor in
             let identity = index == 0 ? baseIdentity : CardIdentity(
-                variantID: "\(baseIdentity.variantID)__\(descriptor.slug)",
+                variantID: descriptor.variantID(base: baseIdentity.variantID, offset: index),
                 functionalCardID: baseIdentity.functionalCardID,
                 deckLimitID: baseIdentity.deckLimitID,
                 localizedNameKey: baseIdentity.localizedNameKey
@@ -188,20 +188,50 @@ enum TCGDexMapper {
         let suffixParts: [String]
         /// Detailed row carried a stamp or a foil pattern.
         let hasStampOrFoil: Bool
+        var cardmarketIDs: Set<Int> = []
 
         var slug: String { ([type] + suffixParts).joined(separator: "+") }
         var foil: CardFoil? { TCGDexMapper.foil(type: type, slug: slug) }
         var specialness: Int { suffixParts.count + (type == "normal" ? 0 : 1) }
+
+        func variantID(base: String, offset: Int) -> String {
+            offset == 0 ? base : "\(base)__\(slug)"
+        }
+    }
+
+    /// Reuse the exact variant normalization, promotions and ordering from
+    /// catalog import. A non-nil empty map deliberately blocks guessing.
+    static func cardmarketProductIDsByPrinting(
+        _ detail: TCGDexCardDetailDTO, baseVariantID: String
+    ) -> [String: Int]? {
+        guard detail.variantsDetailed != nil else { return nil }
+        var result: [String: Int] = [:]
+        for (index, descriptor) in variantDescriptors(detail).enumerated() {
+            if descriptor.cardmarketIDs.count == 1, let id = descriptor.cardmarketIDs.first, id > 0 {
+                result[descriptor.variantID(base: baseVariantID, offset: index)] = id
+            }
+        }
+        return result
+    }
+
+    private static func mergeDescriptor(
+        _ descriptor: VariantDescriptor, into descriptors: inout [VariantDescriptor], positions: inout [String: Int]
+    ) {
+        if let position = positions[descriptor.slug] {
+            descriptors[position].cardmarketIDs.formUnion(descriptor.cardmarketIDs)
+        } else {
+            positions[descriptor.slug] = descriptors.count
+            descriptors.append(descriptor)
+        }
     }
 
     private static func variantDescriptors(
         _ detail: TCGDexCardDetailDTO
     ) -> [VariantDescriptor] {
         var descriptors: [VariantDescriptor] = []
-        var seen: Set<String> = []
+        var positions: [String: Int] = [:]
         func append(_ descriptor: VariantDescriptor) {
-            guard seen.insert(descriptor.slug).inserted else { return }
-            descriptors.append(descriptor)
+            mergeDescriptor(descriptor, into: &descriptors, positions: &positions)
         }
         for entry in detail.variantsDetailed ?? [] {
             guard let rawType = entry.type?.nonEmpty else { continue }
@@ -223,7 +253,8 @@ enum TCGDexMapper {
             append(VariantDescriptor(
                 type: type,
                 suffixParts: suffixParts,
-                hasStampOrFoil: !stamps.isEmpty || entry.foil?.nonEmpty != nil
+                hasStampOrFoil: !stamps.isEmpty || entry.foil?.nonEmpty != nil,
+                cardmarketIDs: entry.cardmarketIDSources
             ))
         }
         let flags = detail.variants
@@ -251,12 +282,12 @@ enum TCGDexMapper {
             // Upgrading can collide with an existing row (e.g. a real
             // holo+stamp row beside the stamped normal one): dedupe,
             // keeping first occurrence order for the stable sort below.
-            var deduped: [VariantDescriptor] = []
-            var dedupedSlugs: Set<String> = []
-            for descriptor in descriptors where dedupedSlugs.insert(descriptor.slug).inserted {
-                deduped.append(descriptor)
+            let promoted = descriptors
+            descriptors.removeAll(keepingCapacity: true)
+            positions.removeAll(keepingCapacity: true)
+            for descriptor in promoted {
+                append(descriptor)
             }
-            descriptors = deduped
         } else {
             // Boolean flags fill gaps when detailed entries are absent
             // or incomplete (e.g. reverse:true with only a normal

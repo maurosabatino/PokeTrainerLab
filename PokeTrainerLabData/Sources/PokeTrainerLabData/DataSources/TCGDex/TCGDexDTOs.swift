@@ -167,6 +167,16 @@ struct TCGDexVariantDetailDTO: Decodable {
     let stamp: [String]?
     let foil: String?
     let variantId: String?
+    let thirdParty: TCGDexVariantThirdPartyDTO?
+    let pricing: TCGDexPricingDTO?
+
+    var cardmarketIDSources: Set<Int> {
+        Set([thirdParty?.cardmarket, pricing?.cardmarket?.idProduct].compactMap { $0 })
+    }
+}
+
+struct TCGDexVariantThirdPartyDTO: Decodable {
+    let cardmarket: Int?
 }
 
 struct TCGDexSetRefDTO: Decodable {

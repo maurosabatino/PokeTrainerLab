@@ -6,25 +6,28 @@ extension TCGDexMapper {
         englishDetail: TCGDexCardDetailDTO,
         language: CardLanguage
     ) -> CardPricing? {
-        guard let baseID = englishDetail.id?.nonEmpty,
-              let pricing = englishDetail.pricing else { return nil }
+        guard let baseID = englishDetail.id?.nonEmpty else { return nil }
+        let baseVariantID = "\(baseID)_\(language.identifier)"
+        let productIDs = cardmarketProductIDsByPrinting(englishDetail, baseVariantID: baseVariantID)
+        let pricing = englishDetail.pricing
 
         var entries: [CardPriceEntry] = []
-        if let cardmarket = pricing.cardmarket {
+        if let cardmarket = pricing?.cardmarket {
             entries.append(contentsOf: mapCardmarketPricing(cardmarket))
         }
-        if let tcgPlayer = pricing.tcgplayer {
+        if let tcgPlayer = pricing?.tcgplayer {
             entries.append(contentsOf: mapTCGPlayerPricing(tcgPlayer))
         }
-        guard !entries.isEmpty else { return nil }
+        guard !entries.isEmpty || productIDs != nil else { return nil }
 
         let refreshedAt = entries.compactMap(\.updatedAt).max()
         return CardPricing(
-            variantID: "\(baseID)_\(language.identifier)",
+            variantID: baseVariantID,
             language: language,
             sourceProvider: .tcgDex,
             refreshedAt: refreshedAt,
-            entries: entries
+            entries: entries,
+            cardmarketProductIDsByPrinting: productIDs
         )
     }
 
