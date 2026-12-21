@@ -60,6 +60,33 @@ final class ImagePipelineTests: XCTestCase {
         XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 1)
     }
 
+    func test_legendHalvesShareOneDownloadAndDiskFileButNotDisplayPixels() async throws {
+        let path = "/images/m6a/cards/m6a_151152_49uhte7p.webp"
+        let base = "https://www.30th.pokemon-card.com\(path)"
+        let upper = try XCTUnwrap(URL(string: base + "#ptl-m6a-151"))
+        let lower = try XCTUnwrap(URL(string: base + "#ptl-m6a-152"))
+        XCTAssertNil(PTLPublishedArtworkRegion.source(for: try url("card.png#ptl-m6a-151")).region)
+        XCTAssertEqual(PTLPublishedArtworkRegion.source(for: upper).url.absoluteString, base)
+        XCTAssertEqual(PTLPublishedArtworkRegion.source(for: lower).url.absoluteString, base)
+
+        async let previewUpper = pipeline.image(for: PTLImageRequest(url: upper, bucket: .fullscreen))
+        async let previewLower = pipeline.image(for: PTLImageRequest(url: lower, bucket: .fullscreen))
+        let (top, bottom) = try await (previewUpper, previewLower)
+        let expected = CGSize(width: 800, height: 573)
+        XCTAssertEqual(top.size, expected)
+        XCTAssertEqual(bottom.size, expected)
+        XCTAssertNotEqual(top.pngData(), bottom.pngData())
+        let cached = await pipeline.cachedURLs(among: [upper, lower])
+        XCTAssertEqual(cached, [upper, lower])
+        let warmed = await pipeline.prefetch(.prefetch(url: lower))
+        XCTAssertTrue(warmed)
+        let usage = await pipeline.usage()
+        let counted = await pipeline.usageBytes(for: [upper, lower])
+        XCTAssertEqual(usage.fileCount, 1)
+        XCTAssertEqual(counted, usage.totalBytes)
+        XCTAssertEqual(ImageFixtureProtocol.count(forPath: path), 1)
+    }
+
     func test_prefetchIsDiskOnlyAndReportsUsage() async throws {
         let card = try url("card.png")
         let warmed = await pipeline.prefetch(.prefetch(url: card))
@@ -354,6 +381,17 @@ private final class ImageFixtureProtocol: URLProtocol, @unchecked Sendable {
                 repeating: 0x61,
                 count: PTLImageDecoder.maximumDownloadBytes + 1
             )
+        } else if url.path == "/images/m6a/cards/m6a_151152_49uhte7p.webp" {
+            status = url.fragment == nil ? 200 : 400
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let renderer = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 1146), format: format)
+            body = renderer.image { context in
+                UIColor.red.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 800, height: 573))
+                UIColor.blue.setFill()
+                context.fill(CGRect(x: 0, y: 573, width: 800, height: 573))
+            }.pngData() ?? Data()
         } else if url.path == "/card.png" || url.path.hasPrefix("/card-") {
             status = 200
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64))

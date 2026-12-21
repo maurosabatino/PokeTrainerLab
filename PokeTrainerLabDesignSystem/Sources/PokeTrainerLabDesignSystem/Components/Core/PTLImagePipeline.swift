@@ -427,18 +427,26 @@ public enum PTLImageDecoder {
     /// Ceiling for a decoded thumbnail edge, whatever the caller asks.
     public static let maximumDecodedPixelSize = 2_048
 
-    public static func decodedImage(_ data: Data, maxPixelSize: Int) -> UIImage? {
+    public static func decodedImage(
+        _ data: Data, maxPixelSize: Int, region: PTLPublishedArtworkRegion? = nil
+    ) -> UIImage? {
         guard data.count <= maximumDownloadBytes,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               hasBoundedDimensions(source)
         else { return nil }
+        if let region, pixelSize(of: source) != region.sourceSize { return nil }
         let clamped = min(max(maxPixelSize, 1), maximumDecodedPixelSize)
+        let thumbnailSize = region?.compositePixelSize(for: clamped) ?? clamped
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: clamped
+            kCGImageSourceThumbnailMaxPixelSize: thumbnailSize
         ] as CFDictionary) else { return nil }
+        if let region {
+            guard let cropped = region.crop(image) else { return nil }
+            return UIImage(cgImage: cropped)
+        }
         return UIImage(cgImage: image)
     }
 
@@ -592,10 +600,15 @@ public actor PTLTransientImagePipeline: PTLImagePipeline {
     public func image(
         forCandidate url: URL,
         bucket: PTLImageDisplayBucket,
-        priority _: PTLImagePriority
+        priority: PTLImagePriority
     ) async throws -> UIImage {
-        let data = try await PTLImageDownload.data(session: session, url: url)
-        guard let decoded = PTLImageDecoder.decodedImage(data, maxPixelSize: bucket.maxPixelSize) else {
+        let source = PTLPublishedArtworkRegion.source(for: url)
+        let data = try await PTLImageDownload.data(session: session, url: source.url)
+        let decoded = await Task.detached(priority: priority.taskPriority) {
+            PTLImageDecoder.decodedImage(data, maxPixelSize: bucket.maxPixelSize, region: source.region)
+        }.value
+        try Task.checkCancellation()
+        guard let decoded else {
             throw PTLImagePipelineError.invalidImageData
         }
         return decoded

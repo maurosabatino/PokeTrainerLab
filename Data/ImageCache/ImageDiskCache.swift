@@ -85,8 +85,11 @@ actor ImagePipeline: PTLImagePipeline {
         if let image = memoryCache.object(forKey: bucket.cacheKey(for: url) as NSString) {
             return image
         }
-        let file = cacheFile(for: url)
-        if let image = await Self.decodeFromDisk(file, maxPixelSize: bucket.maxPixelSize, priority: priority) {
+        let source = PTLPublishedArtworkRegion.source(for: url)
+        let file = cacheFile(for: source.url)
+        if let image = await Self.decodeFromDisk(
+            file, maxPixelSize: bucket.maxPixelSize, priority: priority, region: source.region
+        ) {
             // Disk read counts as use for LRU ordering. Memory hits do
             // not touch the file: grid scrolling would otherwise turn
             // into a stream of metadata writes on this actor.
@@ -94,8 +97,10 @@ actor ImagePipeline: PTLImagePipeline {
             remember(image, for: url, bucket: bucket)
             return image
         }
-        let data = try await downloadBytes(for: url, file: file, priority: priority)
-        guard let image = await Self.decode(data, maxPixelSize: bucket.maxPixelSize, priority: priority) else {
+        let data = try await downloadBytes(for: source.url, file: file, priority: priority)
+        guard let image = await Self.decode(
+            data, maxPixelSize: bucket.maxPixelSize, priority: priority, region: source.region
+        ) else {
             // Header-valid bytes that do not decode would poison the
             // disk cache: drop the file so the next attempt retries
             // the download instead of failing on the same bytes.
@@ -216,7 +221,8 @@ actor ImagePipeline: PTLImagePipeline {
     /// asking for the same URL and stops when its own task is
     /// cancelled and nobody else is waiting.
     func prefetchCandidate(_ url: URL, priority: PTLImagePriority) async -> Bool {
-        let file = cacheFile(for: url)
+        let source = PTLPublishedArtworkRegion.source(for: url).url
+        let file = cacheFile(for: source)
         // An over-cap file (written before the cap existed, or by a
         // corrupted cache) is not "warmed": re-download under the cap.
         if let size = Self.fileSize(of: file),
@@ -224,7 +230,7 @@ actor ImagePipeline: PTLImagePipeline {
             return true
         }
         do {
-            _ = try await downloadBytes(for: url, file: file, priority: priority)
+            _ = try await downloadBytes(for: source, file: file, priority: priority)
             return true
         } catch {
             return false
@@ -232,7 +238,8 @@ actor ImagePipeline: PTLImagePipeline {
     }
 
     func isCached(url: URL) -> Bool {
-        FileManager.default.fileExists(atPath: cacheFile(for: url).path)
+        let source = PTLPublishedArtworkRegion.source(for: url).url
+        return FileManager.default.fileExists(atPath: cacheFile(for: source).path)
     }
 
     /// Batch probe in one actor hop. The prefetcher checks thousands of
@@ -260,8 +267,10 @@ actor ImagePipeline: PTLImagePipeline {
     func usageBytes(for urls: [URL]) -> Int64 {
         var seen: Set<URL> = []
         var total: Int64 = 0
-        for url in urls where seen.insert(url).inserted {
-            let values = try? cacheFile(for: url).resourceValues(forKeys: [.fileSizeKey])
+        for url in urls {
+            let source = PTLPublishedArtworkRegion.source(for: url).url
+            guard seen.insert(source).inserted else { continue }
+            let values = try? cacheFile(for: source).resourceValues(forKeys: [.fileSizeKey])
             total += Int64(values?.fileSize ?? 0)
         }
         return total
@@ -377,7 +386,8 @@ actor ImagePipeline: PTLImagePipeline {
     private nonisolated static func decodeFromDisk(
         _ file: URL,
         maxPixelSize: Int,
-        priority: PTLImagePriority
+        priority: PTLImagePriority,
+        region: PTLPublishedArtworkRegion?
     ) async -> UIImage? {
         await Task.detached(priority: priority.taskPriority) {
             // Size-check from metadata before reading: a poisoned
@@ -386,7 +396,7 @@ actor ImagePipeline: PTLImagePipeline {
                   size <= Int64(PTLImageDecoder.maximumDownloadBytes),
                   let data = try? Data(contentsOf: file)
             else { return nil }
-            return PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize)
+            return PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize, region: region)
         }.value
     }
 
@@ -395,10 +405,11 @@ actor ImagePipeline: PTLImagePipeline {
     private nonisolated static func decode(
         _ data: Data,
         maxPixelSize: Int,
-        priority: PTLImagePriority
+        priority: PTLImagePriority,
+        region: PTLPublishedArtworkRegion?
     ) async -> UIImage? {
         await Task.detached(priority: priority.taskPriority) {
-            PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize)
+            PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize, region: region)
         }.value
     }
 

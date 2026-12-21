@@ -45,6 +45,12 @@ enum VerifiedCatalogArtwork {
         case "M6":
             return m6[key].flatMap { URL(string: "https://www.pokemon-card.com/ex/m6/assets/images/card/\($0).png") }
         case "M6A":
+            if key == "151" || key == "152" {
+                // Both printings form the illustrated LEGEND on the publisher
+                // page. The image pipeline recognizes these exact half markers.
+                let composite = "https://www.30th.pokemon-card.com/images/m6a/cards/m6a_151152_49uhte7p.webp"
+                return URL(string: "\(composite)#ptl-m6a-\(key)")
+            }
             return m6a[key].flatMap { URL(string: "https://www.30th.pokemon-card.com/images/m6a/cards/\($0).webp") }
                 ?? japaneseRGBArtwork(for: key)
         default:
