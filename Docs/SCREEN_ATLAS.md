@@ -44,7 +44,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | La mia collezione | Home o Profilo → La mia collezione: Vetrina, ultime aggiunte, lista o griglia delle carte possedute, ricerca, quantità, valore e ordinamento. | [Chiaro](screenshots/collection/my-collection-light.jpg) · [Scuro](screenshots/collection/my-collection-dark.jpg) |
 | La mia collezione — seguito | Scorri oltre la Vetrina: «Vicino al completo», riepilogo e carte possedute con raggruppamento. È lo stesso percorso, non un tab separato. | [Chiaro](screenshots/collection/my-collection-progress-light.jpg) · [Scuro](screenshots/collection/my-collection-progress-dark.jpg) |
 | Filtri della collezione | La mia collezione → filtri: limita la collezione personale; ricerca e raggruppamento restano nel relativo elenco. | **Da catturare**. |
-| Collezione avanzata | Espansioni → «…» → collezione avanzata: posizioni, distribuzione delle copie, movimenti, analisi delle aperture, prezzi e scansione in serie. | [Scuro](screenshots/collection/deep-collection-dark.jpg) (prima vista; gestione completa **Fixture**) · [Esempi](screenshots/collection/deep-collection-populated-dark.jpg) (posizioni sintetiche) |
+| Collezione avanzata | Espansioni → «…» → **Collezione profonda**: posizioni, distribuzione delle copie, movimenti, analisi delle aperture, prezzi e scansione in serie. | [Scuro](screenshots/collection/deep-collection-dark.jpg) (prima vista; gestione completa **Fixture**) · [Esempi](screenshots/collection/deep-collection-populated-dark.jpg) (posizioni sintetiche) |
 | Dettaglio posizione | Collezione avanzata → posizione: contenuto, capacità/organizzazione, assegnazioni e azioni per le copie. | **Fixture**: posizione con almeno una carta. |
 | Editor posizione / Assegna copia | Collezione avanzata → nuova posizione/modifica; oppure Lente → Collezione → assegnazione. Crea/modifica contenitori e indica dove si trova una copia; sono due pannelli distinti dello stesso flusso. | [Nuovo luogo](screenshots/collection/location-editor-dark.jpg) |
 | Registra movimento | Collezione avanzata o Collezione di Lente: acquisto, vendita, scambio o altri movimenti, quantità e valore. | [Scuro](screenshots/collection/ledger-editor-dark.jpg) (scelta della carta prima di registrare il movimento) |
@@ -71,7 +71,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 |---|---|---|
 | Scanner carte | Ricerca o Espansioni → Scanner: riconoscimento dalla camera e ricerca manuale; su dispositivo non supportato appare il fallback, con istruzioni diverse se il permesso è negato. | [Scuro](screenshots/capture/scanner-dark.jpg) (solo fallback senza fotocamera; acquisizione reale **Dispositivo**) |
 | Conferma risultato scanner | Scanner → scegli il candidato: verifica stampa/lingua e registra le copie, oppure aggiungi alla coda in modalità scansione in serie. | **Dispositivo / Fixture**: candidato univoco o ambiguo. |
-| Scansione in serie (Sweep) | Espansioni → «…» → scansione in serie, o da Collezione avanzata: prepara la coda, rivedi e conferma insieme le acquisizioni. | **Dispositivo / Fixture**: coda sintetica e permessi appropriati. |
+| Scansione in serie (Sweep) | Espansioni → «…» → **Scansione a raffica**, o da Collezione avanzata: prepara la coda, rivedi e conferma insieme le acquisizioni. | **Dispositivo / Fixture**: coda sintetica e permessi appropriati. |
 | Importa collezione | Home → Importa collezione oppure Impostazioni: selezione file, analisi, corrispondenze/avvisi e conferma dell’importazione. | [Scuro](screenshots/capture/collection-import-dark.jpg) (prima di selezionare un file; anteprima import **Fixture**) |
 | Selettore documento / foto | Da importazione collezione/mazzo, OCR su foto oppure ripristino: interfaccia iOS di selezione file/immagini. | **Dispositivo / Fixture**: non mostrare Drive, Foto o documenti personali. |
 
@@ -99,11 +99,11 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Schermata / rotta | Come si raggiunge e a cosa serve | Screenshot |
 |---|---|---|
 | Area competitiva del mazzo | Mazzo → Competizione: varianti, registro, confronto statistiche, consistenza, esportazione e matrice matchup. | [Scuro](screenshots/competition/deck-competition-dark.jpg) (vista iniziale; storico/matchup popolati **Fixture**) · [Esempi](screenshots/competition/deck-competition-populated-dark.jpg) (varianti e statistiche sintetiche) |
-| Nuova partita / Modifica partita | Competizione → «+» oppure partita: avversario, esito, formato, variante, evento, note e log; può essere precompilata da Comandi Rapidi. | [Partita demo](screenshots/competition/match-edit-populated-dark.jpg) |
-| Matchup e varianti | Competizione → matrice/varianti: editor del matchup, selezione e confronto delle versioni; rinomina ed eliminazione hanno dialoghi propri. | **Fixture**: più varianti e almeno un matchup. |
+| Nuova partita / Modifica partita | Competizione → «+» oppure partita: avversario, esito, formato, variante, evento, note e log; può essere precompilata da Comandi Rapidi. | [Partita demo](screenshots/competition/match-edit-populated-dark.jpg) · [Nuova partita](screenshots/competition/match-editor-dark.jpg) |
+| Matchup e varianti | Competizione → matrice/varianti: editor del matchup, selezione e confronto delle versioni; rinomina ed eliminazione hanno dialoghi propri. | [Editor matchup](screenshots/competition/matchup-editor-dark.jpg) |
 | Battle log | Editor partita → rivedi log: lettura integrale di un log allegato alla partita. | **Fixture**: log privo di nomi reali. |
 | Testing Lab | Dentro Competizione: obiettivi del gauntlet, sessioni e review, progressi e strumenti per confrontare ciò che si sta testando. | [Scuro](screenshots/competition/testing-lab-dark.jpg) (vista iniziale; gauntlet popolato **Fixture**) · [Esempi](screenshots/competition/testing-lab-populated-dark.jpg) (obiettivi gauntlet sintetici) |
-| Aggiungi obiettivo al gauntlet | Testing Lab → aggiungi: seleziona o descrive l’archetipo da testare e i relativi obiettivi. | **Fixture**: archetipo inventato. |
+| Aggiungi obiettivo al gauntlet | Testing Lab → aggiungi: seleziona o descrive l’archetipo da testare e i relativi obiettivi. | [Scuro](screenshots/competition/gauntlet-editor-dark.jpg) |
 | Game Review e anteprima | Testing Lab → revisione: analizza log e partite; anteprima della richiesta quando la funzione di analisi è disponibile. | **Fixture / Servizio** per l’analisi online. |
 | Coaching AI e anteprima | Competizione → Coaching, quando configurato: prepara e mostra la richiesta prima dell’invio; analisi, risultati e stati d’errore. | **Servizio / Fixture**: usare recap fittizi e mai mostrare chiavi. |
 | Storico giocatore / Trend | Home → riepilogo competitivo → storico giocatore: rendimenti, storico incontri e andamento. | [Scuro](screenshots/competition/player-history-dark.jpg) (storico di partite demo) |
@@ -112,9 +112,9 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Metagame / Confronto col proprio mazzo | Da Tornei o Competizione: filtri formato, archetipi e confronto con un mazzo. | **Fixture / Servizio**: statistiche rappresentative. |
 | Tornei personali | Mazzi o Competizione → Tornei personali: archivio ed azione per crearne uno. | [Scuro](screenshots/competition/personal-tournaments-dark.jpg) (stato vuoto; dettaglio torneo **Fixture**) · [Esempi](screenshots/competition/personal-tournaments-populated-dark.jpg) (tornei sintetici) |
 | Dettaglio torneo personale | Tornei personali → evento: classifica, giocatori, registrazione risultati e turni. | [Scuro](screenshots/competition/personal-tournament-detail-dark.jpg) (classifica di giocatori fittizi) |
-| Giorno di lega | Mazzi → Giorno di lega: sessioni, punti campionato, prestiti e accesso al diario della sessione. | [Scuro](screenshots/competition/league-day-dark.jpg) (vista iniziale; sessione popolata **Fixture**) |
+| Giorno di lega | Mazzi → **Giorno lega**: sessioni, punti campionato, prestiti e accesso al diario della sessione. | [Scuro](screenshots/competition/league-day-dark.jpg) (vista iniziale; sessione popolata **Fixture**) |
 | Sessione di lega e turni | Giorno di lega → avvia o apri sessione: scelta del mazzo, turni con esiti e modifica, chiusura con riepilogo. | [Chiusura](screenshots/competition/league-finish-dark.jpg) (foglio prima del salvataggio) |
-| Editor campionato e prestiti | Giorno di lega → aggiungi/modifica voce: registra punti campionato o un prestito di carte. | **Fixture**: carta e contatto fittizi. |
+| Editor campionato e prestiti | Giorno di lega → aggiungi/modifica voce: registra punti campionato o un prestito di carte. | [Punti campionato](screenshots/competition/league-cp-dark.jpg) · [Prestito](screenshots/competition/league-loan-dark.jpg) |
 
 ### Profilo e impostazioni
 
