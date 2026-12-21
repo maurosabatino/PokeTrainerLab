@@ -20,7 +20,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Benvenuto | Primo avvio di un profilo senza mazzi o carte possedute. Presenta le funzioni e porta a Mazzi, Espansioni oppure Home. | **Fixture**: onboarding non completato e libreria vuota. |
 | Home | Scheda iniziale: saluto, La mia collezione in evidenza, scorciatoie, mazzo attivo, avvisi, calendario, completamento, partite recenti e riepilogo competitivo. | [Chiaro](screenshots/home/home-light.jpg) · [Scuro](screenshots/home/home-dark.jpg) |
 | Diagnostica Home | Home → menu «…»: lingua, riepilogo e diagnostica del catalogo locale. | **Da catturare**. |
-| Calendario personale | Home → Prossimi eventi → freccia o evento; anche da un risultato della ricerca. Mostra eventi futuri/passati e accesso alla creazione. | **Da catturare**. |
+| Calendario personale | Home → Prossimi eventi → freccia o evento; anche da un risultato della ricerca. Mostra eventi futuri/passati e accesso alla creazione. | [Scuro](screenshots/home/calendar-dark.jpg) (stato vuoto; editor e promemoria non fotografati) |
 | Nuovo evento / Modifica evento | Calendario → «+» o evento: data e orario, note, mazzo collegato, promemoria e azioni dell’evento. | **Fixture**: evento e mazzo fittizi; permesso notifiche a parte. |
 
 ### Catalogo e ricerca
@@ -28,13 +28,13 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Schermata / rotta | Come si raggiunge e a cosa serve | Screenshot |
 |---|---|---|
 | Espansioni | Tab Espansioni: cataloghi internazionale e, se presente, giapponese; set in evidenza, raggruppamento per serie, ricerca, ordinamento e layout lista/griglia. | [Chiaro](screenshots/catalog/expansions-light.jpg) · [Scuro](screenshots/catalog/expansions-dark.jpg) |
-| Dettaglio espansione | Apri un set da Espansioni, Ricerca o dalla Vetrina: elenco carta, avanzamento, modalità di vista, ricerca, filtri, download offline e azioni multiple sulle carte. Tocca una carta per Lente. | **Da catturare**. |
+| Dettaglio espansione | Apri un set da Espansioni, Ricerca o dalla Vetrina: elenco carta, avanzamento, modalità di vista, ricerca, filtri, download offline e azioni multiple sulle carte. Tocca una carta per Lente. | [Scuro](screenshots/catalog/expansion-detail-dark.jpg) |
 | Opzioni dell’espansione | Dettaglio espansione → opzioni: cambia visualizzazione, selezione, ordinamento e filtri della checklist. | **Da catturare**. |
 | Selezione multipla in espansione | Dal dettaglio seleziona più carte: operazioni di proprietà/posizione o invio in watchlist, dove i relativi archivi sono disponibili. La soglia watchlist ha una richiesta di conferma. | **Fixture**: più carte e almeno una posizione. |
 | Ricerca globale | Lente nella barra superiore: ricerca trasversale tra carte, set, mazzi, specie ed eventi, con risultati raggruppati e vista lista/griglia. | [Chiaro](screenshots/catalog/search-light.jpg) · [Scuro](screenshots/catalog/search-dark.jpg) |
 | Filtri di ricerca | Ricerca → filtri: limita risultati e criteri del catalogo senza lasciare la ricerca. | **Da catturare**; utile un filtro attivo. |
 | Pokédex | Tab Pokédex: indice delle specie, ricerca per nome/numero, generazioni e layout alternativi. | [Chiaro](screenshots/catalog/pokedex-light.jpg) · [Scuro](screenshots/catalog/pokedex-dark.jpg) |
-| Scheda specie | Pokédex → specie; raggiungibile anche da ricerca e Lente quando il numero Pokédex è disponibile. Mostra artwork, dati della specie, collegamenti correlati e stampe locali; toccando una stampa si apre Lente. | **Da catturare**; gli arricchimenti richiedono relativa cache o sorgente. |
+| Scheda specie | Pokédex → specie; raggiungibile anche da ricerca e Lente quando il numero Pokédex è disponibile. Mostra artwork, dati della specie, collegamenti correlati e stampe locali; toccando una stampa si apre Lente. | [Scuro](screenshots/catalog/pokedex-species-dark.jpg) |
 
 ### Collezione e prezzi
 
@@ -43,11 +43,11 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | La mia collezione | Home o Profilo → La mia collezione: Vetrina, ultime aggiunte, lista o griglia delle carte possedute, ricerca, quantità, valore e ordinamento. | [Chiaro](screenshots/collection/my-collection-light.jpg) · [Scuro](screenshots/collection/my-collection-dark.jpg) |
 | La mia collezione — seguito | Scorri oltre la Vetrina: «Vicino al completo», riepilogo e carte possedute con raggruppamento. È lo stesso percorso, non un tab separato. | [Chiaro](screenshots/collection/my-collection-progress-light.jpg) · [Scuro](screenshots/collection/my-collection-progress-dark.jpg) |
 | Filtri della collezione | La mia collezione → filtri: limita la collezione personale; ricerca e raggruppamento restano nel relativo elenco. | **Da catturare**. |
-| Collezione avanzata | Espansioni → «…» → collezione avanzata: posizioni, distribuzione delle copie, movimenti, analisi delle aperture, prezzi e scansione in serie. | **Fixture**: posizioni, movimenti e prezzi storici sintetici. |
+| Collezione avanzata | Espansioni → «…» → collezione avanzata: posizioni, distribuzione delle copie, movimenti, analisi delle aperture, prezzi e scansione in serie. | [Scuro](screenshots/collection/deep-collection-dark.jpg) (prima vista; gestione completa **Fixture**) |
 | Dettaglio posizione | Collezione avanzata → posizione: contenuto, capacità/organizzazione, assegnazioni e azioni per le copie. | **Fixture**: posizione con almeno una carta. |
 | Editor posizione / Assegna copia | Collezione avanzata → nuova posizione/modifica; oppure Lente → Collezione → assegnazione. Crea/modifica contenitori e indica dove si trova una copia; sono due pannelli distinti dello stesso flusso. | **Fixture**: contenitore e copie, inclusa una non assegnata. |
 | Registra movimento | Collezione avanzata o Collezione di Lente: acquisto, vendita, scambio o altri movimenti, quantità e valore. | **Fixture**: una carta posseduta e nessun dato reale. |
-| Watchlist prezzi | Mazzi → Watchlist; Home → avviso quando esiste. Elenco prezzi/soglie, collegamenti alla carta e alle fonti. | **Da catturare**; stato popolato richiede una soglia sintetica. |
+| Watchlist prezzi | Mazzi → Watchlist; Home → avviso quando esiste. Elenco prezzi/soglie, collegamenti alla carta e alle fonti. | [Scuro](screenshots/collection/price-watch-dark.jpg) (stato vuoto; quotazioni e soglie **Fixture**) |
 | Soglia e conferma della watchlist | Watchlist → elemento: modifica soglia o conferma la corrispondenza della fonte; soglia disponibile anche in Lente → Mercato. | **Fixture / Servizio** per le proposte di corrispondenza. |
 
 ### Dettaglio carta
@@ -67,7 +67,7 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 
 | Schermata / rotta | Come si raggiunge e a cosa serve | Screenshot |
 |---|---|---|
-| Scanner carte | Ricerca o Espansioni → Scanner: riconoscimento dalla camera e ricerca manuale; su dispositivo non supportato appare il fallback, con istruzioni diverse se il permesso è negato. | **Dispositivo** per camera/OCR dal vivo. |
+| Scanner carte | Ricerca o Espansioni → Scanner: riconoscimento dalla camera e ricerca manuale; su dispositivo non supportato appare il fallback, con istruzioni diverse se il permesso è negato. | [Scuro](screenshots/capture/scanner-dark.jpg) (solo fallback senza fotocamera; acquisizione reale **Dispositivo**) |
 | Conferma risultato scanner | Scanner → scegli il candidato: verifica stampa/lingua e registra le copie, oppure aggiungi alla coda in modalità scansione in serie. | **Dispositivo / Fixture**: candidato univoco o ambiguo. |
 | Scansione in serie (Sweep) | Espansioni → «…» → scansione in serie, o da Collezione avanzata: prepara la coda, rivedi e conferma insieme le acquisizioni. | **Dispositivo / Fixture**: coda sintetica e permessi appropriati. |
 | Importa collezione | Home → Importa collezione oppure Impostazioni: selezione file, analisi, corrispondenze/avvisi e conferma dell’importazione. | **Da catturare**; preview e risultato richiedono file demo. |
@@ -95,21 +95,21 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 
 | Schermata / rotta | Come si raggiunge e a cosa serve | Screenshot |
 |---|---|---|
-| Area competitiva del mazzo | Mazzo → Competizione: varianti, registro, confronto statistiche, consistenza, esportazione e matrice matchup. | **Da catturare**. |
+| Area competitiva del mazzo | Mazzo → Competizione: varianti, registro, confronto statistiche, consistenza, esportazione e matrice matchup. | [Scuro](screenshots/competition/deck-competition-dark.jpg) (vista iniziale; storico/matchup popolati **Fixture**) |
 | Nuova partita / Modifica partita | Competizione → «+» oppure partita: avversario, esito, formato, variante, evento, note e log; può essere precompilata da Comandi Rapidi. | **Fixture**: mazzo, variante e partita dimostrativi. |
 | Matchup e varianti | Competizione → matrice/varianti: editor del matchup, selezione e confronto delle versioni; rinomina ed eliminazione hanno dialoghi propri. | **Fixture**: più varianti e almeno un matchup. |
 | Battle log | Editor partita → rivedi log: lettura integrale di un log allegato alla partita. | **Fixture**: log privo di nomi reali. |
-| Testing Lab | Dentro Competizione: obiettivi del gauntlet, sessioni e review, progressi e strumenti per confrontare ciò che si sta testando. | **Da catturare**. |
+| Testing Lab | Dentro Competizione: obiettivi del gauntlet, sessioni e review, progressi e strumenti per confrontare ciò che si sta testando. | [Scuro](screenshots/competition/testing-lab-dark.jpg) (vista iniziale; gauntlet popolato **Fixture**) |
 | Aggiungi obiettivo al gauntlet | Testing Lab → aggiungi: seleziona o descrive l’archetipo da testare e i relativi obiettivi. | **Fixture**: archetipo inventato. |
 | Game Review e anteprima | Testing Lab → revisione: analizza log e partite; anteprima della richiesta quando la funzione di analisi è disponibile. | **Fixture / Servizio** per l’analisi online. |
 | Coaching AI e anteprima | Competizione → Coaching, quando configurato: prepara e mostra la richiesta prima dell’invio; analisi, risultati e stati d’errore. | **Servizio / Fixture**: usare recap fittizi e mai mostrare chiavi. |
 | Storico giocatore / Trend | Home → riepilogo competitivo → storico giocatore: rendimenti, storico incontri e andamento. | **Fixture**: più partite senza nomi reali. |
-| Tornei | Mazzi → Tornei, quando la sorgente è disponibile: elenca eventi e apre Metagame, risultati o collegamenti esterni. | **Da catturare**; contenuto remoto oppure fixture. |
+| Tornei | Mazzi → Tornei, quando la sorgente è disponibile: elenca eventi e apre Metagame, risultati o collegamenti esterni. | [Scuro](screenshots/competition/tournaments-dark.jpg) (senza risultati nella fixture; classifiche **Servizio / Fixture**) |
 | Risultati torneo / Mazzo classificato | Tornei → evento → classifica; seleziona una posizione per vedere/importare la relativa lista. | **Fixture / Servizio**: torneo+classifica dimostrativi o dati pubblici verificati. |
 | Metagame / Confronto col proprio mazzo | Da Tornei o Competizione: filtri formato, archetipi e confronto con un mazzo. | **Fixture / Servizio**: statistiche rappresentative. |
-| Tornei personali | Mazzi o Competizione → Tornei personali: archivio ed azione per crearne uno. | **Fixture**: evento locale sintetico. |
+| Tornei personali | Mazzi o Competizione → Tornei personali: archivio ed azione per crearne uno. | [Scuro](screenshots/competition/personal-tournaments-dark.jpg) (stato vuoto; dettaglio torneo **Fixture**) |
 | Dettaglio torneo personale | Tornei personali → evento: classifica, giocatori, registrazione risultati e turni. | **Fixture**: giocatori fittizi. |
-| Giorno di lega | Mazzi → Giorno di lega: sessioni, punti campionato, prestiti e accesso al diario della sessione. | **Da catturare**. |
+| Giorno di lega | Mazzi → Giorno di lega: sessioni, punti campionato, prestiti e accesso al diario della sessione. | [Scuro](screenshots/competition/league-day-dark.jpg) (vista iniziale; sessione popolata **Fixture**) |
 | Sessione di lega e turni | Giorno di lega → avvia o apri sessione: scelta del mazzo, turni con esiti e modifica, chiusura con riepilogo. | **Fixture**: sessione sintetica attiva e conclusa. |
 | Editor campionato e prestiti | Giorno di lega → aggiungi/modifica voce: registra punti campionato o un prestito di carte. | **Fixture**: carta e contatto fittizi. |
 
@@ -119,9 +119,9 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 |---|---|---|
 | Profilo | Icona profilo nella barra globale: identità, attività, statistiche e valore collezione, temi veloci, La mia collezione e Impostazioni. | [Chiaro](screenshots/settings/profile-light.jpg) · [Scuro](screenshots/settings/profile-dark.jpg) |
 | Impostazioni | Profilo → Impostazioni: identità e formato, lingue, tema, importazioni, backup, cloud, prezzi, notifiche, assistenza e manutenzione catalogo. | [Chiaro](screenshots/settings/settings-light.jpg) · [Scuro](screenshots/settings/settings-dark.jpg) |
-| Aspetto e anteprime | Impostazioni → Aspetto: selettore e anteprime dei temi; nel Profilo c’è anche l’accesso veloce. Non è una scheda globale separata. | **Da catturare** come stato a scorrimento. |
+| Aspetto e anteprime | Impostazioni → Aspetto: selettore e anteprime dei temi; nel Profilo c’è anche l’accesso veloce. Non è una scheda globale separata. | [Scuro](screenshots/settings/themes-dark.jpg) |
 | Profilo Play! e lingua | Impostazioni → Profilo / Play!: identità da torneo, lingua delle carte e formato; il cambio lingua può far partire una sincronizzazione. | **Fixture**: identità fittizia. |
-| Sorgenti prezzi, CardTrader e Coaching AI | Sezioni Impostazioni: attivazione sorgenti, lingue/condizioni, configurazione e test delle integrazioni. | **Da catturare** senza credenziali; funzioni online **Servizio**. |
+| Sorgenti prezzi, CardTrader e Coaching AI | Sezioni Impostazioni: attivazione sorgenti, lingue/condizioni, configurazione e test delle integrazioni. | [Scuro](screenshots/settings/marketplace-dark.jpg) (sorgenti prezzi, non il dettaglio delle altre integrazioni) |
 | Backup e ripristino / Cloud | Impostazioni → Backup o Cloud: export/import dati e gestione sincronizzazione iCloud. | **Fixture / Servizio**; non usare un account iCloud personale. |
 | Catalogo, offline e banlist | Sezioni Impostazioni: spazio/cache, download offline, import banlist, salute e riparazione del catalogo, aggiornamento database e reset con conferma. | **Fixture**: spazio e stato riproducibili; reset solo in ambiente effimero. |
 | Notifiche rotazione | Impostazioni → Notifiche: configurazione degli avvisi di rotazione relativi al catalogo e ai mazzi. | **Dispositivo / Fixture** per il permesso e l’avviso iOS. |
@@ -145,5 +145,6 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 
 - Catture in italiano, iPhone 17/iOS 27.2 su simulatore. Due mazzi e 156 possessi sintetici; nessuna credenziale, profilo reale o prezzo inventato nelle catture dell’app.
 - Navigazione principale: build `b1e167e`. Ricerca, Lente e Indice: `df99e88`; in Arena, Mazzi, dettaglio Lente, confronto, Gioco e Mercato sono stati ricatturati a `32d33cd` dopo la correzione di contrasto. I due temi accompagnano la stessa mappa dei percorsi ma non costituiscono copertura di tutti i temi e stati.
+- Le catture delle schermate secondarie in Arena provengono dalla build `32d33cd` avviata sullo stesso simulatore; calendario e altri archivi locali possono essere vuoti nella fixture. Lo scanner illustrato è il fallback del simulatore, non una prova della fotocamera.
 - Per aggiungere una cattura: avvia un simulatore pulito, usa fixture sintetiche, raggiungi la rotta dall’interfaccia, verifica il contenuto, esporta in JPEG ottimizzato e indica commit, dispositivo, tema e stato verificato. Formato file: `Docs/screenshots/<workflow>/<route>-<light|dark>.jpg`. Non archiviare video di test, dump di accessibilità, DB o schermate con dati personali.
 - Fonti della mappa: [RootView](../App/RootView.swift) e [avvio dell’app](../App/PokeTrainerLabApp.swift) per le entrate; [Features](../Features/) per le destinazioni, le condizioni di accesso e le azioni locali. Il [piano screenshot App Store](release/screenshot-plan.md) è separato: questo è un atlante di prodotto, non il materiale promozionale.
