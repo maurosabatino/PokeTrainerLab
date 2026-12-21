@@ -156,6 +156,9 @@ public struct ResolveCollectionImportUseCase: Sendable {
     private func score(card: PokemonCard, label: String) -> Int {
         let slug = variantSlug(card)
         switch label {
+        case "holofoil" where isCanonicalCharmanderPromo(card, slug: slug),
+             "holo foil" where isCanonicalCharmanderPromo(card, slug: slug):
+            return 100
         case "normal":
             return card.foil == nil ? 100 : 0
         case "holo":
@@ -185,6 +188,15 @@ public struct ResolveCollectionImportUseCase: Sendable {
         if label.contains("stamp"), slug.contains("stamp") { return 50 }
         if label.contains("play"), slug.contains("league") || slug.contains("play") { return 50 }
         return 0
+    }
+
+    private func isCanonicalCharmanderPromo(_ card: PokemonCard, slug: String) -> Bool {
+        card.id == "mep-038_it-IT"
+            && card.language == .appDefault
+            && card.setCode == "mep"
+            && card.collectorNumber.numerator == "038"
+            && card.sourceMetadata.provider == .tcgDex
+            && slug == "holo"
     }
 
     private func isCanonicalAnniversaryStamp(_ card: PokemonCard, slug: String) -> Bool {

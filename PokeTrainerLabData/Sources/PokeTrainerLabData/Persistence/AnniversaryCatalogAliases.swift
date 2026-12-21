@@ -26,7 +26,7 @@ enum AnniversaryCatalogAliases {
     // The older unknown-finish encoder used the UTF-8 bytes of the
     // normalized "holo" label for the row ID but kept its raw "Holo" foil.
     // Match that exact legacy suffix, not arbitrary __dex_* printings.
-    static let isAlias = """
+    private static let anniversaryAlias = """
         pokemon_card.set_code = '30th'
         AND lower(pokemon_card.source_provider) = 'tcgdex'
         AND (
@@ -54,11 +54,48 @@ enum AnniversaryCatalogAliases {
         )
         """
 
+    /// Italian MEP 038 has one plain Holo descriptor in the provider
+    /// (same variant id and product id in Italian and English). Before
+    /// import understood Holofoil as a finish synonym it could append the
+    /// exact hex-encoded Dex label to the same printing's cloned record.
+    /// Keep unknown suffixes, other promo numbers and distinct product art.
+    private static let charmanderAlias = """
+        pokemon_card.id IN ('mep-038_it-IT__dex_686f6c6f666f696c', 'mep-038_it-IT__dex_686f6c6f')
+        AND pokemon_card.language = 'it-IT'
+        AND pokemon_card.set_code = 'mep'
+        AND pokemon_card.collector_number_numerator = '038'
+        AND pokemon_card.name = 'Charmander'
+        AND lower(pokemon_card.source_provider) = 'tcgdex'
+        AND (
+            (pokemon_card.id = 'mep-038_it-IT__dex_686f6c6f666f696c' AND lower(pokemon_card.foil_type) = 'holofoil')
+            OR (pokemon_card.id = 'mep-038_it-IT__dex_686f6c6f' AND lower(pokemon_card.foil_type) = 'holo')
+        )
+        AND pokemon_card.foil_mask IS NULL
+        AND EXISTS (
+            SELECT 1 FROM pokemon_card AS primary_card
+            WHERE primary_card.id = 'mep-038_it-IT'
+              AND primary_card.language = pokemon_card.language
+              AND primary_card.set_code = pokemon_card.set_code
+              AND lower(primary_card.source_provider) = lower(pokemon_card.source_provider)
+              AND primary_card.name = pokemon_card.name
+              AND primary_card.collector_number_numerator = pokemon_card.collector_number_numerator
+              AND primary_card.functional_card_id = pokemon_card.functional_card_id
+              AND primary_card.deck_limit_id = pokemon_card.deck_limit_id
+              AND lower(primary_card.foil_type) = 'holo'
+              AND primary_card.foil_mask IS NULL
+              AND primary_card.image_front = pokemon_card.image_front
+              AND primary_card.image_foil IS pokemon_card.image_foil
+              AND primary_card.image_etch IS pokemon_card.image_etch
+        )
+        """
+
+    static let isAlias = "((\(anniversaryAlias)) OR (\(charmanderAlias)))"
     static let visibleSQL = "NOT (COALESCE((\(isAlias)), 0))"
     static var visible: SQL { SQL(sql: visibleSQL) }
 
     static func canonicalID(for id: String, language: CardLanguage, in db: Database) throws -> String? {
-        guard id.hasPrefix("30th-"), id.contains("__") else { return nil }
+        guard id.hasPrefix("30th-") || id.hasPrefix("mep-038_it-IT__dex_"),
+              id.contains("__") else { return nil }
         return try String.fetchOne(
             db, sql: """
                 SELECT \(primaryID) FROM pokemon_card
