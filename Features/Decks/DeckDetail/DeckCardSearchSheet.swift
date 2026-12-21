@@ -96,11 +96,11 @@ struct DeckCardSearchSheet: View {
                 Picker(L10n.Common.filters, selection: Bindable(viewModel).searchCardType) {
                     Text(L10n.Common.all).tag(CardType?.none)
                     ForEach([CardType.pokemon, .trainer, .energy, .unknown], id: \.self) { type in
-                        Text(type.localizedName).tag(Optional(type))
+                        Text(type.myCollectionLabel).tag(Optional(type))
                     }
                 }
             } label: {
-                Label(viewModel.searchCardType?.localizedName ?? L10n.Common.filters, systemImage: "slider.horizontal.3")
+                Label(viewModel.searchCardType?.myCollectionLabel ?? L10n.Common.filters, systemImage: "slider.horizontal.3")
                     .font(.subheadline.weight(.medium))
                     .frame(minHeight: 44)
             }

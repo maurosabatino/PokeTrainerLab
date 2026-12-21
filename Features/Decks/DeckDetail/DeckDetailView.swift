@@ -14,6 +14,7 @@ struct DeckDetailView: View {
     @State private var missingOnly = false
     @State private var selectedCard: PokemonCard?
     @State private var isToolsPresented = false
+    @State private var isNotePresented = false
     @State private var viewModel: DeckDetailViewModel
     @State private var showCopiedFeedback = false
     @State private var isAddCardPresented = false
@@ -287,11 +288,9 @@ private extension DeckDetailView {
                 )
                 gapSection
                 DeckCompetitionLink(deck: viewModel.deck, format: viewModel.format, logger: logger)
-                if let deckNoteRepository {
+                if deckNoteRepository != nil {
                     Section {
-                        NavigationLink {
-                            DeckNoteView(deckID: viewModel.deck.id, repository: deckNoteRepository, logger: logger)
-                        } label: {
+                        Button { isNotePresented = true } label: {
                             Label(L10n.Decks.Notes.section, systemImage: "note.text")
                         }
                     }
@@ -310,6 +309,11 @@ private extension DeckDetailView {
             }
             .navigationTitle(L10n.Decks.Builder.tools)
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $isNotePresented) {
+                if let deckNoteRepository {
+                    DeckNoteView(deckID: viewModel.deck.id, repository: deckNoteRepository, logger: logger)
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.Common.done) { isToolsPresented = false }
