@@ -1,6 +1,5 @@
 import CoreGraphics
 import Foundation
-import PokeTrainerLabData
 import PokeTrainerLabDomain
 
 /// How much holographic shine a printing earns in the fullscreen viewer.
@@ -175,19 +174,8 @@ enum CardShinePatternMapper {
 struct CardFullscreenVariantOption: Identifiable, Equatable {
     let card: PokemonCard
     let title: String
-    let malieBallArtwork: CardImages?
-
-    init(card: PokemonCard, title: String) {
-        self.card = card
-        self.title = title
-        malieBallArtwork = MalieBallFinishArtwork.images(for: CardSummary(card: card))
-    }
-
     var id: String { card.id }
     var shineKind: CardShineKind { CardShineKind.kind(for: card.foil) }
-    var shineSource: CardShineSource {
-        CardShineSource.resolve(images: malieBallArtwork ?? card.images, pattern: shinePattern)
-    }
     var shinePattern: CardShinePattern {
         CardShinePatternMapper.pattern(for: CardShineInput(
             foil: card.foil,

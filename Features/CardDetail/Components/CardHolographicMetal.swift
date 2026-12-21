@@ -149,25 +149,16 @@ struct CardFullscreenArtwork: View {
     private var card: PokemonCard { option.card }
 
     var body: some View {
-        Group {
-            if let artwork = option.malieBallArtwork, let front = artwork.front {
-                CachedAsyncImage(url: front, bucket: .fullscreen) { phase in
-                    if case let .success(image) = phase {
-                        ZStack {
-                            image.resizable().scaledToFit()
-                            shineLayers(live: live, cardSize: cardSize, images: artwork, verifiedBall: true)
-                        }
-                        .compositingGroup()
-                    } else {
-                        plainCardFront
-                    }
-                }
-                .id(front)
-            } else {
-                ZStack {
-                    plainCardFront
-                    shineLayers(live: live, cardSize: cardSize, images: card.images, verifiedBall: false)
-                }
+        VerifiedCardFinishFront(card: CardSummary(card: card), bucket: .fullscreen) { image, images in
+            ZStack {
+                image.resizable().scaledToFit()
+                shineLayers(live: live, cardSize: cardSize, images: images, verified: true)
+            }
+            .compositingGroup()
+        } fallback: {
+            ZStack {
+                plainCardFront
+                shineLayers(live: live, cardSize: cardSize, images: card.images, verified: false)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard))
@@ -189,26 +180,26 @@ struct CardFullscreenArtwork: View {
     /// The pattern is never guessed from a set, and no synthetic ball marks
     /// are shown if this specific printing has no verified texture.
     @ViewBuilder
-    private func shineLayers(live: CardFullscreenTransform, cardSize: CGSize, images: CardImages, verifiedBall: Bool) -> some View {
+    private func shineLayers(live: CardFullscreenTransform, cardSize: CGSize, images: CardImages, verified: Bool) -> some View {
         if context.quality == .legacy {
             if images.foil == nil, !hasBallPattern {
                 shineLayer(live: live, cardSize: cardSize)
             }
             foilMaskLayer(live: live, url: images.foil)
-            if verifiedBall, let etch = images.etch {
-                StaticCardEtchPreview(url: etch, bucket: .fullscreen)
+            if verified {
+                StaticCardFinishPreview(images: images, bucket: .fullscreen)
             } else {
                 etchLayer(live: live, url: images.etch)
             }
         } else {
-            metalShineLayers(live: live, images: images, verifiedBall: verifiedBall)
+            metalShineLayers(live: live, images: images, verified: verified)
         }
     }
 
     private var hasBallPattern: Bool { card.foil?.ballPattern != nil }
 
     @ViewBuilder
-    private func metalShineLayers(live: CardFullscreenTransform, images: CardImages, verifiedBall: Bool) -> some View {
+    private func metalShineLayers(live: CardFullscreenTransform, images: CardImages, verified: Bool) -> some View {
         if context.uniforms.intensity > 0, images.foil == nil, !hasBallPattern {
             CardMetalPatternShineView(pattern: option.shinePattern, context: context)
                 .blendMode(.screen)
@@ -221,8 +212,8 @@ struct CardFullscreenArtwork: View {
             CardMetalEtchShineView(
                 url: etchURL,
                 context: context,
-                opacity: verifiedBall ? 0.35 + shine * 0.35 : 0.18 + shine * 0.6,
-                blend: verifiedBall ? .softLight : .overlay
+                opacity: verified ? 0.35 + shine * 0.35 : 0.18 + shine * 0.6,
+                blend: verified ? .softLight : .overlay
             )
         }
     }

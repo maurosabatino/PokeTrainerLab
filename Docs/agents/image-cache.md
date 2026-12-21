@@ -251,19 +251,20 @@ do not yet have verified Italian images. When only an English TCGdex
 path is available these two rows show a placeholder; an exact future
 Italian URL can take its place without changing ownership or card IDs.
 
-## Real Poké Ball / Master Ball finishes
+## Verified foil and etch layers
 
-`MalieBallFinishArtwork` resolves a matched, localized front + foil + etch
-triple at display time, from `malie-special-finishes-v1.json`. It does not
-replace the TCGdex printing or alter catalog, price or ownership identities.
+`MalieFinishArtwork` resolves a localized, aligned front/foil/etch from
+the per-set `malie-finishes-*.json` resources. It never rewrites physical,
+price, or ownership IDs. The manifest joins unambiguous English
+set/number/family and exact provider finish metadata, then checks the
+localized row uses that same TCGL physical issue. Unsupported overrides,
+stamps, ambiguous parallels, and non-foil cards are not inferred.
 Run `python3 scripts/generate-malie-finish-index.py` after refreshing the
-Malie reprint crosswalk. The generator requires an unambiguous exact
-set/number/family and a verified Poké Ball or Master Ball metadata variant;
-it writes only URL paths, not texture binaries.
+reprint crosswalk. The generator stores URL references only.
 
-The thumbnail and Lens use one downsampled, static soft-light etch on the
-aligned front. Fullscreen reuses the cached layers and the existing Metal
-motion policy; Reduce Motion retains static relief. Layers never draw on
-the TCGdex fallback front if the aligned front is absent. A plain Reverse
-never acquires a ball design from its set code. Unmatched market-specific
-or missing variants keep their ordinary scan.
+Per-set manifests are lazily decoded off the UI actor and kept in a
+bounded in-memory cache. Lente shows static masked light or relief;
+fullscreen uses the existing Metal motion policy. Ordinary grid cells
+keep their existing single image request; Poké Ball/Master Ball
+thumbnails use a downsampled static preview. No layer draws over the
+fallback TCGdex scan if the aligned front is absent.

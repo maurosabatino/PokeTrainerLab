@@ -143,18 +143,16 @@ struct CardThumbnailImageView: View {
 
     var body: some View {
         Group {
-            if let artwork = MalieBallFinishArtwork.images(for: card), let front = artwork.front, let etch = artwork.etch {
-                CachedAsyncImage(url: front, bucket: bucket) { phase in
-                    if case let .success(image) = phase {
-                        image.resizable().scaledToFit()
-                            .overlay { StaticCardEtchPreview(url: etch, bucket: bucket) }
-                            .compositingGroup()
-                    } else {
-                        plainArtwork
-                    }
+            if bucket == .detail || bucket == .fullscreen || card.foil?.ballPattern != nil {
+                VerifiedCardFinishFront(card: card, bucket: bucket) { image, images in
+                    image.resizable().scaledToFit()
+                        .overlay { StaticCardFinishPreview(images: images, bucket: bucket) }
+                        .compositingGroup()
+                } fallback: {
+                    plainArtwork
                 }
-                .id(artwork)
             } else {
+                // Compact catalog browsing does not load masks for every card.
                 plainArtwork
             }
         }
@@ -194,25 +192,73 @@ struct CardThumbnailImageView: View {
     }
 }
 
+/// Keep the fallback scan until the precisely aligned Malie front is ready.
+struct VerifiedCardFinishFront<Content: View, Fallback: View>: View {
+    let card: CardSummary
+    let bucket: PTLImageDisplayBucket
+    @ViewBuilder let content: (Image, CardImages) -> Content
+    @ViewBuilder let fallback: () -> Fallback
+
+    @State private var resolved: Resolution?
+
+    private struct Resolution {
+        let id: String
+        let images: CardImages
+    }
+
+    var body: some View {
+        if MalieFinishArtwork.isEligible(card) {
+            Group {
+                if let resolved, resolved.id == card.id, let front = resolved.images.front {
+                    CachedAsyncImage(url: front, bucket: bucket) { phase in
+                        if case let .success(image) = phase {
+                            content(image, resolved.images)
+                        } else {
+                            fallback()
+                        }
+                    }
+                    .id(front)
+                } else {
+                    fallback()
+                }
+            }
+            .task(id: card.id) {
+                guard let images = await MalieFinishArtwork.images(for: card), !Task.isCancelled else { return }
+                resolved = Resolution(id: card.id, images: images)
+            }
+        } else {
+            fallback()
+        }
+    }
+}
+
 /// One downsampled texture, with no animation, motion access or Metal in thumbnails.
-struct StaticCardEtchPreview: View {
-    let url: URL
+struct StaticCardFinishPreview: View {
+    let images: CardImages
     let bucket: PTLImageDisplayBucket
 
     var body: some View {
-        CachedAsyncImage(url: url, bucket: bucket) { phase in
-            if case let .success(image) = phase {
-                image.resizable().scaledToFit()
-                    .blendMode(.softLight)
-                    .opacity(0.35)
-            } else {
-                // Keep the async loader mounted before it has an image.
-                Color.clear
+        if let url = images.etch ?? images.foil {
+            CachedAsyncImage(url: url, bucket: bucket) { phase in
+                if case let .success(image) = phase {
+                    if images.etch != nil {
+                        image.resizable().scaledToFit().blendMode(.softLight).opacity(0.35)
+                    } else {
+                        LinearGradient(
+                            colors: [.clear, PTLColors.overlayText, .clear],
+                            startPoint: .bottomLeading, endPoint: .topTrailing
+                        )
+                        .mask { image.resizable().scaledToFit().luminanceToAlpha() }
+                        .blendMode(.screen).opacity(0.29)
+                    }
+                } else {
+                    Color.clear
+                }
             }
+            .id(url)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
-        .id(url)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
