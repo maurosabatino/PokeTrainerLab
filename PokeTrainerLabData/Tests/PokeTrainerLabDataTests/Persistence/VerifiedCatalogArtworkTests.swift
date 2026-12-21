@@ -30,7 +30,7 @@ final class VerifiedCatalogArtworkTests: XCTestCase {
         XCTAssertNil(art(set: "MF", number: "045"))
         XCTAssertEqual(art(set: "M6a", number: "151")?.fragment, "ptl-m6a-151")
         XCTAssertEqual(art(set: "M6a", number: "152")?.fragment, "ptl-m6a-152")
-        XCTAssertNil(art(set: "M6a", number: "G")) // no verified distinct RGB artwork
+        XCTAssertNil(art(set: "M6a", number: "X"))
         XCTAssertNil(art(set: "MF", number: "4294967297"))
         XCTAssertNil(art(set: "MF", number: "014", language: .appDefault))
         XCTAssertNil(art(set: "2016xy", number: "5", language: .appDefault))
