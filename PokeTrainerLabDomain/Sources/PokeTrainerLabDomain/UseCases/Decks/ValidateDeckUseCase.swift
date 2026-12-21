@@ -34,7 +34,11 @@ public struct ValidateDeckUseCase: Sendable {
         validateCopyLimits(deck: deck, cardsByVariantID: cardsByVariantID, issues: &issues)
         validateAceSpecLimit(deck: deck, cardsByVariantID: cardsByVariantID, issues: &issues)
         validateRadiantLimit(deck: deck, cardsByVariantID: cardsByVariantID, issues: &issues)
-        validateFormat(deck: deck, format: format, cardsByVariantID: cardsByVariantID, issues: &issues)
+        let legality = DeckPrintingLegality(
+            format: format, bans: banLists.banList(for: format), catalog: catalog,
+            resolver: resolveCardFormatLegalityUseCase
+        )
+        validateFormat(deck: deck, legality: legality, cardsByVariantID: cardsByVariantID, issues: &issues)
         return issues
     }
 
@@ -111,24 +115,16 @@ public struct ValidateDeckUseCase: Sendable {
 
     private func validateFormat(
         deck: Deck,
-        format: DeckFormat,
+        legality: DeckPrintingLegality,
         cardsByVariantID: [PokemonCard.ID: PokemonCard],
         issues: inout [DeckValidationIssue]
     ) {
-        // Standard and Expanded are both enforced; Unlimited never flags.
-        // Expanded flags only proven-illegal cards (pre-Black & White sets,
-        // banned cards), while Standard also flags unmarked printings —
-        // see `ResolveCardFormatLegalityUseCase.isFlaggedInDeckValidation`.
-        guard format != .unlimited else { return }
         var reportedDeckLimitIDs: Set<String> = []
         for deckCard in deck.cards {
             guard let card = cardsByVariantID[deckCard.variantID],
                   !reportedDeckLimitIDs.contains(card.identity.deckLimitID)
             else { continue }
-            let flagged = resolveCardFormatLegalityUseCase.isFlaggedInDeckValidation(
-                card: card, format: format, banList: banLists.banList(for: format)
-            )
-            if flagged {
+            if legality.isFlagged(card) {
                 reportedDeckLimitIDs.insert(card.identity.deckLimitID)
                 issues.append(.illegalInFormat(cardName: card.name, regulationMark: card.regulationMark))
             }

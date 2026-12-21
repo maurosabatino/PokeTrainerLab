@@ -10,13 +10,18 @@ public struct AnalyzeDeckGapUseCase: Sendable {
         deck: Deck,
         ownerships: [CardOwnership],
         cardsByVariantID: [String: PokemonCard],
-        loans: [CardLoan] = []
+        loans: [CardLoan] = [],
+        legality: DeckPrintingLegality? = nil
     ) -> DeckGapAnalysis {
-        execute(
+        let baseline = execute(
             deck: deck,
             ownerships: ownerships,
             summariesByVariantID: cardsByVariantID.mapValues(CardSummary.init(card:)),
             loans: loans
+        )
+        guard let legality else { return baseline }
+        return checkedPokemonAvailability(
+            baseline, deck: deck, ownerships: ownerships, catalog: cardsByVariantID, legality: legality
         )
     }
 
@@ -57,6 +62,64 @@ public struct AnalyzeDeckGapUseCase: Sendable {
             .sorted { $0.name < $1.name }
 
         return DeckGapAnalysis(gaps: gaps)
+    }
+
+    private struct MechanicsGroup {
+        let source: PokemonCard
+        var printingIDs: Set<PokemonCard.ID>
+        var required: Int
+        var owned = 0
+    }
+
+    private func checkedPokemonAvailability(
+        _ baseline: DeckGapAnalysis, deck: Deck, ownerships: [CardOwnership],
+        catalog: [String: PokemonCard], legality: DeckPrintingLegality
+    ) -> DeckGapAnalysis {
+        let byFamily = Dictionary(grouping: deck.cards, by: \.deckLimitID)
+        let ownedByFamily = Dictionary(grouping: ownerships.dictionaryByVariantID().values.compactMap { row in
+            guard row.isOwned, let card = catalog[row.variantID], card.cardType == .pokemon,
+                  legality.isLegal(card) else { return nil as OwnedAlternativePrinting? }
+            return OwnedAlternativePrinting(card: card, ownedCopies: row.copiesCount)
+        }, by: \.card.identity.deckLimitID)
+        let gaps = baseline.gaps.map { gap -> CardGap in
+            let rows = byFamily[gap.deckLimitID] ?? []
+            var groups = pokemonGroups(rows: rows, catalog: catalog)
+            guard !groups.isEmpty else { return gap }
+            for printing in ownedByFamily[gap.deckLimitID] ?? [] {
+                // Exact printing first; any copy can satisfy at most one group.
+                let match = groups.firstIndex { $0.printingIDs.contains(printing.card.id) }
+                    ?? groups.firstIndex { DeckPrintingLegality.canSubstitute(printing.card, for: $0.source) }
+                if let match { groups[match].owned = groups[match].owned.saturatedAdding(printing.ownedCopies) }
+            }
+            if groups.count == 1, rows.allSatisfy({ catalog[$0.variantID] != nil }) {
+                return CardGap(
+                    deckLimitID: gap.deckLimitID, name: gap.name, required: gap.required, owned: groups[0].owned,
+                    lentOut: gap.lentOut, borrowedIn: gap.borrowedIn
+                )
+            }
+            // Old loans are family-level; do not claim a particular printing's
+            // gap is covered without enough evidence to allocate the loan.
+            let usable = Int.saturatedSum(groups.map { min($0.required, $0.owned) })
+            return CardGap(
+                deckLimitID: gap.deckLimitID, name: gap.name, required: gap.required, owned: usable,
+                lentOut: gap.lentOut, borrowedIn: gap.borrowedIn, available: max(0, usable - gap.lentOut)
+            )
+        }
+        return DeckGapAnalysis(gaps: gaps)
+    }
+
+    private func pokemonGroups(rows: [DeckCard], catalog: [String: PokemonCard]) -> [MechanicsGroup] {
+        var groups: [MechanicsGroup] = []
+        for row in rows {
+            guard let source = catalog[row.variantID], source.cardType == .pokemon else { continue }
+            if let index = groups.firstIndex(where: { DeckPrintingLegality.canSubstitute(source, for: $0.source) }) {
+                groups[index].printingIDs.insert(row.variantID)
+                groups[index].required = groups[index].required.saturatedAdding(max(0, row.quantity))
+            } else {
+                groups.append(MechanicsGroup(source: source, printingIDs: [row.variantID], required: max(0, row.quantity)))
+            }
+        }
+        return groups
     }
 
     private func buildOwnedByDeckLimitID(

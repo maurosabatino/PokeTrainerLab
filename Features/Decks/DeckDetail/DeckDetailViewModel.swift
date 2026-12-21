@@ -42,7 +42,7 @@ final class DeckDetailViewModel {
     }
 
     var format: DeckFormat = .standard {
-        didSet { revalidate() }
+        didSet { refreshDerivedState() }
     }
 
     /// Selected card for the draw-probability section, keyed by
@@ -64,6 +64,8 @@ final class DeckDetailViewModel {
     private var catalog: [PokemonCard] = []
     @ObservationIgnored private var searchCatalog: [PokemonCard] = []
     @ObservationIgnored private var searchIndex: [PokemonCard.ID: CardSearchIndex] = [:]
+    @ObservationIgnored private var searchLegality: BuilderSearchLegality?
+    private var deckLegality = DeckPrintingLegality(format: .standard, catalog: [])
     private var ownerships: [CardOwnership] = []
     private(set) var ownershipByVariantID: [String: CardOwnership]?
     private(set) var missingDeckLimitIDs: Set<String> = []
@@ -223,10 +225,7 @@ final class DeckDetailViewModel {
 
     func isIllegalInCurrentFormat(_ deckCard: DeckCard) -> Bool {
         guard let card = cardsByVariantID[deckCard.variantID] else { return false }
-        return ResolveCardFormatLegalityUseCase().isFlaggedInDeckValidation(
-            card: card, format: format,
-            banList: (banListRepository?.banLists ?? .empty).banList(for: format)
-        )
+        return deckLegality.isFlagged(card)
     }
 
     func alternativePrintings(for deckCard: DeckCard) -> [OwnedAlternativePrinting] {
@@ -248,10 +247,20 @@ final class DeckDetailViewModel {
     // MARK: - Manual editing (slice 3.3)
 
     func addCard(_ card: PokemonCard) async {
+        let expectedFormat = format
+        let bans = banListRepository?.banLists ?? .empty
+        let index = await searchLegalityIndex(format: expectedFormat, bans: bans)
+        guard !Task.isCancelled, format == expectedFormat,
+              (banListRepository?.banLists ?? .empty) == bans else { return }
+        guard index.isLegal(card) else {
+            editMessage = L10n.Decks.Detail.illegal
+            return
+        }
         await applyEdit(.add(card: card))
     }
 
     func increment(_ deckCard: DeckCard) async {
+        guard canIncrement(deckCard) else { return }
         await applyEdit(.setQuantity(variantID: deckCard.variantID, quantity: deckCard.quantity.saturatedAdding(1)))
     }
 
@@ -268,7 +277,8 @@ final class DeckDetailViewModel {
     }
 
     func canIncrement(_ deckCard: DeckCard) -> Bool {
-        editDeckCardsUseCase.canIncrement(deckCard, in: deck, catalog: catalog)
+        guard let card = cardsByVariantID[deckCard.variantID], deckLegality.isLegal(card) else { return false }
+        return editDeckCardsUseCase.canIncrement(deckCard, in: deck, catalog: catalog)
     }
 
     /// Copies already in the deck for this card, summed by `deckLimitID`.
@@ -320,12 +330,15 @@ final class DeckDetailViewModel {
     }
 
     private func refreshDerivedState() {
-        revalidate()
+        let bans = banListRepository?.banLists ?? .empty
+        let legality = DeckPrintingLegality(format: format, bans: bans.banList(for: format), catalog: catalog)
+        deckLegality = legality
+        revalidate(bans: bans)
         gapAnalysis = analyzeDeckGapUseCase.execute(
             deck: deck,
             ownerships: ownerships,
             cardsByVariantID: cardsByVariantID,
-            loans: loans
+            loans: loans, legality: legality
         )
         missingDeckLimitIDs = Set(relevantGaps.map(\.deckLimitID))
         // Duplicate DeckCard ids (corrupted/restored deck) must not
@@ -334,7 +347,7 @@ final class DeckDetailViewModel {
             findAlternativePrintingsUseCase.execute(
                 deck: deck,
                 ownerships: ownerships,
-                cardsByVariantID: cardsByVariantID
+                cardsByVariantID: cardsByVariantID, legality: legality
             ).map { ($0.deckCardID, $0.alternatives) },
             uniquingKeysWith: { first, _ in first }
         )
@@ -344,8 +357,8 @@ final class DeckDetailViewModel {
         updateCardsBySection()
     }
 
-    private func revalidate() {
-        validationIssues = ValidateDeckUseCase(banLists: banListRepository?.banLists ?? .empty)
+    private func revalidate(bans: FormatBanLists) {
+        validationIssues = ValidateDeckUseCase(banLists: bans)
             .execute(deck: deck, catalog: catalog, format: format)
         let report = DetectDeckRotationUseCase().execute(
             deck: deck,
@@ -398,6 +411,7 @@ extension DeckDetailViewModel {
             let index = try await buildCardSearchIndexUseCase.buildCancellable(cards: cards)
             try Task.checkCancellation()
             searchCatalog = cards
+            searchLegality = nil
             searchIndex = index
             await updateSearchResults(debounce: false)
         } catch is CancellationError {
@@ -409,7 +423,7 @@ extension DeckDetailViewModel {
     }
 
     var builderSearchRequest: BuilderSearchRequest {
-        BuilderSearchRequest(query: searchText, cardType: searchCardType, ownedOnly: searchOwnedOnly)
+        BuilderSearchRequest(query: searchText, cardType: searchCardType, ownedOnly: searchOwnedOnly, format: format)
     }
 
     func updateSearchResults(debounce: Bool = true) async {
@@ -424,21 +438,46 @@ extension DeckDetailViewModel {
         let ownedIDs = request.ownedOnly
             ? Set((ownershipByVariantID ?? [:]).values.lazy.filter(\.isOwned).map(\.variantID))
             : nil
+        let bans = banListRepository?.banLists ?? .empty
+        let legality = await searchLegalityIndex(format: request.format, bans: bans)
+        guard !Task.isCancelled, request == builderSearchRequest else { return }
         let output = await Self.search(
             cards: searchCatalog, index: searchIndex, request: request,
-            ownedIDs: ownedIDs, banLists: banListRepository?.banLists ?? .empty
+            ownedIDs: ownedIDs, legality: legality
         )
         guard !Task.isCancelled, request == builderSearchRequest, let output else { return }
         searchResults = output.cards
     }
 
+    private func searchLegalityIndex(format: DeckFormat, bans: FormatBanLists) async -> DeckPrintingLegality {
+        if let searchLegality, searchLegality.format == format, searchLegality.bans == bans {
+            return searchLegality.index
+        }
+        let source = searchCatalog
+        let index = await Self.buildLegalityIndex(format: format, bans: bans, catalog: source)
+        if !Task.isCancelled, self.format == format, !source.isEmpty {
+            searchLegality = BuilderSearchLegality(format: format, bans: bans, index: index)
+        }
+        return index
+    }
+
+    @concurrent
+    private nonisolated static func buildLegalityIndex(
+        format: DeckFormat, bans: FormatBanLists, catalog: [PokemonCard]
+    ) async -> DeckPrintingLegality {
+        DeckPrintingLegality(format: format, bans: bans.banList(for: format), catalog: catalog)
+    }
+
+    @concurrent
     private nonisolated static func search(
         cards: [PokemonCard], index: [PokemonCard.ID: CardSearchIndex], request: BuilderSearchRequest,
-        ownedIDs: Set<String>?, banLists: FormatBanLists
+        ownedIDs: Set<String>?, legality: DeckPrintingLegality
     ) async -> FilterCardsUseCase.Output? {
         let available = ownedIDs.map { ids in cards.filter { ids.contains($0.id) } } ?? cards
         let filter = CardFilter(query: request.query, cardTypes: request.cardType.map { Set([$0]) } ?? [])
-        return FilterCardsUseCase(banLists: banLists).execute(cards: available, index: index, filter: filter, limit: 50)
+        return FilterCardsUseCase().execute(cards: available, index: index, filter: filter, limit: 50) {
+            legality.isLegal($0)
+        }
     }
 }
 
@@ -446,4 +485,11 @@ struct BuilderSearchRequest: Hashable, Sendable {
     let query: String
     let cardType: CardType?
     let ownedOnly: Bool
+    let format: DeckFormat
+}
+
+private struct BuilderSearchLegality {
+    let format: DeckFormat
+    let bans: FormatBanLists
+    let index: DeckPrintingLegality
 }

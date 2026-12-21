@@ -4,7 +4,7 @@ import Foundation
 /// it groups Pokémon that share a name even if they have unrelated effects.
 enum PokemonReprintEquivalence {
     static func matches(_ lhs: PokemonCard, _ rhs: PokemonCard) -> Bool {
-        guard lhs.identity.deckLimitID == rhs.identity.deckLimitID,
+        guard lhs.language == rhs.language, lhs.identity.deckLimitID == rhs.identity.deckLimitID,
               lhs.ruleIdentity == rhs.ruleIdentity,
               let left = BattleProfile(card: lhs), let right = BattleProfile(card: rhs) else { return false }
         let dexIDsAgree = left.dexIDs.isEmpty || right.dexIDs.isEmpty || left.dexIDs == right.dexIDs
@@ -156,7 +156,12 @@ enum PokemonReprintEquivalence {
         switch (card.identity.deckLimitID, card.setCode, number) {
         case ("decklimit_pokemon_munkidori", "sv06", 95), ("decklimit_pokemon_munkidori", "sv06.5", 72):
             return [CardWeakness(types: [.fighting], operatorSymbol: "-", amount: 30)]
-        case ("decklimit_pokemon_fezandipiti-ex", "sv06.5", 38),
+        case ("decklimit_pokemon_charmander", "sv03.5", 4),
+             ("decklimit_pokemon_charmander", "sv03.5", 168),
+             ("decklimit_pokemon_charmander", "sv04.5", 109),
+             ("decklimit_pokemon_charmander", "svp", 44),
+             ("decklimit_pokemon_charmander", "svp", 47),
+             ("decklimit_pokemon_fezandipiti-ex", "sv06.5", 38),
              ("decklimit_pokemon_fezandipiti-ex", "sv06.5", 84),
              ("decklimit_pokemon_fezandipiti-ex", "me02.5", 142),
              ("decklimit_pokemon_fezandipiti-ex", "me02.5", 288):

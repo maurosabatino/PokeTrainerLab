@@ -49,7 +49,8 @@ public struct FilterCardsUseCase: Sendable {
         cards: [PokemonCard],
         index: [PokemonCard.ID: CardSearchIndex],
         filter: CardFilter,
-        limit: Int
+        limit: Int,
+        include: @Sendable (PokemonCard) -> Bool = { _ in true }
     ) -> Output? {
         let normalizedQuery = filter.query.normalizedForSearch
         let cap = max(0, limit)
@@ -59,7 +60,8 @@ public struct FilterCardsUseCase: Sendable {
         for (offset, card) in cards.enumerated() {
             if offset % 512 == 0, Task.isCancelled { return nil }
             guard let cardIndex = index[card.id],
-                  matches(card: card, index: cardIndex, filter: filter, normalizedQuery: normalizedQuery)
+                  matches(card: card, index: cardIndex, filter: filter, normalizedQuery: normalizedQuery),
+                  include(card)
             else { continue }
             totalCount += 1
             if matched.count < cap { matched.append(card) }

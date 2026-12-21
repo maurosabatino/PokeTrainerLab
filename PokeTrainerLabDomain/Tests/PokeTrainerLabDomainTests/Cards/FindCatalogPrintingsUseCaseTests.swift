@@ -118,6 +118,105 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         XCTAssertEqual(decoded.withDexIDs([885]).evolvesFrom, "Dreepy")
     }
 
+    func testCharmanderRealReprintsAndDifferentPromosDoNotMix() async throws {
+        let mew4 = charmander("sv03.5", "004")
+        let mew168 = charmander("sv03.5", "168")
+        let paf = charmander("sv04.5", "109")
+        let promo44 = charmander("svp", "044")
+        let promo47 = charmander("svp", "047")
+        let repository = InMemoryCardRepository(cards: [mew4, mew168, paf, promo44, promo47])
+        for card in [mew4, mew168, paf] {
+            let printings = try await FindCatalogPrintingsUseCase().execute(for: card, in: repository)
+            XCTAssertEqual(Set(printings.map(\.id)), [mew4.id, mew168.id, paf.id])
+        }
+        let printings44 = try await FindCatalogPrintingsUseCase().execute(for: promo44, in: repository)
+        let printings47 = try await FindCatalogPrintingsUseCase().execute(for: promo47, in: repository)
+        XCTAssertEqual(printings44.map(\.id), [promo44.id])
+        XCTAssertEqual(printings47.map(\.id), [promo47.id])
+    }
+
+    func testCharmanderNeedsOwnGameplayLegalWitnessAndExplicitBanCannotBeRescued() {
+        let mew = charmander("sv03.5", "004")
+        let promo = charmander("svp", "044")
+        let witness = charmander("future", "031", mark: "J")
+        let unrelated = charmander("svp", "047", mark: "J")
+        let withoutWitness = DeckPrintingLegality(format: .standard, catalog: [mew, promo, unrelated])
+        XCTAssertFalse(withoutWitness.isLegal(mew))
+        let catalog = [mew, promo, witness, unrelated]
+        let index = DeckPrintingLegality(format: .standard, catalog: catalog)
+        XCTAssertTrue(index.isLegal(mew))
+        XCTAssertFalse(index.isLegal(promo))
+        let bans = FormatBanList(entries: [.init(cardName: mew.name, setAbbreviation: mew.setAbbreviation)])
+        let banned = DeckPrintingLegality(format: .standard, bans: bans, catalog: catalog)
+        XCTAssertFalse(banned.isLegal(mew))
+
+        let result = FilterCardsUseCase().execute(
+            cards: [promo, mew], index: BuildCardSearchIndexUseCase().execute(cards: [promo, mew]),
+            filter: CardFilter(query: "Charmander"), limit: 1
+        ) { index.isLegal($0) }
+        XCTAssertEqual(result?.cards.map(\.id), [mew.id])
+    }
+
+    func testOwnershipAllocatesDistinctPrintingOnceAndDoesNotMaskOtherCharmanderGap() {
+        let mew = charmander("sv03.5", "004")
+        let paf = charmander("sv04.5", "109")
+        let promo = charmander("svp", "047")
+        let cards = [mew, paf, promo]
+        let catalog = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0) })
+        let rows = [mew, promo].map { card in
+            DeckCard(variantID: card.id, functionalCardID: card.identity.functionalCardID,
+                     deckLimitID: card.identity.deckLimitID, section: .pokemon, quantity: 1)
+        }
+        let deck = Deck(name: "Different Charmander", cards: rows)
+        let owns = [CardOwnership(variantID: paf.id, copiesByLanguage: ["it-IT": 2, "en-US": 2]),
+                    CardOwnership(variantID: paf.id, copiesCount: 1)]
+        let legality = DeckPrintingLegality(format: .expanded, catalog: cards)
+        let alternatives = FindOwnedAlternativePrintingsUseCase().execute(
+            deck: deck, ownerships: owns, cardsByVariantID: catalog, legality: legality
+        )
+        XCTAssertEqual(alternatives.map(\.deckCardID), [rows[0].id])
+        XCTAssertEqual(alternatives.first?.alternatives.first?.ownedCopies, 4)
+        let gap = AnalyzeDeckGapUseCase().execute(
+            deck: deck, ownerships: owns, cardsByVariantID: catalog, legality: legality
+        )
+        XCTAssertEqual(gap.totalAvailable, 1)
+        XCTAssertEqual(gap.gaps.first?.missing, 1)
+    }
+
+    private func charmander(_ set: String, _ number: String, mark: String = "G") -> PokemonCard {
+        let id = "\(set)-\(number)_it-IT"
+        let moves: [CardAttack]
+        if number == "044" {
+            moves = [CardAttack(name: "Heat Tackle", text: "This Pokémon also does 10 damage to itself.",
+                                cost: [.fire], damage: CardDamage(amount: 30, rawValue: nil))]
+        } else if number == "047" {
+            moves = [CardAttack(name: "Ember", text: "Discard an Energy from this Pokémon.",
+                                cost: [.fire, .fire], damage: CardDamage(amount: 40, rawValue: nil))]
+        } else {
+            moves = [
+                CardAttack(name: "Blazing Destruction", text: "Discard a Stadium in play.", cost: [.fire]),
+                CardAttack(name: "Steady Firebreathing", cost: [.fire, .fire], damage: CardDamage(amount: 30, rawValue: nil))
+            ]
+        }
+        return PokemonCard(
+            id: id, identity: CardIdentity(
+                variantID: id, functionalCardID: "tcgdex_func_charmander", deckLimitID: "decklimit_pokemon_charmander",
+                localizedNameKey: "charmander"
+            ),
+            name: "Charmander", cardType: .pokemon, language: .appDefault,
+            setCode: set, setAbbreviation: set, regulationMark: mark,
+            collectorNumber: CollectorNumber(full: number, numerator: number, denominator: "", numeric: Int(number)),
+            sourceMetadata: CardSourceMetadata(provider: .tcgDex),
+            images: CardImages(front: nil),
+            pokemonDetails: PokemonDetails(
+                stage: "Basic", hp: number == "044" ? 60 : 70, types: [.fire],
+                weakness: CardWeakness(types: [.water], operatorSymbol: "×", amount: 2), retreatCost: 1,
+                resistances: set == "future" ? [] : nil
+            ),
+            rules: moves.map(CardRuleBlock.attack)
+        )
+    }
+
     private func pokemon(
         _ set: String, _ number: String, family: String = "fixture",
         from: String? = nil, stage: String = "Basic", hp: Int = 110,

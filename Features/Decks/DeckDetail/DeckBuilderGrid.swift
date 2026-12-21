@@ -42,6 +42,15 @@ struct DeckBuilderGridRow: View {
                     .accessibilityLabel(L10n.Decks.Builder.inDeck)
             }
             availability(deckCard)
+            let alternatives = viewModel.alternativePrintings(for: deckCard)
+            if !alternatives.isEmpty {
+                DisclosureGroup(L10n.Decks.Detail.alternativePrintingsHeader) {
+                    AlternativePrintingsView(alternatives: alternatives, showsHeading: false)
+                }
+                .font(.caption2)
+                .foregroundStyle(theme.palette.accentText)
+                .accessibilityIdentifier("decks.builder.alternatives.\(deckCard.variantID)")
+            }
             DeckCardLegalityBadge(
                 isIllegal: viewModel.isIllegalInCurrentFormat(deckCard),
                 rotationRisk: viewModel.rotationWarningIDs.contains(deckCard.variantID)

@@ -374,16 +374,19 @@ private extension DeckDetailView {
 
 // MARK: - Alternative printings
 
-private struct AlternativePrintingsView: View {
+struct AlternativePrintingsView: View {
     @Environment(\.appTheme) var appTheme
     let alternatives: [OwnedAlternativePrinting]
+    var showsHeading = true
 
     var body: some View {
         if !alternatives.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.Decks.Detail.alternativePrintingsHeader)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.success)
+                if showsHeading {
+                    Text(L10n.Decks.Detail.alternativePrintingsHeader)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.success)
+                }
                 ForEach(alternatives) { alternative in
                     Text(
                         L10n.Decks.Detail.alternativePrinting(

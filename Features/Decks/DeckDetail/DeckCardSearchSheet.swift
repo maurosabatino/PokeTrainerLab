@@ -16,6 +16,16 @@ struct DeckCardSearchSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 searchFilters
+                HStack {
+                    Label(viewModel.format.displayName, systemImage: "checkmark.shield")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .accessibilityLabel(L10n.Decks.Detail.format)
+                        .accessibilityValue(viewModel.format.displayName)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, PTLSpacing.screen)
+                .padding(.bottom, PTLSpacing.xs)
                 if let message = viewModel.editMessage {
                     Label(message, systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
