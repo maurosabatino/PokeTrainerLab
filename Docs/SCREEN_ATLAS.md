@@ -127,8 +127,8 @@ Inventario delle schermate e dei flussi raggiungibili nell’app iOS. I link **C
 | Sorgenti prezzi, CardTrader e Coaching AI | Sezioni Impostazioni: attivazione sorgenti, lingue/condizioni, configurazione e test delle integrazioni. | [Scuro](screenshots/settings/marketplace-dark.jpg) (sorgenti prezzi e stato del portachiavi del simulatore, senza credenziali) · [CardTrader](screenshots/settings/cardtrader-dark.jpg) (disconnesso; nessun account) · [Coaching](screenshots/settings/coaching-dark.jpg) (disattivato; nessun invio o chiave) |
 | Backup e ripristino / Cloud | Impostazioni → Backup o Cloud: export/import dati e gestione sincronizzazione iCloud. | [Scuro](screenshots/settings/backup-cloud-dark.jpg) (configurazione locale; nessun ripristino, login o cloud) |
 | Catalogo, offline e banlist | Sezioni Impostazioni: spazio/cache, download offline, import banlist, salute e riparazione del catalogo, aggiornamento database e reset con conferma. | [Diagnostica catalogo](screenshots/settings/catalog-health-dark.jpg) (nessuna operazione di reset) |
-| Notifiche rotazione | Impostazioni → Notifiche: configurazione degli avvisi di rotazione relativi al catalogo e ai mazzi. | **Dispositivo / Fixture** per il permesso e l’avviso iOS. |
-| Aiuto e documenti legali | Impostazioni → Aiuto o Legale → voce: guide in-app, privacy e documenti pertinenti. | **Da catturare**. |
+| Notifiche rotazione | Impostazioni → Notifiche: configurazione degli avvisi di rotazione relativi al catalogo e ai mazzi. | [Scuro](screenshots/settings/rotation-dark.jpg) (configurazione; prompt iOS non fotografato) |
+| Aiuto e documenti legali | Impostazioni → Aiuto o Legale → voce: guide in-app, privacy e documenti pertinenti. | [Guida](screenshots/settings/help-start-dark.jpg) · [Privacy](screenshots/settings/legal-privacy-dark.jpg) |
 
 ### Stati e superfici di sistema
 
