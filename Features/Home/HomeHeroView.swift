@@ -178,3 +178,110 @@ struct HomeActiveDeckHeroView: View {
         }
     }
 }
+
+/// Front door to personal collection. Catalog counts stay independent of
+/// artwork availability; all decorative colors come from the selected theme.
+struct HomeCollectionHeroView: View {
+    @Environment(\.appTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let artwork: URL?
+    let owned: Int
+    let total: Int
+    let action: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: theme.cornerRadius)
+        Button(action: action) {
+            Group {
+                if let artwork {
+                    CachedAsyncImage(url: artwork, bucket: .detail) { phase in
+                        if case let .success(image) = phase {
+                            composition(image: image)
+                        } else {
+                            composition()
+                        }
+                    }
+                } else {
+                    composition()
+                }
+            }
+            .background { PTLGradient.hero(for: theme) }
+            .clipShape(shape)
+            .contentShape(shape)
+        }
+        .buttonStyle(PTLPressedButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.myCollection")
+    }
+
+    private func composition(image: Image? = nil) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            Text(L10n.MyCollection.title)
+                .font(.title.weight(.semibold))
+                .foregroundStyle(theme.palette.heroText)
+                .fixedSize(horizontal: false, vertical: true)
+            if total > 0 {
+                Text(verbatim: "\(owned.formatted()) / \(total.formatted())")
+                    .font(.title2.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(theme.palette.heroText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(L10n.MyCollection.setProgress(owned: owned, total: total))
+                Text(L10n.Appearance.loadedCatalog)
+                    .font(.footnote)
+                    .foregroundStyle(theme.palette.heroSecondary)
+            }
+            Text(L10n.MyCollection.entrySubtitle)
+                .font(.footnote)
+                .foregroundStyle(theme.palette.heroSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.trailing, dynamicTypeSize.isAccessibilitySize ? 48 : 82)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: 168, alignment: .bottomLeading)
+        .padding(PTLSpacing.screen)
+        .background(alignment: .trailing) {
+            if let image, !dynamicTypeSize.isAccessibilitySize {
+                GeometryReader { proxy in
+                    image.resizable().scaledToFill()
+                        .frame(width: proxy.size.width * 0.62, height: proxy.size.height)
+                        .clipped()
+                        .mask {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black.opacity(0.35), location: 0.52),
+                                    .init(color: .black, location: 1)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: theme.palette.heroEnd, location: 0),
+                            .init(color: theme.palette.heroEnd.opacity(0.94), location: 0.52),
+                            .init(color: theme.palette.heroEnd.opacity(0.76), location: 0.68),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
+                .accessibilityHidden(true)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: "arrow.up.right")
+                .font(.headline)
+                .foregroundStyle(theme.palette.heroText)
+                .padding(PTLSpacing.sm)
+                .background(theme.palette.hero, in: Circle())
+                .padding(PTLSpacing.md)
+                .accessibilityHidden(true)
+        }
+    }
+}

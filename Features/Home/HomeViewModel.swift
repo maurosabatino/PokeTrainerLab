@@ -19,6 +19,7 @@ public struct SeriesProgress: Identifiable, Sendable, Hashable {
 @MainActor
 final class HomeViewModel {
     private(set) var featuredDeckCard: PokemonCard?
+    private(set) var collectionArtwork: URL?
     /// Trimmed profile name for the greeting; empty means greet without
     /// a name instead of inventing one.
     private(set) var displayName = ""
@@ -118,6 +119,59 @@ final class HomeViewModel {
             logger?.error("Home loading failed: \(error)")
             errorMessage = String(describing: error)
         }
+    }
+
+    /// Optional decoration must not delay the dashboard or touch every
+    /// catalog row. Resolve only the newest owned printing IDs.
+    func loadCollectionArtwork(from ownershipRepository: (any CardOwnershipRepository)?) async {
+        guard let ownershipRepository else { return }
+        let language = userProfileRepository.load().cardLanguage
+        do {
+            let url = try await Self.recentArtwork(
+                ownershipRepository: ownershipRepository,
+                cardRepository: cardRepository,
+                language: language
+            )
+            try Task.checkCancellation()
+            collectionArtwork = url
+        } catch is CancellationError {
+            return
+        } catch {
+            // The collection entry and its counts remain usable offline.
+            logger?.warning("Home collection artwork unavailable: \(error)")
+        }
+    }
+
+    @concurrent
+    private nonisolated static func recentArtwork(
+        ownershipRepository: any CardOwnershipRepository,
+        cardRepository: any CardRepository,
+        language: CardLanguage
+    ) async throws -> URL? {
+        let ownerships = try await ownershipRepository.ownerships()
+        try Task.checkCancellation()
+        let recentIDs = ownerships.filter(\.isOwned).sorted { lhs, rhs in
+            let left = lhs.updatedAt ?? .distantPast
+            let right = rhs.updatedAt ?? .distantPast
+            return left == right ? lhs.variantID < rhs.variantID : left > right
+        }
+        .prefix(16)
+        .map(\.variantID)
+        guard !recentIDs.isEmpty else { return nil }
+
+        let summaries = try await cardRepository.cardSummaries(variantIDs: recentIDs)
+        try Task.checkCancellation()
+        let byID = Dictionary(grouping: summaries, by: \.id)
+        for id in recentIDs {
+            let candidates = byID[id] ?? []
+            if let url = candidates.first(where: { $0.language == language && $0.images.front != nil })?.images.front {
+                return url
+            }
+        }
+        for id in recentIDs {
+            if let url = byID[id]?.compactMap(\.images.front).first { return url }
+        }
+        return nil
     }
 
     private func applyAggregates(_ aggregates: HomeDashboardAggregates) {

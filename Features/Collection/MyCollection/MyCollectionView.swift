@@ -6,7 +6,7 @@ import PokeTrainerLabDesignSystem
 /// lazy mosaic (default) or list. Search matches name, collector
 /// number and illustrator; filters, variant grouping and sorting
 /// (price, date added, set, name) live in the toolbar/sheet; tap
-/// opens the card detail. Reached from Collezione and from Profilo.
+/// opens the card detail. Reached from Home and from Profilo.
 /// Loading is a shimmer skeleton, never a spinner; every color comes
 /// from the active theme palette so the screen follows theme switches
 /// instantly.
@@ -53,7 +53,7 @@ struct MyCollectionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(
                 text: Bindable(viewModel).searchText,
-                placement: .automatic,
+                placement: .navigationBarDrawer(displayMode: .always),
                 prompt: L10n.MyCollection.searchPrompt
             )
             .toolbar { toolbarContent }
@@ -159,7 +159,7 @@ struct MyCollectionView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: PTLSpacing.md) {
+                LazyVStack(alignment: .leading, spacing: PTLSpacing.section) {
                     if viewModel.showsShowcase, let featured = viewModel.showcase.featured {
                         MyCollectionShowcaseView(
                             featured: featured,
@@ -206,7 +206,8 @@ struct MyCollectionView: View {
                         .padding(.vertical, PTLSpacing.sm)
                     }
                 }
-                .padding(PTLSpacing.md)
+                .padding(.horizontal, PTLSpacing.screen)
+                .padding(.vertical, PTLSpacing.md)
                 .frame(maxWidth: 900)
                 .frame(maxWidth: .infinity)
             }
@@ -214,39 +215,41 @@ struct MyCollectionView: View {
     }
 
     private var headerCard: some View {
-        PTLCardContainer {
-            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                Text(
-                    L10n.MyCollection.summary(
-                        copies: viewModel.totalCopies,
-                        printings: viewModel.totalPrintings
-                    )
+        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+            Text(
+                L10n.MyCollection.summary(
+                    copies: viewModel.totalCopies,
+                    printings: viewModel.totalPrintings
                 )
-                .font(PTLTypography.headline)
-                .foregroundStyle(appTheme.palette.textPrimary)
-                HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) {
-                    Text(L10n.MyCollection.estimatedValue)
-                        .font(PTLTypography.subheadline)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                    Text(
-                        verbatim: viewModel.estimatedValueEUR
-                            .formatted(.currency(code: "EUR"))
-                    )
-                    .font(PTLTypography.metricSmall)
-                    .monospacedDigit()
-                    .foregroundStyle(appTheme.palette.accentText)
-                }
-                Text(
-                    L10n.Profile.pricedCopies(
-                        priced: viewModel.pricedCopies,
-                        total: viewModel.totalCopies
-                    )
-                )
-                .font(PTLTypography.caption)
-                .foregroundStyle(appTheme.palette.textSecondary)
+            )
+            .font(.headline.weight(.semibold))
+            .foregroundStyle(appTheme.palette.textPrimary)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) { estimatedValue }
+                VStack(alignment: .leading, spacing: PTLSpacing.xxs) { estimatedValue }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(
+                L10n.Profile.pricedCopies(
+                    priced: viewModel.pricedCopies,
+                    total: viewModel.totalCopies
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(appTheme.palette.textSecondary)
         }
+        .padding(.vertical, PTLSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var estimatedValue: some View {
+        Text(L10n.MyCollection.estimatedValue)
+            .font(.subheadline)
+            .foregroundStyle(appTheme.palette.textSecondary)
+        Text(verbatim: viewModel.estimatedValueEUR.formatted(.currency(code: "EUR")))
+            .font(.title2.weight(.semibold).monospacedDigit())
+            .foregroundStyle(appTheme.palette.accentText)
     }
 
     private var groupingPicker: some View {

@@ -14,6 +14,7 @@ struct HomeCollectionProgressSectionView: View {
     let totalCount: Int
     let progress: Double
     let seriesProgresses: [SeriesProgress]
+    let showsOwnedCount: Bool
     let action: () -> Void
 
     var body: some View {
@@ -36,16 +37,18 @@ struct HomeCollectionProgressSectionView: View {
             PTLCardContainer {
                 VStack(alignment: .leading, spacing: PTLSpacing.md) {
                     HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.md) {
-                        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                            Text(ownedCount, format: .number)
-                                .font(PTLTypography.metric)
-                                .monospacedDigit()
-                            Text(L10n.Appearance.ownedPrintings)
-                                .font(.caption)
-                                .foregroundStyle(theme.palette.textSecondary)
+                        if showsOwnedCount {
+                            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                                Text(ownedCount, format: .number)
+                                    .font(PTLTypography.metric)
+                                    .monospacedDigit()
+                                Text(L10n.Appearance.ownedPrintings)
+                                    .font(.caption)
+                                    .foregroundStyle(theme.palette.textSecondary)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
+                        VStack(alignment: showsOwnedCount ? .trailing : .leading, spacing: PTLSpacing.xxs) {
                             Text(
                                 progress,
                                 format: .percent.precision(.fractionLength(0))

@@ -178,7 +178,7 @@ struct CollectionView: View {
 
     private var content: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            VStack(alignment: .leading, spacing: PTLSpacing.section) {
                 if viewModel.hasJapaneseSets {
                     Picker(
                         L10n.Collection.Catalog.scopeAccessibility,
@@ -197,6 +197,16 @@ struct CollectionView: View {
                     syncCoordinator: backgroundCardSyncCoordinator,
                     imagePrefetchCoordinator: imagePrefetchCoordinator
                 )
+
+                if viewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   viewModel.sortMode == .releaseDate,
+                   let summary = viewModel.filteredGroupedSummaries.first?.1.first {
+                    NavigationLink(value: summary.cardSet) {
+                        CollectionFeaturedSetView(summary: summary)
+                    }
+                    .buttonStyle(PTLPressedButtonStyle())
+                    .accessibilityIdentifier("expansions.featured")
+                }
 
                 if let errorMessage = viewModel.errorMessage, viewModel.groupedSummaries.isEmpty {
                     PTLStateView(
@@ -226,9 +236,12 @@ struct CollectionView: View {
             }
             .padding(
                 .horizontal,
-                layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
+                layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.screen
             )
-            .padding(.vertical, PTLSpacing.md)
+            .padding(.top, PTLSpacing.md)
+            .padding(.bottom, PTLSpacing.xl)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
         }
         .background(appTheme.palette.background)
     }
@@ -281,7 +294,7 @@ struct CollectionView: View {
                     }
                 } header: {
                     Text(seriesHeaderName(series: series, summaries: summaries))
-                        .font(PTLTypography.title3)
+                        .font(.title3.weight(.semibold))
                         .foregroundStyle(appTheme.palette.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, PTLSpacing.xs)
@@ -367,5 +380,63 @@ private struct CollectionOverviewHeader: View {
         }
 
         return L10n.Collection.State.expansionsAvailable(viewModel.scopedSetsCount)
+    }
+}
+
+/// Highlights the newest visible set without changing the catalog's own
+/// scope, sorting or search. Uses the same locale-aware art chain as rows.
+private struct CollectionFeaturedSetView: View {
+    @Environment(\.appTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let summary: CollectionSetSummary
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: theme.cornerRadius)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: PTLSpacing.md))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: PTLSpacing.md))
+        layout {
+            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                Text(summary.cardSet.displayName)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(theme.palette.heroText)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let secondaryName = summary.cardSet.secondaryName {
+                    Text(verbatim: secondaryName)
+                        .font(.subheadline)
+                        .foregroundStyle(theme.palette.heroSecondary)
+                }
+                if let ownership = summary.ownershipSummary, summary.totalCount > 0 {
+                    let owned = ownership.ownedRegularSlotsCount
+                    Text(L10n.MyCollection.setProgress(owned: owned, total: summary.totalCount))
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(theme.palette.heroSecondary)
+                    ProgressView(value: min(1, Double(owned) / Double(summary.totalCount)))
+                        .tint(theme.palette.heroText)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            SetBrandingView(cardSet: summary.cardSet)
+                .frame(width: 104, height: 66)
+                .padding(PTLSpacing.xs)
+                .background(theme.palette.accentSoft, in: RoundedRectangle(cornerRadius: theme.gridCardRadius))
+                .accessibilityHidden(true)
+        }
+        .padding(PTLSpacing.screen)
+        .padding(.trailing, PTLSpacing.sm)
+        .frame(maxWidth: .infinity, minHeight: 134, alignment: .leading)
+        .background { PTLGradient.hero(for: theme) }
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: "arrow.up.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(theme.palette.heroText)
+                .padding(PTLSpacing.sm)
+                .accessibilityHidden(true)
+        }
+        .clipShape(shape)
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
     }
 }

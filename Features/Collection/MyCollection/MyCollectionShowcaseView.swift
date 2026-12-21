@@ -14,7 +14,7 @@ struct MyCollectionShowcaseView<CardDestination: View, SetDestination: View>: Vi
     let setDestination: (CardSet) -> SetDestination
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.lg) {
+        VStack(alignment: .leading, spacing: PTLSpacing.section) {
             NavigationLink {
                 cardDestination(featured)
             } label: {
@@ -168,7 +168,7 @@ struct MyCollectionShowcaseView<CardDestination: View, SetDestination: View>: Vi
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             sectionTitle(L10n.MyCollection.recentAdditions)
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: PTLSpacing.sm) {
+                LazyHStack(alignment: .top, spacing: PTLSpacing.md) {
                     ForEach(recent) { entry in
                         NavigationLink {
                             cardDestination(entry)
@@ -198,16 +198,16 @@ struct MyCollectionShowcaseView<CardDestination: View, SetDestination: View>: Vi
     private var progressSection: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.sm) {
             sectionTitle(L10n.MyCollection.nearComplete)
-            PTLCardContainer {
-                VStack(spacing: PTLSpacing.sm) {
-                    ForEach(nearComplete) { progress in
-                        NavigationLink {
-                            setDestination(progress.set)
-                        } label: {
-                            progressRow(progress)
-                        }
-                        .buttonStyle(.plain)
-                        if progress.id != nearComplete.last?.id { Divider() }
+            VStack(spacing: PTLSpacing.xs) {
+                ForEach(nearComplete) { progress in
+                    NavigationLink {
+                        setDestination(progress.set)
+                    } label: {
+                        progressRow(progress)
+                    }
+                    .buttonStyle(.plain)
+                    if progress.id != nearComplete.last?.id {
+                        Divider().overlay(theme.palette.border)
                     }
                 }
             }
@@ -216,6 +216,13 @@ struct MyCollectionShowcaseView<CardDestination: View, SetDestination: View>: Vi
 
     private func progressRow(_ progress: MyCollectionShowcase.SetProgress) -> some View {
         HStack(spacing: PTLSpacing.sm) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                SetBrandingView(cardSet: progress.set)
+                    .frame(width: 46, height: 35)
+                    .padding(PTLSpacing.xxs)
+                    .background(theme.palette.accentSoft, in: RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                 Text(verbatim: progress.set.name)
                     .font(PTLTypography.subheadlineSemibold)
@@ -233,14 +240,15 @@ struct MyCollectionShowcaseView<CardDestination: View, SetDestination: View>: Vi
                 .foregroundStyle(theme.palette.textSecondary)
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 48)
+        .padding(.vertical, PTLSpacing.xxs)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(PTLTypography.title3)
+            .font(.title3.weight(.semibold))
             .foregroundStyle(theme.palette.textPrimary)
             .accessibilityAddTraits(.isHeader)
     }

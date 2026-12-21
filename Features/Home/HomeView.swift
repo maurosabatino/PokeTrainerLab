@@ -73,9 +73,10 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: PTLSpacing.lg) {
+                LazyVStack(alignment: .leading, spacing: PTLSpacing.section) {
                     greeting
                     myCollectionEntry
+                    quickActions
                     if let error = viewModel.errorMessage {
                         Label(error, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
@@ -88,13 +89,12 @@ struct HomeView: View {
                         collectionProgress
                         recentMatches
                         competitiveOverview
-                        quickActions
                     } else {
                         loadingSkeleton
                     }
                 }
-                .padding(.horizontal, PTLSpacing.md)
-                .padding(.top, PTLSpacing.sm)
+                .padding(.horizontal, PTLSpacing.screen)
+                .padding(.top, PTLSpacing.md)
                 .padding(.bottom, PTLSpacing.xl)
                 .frame(maxWidth: 780)
                 .frame(maxWidth: .infinity)
@@ -137,13 +137,14 @@ struct HomeView: View {
     private func loadAll() async {
         async let home: Void = viewModel.load()
         async let dashboard: Void = dashboardViewModel.load(dashboardLoadRequest)
+        async let collectionArtwork: Void = viewModel.loadCollectionArtwork(from: cardOwnershipRepository)
         await home
         if !Task.isCancelled { hasLoadedOnce = true }
         if !Task.isCancelled {
             PerformanceSignpost.event("Home.LocalSnapshotReady")
             onLocalSnapshotLoaded()
         }
-        await dashboard
+        _ = await (dashboard, collectionArtwork)
     }
 
     private var dashboardLoadRequest: HomeDashboardViewModel.LoadRequest {
@@ -167,7 +168,7 @@ struct HomeView: View {
                     name: viewModel.displayName
                 )
             )
-            .font(PTLTypography.title)
+            .font(.title.weight(.semibold))
             .foregroundStyle(theme.palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             Text(Date(), format: .dateTime.weekday(.wide).day().month(.wide))
@@ -235,34 +236,11 @@ struct HomeView: View {
     @ViewBuilder
     private var myCollectionEntry: some View {
         if cardOwnershipRepository != nil {
-            Button { isMyCollectionPresented = true } label: {
-                PTLCardContainer {
-                    HStack(spacing: PTLSpacing.md) {
-                        Image(systemName: "rectangle.stack.fill")
-                            .font(.title3)
-                            .foregroundStyle(theme.palette.onAccent)
-                            .frame(width: 44, height: 44)
-                            .background(theme.palette.accent, in: Circle())
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                            Text(L10n.MyCollection.title)
-                                .font(PTLTypography.headline)
-                                .foregroundStyle(theme.palette.textPrimary)
-                            Text(L10n.MyCollection.entrySubtitle)
-                                .font(PTLTypography.caption)
-                                .foregroundStyle(theme.palette.textSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.forward")
-                            .font(PTLTypography.captionSemibold)
-                            .foregroundStyle(theme.palette.textSecondary)
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home.myCollection")
+            HomeCollectionHeroView(
+                artwork: viewModel.collectionArtwork,
+                owned: viewModel.totalOwnedCardsCount,
+                total: viewModel.totalCardsCount
+            ) { isMyCollectionPresented = true }
         }
     }
 
@@ -272,6 +250,7 @@ struct HomeView: View {
             totalCount: viewModel.totalCardsCount,
             progress: viewModel.overallProgress,
             seriesProgresses: viewModel.seriesProgresses,
+            showsOwnedCount: cardOwnershipRepository == nil,
             action: {
                 if cardOwnershipRepository != nil { isMyCollectionPresented = true } else { onOpenExpansions() }
             }
@@ -318,13 +297,26 @@ struct HomeView: View {
         _ title: String, icon: String, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                .padding(PTLSpacing.md)
-                .foregroundStyle(theme.palette.accentText)
-                .background(theme.palette.accentSoft, in: Capsule())
+            HStack(alignment: .center, spacing: PTLSpacing.sm) {
+                Image(systemName: icon)
+                    .font(.headline)
+                    .foregroundStyle(theme.palette.accentText)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(theme.palette.textPrimary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, PTLSpacing.sm)
+            .padding(.vertical, PTLSpacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.gridCardRadius))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
