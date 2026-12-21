@@ -92,7 +92,7 @@ final class CardDetailViewModel {
             let loadedCard = try await cardRepository.card(id: cardID, language: cardLanguage)
             let siblings = knownVariants.isEmpty ? await siblingVariants(of: loadedCard) : knownVariants
             let related = await relatedPrintings(of: loadedCard)
-            let printings = canonicalPrintings([loadedCard] + siblings + related)
+            let printings = canonicalPrintings([loadedCard] + siblings + related, preferredSet: loadedCard.setCode)
             try Task.checkCancellation()
             if let cardOwnershipRepository {
                 ownershipsByVariantID = try await loadOwnerships(
@@ -586,11 +586,7 @@ extension CardDetailViewModel {
 
     private func relatedPrintings(of card: PokemonCard) async -> [PokemonCard] {
         do {
-            let matches = try await cardRepository.cards(matchingName: card.name, language: card.language)
-            return matches.filter {
-                $0.language == card.language && $0.name == card.name && $0.setCode == card.setCode
-                    && $0.identity.functionalCardID == card.identity.functionalCardID
-            }
+            return try await FindCatalogPrintingsUseCase().execute(for: card, in: cardRepository)
         } catch is CancellationError {
             return []
         } catch {
@@ -599,7 +595,7 @@ extension CardDetailViewModel {
         }
     }
 
-    private func canonicalPrintings(_ printings: [PokemonCard]) -> [PokemonCard] {
+    private func canonicalPrintings(_ printings: [PokemonCard], preferredSet: String) -> [PokemonCard] {
         let aliases = Set(printings.filter { !$0.identity.variantID.contains("__") }
             .flatMap { Self.legacyAliasIDs(for: $0) })
         var seen = Set<String>()
@@ -607,10 +603,17 @@ extension CardDetailViewModel {
             !aliases.contains($0.identity.variantID) && seen.insert($0.identity.variantID).inserted
         })
         .sorted { lhs, rhs in
+            if lhs.setCode != rhs.setCode {
+                if lhs.setCode == preferredSet { return true }
+                if rhs.setCode == preferredSet { return false }
+                return lhs.setCode.localizedStandardCompare(rhs.setCode) == .orderedAscending
+            }
             if lhs.collectorNumber.numerator != rhs.collectorNumber.numerator {
                 return lhs.collectorNumber.numerator.localizedStandardCompare(rhs.collectorNumber.numerator) == .orderedAscending
             }
-            return (lhs.foil?.sortPriority ?? 0) < (rhs.foil?.sortPriority ?? 0)
+            let lhsFoil = lhs.foil?.sortPriority ?? 0
+            let rhsFoil = rhs.foil?.sortPriority ?? 0
+            return lhsFoil == rhsFoil ? lhs.identity.variantID < rhs.identity.variantID : lhsFoil < rhsFoil
         }
     }
 

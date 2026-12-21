@@ -88,7 +88,7 @@ extension CardDetailView {
     }
 
     private func printingLabel(_ card: PokemonCard, includeNumber: Bool = true) -> String {
-        [includeNumber ? card.collectorNumber.full : nil, card.rarity?.italianName, card.foil?.italianTypeName]
+        [card.setAbbreviation, includeNumber ? card.collectorNumber.full : nil, card.rarity?.italianName, card.foil?.italianTypeName]
             .compactMap { $0 }
             .joined(separator: " · ")
     }

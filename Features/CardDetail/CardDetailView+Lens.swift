@@ -108,7 +108,7 @@ extension CardDetailView {
                 VStack(alignment: .leading) { printingRailTitle; comparisonButton(card: card) }
             }
             ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: PTLSpacing.md) {
+                LazyHStack(alignment: .top, spacing: PTLSpacing.md) {
                     ForEach(viewModel.lensPrintings, id: \.identity.variantID) { printing in
                         lensPrintingButton(printing, isSelected: printing.identity.variantID == card.identity.variantID)
                     }
@@ -154,7 +154,7 @@ extension CardDetailView {
                         RoundedRectangle(cornerRadius: 9)
                             .strokeBorder(isSelected ? appTheme.palette.accent : .clear, lineWidth: 2)
                     }
-                Text(printing.collectorNumber.numerator)
+                Text(verbatim: "\(printing.setAbbreviation) · \(printing.collectorNumber.numerator)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(isSelected ? appTheme.palette.accentText : appTheme.palette.textSecondary)
                 Text(viewModel.variantTitle(for: printing))
@@ -165,7 +165,7 @@ extension CardDetailView {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(printing.collectorNumber.full) · \(viewModel.variantTitle(for: printing))")
+        .accessibilityLabel("\(printing.setAbbreviation) · \(printing.collectorNumber.full) · \(viewModel.variantTitle(for: printing))")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("cardLens.printing.\(printing.identity.variantID)")
     }

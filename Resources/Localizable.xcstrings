@@ -4966,42 +4966,41 @@
       }
     },
     "card_detail.layout.printings" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Varianten"
+            "value" : "Ausgaben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your variants"
+            "value" : "Printings"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus variantes"
+            "value" : "Impresiones"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos variantes"
+            "value" : "Éditions"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le tue varianti"
+            "value" : "Stampe"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suas variantes"
+            "value" : "Impressões"
           }
         }
       }

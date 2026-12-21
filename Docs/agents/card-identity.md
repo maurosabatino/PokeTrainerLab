@@ -32,3 +32,12 @@ if card.cardType == .energy { ... }
 ```
 
 `EnergyCardKind` (in `Models/Cards/EnergyDetails.swift`) cases: `.basic` (unlimited), `.special` (copy-limited, usually 4), `.unknown`.
+
+## Browsing printings in card detail
+
+`FindCatalogPrintingsUseCase` expands Trainer and Energy printings across
+sets in the current catalog language. Historical character subtitles on
+some Trainer cards and the “Basic” prefix on basic Energy are catalog
+aliases for browsing, not new ownership keys or evidence of format legality.
+Pokémon keep the existing within-set grouping; switching prints still
+selects a distinct `variantID` for ownership, prices and artwork.
