@@ -104,6 +104,8 @@ final class MainViewModelsCoverageTests: XCTestCase {
             cardRepository: CardStub(stored: [weedle, kakuna]),
             cardOwnershipRepository: OwnershipStub(stored: [ownership])
         )
+        XCTAssertFalse(model.canShowStats)
+        XCTAssertNil(model.makeStatsRoute())
         await model.load()
         XCTAssertEqual(model.binderSlots.count, 2)
         XCTAssertEqual(model.binderOwnedIDs.count, 1)
@@ -114,6 +116,11 @@ final class MainViewModelsCoverageTests: XCTestCase {
         await model.applyFilters().value
         await superseded.value
         XCTAssertEqual(model.filteredCards.map(\.id), [kakuna.id])
+        XCTAssertTrue(model.canShowStats)
+        let route = model.makeStatsRoute()
+        XCTAssertEqual(route?.setName, "Fixture")
+        XCTAssertEqual(route?.stats.totalSlots, 2, "Statistics uses the whole expansion, not filtered results.")
+        XCTAssertEqual(route?.stats.totalCopies, 2)
         XCTAssertEqual(model.binderVisibleIDs.count, 1)
         XCTAssertEqual(model.binderSlots.count, 2)
 

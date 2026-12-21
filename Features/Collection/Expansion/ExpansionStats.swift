@@ -55,6 +55,17 @@ struct ExpansionStats: Equatable {
 
 }
 
+/// Keep navigation identity cheap even when the snapshot has many rows.
+struct ExpansionStatsRoute: Hashable {
+    private let id = UUID()
+    let setName: String
+    let stats: ExpansionStats
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
 enum ExpansionStatsBuilder {
     /// Single pass over the loaded cards. Headline counts reuse the
     /// ownership summary when present so the ring, the master-set

@@ -13,6 +13,7 @@ struct ExpansionView: View {
     private let presentationStore = ExpansionPresentationStore()
     @State var viewModel: ExpansionViewModel
     @State private var selectedCard: ExpansionCardSelection?
+    @State var statsRoute: ExpansionStatsRoute?
     @State var isViewOptionsPresented = false
     @State var isWatchlistThresholdPresented = false
     @State private var isDragSelecting = false
@@ -74,6 +75,9 @@ struct ExpansionView: View {
                 prompt: L10n.Collection.expansionSearchPrompt
             )
             .toolbar { navigationToolbar }
+            .navigationDestination(item: $statsRoute) { route in
+                ExpansionStatsView(setName: route.setName, stats: route.stats)
+            }
             .sheet(isPresented: $isPresentationSheetPresented) {
                 ExpansionPresentationSheet(
                     presentation: $presentation,

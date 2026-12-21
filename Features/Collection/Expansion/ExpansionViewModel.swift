@@ -16,7 +16,7 @@ final class ExpansionViewModel {
     private(set) var slotOwnershipSummariesByID: [String: CardCollectionSlotOwnershipSummary] = [:]
     private(set) var ownershipSummary: ExpansionOwnershipSummary?
     /// Dex-style set statistics for the dedicated stats screen,
-    /// computed on demand in `makeStats()` when that screen opens.
+    /// computed on demand in `makeStatsRoute()` when that screen opens.
     /// They used to recompute on every ownership rebuild and render
     /// as a header card inside this screen — wasted work on the
     /// grid's hot path, so nothing stats-shaped is stored here.
@@ -577,15 +577,21 @@ final class ExpansionViewModel {
         )
     }
 
-    /// Statistics snapshot for the dedicated stats screen, built
-    /// from the already-loaded cards — no extra query. Called when
-    /// the screen is pushed, never during grid scrolling/filtering.
-    func makeStats() -> ExpansionStats? {
-        ExpansionStatsBuilder.build(
+    /// The toolbar only observes availability; it never builds a snapshot.
+    var canShowStats: Bool { !allCards.isEmpty }
+
+    /// Called only by the explicit Statistics action. Capture one immutable
+    /// snapshot from the loaded expansion, with no extra repository queries.
+    func makeStatsRoute() -> ExpansionStatsRoute? {
+        guard canShowStats else { return nil }
+        let interval = PerformanceSignpost.begin("ExpansionStats")
+        defer { PerformanceSignpost.end("ExpansionStats", interval) }
+        guard let stats = ExpansionStatsBuilder.build(
             cards: allCards,
             ownershipsByVariantID: ownershipsByVariantID,
             summary: ownershipSummary
-        )
+        ) else { return nil }
+        return ExpansionStatsRoute(setName: set.name, stats: stats)
     }
 
     private func persistPreferences() {

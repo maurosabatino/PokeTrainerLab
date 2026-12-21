@@ -69,18 +69,16 @@ extension ExpansionView {
                             systemImage: "checkmark.circle"
                         )
                     }
-                    if let stats = viewModel.makeStats() {
-                        NavigationLink {
-                            ExpansionStatsView(
-                                setName: viewModel.set.name,
-                                stats: stats
-                            )
+                    if viewModel.canShowStats {
+                        Button {
+                            statsRoute = viewModel.makeStatsRoute()
                         } label: {
                             Label(
                                 L10n.Collection.Expansion.Stats.title,
                                 systemImage: "chart.bar"
                             )
                         }
+                        .accessibilityIdentifier("expansion.openStats")
                     }
                     if viewModel.canManageOfflineImages {
                         Toggle(
