@@ -374,7 +374,7 @@ enum TCGDexMapper {
             ruleIdentity: buildRuleIdentity(englishDetail: englishDetail),
             sourceMetadata: CardSourceMetadata(provider: .tcgDex, rawSubtype: englishDetail.trainerType?.nonEmpty),
             images: CardImages(
-                front: ClassicCollectionArtwork.frontURL(
+                front: VerifiedCatalogArtwork.frontURL(
                     imageBase.flatMap { URL(string: "\($0)/high.webp") },
                     provider: .tcgDex, setCode: setCode,
                     collectorNumber: englishDetail.localId ?? "", language: language

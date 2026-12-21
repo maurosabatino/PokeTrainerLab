@@ -1,0 +1,75 @@
+import Foundation
+import GRDB
+import PokeTrainerLabDomain
+import XCTest
+@testable import PokeTrainerLabData
+
+final class VerifiedCatalogArtworkTests: XCTestCase {
+    func testUsesExactPublisherArtworkForJapaneseSetAndNumber() {
+        let cases = [
+            ("MF", "014", "050577_P_EFUIIEKKUSU.jpg"),
+            ("MF", "43", "050593_P_EFUIIEKKUSU.jpg"),
+            ("MF", "DAR", "050612_E_KIHONAKUENERUGI.jpg"),
+            ("M5", "046", "m5-046h2n3b.png"),
+            ("M6", "058", "m6-058-y8x2s.png"),
+            ("M6a", "001", "m6a_001_hc7df7eq.webp")
+        ]
+        for (set, number, expected) in cases {
+            XCTAssertEqual(art(set: set, number: number)?.lastPathComponent, expected, "\(set) \(number)")
+        }
+    }
+
+    func testResolvesAll49MFRecordsAndPreservesUnverifiedVariants() {
+        for number in (1...44).map(String.init) + ["DAR", "FIR", "GRA", "LIG", "PSY"] {
+            XCTAssertNotNil(art(set: "MF", number: number), number)
+        }
+        XCTAssertNil(art(set: "MF", number: "045"))
+        XCTAssertNil(art(set: "M6a", number: "156")) // publisher title differs from the feed
+        XCTAssertNil(art(set: "MF", number: "4294967297"))
+        XCTAssertNil(art(set: "MF", number: "014", language: .appDefault))
+        XCTAssertNil(art(set: "2016xy", number: "5", language: .appDefault))
+        XCTAssertNil(art(set: "MF", number: "014", provider: .malie))
+        let provided = URL(string: "https://assets.tcgdex.net/ja/m/MF/014/high.webp")
+        XCTAssertEqual(
+            VerifiedCatalogArtwork.frontURL(
+                provided, provider: .tcgDex, setCode: "MF", collectorNumber: "014", language: .japanese
+            ),
+            provided
+        )
+    }
+
+    func testOlderJapaneseCatalogPicksUpArtworkOnDetailAndSummaryRead() async throws {
+        let json = """
+            {"id":"MF-014","localId":"014","name":"エーフィex","category":"ポケモン",
+             "set":{"id":"MF","name":"30th CELEBRATION プレミアムデッキセット"}}
+            """
+        let dto = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: Data(json.utf8))
+        let mapped = try XCTUnwrap(TCGDexMapper.mapCard(
+            englishDetail: dto, localizedDetail: dto, language: .japanese,
+            fallbackSetCode: "MF", fallbackSetAbbreviation: "MF"
+        ))
+        XCTAssertEqual(mapped.images.front?.lastPathComponent, "050577_P_EFUIIEKKUSU.jpg")
+
+        let database = try AppDatabase.inMemory()
+        let oldRecord = RecordMappers.record(from: mapped)
+        try await database.dbWriter.write { db in
+            var stale = oldRecord
+            stale.imageFront = nil
+            try stale.insert(db)
+        }
+        let detail = try await database.cardRepository.card(id: mapped.id, language: .japanese)
+        let summaries = try await database.cardRepository.cardSummaries(language: .japanese)
+        XCTAssertEqual(detail.images.front, mapped.images.front)
+        XCTAssertEqual(summaries.first?.images.front, mapped.images.front)
+        XCTAssertEqual(detail.identity, mapped.identity)
+    }
+
+    private func art(
+        set: String, number: String,
+        language: CardLanguage = .japanese, provider: CardSourceProvider = .tcgDex
+    ) -> URL? {
+        VerifiedCatalogArtwork.frontURL(
+            nil, provider: provider, setCode: set, collectorNumber: number, language: language
+        )
+    }
+}

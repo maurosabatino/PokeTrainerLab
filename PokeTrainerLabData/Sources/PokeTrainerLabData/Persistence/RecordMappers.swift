@@ -138,7 +138,7 @@ enum RecordMappers {
                 provider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex
             ),
             images: CardImages(
-                front: ClassicCollectionArtwork.frontURL(
+                front: VerifiedCatalogArtwork.frontURL(
                     record.imageFront.flatMap(URL.init(string:)),
                     provider: CardSourceProvider(rawValue: record.sourceProvider),
                     setCode: record.setCode, collectorNumber: record.collectorNumberNumerator,
@@ -183,7 +183,7 @@ enum RecordMappers {
             illustrator: record.illustrator,
             sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
             images: CardImages(
-                front: ClassicCollectionArtwork.frontURL(
+                front: VerifiedCatalogArtwork.frontURL(
                     record.imageFront.flatMap(URL.init(string:)),
                     provider: CardSourceProvider(rawValue: record.sourceProvider),
                     setCode: record.setCode, collectorNumber: record.collectorNumberNumerator,
