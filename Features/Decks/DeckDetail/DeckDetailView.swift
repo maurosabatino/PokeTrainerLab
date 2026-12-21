@@ -9,6 +9,7 @@ struct DeckDetailView: View {
     @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.leagueDayWorkspace) private var leagueDayWorkspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
     @PTLStoredLayout("deckBuilder", default: .grid) var layout
     @State var selectedSection: DeckSection?
     @State var missingOnly = false
@@ -55,16 +56,18 @@ struct DeckDetailView: View {
     }
 
     var body: some View {
-        List {
-            builderHeader
-            editMessageSection
-            unresolvedSection
-            emptyDeckSection
-            cardSections
+        GeometryReader { geometry in
+            List {
+                builderHeader
+                editMessageSection
+                unresolvedSection
+                emptyDeckSection
+                cardSections(gridWidth: geometry.size.width)
+            }
+            .listStyle(.plain)
+            .listSectionSpacing(.compact)
+            .scrollContentBackground(.hidden)
         }
-        .listStyle(.plain)
-        .listSectionSpacing(.compact)
-        .scrollContentBackground(.hidden)
         .background(appTheme.palette.background)
         .navigationTitle(viewModel.deck.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -260,7 +263,7 @@ private extension DeckDetailView {
     // MARK: - Card sections
 
     @ViewBuilder
-    private var cardSections: some View {
+    private func cardSections(gridWidth: CGFloat) -> some View {
         let sections = viewModel.cardsBySection.filter { selectedSection == nil || $0.section == selectedSection }
         let visible = sections.compactMap { section, cards -> (section: DeckSection, cards: [DeckCard])? in
             let filtered = missingOnly ? cards.filter { viewModel.missingDeckLimitIDs.contains($0.deckLimitID) } : cards
@@ -272,8 +275,7 @@ private extension DeckDetailView {
         ForEach(visible, id: \.section) { sectionEntry in
             Section(sectionEntry.section.displayName) {
                 if layout == .grid {
-                    DeckBuilderGrid(cards: sectionEntry.cards, viewModel: viewModel) { selectedCard = $0 }
-                        .accessibilityIdentifier("decks.builder.grid.\(sectionEntry.section.rawValue)")
+                    gridRows(sectionEntry.cards, section: sectionEntry.section, width: gridWidth)
                 } else {
                     ForEach(sectionEntry.cards) { deckCard in
                         cardRow(deckCard)
@@ -289,6 +291,22 @@ private extension DeckDetailView {
                     }
                 }
             }
+        }
+    }
+
+    private func gridRows(_ cards: [DeckCard], section: DeckSection, width: CGFloat) -> some View {
+        let minimum: CGFloat = textSize.isAccessibilitySize ? 146 : 103
+        let available = max(0, width - 2 * PTLSpacing.screen)
+        let count = max(1, Int((available + PTLSpacing.sm) / (minimum + PTLSpacing.sm)))
+        let starts = Array(stride(from: 0, to: cards.count, by: count))
+        let identifier = "decks.builder.grid.\(section.rawValue)"
+        return ForEach(starts, id: \.self) { start in
+            DeckBuilderGridRow(
+                cards: Array(cards[start ..< min(start + count, cards.count)]),
+                columnCount: count, viewModel: viewModel
+            ) { selectedCard = $0 }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(start == 0 ? identifier : "\(identifier).\(start)")
         }
     }
 

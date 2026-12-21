@@ -2,22 +2,27 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 
-struct DeckBuilderGrid: View {
+struct DeckBuilderGridRow: View {
     @Environment(\.appTheme) private var theme
     @Environment(\.dynamicTypeSize) private var textSize
 
     let cards: [DeckCard]
+    let columnCount: Int
     let viewModel: DeckDetailViewModel
     let openCard: (PokemonCard) -> Void
 
-    private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 146 : 103), spacing: PTLSpacing.sm, alignment: .top)]
-    }
-
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: PTLSpacing.lg) {
+        // List measures and scrolls individual rows instead of estimating
+        // an entire section-sized nested lazy grid as a single row.
+        HStack(alignment: .top, spacing: PTLSpacing.sm) {
             ForEach(cards) { deckCard in
                 tile(deckCard)
+            }
+            ForEach(0 ..< max(0, columnCount - cards.count), id: \.self) { _ in
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 0)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, PTLSpacing.xs)
@@ -69,8 +74,11 @@ struct DeckBuilderGrid: View {
                 openCard(card)
             } label: {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                    CardThumbnailImageView(card: card)
+                    Color.clear
                         .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
+                        .overlay {
+                            CardThumbnailImageView(card: card)
+                        }
                         .accessibilityHidden(true)
                     galleryTitle(deckCard)
                 }
