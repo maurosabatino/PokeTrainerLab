@@ -7,30 +7,26 @@ extension DeckDetailView {
 
     var builderHeader: some View {
         Section {
-            VStack(alignment: .leading, spacing: PTLSpacing.md) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) { titleAndCount }
-                    VStack(alignment: .leading, spacing: PTLSpacing.xs) { titleAndCount }
-                }
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                formatAndStatus
                 DeckCompositionStrip(deck: viewModel.deck)
                     .padding(.vertical, -PTLSpacing.xxs)
-                formatAndStatus
-                HStack(spacing: PTLSpacing.sm) {
+                HStack(spacing: PTLSpacing.xs) {
                     Button {
                         isToolsPresented = true
                     } label: {
                         Label(L10n.Decks.Builder.tools, systemImage: "slider.horizontal.3")
+                            .font(PTLTypography.subheadlineSemibold)
                             .frame(minHeight: 44)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(appTheme.palette.accentText)
                     .accessibilityIdentifier("decks.builder.tools")
                     Spacer(minLength: 0)
-                    PTLLayoutPicker(
-                        layout: $layout, viewLabel: L10n.Common.view,
-                        listLabel: L10n.Common.layoutList, gridLabel: L10n.Common.layoutGrid
-                    )
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("decks.builder.layout")
+                    PTLLayoutToggle(layout: $layout, listLabel: L10n.Common.layoutList, gridLabel: L10n.Common.layoutGrid)
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityIdentifier("decks.builder.layout")
                 }
                 if !viewModel.deck.cards.isEmpty {
                     sectionFilters
@@ -43,92 +39,97 @@ extension DeckDetailView {
         }
     }
 
-    private var titleAndCount: some View {
-        Group {
-            Text(viewModel.deck.name)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(appTheme.palette.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
-                .font(.title3.weight(.semibold).monospacedDigit())
-                .foregroundStyle(appTheme.palette.accentText)
-                .fixedSize()
-                .accessibilityLabel(L10n.Decks.Detail.totalCards)
-                .accessibilityValue("\(viewModel.deck.totalCardsCount) / 60")
-                .accessibilityHidden(viewModel.canEdit)
-                .accessibilityIdentifier("decks.builder.headerTotal")
-        }
-    }
-
     @ViewBuilder
     private var formatAndStatus: some View {
-        Text(viewModel.format.displayName)
-            .font(.subheadline)
-            .foregroundStyle(appTheme.palette.textSecondary)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) { formatStatusLine }
+            VStack(alignment: .leading, spacing: PTLSpacing.xxs) { formatStatusLine }
+        }
         if let message = viewModel.errorMessage {
             Label(message, systemImage: "exclamationmark.triangle")
                 .font(.subheadline)
                 .foregroundStyle(appTheme.palette.warning)
-        } else if hasLoadedDeck && !viewModel.isLoading {
+        }
+        if hasLoadedDeck, let analysis = viewModel.gapAnalysis, viewModel.ownershipByVariantID != nil {
+            LabeledContent(L10n.Decks.Detail.ownedCards) {
+                Text(verbatim: "\(analysis.totalAvailable) / \(analysis.totalRequired)")
+                    .monospacedDigit()
+            }
+            .font(PTLTypography.caption)
+            .foregroundStyle(appTheme.palette.textSecondary)
+        }
+    }
+
+    @ViewBuilder
+    private var formatStatusLine: some View {
+        Text(viewModel.format.displayName)
+            .font(PTLTypography.subheadlineSemibold)
+            .foregroundStyle(appTheme.palette.textPrimary)
+            .fixedSize(horizontal: true, vertical: false)
+        if hasLoadedDeck && !viewModel.isLoading {
             let count = viewModel.validationIssues.count
             Label(
-                count == 0 ? L10n.Decks.Detail.validDeck : L10n.Home.validationIssues(count),
+                count == 0 ? L10n.Decks.Detail.validDeck : "\(L10n.Decks.Detail.validationSection) · \(count)",
                 systemImage: count == 0 ? "checkmark.seal" : "exclamationmark.triangle"
             )
-            .font(.subheadline)
+            .font(PTLTypography.captionSemibold)
             .foregroundStyle(count == 0 ? appTheme.palette.successText : appTheme.palette.warning)
-            if let analysis = viewModel.gapAnalysis, viewModel.ownershipByVariantID != nil {
-                LabeledContent(L10n.Decks.Detail.ownedCards) {
-                    Text(verbatim: "\(analysis.totalAvailable) / \(analysis.totalRequired)")
-                        .monospacedDigit()
-                }
-                .font(.subheadline)
-                .foregroundStyle(appTheme.palette.textSecondary)
-            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        if !viewModel.canEdit {
+            Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
+                .font(PTLTypography.subheadlineSemibold.monospacedDigit())
+                .foregroundStyle(appTheme.palette.accentText)
         }
     }
 
     private var sectionFilters: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            ScrollView(.horizontal) {
-                HStack(spacing: PTLSpacing.xs) {
-                    sectionButton(nil)
-                    ForEach([DeckSection.pokemon, .trainer, .energy, .unknown], id: \.self) { section in
-                        if viewModel.cardsBySection.contains(where: { $0.section == section }) {
-                            sectionButton(section)
-                        }
+        ScrollView(.horizontal) {
+            HStack(spacing: PTLSpacing.sm) {
+                sectionButton(nil)
+                ForEach([DeckSection.pokemon, .trainer, .energy, .unknown], id: \.self) { section in
+                    if viewModel.cardsBySection.contains(where: { $0.section == section }) {
+                        sectionButton(section)
                     }
                 }
-            }
-            .scrollIndicators(.hidden)
-            if viewModel.ownershipByVariantID != nil {
-                Toggle(L10n.Decks.Builder.onlyMissing, isOn: $missingOnly)
-                    .font(.subheadline)
-                    .frame(minHeight: 44)
+                if viewModel.ownershipByVariantID != nil {
+                    Button {
+                        missingOnly.toggle()
+                    } label: {
+                        filterTitle(L10n.Decks.Builder.onlyMissing, isSelected: missingOnly)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(missingOnly ? .isSelected : [])
                     .accessibilityIdentifier("decks.builder.missingOnly")
+                }
             }
         }
+        .scrollIndicators(.hidden)
+        .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
     }
 
     private func sectionButton(_ section: DeckSection?) -> some View {
         Button {
             selectedSection = section
         } label: {
-            Text(section?.displayName ?? L10n.Common.all)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, PTLSpacing.sm)
-                .frame(minHeight: 44)
-                .background(
-                    selectedSection == section ? appTheme.palette.accentSoft : appTheme.palette.surfaceMuted,
-                    in: Capsule()
-                )
-                .foregroundStyle(
-                    selectedSection == section ? appTheme.palette.accentText : appTheme.palette.textPrimary
-                )
+            filterTitle(section?.displayName ?? L10n.Common.all, isSelected: selectedSection == section)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selectedSection == section ? .isSelected : [])
         .accessibilityIdentifier("decks.builder.category.\(section?.rawValue ?? "all")")
+    }
+
+    private func filterTitle(_ title: String, isSelected: Bool) -> some View {
+        Text(title)
+            .font(isSelected ? PTLTypography.subheadlineSemibold : PTLTypography.subheadline)
+            .foregroundStyle(isSelected ? appTheme.palette.accentText : appTheme.palette.textSecondary)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, PTLSpacing.xxs)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) {
+                if isSelected { Capsule().fill(appTheme.palette.accent).frame(height: 2) }
+            }
     }
 
     @ViewBuilder

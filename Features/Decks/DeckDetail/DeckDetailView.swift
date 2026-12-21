@@ -63,6 +63,7 @@ struct DeckDetailView: View {
             cardSections
         }
         .listStyle(.plain)
+        .listSectionSpacing(.compact)
         .scrollContentBackground(.hidden)
         .background(appTheme.palette.background)
         .navigationTitle(viewModel.deck.name)
