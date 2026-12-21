@@ -12,7 +12,11 @@ final class VerifiedCatalogArtworkTests: XCTestCase {
             ("MF", "DAR", "050612_E_KIHONAKUENERUGI.jpg"),
             ("M5", "046", "m5-046h2n3b.png"),
             ("M6", "058", "m6-058-y8x2s.png"),
-            ("M6a", "001", "m6a_001_hc7df7eq.webp")
+            ("M6a", "001", "m6a_001_hc7df7eq.webp"),
+            ("M5", "115", "050335_P_MORUPEKOEX.jpg"),
+            ("M6", "112", "050553_T_HIGANANOSHINRAI.jpg"),
+            ("M6a", "119", "050949_P_JIXYARARANGA.jpg"),
+            ("M6a", "156", "050732_P_MSANAITOIEKKUSU.jpg")
         ]
         for (set, number, expected) in cases {
             XCTAssertEqual(art(set: set, number: number)?.lastPathComponent, expected, "\(set) \(number)")
@@ -24,7 +28,8 @@ final class VerifiedCatalogArtworkTests: XCTestCase {
             XCTAssertNotNil(art(set: "MF", number: number), number)
         }
         XCTAssertNil(art(set: "MF", number: "045"))
-        XCTAssertNil(art(set: "M6a", number: "156")) // publisher title differs from the feed
+        XCTAssertNil(art(set: "M6a", number: "151")) // publisher detail shows the two-card composite
+        XCTAssertNil(art(set: "M6a", number: "G")) // no verified distinct RGB artwork
         XCTAssertNil(art(set: "MF", number: "4294967297"))
         XCTAssertNil(art(set: "MF", number: "014", language: .appDefault))
         XCTAssertNil(art(set: "2016xy", number: "5", language: .appDefault))

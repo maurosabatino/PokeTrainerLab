@@ -23,7 +23,11 @@ enum VerifiedCatalogArtwork {
 
         let number = collectorNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let key = Int(number).flatMap { (1...999).contains($0) ? String(format: "%03d", $0) : nil } ?? number
-        switch setCode.uppercased() {
+        let code = setCode.uppercased()
+        if let filePath = officialDetailArtwork[code]?[key] {
+            return URL(string: "https://www.pokemon-card.com\(filePath)")
+        }
+        switch code {
         case "MF":
             return mf[key].flatMap { URL(string: "https://www.pokemon-card.com/assets/images/card_images/large/MF/\($0)") }
         case "M5":
@@ -36,6 +40,97 @@ enum VerifiedCatalogArtwork {
             return nil
         }
     }
+
+    // Exact set and collector numbers from the publisher's card detail
+    // pages (not inferred from URL patterns). M6a 156 is the page's Mega
+    // Gardevoir EX; the TCGdex name omits Mega, but its set/number identifies
+    // this printing unambiguously on both official product and detail pages.
+    private static let officialDetailArtwork: [String: [String: String]] = [
+        "M5": [
+            "082": "/assets/images/card_images/large/M5/050302_P_KARIKIRI.jpg",
+            "083": "/assets/images/card_images/large/M5/050303_P_GURENARUMA.jpg",
+            "084": "/assets/images/card_images/large/M5/050304_P_TOSAKINTO.jpg",
+            "085": "/assets/images/card_images/large/M5/050305_P_ASHIRENU.jpg",
+            "086": "/assets/images/card_images/large/M5/050306_P_RAIBORUTO.jpg",
+            "087": "/assets/images/card_images/large/M5/050307_P_YADORAN.jpg",
+            "088": "/assets/images/card_images/large/M5/050308_P_DADARIN.jpg",
+            "089": "/assets/images/card_images/large/M5/050309_P_FUOKUSURAI.jpg",
+            "090": "/assets/images/card_images/large/M5/050310_P_ZARUDO.jpg",
+            "091": "/assets/images/card_images/large/M5/050311_P_TORIDEPUSU.jpg",
+            "092": "/assets/images/card_images/large/M5/050312_P_DODEKABASHI.jpg",
+            "093": "/assets/images/card_images/large/M5/050313_P_SHIRUVUADEI.jpg",
+            "094": "/assets/images/card_images/large/M5/050314_P_RARANTESUEX.jpg",
+            "095": "/assets/images/card_images/large/M5/050315_P_HOERUOEX.jpg",
+            "096": "/assets/images/card_images/large/M5/050316_P_MZERAORAEX.jpg",
+            "097": "/assets/images/card_images/large/M5/050317_P_MSHIXYANDERAEX.jpg",
+            "098": "/assets/images/card_images/large/M5/050318_P_RAMUPARUDOEX.jpg",
+            "099": "/assets/images/card_images/large/M5/050319_P_MDAKURAIEX.jpg",
+            "100": "/assets/images/card_images/large/M5/050320_P_MORUPEKOEX.jpg",
+            "101": "/assets/images/card_images/large/M5/050321_P_MDORIXYUUZUEX.jpg",
+            "102": "/assets/images/card_images/large/M5/050322_T_AIANDEIFUENDA.jpg",
+            "103": "/assets/images/card_images/large/M5/050323_T_ENERUGITSUKEKAE.jpg",
+            "104": "/assets/images/card_images/large/M5/050324_T_KURASSHIXYUHANMA.jpg",
+            "105": "/assets/images/card_images/large/M5/050325_T_DAKUBERU.jpg",
+            "106": "/assets/images/card_images/large/M5/050326_T_GOUKAIBOMU.jpg",
+            "107": "/assets/images/card_images/large/M5/050327_T_BUREIBUBANGURU.jpg",
+            "108": "/assets/images/card_images/large/M5/050328_T_KASUMINOGENKI.jpg",
+            "109": "/assets/images/card_images/large/M5/050329_T_GURAJIONOKESSEN.jpg",
+            "110": "/assets/images/card_images/large/M5/050330_T_SABIGUMINOSHITAPPA.jpg",
+            "111": "/assets/images/card_images/large/M5/050331_T_MUKU.jpg",
+            "112": "/assets/images/card_images/large/M5/050332_P_MZERAORAEX.jpg",
+            "114": "/assets/images/card_images/large/M5/050334_P_MDAKURAIEX.jpg",
+            "115": "/assets/images/card_images/large/M5/050335_P_MORUPEKOEX.jpg",
+            "116": "/assets/images/card_images/large/M5/050336_T_GURAJIONOKESSEN.jpg",
+            "118": "/assets/images/card_images/large/M5/050338_P_MDAKURAIEX.jpg",
+        ],
+        "M6": [
+            "077": "/assets/images/card_images/large/M6/050518_P_AMEMOSU.jpg",
+            "078": "/assets/images/card_images/large/M6/050519_P_GADEI.jpg",
+            "079": "/assets/images/card_images/large/M6/050520_P_BUBAN.jpg",
+            "080": "/assets/images/card_images/large/M6/050521_P_KAIOGA.jpg",
+            "081": "/assets/images/card_images/large/M6/050522_P_EREKIBURU.jpg",
+            "082": "/assets/images/card_images/large/M6/050523_P_BACHINUNI.jpg",
+            "083": "/assets/images/card_images/large/M6/050524_P_RABUTOROSU.jpg",
+            "084": "/assets/images/card_images/large/M6/050525_P_GURADON.jpg",
+            "085": "/assets/images/card_images/large/M6/050526_P_MAIKA.jpg",
+            "086": "/assets/images/card_images/large/M6/050527_P_RURIRI.jpg",
+            "087": "/assets/images/card_images/large/M6/050528_P_CHIRUTARISU.jpg",
+            "088": "/assets/images/card_images/large/M6/050529_P_KAKUREON.jpg",
+            "089": "/assets/images/card_images/large/M6/050530_P_MGUSOKUMUSHIXYAIEKKUSU.jpg",
+            "090": "/assets/images/card_images/large/M6/050531_P_HITOROTOMUIEKKUSU.jpg",
+            "091": "/assets/images/card_images/large/M6/050532_P_YOWASHIIEKKUSU.jpg",
+            "092": "/assets/images/card_images/large/M6/050533_P_RAIKOUIEKKUSU.jpg",
+            "093": "/assets/images/card_images/large/M6/050534_P_MGORUGUIEKKUSU.jpg",
+            "094": "/assets/images/card_images/large/M6/050535_P_MKARAMANEROIEKKUSU.jpg",
+            "095": "/assets/images/card_images/large/M6/050536_P_MREKKUUZAIEKKUSU.jpg",
+            "096": "/assets/images/card_images/large/M6/050537_P_FUAIAROIEKKUSU.jpg",
+            "097": "/assets/images/card_images/large/M6/050538_T_BOUKENNORANTAN.jpg",
+            "098": "/assets/images/card_images/large/M6/050539_T_POKEMONKIXYATCHIXYA.jpg",
+            "099": "/assets/images/card_images/large/M6/050540_T_TOKUCHIXYUUCHIXYOKKI.jpg",
+            "100": "/assets/images/card_images/large/M6/050541_T_EMUSHINOMORIAGE.jpg",
+            "101": "/assets/images/card_images/large/M6/050542_T_GIRI.jpg",
+            "102": "/assets/images/card_images/large/M6/050543_T_HIGANANOSHINRAI.jpg",
+            "103": "/assets/images/card_images/large/M6/050544_T_FUUTORANNOSHIXYUGIXYOU.jpg",
+            "104": "/assets/images/card_images/large/M6/050545_E_GUROUKUSAENERUGI.jpg",
+            "105": "/assets/images/card_images/large/M6/050546_E_NITOROHONOOENERUGI.jpg",
+            "106": "/assets/images/card_images/large/M6/050547_E_BABURUMIZUENERUGI.jpg",
+            "107": "/assets/images/card_images/large/M6/050548_P_MGUSOKUMUSHIXYAIEKKUSU.jpg",
+            "108": "/assets/images/card_images/large/M6/050549_P_RAIKOUIEKKUSU.jpg",
+            "109": "/assets/images/card_images/large/M6/050550_P_MGORUGUIEKKUSU.jpg",
+            "110": "/assets/images/card_images/large/M6/050551_P_MREKKUUZAIEKKUSU.jpg",
+            "111": "/assets/images/card_images/large/M6/050552_T_GIRI.jpg",
+            "112": "/assets/images/card_images/large/M6/050553_T_HIGANANOSHINRAI.jpg",
+            "113": "/assets/images/card_images/large/M6/050554_P_MREKKUUZAIEKKUSU.jpg",
+        ],
+        "M6A": [
+            "119": "/assets/images/card_images/large/M6a/050949_P_JIXYARARANGA.jpg",
+            "121": "/assets/images/card_images/large/M6a/050951_P_METAMON.jpg",
+            "128": "/assets/images/card_images/large/M6a/050958_P_MIXYUUTSUIEKKUSU.jpg",
+            "129": "/assets/images/card_images/large/M6a/050959_P_MIXYUUIEKKUSU.jpg",
+            "131": "/assets/images/card_images/large/M6a/050961_P_GENGAIEKKUSU.jpg",
+            "156": "/assets/images/card_images/large/M6a/050732_P_MSANAITOIEKKUSU.jpg",
+        ],
+    ]
 
     // Card detail pages in the official MF 30th Premium Deck checklist (pg=959).
     private static let mf: [String: String] = [
