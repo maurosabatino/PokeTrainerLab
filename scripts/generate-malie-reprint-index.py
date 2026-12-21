@@ -52,6 +52,37 @@ def names(card):
     return result - {""}
 
 
+BASIC_ENERGY_SYMBOLS = {
+    "g": "grass", "r": "fire", "w": "water", "l": "lightning", "p": "psychic",
+    "f": "fighting", "d": "darkness", "m": "metal", "y": "fairy",
+}
+
+
+def basic_energy_name(raw):
+    """Recognize only explicit English Basic Energy names and their TCG tokens."""
+    match = re.fullmatch(r"basic (?:\{([a-z])\}|([a-z]+)) energy", canonical_name(raw))
+    if not match:
+        return None
+    symbol, word = match.groups()
+    if symbol:
+        return BASIC_ENERGY_SYMBOLS.get(symbol)
+    return word if word in BASIC_ENERGY_SYMBOLS.values() else None
+
+
+def matching_names(target_name, rows):
+    name = canonical_name(target_name)
+    if all(name in names(row) for row in rows):
+        return True
+    energy = basic_energy_name(name)
+    return bool(energy) and all(
+        str(row.get("card_type", "")).lower() == "energy"
+        and str(row.get("subtype", "")).lower() == "basic"
+        and basic_energy_name(row.get("name")) == energy
+        and [t.lower() for t in (row.get("types") or [])] == [energy]
+        for row in rows
+    )
+
+
 def build_set(set_code, entry):
     dex = read(f"{TCGDEX}/{set_code}")
     malie = read(MALIE + entry["path"])
@@ -77,8 +108,7 @@ def build_set(set_code, entry):
         target = matches[0]
         if not target.get("id") or not target.get("name"):
             continue
-        name = canonical_name(target["name"])
-        if any(name not in names(row) for row in rows):
+        if not matching_names(target["name"], rows):
             continue
         kinds = {str(row.get("card_type", "")).lower() for row in rows}
         ids = {(row.get("ext", {}).get("tcgl") or {}).get("archetypeID") for row in rows}

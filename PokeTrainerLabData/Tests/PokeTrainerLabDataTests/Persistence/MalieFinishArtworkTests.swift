@@ -65,6 +65,22 @@ final class MalieFinishArtworkTests: XCTestCase {
         XCTAssertNil(plain, "Unstamped issues must not borrow a stamped front.")
     }
 
+    func testBasicEnergySymbolsResolveTheExactItalianGoldPrinting() async {
+        let gold = await MalieFinishArtwork.images(for: sample(
+            foil: "holo", number: "230", archetype: "0xe70c9158",
+            deckLimit: "decklimit_energy_basic-fire-energy", set: "sv03", cardType: .energy
+        ))
+        XCTAssertEqual(gold?.front?.lastPathComponent, "sv3_it_230_std.png")
+        XCTAssertEqual(gold?.foil?.lastPathComponent, "sv3_it_230_std.foil.png")
+        XCTAssertEqual(gold?.etch?.lastPathComponent, "sv3_it_230_std.etch.png")
+
+        let wrongType = await MalieFinishArtwork.images(for: sample(
+            foil: "holo", number: "230", archetype: nil,
+            deckLimit: "decklimit_energy_basic-water-energy", set: "sv03", cardType: .energy
+        ))
+        XCTAssertNil(wrongType)
+    }
+
     func testUnknownAndNonStandardVariantsDoNotBorrowAnyArt() async {
         let disqualified = [
             sample(foil: "regular"),
@@ -100,7 +116,8 @@ final class MalieFinishArtworkTests: XCTestCase {
         number: String = "044",
         archetype: String? = "0x4610268d",
         deckLimit: String = "decklimit_pokemon_munkidori",
-        set: String = "sv08.5"
+        set: String = "sv08.5",
+        cardType: CardType = .pokemon
     ) -> CardSummary {
         let id = "\(set)-\(number)_\(language.identifier)__\(foil)"
         return CardSummary(
@@ -109,7 +126,7 @@ final class MalieFinishArtworkTests: XCTestCase {
                 variantID: id, functionalCardID: "munkidori", deckLimitID: deckLimit,
                 localizedNameKey: "munkidori", archetypeID: archetype
             ),
-            name: "Munkidori", cardType: .pokemon, language: language, setCode: set,
+            name: "Munkidori", cardType: cardType, language: language, setCode: set,
             collectorNumber: CollectorNumber(full: number, numerator: number, denominator: "", numeric: Int(number)),
             foil: CardFoil(type: foil), sourceProvider: .tcgDex, images: CardImages(front: sourceFront)
         )

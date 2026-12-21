@@ -1615,5 +1615,12 @@
 "sv03.5-206|es-ES|holo":["es/sv3-5/sv3-5_es_206_std.png","es/sv3-5/sv3-5_es_206_std.foil.png","es/sv3-5/sv3-5_es_206_std.etch.png"],
 "sv03.5-206|fr-FR|holo":["fr/sv3-5/sv3-5_fr_206_std.png","fr/sv3-5/sv3-5_fr_206_std.foil.png","fr/sv3-5/sv3-5_fr_206_std.etch.png"],
 "sv03.5-206|it-IT|holo":["it/sv3-5/sv3-5_it_206_std.png","it/sv3-5/sv3-5_it_206_std.foil.png","it/sv3-5/sv3-5_it_206_std.etch.png"],
-"sv03.5-206|pt-BR|holo":["ptbr/sv3-5/sv3-5_ptbr_206_std.png","ptbr/sv3-5/sv3-5_ptbr_206_std.foil.png","ptbr/sv3-5/sv3-5_ptbr_206_std.etch.png"]
+"sv03.5-206|pt-BR|holo":["ptbr/sv3-5/sv3-5_ptbr_206_std.png","ptbr/sv3-5/sv3-5_ptbr_206_std.foil.png","ptbr/sv3-5/sv3-5_ptbr_206_std.etch.png"],
+"sv03.5-207|de-DE|holo":["de/sv3-5/sv3-5_de_207_std.png","de/sv3-5/sv3-5_de_207_std.foil.png","de/sv3-5/sv3-5_de_207_std.etch.png"],
+"sv03.5-207|en-US|holo":["en/sv3-5/sv3-5_en_207_std.png","en/sv3-5/sv3-5_en_207_std.foil.png","en/sv3-5/sv3-5_en_207_std.etch.png"],
+"sv03.5-207|es-419|holo":["la/sv3-5/sv3-5_la_207_std.png","la/sv3-5/sv3-5_la_207_std.foil.png","la/sv3-5/sv3-5_la_207_std.etch.png"],
+"sv03.5-207|es-ES|holo":["es/sv3-5/sv3-5_es_207_std.png","es/sv3-5/sv3-5_es_207_std.foil.png","es/sv3-5/sv3-5_es_207_std.etch.png"],
+"sv03.5-207|fr-FR|holo":["fr/sv3-5/sv3-5_fr_207_std.png","fr/sv3-5/sv3-5_fr_207_std.foil.png","fr/sv3-5/sv3-5_fr_207_std.etch.png"],
+"sv03.5-207|it-IT|holo":["it/sv3-5/sv3-5_it_207_std.png","it/sv3-5/sv3-5_it_207_std.foil.png","it/sv3-5/sv3-5_it_207_std.etch.png"],
+"sv03.5-207|pt-BR|holo":["ptbr/sv3-5/sv3-5_ptbr_207_std.png","ptbr/sv3-5/sv3-5_ptbr_207_std.foil.png","ptbr/sv3-5/sv3-5_ptbr_207_std.etch.png"]
 }
