@@ -240,13 +240,33 @@ struct ExpansionBinderView: View {
     @ViewBuilder
     private func pocketContent(_ slot: CardCollectionSlot, owned: Bool) -> some View {
         if owned {
-            CardThumbnailImageView(card: slot.representativeCard)
-                .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
+            pocketArtwork(slot)
+        } else if slot.representativeCard.images.front != nil {
+            pocketArtwork(slot)
+                .saturation(0)
+                .opacity(0.55)
+                .overlay {
+                    RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
+                        .strokeBorder(theme.palette.border, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(theme.palette.textPrimary, theme.palette.surface)
+                        .padding(3)
+                        .accessibilityHidden(true)
+                }
         } else {
             pocketPlaceholder(number: number(slot))
         }
+    }
+
+    private func pocketArtwork(_ slot: CardCollectionSlot) -> some View {
+        CardThumbnailImageView(card: slot.representativeCard)
+            .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
     }
 
     private func pocketPlaceholder(number: String? = nil) -> some View {
