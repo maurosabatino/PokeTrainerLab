@@ -276,15 +276,6 @@ final class DeckDetailViewModel {
         editDeckCardsUseCase.copiesInDeck(deck, deckLimitID: card.identity.deckLimitID)
     }
 
-    /// Keep printing-level ownership distinct from playable copies pooled across functional equivalents.
-    func ownedCopies(for variantID: String) -> Int? {
-        ownershipByVariantID.map { $0[variantID]?.copiesCount ?? 0 }
-    }
-
-    func copiesOfPrinting(_ variantID: String) -> Int {
-        Int.saturatedSum(deck.cards.lazy.filter { $0.variantID == variantID }.map(\.quantity))
-    }
-
     private func applyEdit(_ edit: DeckCardEdit) async {
         guard let deckRepository, !isSavingEdit else { return }
         isSavingEdit = true
@@ -386,6 +377,15 @@ struct DeckProbabilityOption: Identifiable, Hashable {
 }
 
 extension DeckDetailViewModel {
+    /// Keep printing-level ownership distinct from playable copies pooled across functional equivalents.
+    func ownedCopies(for variantID: String) -> Int? {
+        ownershipByVariantID.map { $0[variantID]?.copiesCount ?? 0 }
+    }
+
+    func copiesOfPrinting(_ variantID: String) -> Int {
+        Int.saturatedSum(deck.cards.lazy.filter { $0.variantID == variantID }.map(\.quantity))
+    }
+
     // MARK: - Catalog search
 
     func loadSearchCatalog() async {
