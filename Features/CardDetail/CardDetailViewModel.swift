@@ -89,8 +89,11 @@ final class CardDetailViewModel {
             isLoading = false
         }
         do {
-            let loadedCard = try await cardRepository.card(id: cardID, language: cardLanguage)
-            let siblings = knownVariants.isEmpty ? await siblingVariants(of: loadedCard) : knownVariants
+            let loadedCard = try await cardRepository.cardForBrowsing(id: cardID, language: cardLanguage)
+            // The navigation payload is a snapshot. Anniversary aliases
+            // must use the same current classification as catalog browsing.
+            let useCatalogSiblings = knownVariants.isEmpty || loadedCard.setCode == "30th"
+            let siblings = useCatalogSiblings ? await siblingVariants(of: loadedCard) : knownVariants
             let related = await relatedPrintings(of: loadedCard)
             let printings = canonicalPrintings([loadedCard] + siblings + related, preferredSet: loadedCard.setCode)
             try Task.checkCancellation()
@@ -354,7 +357,9 @@ final class CardDetailViewModel {
     /// plain `__holo` and `__normal+stamp-…` beside the canonical
     /// `holo+stamp-…` foil (which may itself be the primary ID).
     static func legacyAliasIDs(for variant: PokemonCard) -> [String] {
-        guard let foilType = variant.foil?.type,
+        // The repository handles 30th with stronger evidence and a single
+        // language-preserving transaction. Do not mask an event print here.
+        guard variant.setCode != "30th", let foilType = variant.foil?.type,
               foilType.hasPrefix("holo+stamp-") else { return [] }
         let variantID = variant.identity.variantID
         let baseID = variantID.components(separatedBy: "__").first ?? variantID

@@ -8,7 +8,7 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
 
     private func printing(
         number: String = "001", suffix: String = "", foil: String?, image: String = "001",
-        set: String = "30th", language: CardLanguage = .appDefault
+        set: String = "30th", language: CardLanguage = .appDefault, front: URL? = nil
     ) -> PokemonCard {
         let id = "\(set)-\(number)_\(language.identifier)\(suffix)"
         return PokemonCard(
@@ -16,10 +16,10 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
             identity: CardIdentity(
                 variantID: id, functionalCardID: "exeggcute", deckLimitID: "exeggcute", localizedNameKey: "exeggcute"
             ),
-            name: "Exeggcute", cardType: .pokemon, language: language, setCode: set, setAbbreviation: "30C",
+            name: number == "010" ? "Ninetales" : "Exeggcute", cardType: .pokemon, language: language, setCode: set, setAbbreviation: "30C",
             collectorNumber: CollectorNumber(full: number, numerator: number, denominator: "128", numeric: Int(number)),
             foil: foil.map { CardFoil(type: $0) }, sourceMetadata: CardSourceMetadata(provider: .tcgDex),
-            images: CardImages(front: URL(string: "https://assets.example.com/\(image).webp"))
+            images: CardImages(front: front ?? URL(string: "https://assets.example.com/\(image).webp"))
         )
     }
 
@@ -81,5 +81,39 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
             XCTAssertNil(owned[cards[2].id])
             XCTAssertEqual(owned[cards[3].id]?.copiesCount, 1)
         }
+    }
+
+    func testNinetalesArtworkLocaleRefreshFoldsOnlyLegacyHoloAndKeepsCopies() async throws {
+        let db = try AppDatabase.inMemory()
+        let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
+        let itFront = URL(string: "https://assets.tcgdex.net/it/me/30th/010/high.webp")
+        let enFront = URL(string: "https://assets.tcgdex.net/en/me/30th/010/high.webp")
+        let primary = printing(number: "010", foil: "normal+stamp-30th-anniversary", front: itFront)
+        let phantom = printing(number: "010", suffix: "__holo", foil: "holo", front: enFront)
+        let event = printing(number: "010", suffix: "__holo+stamp-league", foil: "holo+stamp-league", front: itFront)
+        let english = printing(number: "010", foil: "normal+stamp-30th-anniversary", language: .english, front: enFront)
+        try await repo.upsert([phantom, event, english])
+        try await db.cardOwnershipRepository.saveAll([
+            CardOwnership(variantID: phantom.id, copiesByLanguage: [italian.identifier: 2, CardLanguage.english.identifier: 3]),
+            CardOwnership(variantID: event.id, copiesCount: 1),
+            CardOwnership(variantID: english.id, copiesCount: 4)
+        ])
+
+        // The regular sync path adds the refreshed artwork, not a fresh database.
+        try await repo.upsert([primary])
+        try await repo.upsert([primary])
+        let printings = try await FindCatalogPrintingsUseCase().execute(for: primary, in: repo)
+        XCTAssertEqual(Set(printings.map(\.id)), [primary.id, event.id])
+        let openedFromAnOldLink = try await repo.cardForBrowsing(id: phantom.id, language: italian)
+        XCTAssertEqual(openedFromAnOldLink.id, primary.id)
+        let exactSavedReference = try await repo.card(id: phantom.id, language: italian)
+        XCTAssertEqual(exactSavedReference.id, phantom.id)
+        let eventFromBrowsing = try await repo.cardForBrowsing(id: event.id, language: italian)
+        XCTAssertEqual(eventFromBrowsing.id, event.id)
+        let owned = try await db.cardOwnershipRepository.ownerships().dictionaryByVariantID()
+        XCTAssertEqual(owned[primary.id]?.copiesByLanguage, [italian.identifier: 2, CardLanguage.english.identifier: 3])
+        XCTAssertNil(owned[phantom.id])
+        XCTAssertEqual(owned[event.id]?.copiesCount, 1)
+        XCTAssertEqual(owned[english.id]?.copiesCount, 4)
     }
 }

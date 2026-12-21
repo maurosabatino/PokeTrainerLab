@@ -7,24 +7,44 @@ import PokeTrainerLabDomain
 /// for the same card and artwork, are aliases. Keep their catalog records
 /// addressable by ID for old decks, price history and collection references.
 enum AnniversaryCatalogAliases {
+    private static let primaryID = "substr(pokemon_card.id, 1, instr(pokemon_card.id, '__') - 1)"
+
+    /// Old syncs could fall back to the English CDN when a localized scan was
+    /// absent. Restrict equivalence to the publisher feed's generic card paths;
+    /// a distinct product scan or any distinct foil/etch artwork is not proof.
+    private static func standardArt(_ table: String) -> String {
+        let path = "'/me/30th/' || \(table).collector_number_numerator || '/high.webp'"
+        let localized = "substr(\(table).language, 1, instr(\(table).language || '-', '-') - 1)"
+        return """
+            \(table).image_front IN (
+                'https://assets.tcgdex.net/en' || \(path),
+                'https://assets.tcgdex.net/' || \(localized) || \(path)
+            )
+            """
+    }
+
     static let isAlias = """
         pokemon_card.set_code = '30th'
         AND lower(pokemon_card.source_provider) = 'tcgdex'
         AND (
-            (pokemon_card.foil_type = 'holo' AND substr(pokemon_card.id, -6) = '__holo')
+            (pokemon_card.foil_type = 'holo' AND pokemon_card.id = \(primaryID) || '__holo')
             OR (pokemon_card.foil_type = 'normal+stamp-30th-anniversary'
-                AND substr(pokemon_card.id, -31) = '__normal+stamp-30th-anniversary')
+                AND pokemon_card.id = \(primaryID) || '__normal+stamp-30th-anniversary')
         )
         AND EXISTS (
             SELECT 1 FROM pokemon_card AS primary_card
-            WHERE primary_card.id = substr(pokemon_card.id, 1, instr(pokemon_card.id, '__') - 1)
+            WHERE primary_card.id = \(primaryID)
+              AND primary_card.id = '30th-' || pokemon_card.collector_number_numerator || '_' || pokemon_card.language
               AND primary_card.language = pokemon_card.language
               AND primary_card.set_code = pokemon_card.set_code
               AND lower(primary_card.source_provider) = lower(pokemon_card.source_provider)
               AND primary_card.collector_number_numerator = pokemon_card.collector_number_numerator
               AND primary_card.deck_limit_id = pokemon_card.deck_limit_id
               AND primary_card.foil_type IN ('normal+stamp-30th-anniversary', 'holo+stamp-30th-anniversary')
-              AND primary_card.image_front = pokemon_card.image_front
+              AND (
+                  primary_card.image_front = pokemon_card.image_front
+                  OR (\(standardArt("primary_card")) AND \(standardArt("pokemon_card")))
+              )
               AND primary_card.image_foil IS pokemon_card.image_foil
               AND primary_card.image_etch IS pokemon_card.image_etch
         )
@@ -33,13 +53,24 @@ enum AnniversaryCatalogAliases {
     static let visibleSQL = "NOT (COALESCE((\(isAlias)), 0))"
     static var visible: SQL { SQL(sql: visibleSQL) }
 
+    static func canonicalID(for id: String, language: CardLanguage, in db: Database) throws -> String? {
+        guard id.hasPrefix("30th-"), id.contains("__") else { return nil }
+        return try String.fetchOne(
+            db, sql: """
+                SELECT \(primaryID) FROM pokemon_card
+                WHERE id = ? AND language = ? AND \(isAlias)
+                """,
+            arguments: [id, language.identifier]
+        )
+    }
+
     /// GRDB calls this inside a write transaction. Rewrite only ownership
     /// counters, preserving their language split, then delete the old counters
     /// in the same commit. A retry or reopening cannot add them twice.
     static func consolidateOwnership(in db: Database) throws {
         let pairs = try Row.fetchAll(db, sql: """
             SELECT pokemon_card.id AS alias_id, pokemon_card.language AS catalog_language,
-                   substr(pokemon_card.id, 1, instr(pokemon_card.id, '__') - 1) AS primary_id
+                   \(primaryID) AS primary_id
             FROM pokemon_card JOIN card_ownership ON card_ownership.variant_id = pokemon_card.id
             WHERE \(isAlias)
             """)

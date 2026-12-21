@@ -466,6 +466,24 @@ final class TCGDexMapperTests: XCTestCase {
         XCTAssertEqual(cards.first?.foil?.type, "holo+stamp-30th")
     }
 
+    func test_mapCards_publicNinetalesImportsOneStampedPrintingWithoutHoloFlag() throws {
+        let json = """
+        {"id":"30th-010","localId":"010","name":"Ninetales","category":"Pokemon",
+         "image":"https://assets.tcgdex.net/it/me/30th/010",
+         "variants":{"firstEdition":false,"holo":false,"normal":true,"reverse":false,"wPromo":false},
+         "variants_detailed":[
+          {"type":"normal","size":"standard","stamp":["30th-anniversary"],"variantId":"15i9grynjbpddvzw7dk089qr7vfcowuo"}],
+         "set":{"id":"30th","name":"30th Celebration"}}
+        """
+        let dto = try decoder.decode(TCGDexCardDetailDTO.self, from: Data(json.utf8))
+        let cards = TCGDexMapper.mapCards(
+            englishDetail: dto, localizedDetail: dto,
+            language: italian, fallbackSetCode: "30th", fallbackSetAbbreviation: "30C"
+        )
+        XCTAssertEqual(cards.map(\.id), ["30th-010_it-IT"])
+        XCTAssertEqual(cards.first?.foil?.type, "normal+stamp-30th-anniversary")
+    }
+
     // Same folding when a plain printing also exists: the holo flag
     // upgrades only the stamped row, booleans add no phantom rows.
     func test_mapCards_holoFlagUpgradesOnlyStampedRowBesidePlainNormal() throws {

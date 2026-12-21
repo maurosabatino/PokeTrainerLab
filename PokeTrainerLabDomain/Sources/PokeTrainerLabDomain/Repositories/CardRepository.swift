@@ -9,6 +9,8 @@ public protocol CardRepository: Sendable {
     /// card id can exist once per language, so language is never optional.
     /// Throws `CardRepositoryError.cardNotFound` when that exact row is absent.
     func card(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard
+    /// Browsing may follow a display alias; exact stored-ID lookups remain unchanged.
+    func cardForBrowsing(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard
     func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard]
     func cards(matchingName name: String, language: CardLanguage) async throws -> [PokemonCard]
     /// Returns all variants (regular, reverse-holo, etch, …) for the given set
@@ -35,6 +37,10 @@ public protocol CardRepository: Sendable {
 }
 
 public extension CardRepository {
+    func cardForBrowsing(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard {
+        try await card(id: id, language: language)
+    }
+
     func cards(language: CardLanguage) async throws -> [PokemonCard] {
         try await cards().filter { $0.language == language }
     }

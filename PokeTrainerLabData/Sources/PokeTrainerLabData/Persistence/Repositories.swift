@@ -128,16 +128,26 @@ struct GRDBCardRepository: CardRepository {
 
     func card(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard {
         try await database.dbWriter.read { db in
-            // PK is composite (id, language): filter on both so the same id in
-            // another language can never be returned non-deterministically.
-            guard let record = try PokemonCardRecord
-                .filter(Column("id") == id && Column("language") == language.identifier)
-                .fetchOne(db)
-            else {
-                throw CardRepositoryError.cardNotFound(id: id)
-            }
-            return try cardResolver.resolve(record, in: db)
+            try resolveCard(id: id, language: language, in: db)
         }
+    }
+
+    func cardForBrowsing(id: PokemonCard.ID, language: CardLanguage) async throws -> PokemonCard {
+        try await database.dbWriter.read { db in
+            let canonicalID = try AnniversaryCatalogAliases.canonicalID(for: id, language: language, in: db)
+            return try resolveCard(id: canonicalID ?? id, language: language, in: db)
+        }
+    }
+
+    private func resolveCard(id: PokemonCard.ID, language: CardLanguage, in db: Database) throws -> PokemonCard {
+        // IDs can repeat in other languages; use the composite catalog key.
+        guard let record = try PokemonCardRecord
+            .filter(Column("id") == id && Column("language") == language.identifier)
+            .fetchOne(db)
+        else {
+            throw CardRepositoryError.cardNotFound(id: id)
+        }
+        return try cardResolver.resolve(record, in: db)
     }
 
     func cards(matchingDeckLimitID deckLimitID: String, language: CardLanguage) async throws -> [PokemonCard] {
