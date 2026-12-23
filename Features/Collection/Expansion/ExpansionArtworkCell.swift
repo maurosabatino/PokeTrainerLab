@@ -11,6 +11,7 @@ struct ExpansionArtworkCell: View {
     let isSelected: Bool
     let relevance: CompetitiveRelevance?
     var graysMissingArtwork = false
+    var cachedPrice: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
@@ -37,6 +38,12 @@ struct ExpansionArtworkCell: View {
                     }
                 }
                 .frame(minHeight: 15)
+            }
+            if options.priceVisible {
+                Text(cachedPrice?.formatted(.currency(code: "EUR")) ?? "—")
+                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .lineLimit(1, reservesSpace: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,6 +88,10 @@ struct ExpansionArtworkCell: View {
             ? L10n.Common.Accessibility.ownedCopies(name: card.name, count: ownership?.totalOwnedCopiesCount ?? 0)
             : L10n.Common.Accessibility.notOwned(name: card.name)
         var text = [ownedText, card.collectorNumber.full]
+        if options.priceVisible {
+            text.append(ExpansionPresentationText.cachedPrice)
+            text.append(cachedPrice?.formatted(.currency(code: "EUR")) ?? ExpansionPresentationText.noPrice)
+        }
         if let relevance {
             text.append(L10n.Collection.Expansion.inDecksAccessibility(
                 copies: relevance.requiredCopies, decks: relevance.deckNames.joined(separator: ", ")

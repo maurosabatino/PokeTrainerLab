@@ -66,6 +66,56 @@ final class ExpansionPresentationTests {
     }
 
     @Test
+    func testGridPricePreferenceIsOptInAndPreservesLegacyLayout() throws {
+        var saved = ExpansionPresentation()
+        saved.grid.columns = 4
+        var decoded = try JSONDecoder().decode(ExpansionPresentation.self, from: JSONEncoder().encode(saved))
+        #expect(!decoded.grid.priceVisible)
+        #expect(decoded.grid.columns == 4)
+        decoded.grid.priceVisible = true
+        #expect(!decoded.list.showPrice)
+        #expect(try JSONDecoder().decode(ExpansionPresentation.self, from: JSONEncoder().encode(decoded)).grid.priceVisible)
+    }
+
+    @Test
+    func testCachedPricesDoNotLeakAcrossFinishesAndLanguages() {
+        let base = priceFixture(suffix: "")
+        let reverse = priceFixture(suffix: "__reverse")
+        let grouped = BuildCollectionSlotsUseCase().execute(cards: [base, reverse])
+        let ids = ExpansionCachedPriceLookup.ids(for: grouped, preferences: .default)
+        #expect(ids == [base.id])
+        let separated = CardCollectionSlot(
+            identity: .init(setCode: reverse.setCode, collectorNumber: "003", functionalCardID: reverse.id),
+            representativeCard: reverse, variants: [reverse]
+        )
+        #expect(ExpansionCachedPriceLookup.ids(for: [separated], preferences: .default).isEmpty)
+        let records = [
+            CardPricing(variantID: base.id, language: .italian, sourceProvider: .tcgDex, entries: [
+                .init(market: .cardmarket, currencyCode: "EUR", low: 2.50),
+                .init(market: .cardmarket, currencyCode: "EUR", variant: "reverse", low: 0.10),
+                .init(market: .tcgPlayer, currencyCode: "USD", low: 0.01)
+            ]),
+            CardPricing(variantID: reverse.id, language: .italian, sourceProvider: .tcgDex, entries: [
+                .init(market: .cardmarket, currencyCode: "EUR", low: 0.01)
+            ])
+        ]
+        #expect(ExpansionCachedPriceLookup.values(records: records, requested: ids) == [base.id: 2.50])
+        let wrongLanguage = CardPricing(variantID: base.id, language: .english, sourceProvider: .tcgDex, entries: records[0].entries)
+        #expect(ExpansionCachedPriceLookup.values(records: [wrongLanguage], requested: ids).isEmpty)
+    }
+
+    private func priceFixture(suffix: String) -> PokemonCard {
+        let id = "sv10.5b-003_it-IT\(suffix)"
+        return PokemonCard(
+            id: id, identity: CardIdentity(variantID: id, functionalCardID: "demo", deckLimitID: "demo", localizedNameKey: "demo"),
+            name: "Demo", cardType: .pokemon, language: .italian, setCode: "sv10.5b", setAbbreviation: "BLK",
+            collectorNumber: CollectorNumber(full: "003/086", numerator: "003", denominator: "086", numeric: 3),
+            foil: CardFoil(type: suffix.isEmpty ? "normal" : "reverse"), sourceMetadata: CardSourceMetadata(provider: .tcgDex),
+            images: CardImages(front: nil)
+        )
+    }
+
+    @Test
     func testAlbumCoverAndLastPartialPageDoNotConsumeCards() {
         let binder = ExpansionBinderPagination(count: 30, pockets: 9, skipFirstPage: true)
         #expect((binder.pageCount) == 5)

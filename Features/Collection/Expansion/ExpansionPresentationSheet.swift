@@ -105,6 +105,7 @@ struct ExpansionPresentationSheet: View {
                 option("expansion.presentation.number", isOn: $draft.grid.showNumber, id: "grid.number")
                 option("expansion.presentation.set_code", isOn: $draft.grid.showSetCode, id: "grid.setCode")
                 option("expansion.presentation.ownership", isOn: $draft.grid.showOwnership, id: "grid.ownership")
+                option("expansion.presentation.price", isOn: $draft.grid.priceVisible, id: "grid.price")
             }
         }
     }
@@ -369,6 +370,12 @@ private struct ExpansionPresentationPreview: View {
                             }
                         }
                         .foregroundStyle(palette.textSecondary)
+                    }
+                    if options.priceVisible {
+                        Text(verbatim: "—")
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(palette.textSecondary)
+                            .accessibilityLabel(ExpansionPresentationText.noPrice)
                     }
                 }
                 .lineLimit(1)

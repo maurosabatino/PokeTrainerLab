@@ -12,7 +12,13 @@ struct ExpansionGridOptions: Codable, Equatable {
     var showNumber = false
     var showSetCode = false
     var showOwnership = false
+    var showPrice: Bool?
     var grayMissingArtwork: Bool?
+
+    var priceVisible: Bool {
+        get { showPrice ?? false }
+        set { showPrice = newValue }
+    }
 
     var effectiveColumns: Int { min(4, max(2, columns)) }
 }
@@ -131,5 +137,34 @@ enum ExpansionPresentationText {
         case .list: L10n.Common.layoutList
         case .binder: binder
         }
+    }
+}
+
+/// Prices are for the exact base printing shown by the slot, never a sibling
+/// foil or another set. Read only the stored Cardmarket EUR estimates.
+enum ExpansionCachedPriceLookup {
+    static func ids(for slots: [CardCollectionSlot], preferences: MarketplacePreferences) -> Set<String> {
+        Set(slots.compactMap { slot in
+            let card = slot.representativeCard
+            let priceID = "\(card.setCode)-\(card.collectorNumber.numerator)_\(card.language.identifier)"
+            guard card.sourceMetadata.provider == .tcgDex, card.identity.variantID == priceID,
+                  preferences.isEnabled(.cardmarket, for: card.language) else { return nil }
+            return priceID
+        })
+    }
+
+    static func values(records: [CardPricing], requested: Set<String>) -> [String: Double] {
+        let evaluator = EvaluatePriceWatchUseCase()
+        var result: [String: Double] = [:]
+        for record in records where requested.contains(record.variantID) && record.sourceProvider == .tcgDex {
+            guard record.variantID.hasSuffix("_\(record.language.identifier)") else { continue }
+            let entries = record.entries.filter { $0.variant?.isEmpty != false }
+            let base = CardPricing(variantID: record.variantID, language: record.language,
+                                   sourceProvider: record.sourceProvider, entries: entries)
+            if let price = evaluator.cachedPriceEUR(pricing: base) {
+                result[record.variantID] = price
+            }
+        }
+        return result
     }
 }

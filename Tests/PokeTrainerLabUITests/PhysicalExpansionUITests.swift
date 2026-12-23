@@ -235,6 +235,46 @@ final class PhysicalExpansionUITests: XCTestCase {
         app.buttons["expansion.presentation.done"].tap()
     }
 
+    func testOptionalGridPriceShowsCachedListing() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "sv10.5b", query: "BLK")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap(); search.typeText("003")
+        let card = app.buttons["expansion.card.sv10.5b-003_it-IT"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        // The detail warms the exact printing's existing on-device price cache.
+        card.tap()
+        let price = app.buttons["cardLens.price"]
+        XCTAssertTrue(price.waitForExistence(timeout: 25))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        let options = app.buttons["expansion.presentation.open"]
+        options.tap()
+        let priceToggle = app.switches["expansion.presentation.grid.price"]
+        XCTAssertTrue(priceToggle.waitForExistence(timeout: 10))
+        if !priceToggle.isHittable { app.swipeUp() }
+        if priceToggle.value as? String == "0" {
+            priceToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(priceToggle.value as? String, "1")
+        app.buttons["expansion.presentation.done"].tap()
+        let cachedPrice = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Prezzo in cache", "€"), object: card)
+        XCTAssertEqual(XCTWaiter.wait(for: [cachedPrice], timeout: 15), .completed)
+        Thread.sleep(forTimeInterval: 2)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Grid with optional cached price"; shot.lifetime = .keepAlways; add(shot)
+        options.tap()
+        XCTAssertTrue(priceToggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(priceToggle.value as? String, "1")
+        priceToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        XCTAssertEqual(priceToggle.value as? String, "0")
+        app.buttons["expansion.presentation.done"].tap()
+    }
+
     func testRepeatedLargeExpansionDetailNavigation() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

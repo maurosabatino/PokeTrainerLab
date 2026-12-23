@@ -6,8 +6,6 @@ import SwiftUI
 /// the Navigation action so editing cannot accidentally open card detail.
 struct ExpansionCardRowView: View {
     @Environment(\.appTheme) private var appTheme
-    @Environment(\.cardPricingProvider) private var pricingProvider
-    @Environment(\.marketplacePreferencesStore) private var preferencesStore
     let slot: CardCollectionSlot
     let ownershipSummary: CardCollectionSlotOwnershipSummary?
     let relevance: CompetitiveRelevance?
@@ -16,7 +14,7 @@ struct ExpansionCardRowView: View {
     let isSelected: Bool
     let showsInlineEditor: Bool
     var graysMissingArtwork = false
-    @State private var cachedPrice: Double?
+    var cachedPrice: Double?
 
     var body: some View {
         HStack(spacing: PTLSpacing.sm) {
@@ -65,7 +63,6 @@ struct ExpansionCardRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .task(id: priceRequest) { await loadCachedPrice() }
     }
 
     private var thumbnail: some View {
@@ -111,29 +108,4 @@ struct ExpansionCardRowView: View {
         return parts.joined(separator: ", ")
     }
 
-    private var priceRequest: String? {
-        let card = slot.representativeCard
-        guard options.showPrice, !slot.hasMultipleVariants,
-              card.sourceMetadata.provider == .tcgDex,
-              !card.id.contains("__"),
-              preferencesStore?.preferences.isEnabled(.cardmarket, for: card.language) ?? true else { return nil }
-        return card.id
-    }
-
-    private func loadCachedPrice() async {
-        cachedPrice = nil
-        guard let request = priceRequest, let pricingProvider else { return }
-        let card = slot.representativeCard
-        let remoteID = "\(card.setCode)-\(card.collectorNumber.numerator)"
-        // Cache only, no network while scrolling. Never use a price for
-        // a different finish on grouped or non-primary rows.
-        let pricing = try? await pricingProvider.cachedPricing(cardID: remoteID, language: card.language)
-        guard !Task.isCancelled, priceRequest == request else { return }
-        if let pricing {
-            let entries = pricing.entries.filter { $0.variant?.isEmpty != false }
-            cachedPrice = EvaluatePriceWatchUseCase().cachedPriceEUR(pricing: CardPricing(
-                variantID: pricing.variantID, language: pricing.language, sourceProvider: pricing.sourceProvider, entries: entries
-            ))
-        }
-    }
 }

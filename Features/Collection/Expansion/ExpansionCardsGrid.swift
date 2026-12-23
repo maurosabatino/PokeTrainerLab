@@ -6,6 +6,8 @@ struct ExpansionCardsGrid: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.ptlImagePipeline) private var imagePipeline
+    @Environment(\.cardPricingRepository) private var pricingRepository
+    @Environment(\.marketplacePreferencesStore) private var marketplaceStore
     let layout: PTLCollectionLayout
     let gridOptions: ExpansionGridOptions
     let listOptions: ExpansionListOptions
@@ -37,6 +39,7 @@ struct ExpansionCardsGrid: View {
     /// the same reason as `cellFrameBox`: anchor updates from cell
     /// appearance must never invalidate the grid (slice J).
     @State private var prefetchBox = ExpansionPrefetchBox()
+    @State private var cachedPrices: [String: Double] = [:]
 
     private var visibleColumns: [GridItem] {
         let count = dynamicTypeSize.isAccessibilitySize ? min(2, gridOptions.effectiveColumns) : gridOptions.effectiveColumns
@@ -59,6 +62,7 @@ struct ExpansionCardsGrid: View {
             }
         }
         .coordinateSpace(name: Self.gridCoordinateSpace)
+        .task(id: priceIDs) { await loadCachedPrices() }
         .onPreferenceChange(ExpansionCellFramePreferenceKey.self) { frames in
             // Only tracked while selecting; visible cells only. The
             // box mutation does not invalidate any view.
@@ -177,6 +181,27 @@ struct ExpansionCardsGrid: View {
         }
     }
 
+    private var priceIDs: Set<String> {
+        guard layout == .grid ? gridOptions.priceVisible : listOptions.showPrice else { return [] }
+        return ExpansionCachedPriceLookup.ids(for: slots, preferences: marketplaceStore?.preferences ?? .default)
+    }
+
+    private func loadCachedPrices() async {
+        let requested = priceIDs
+        let retained = cachedPrices.filter { requested.contains($0.key) }
+        if cachedPrices != retained { cachedPrices = retained }
+        guard !requested.isEmpty, let pricingRepository else { return }
+        do {
+            let records = try await pricingRepository.pricing(variantIDs: Array(requested))
+            try Task.checkCancellation()
+            let prices = await Task.detached(priority: .utility) {
+                ExpansionCachedPriceLookup.values(records: records, requested: requested)
+            }.value
+            guard !Task.isCancelled, requested == priceIDs else { return }
+            if cachedPrices != prices { cachedPrices = prices }
+        } catch { /* Missing stored values remain unavailable; scrolling never requests prices. */ }
+    }
+
     private var showsInlineEditor: Bool {
         layout == .list && !isSelecting && listOptions.quickEdit && canEdit
     }
@@ -213,14 +238,14 @@ struct ExpansionCardsGrid: View {
             ExpansionArtworkCell(
                 slot: slot, ownership: ownershipBySlotID[slot.id], options: gridOptions,
                 isSelecting: isSelecting, isSelected: isSelected, relevance: relevance,
-                graysMissingArtwork: graysMissingArtwork
+                graysMissingArtwork: graysMissingArtwork, cachedPrice: cachedPrices[slot.representativeCard.id]
             )
         case .list:
             ExpansionCardRowView(
                 slot: slot, ownershipSummary: ownershipBySlotID[slot.id],
                 relevance: relevance, options: listOptions, isSelectionModeEnabled: isSelecting,
                 isSelected: isSelected, showsInlineEditor: showsInlineEditor,
-                graysMissingArtwork: graysMissingArtwork
+                graysMissingArtwork: graysMissingArtwork, cachedPrice: cachedPrices[slot.representativeCard.id]
             )
         }
     }
