@@ -217,7 +217,7 @@ extension CardDetailView {
             Image(systemName: "rectangle.stack.badge.plus")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(appTheme.palette.accentText)
-                .frame(width: 33, height: 33)
+                .frame(width: 38, height: 38)
                 .glassEffect(.regular.interactive(), in: Circle())
                 .overlay(alignment: .bottomTrailing) {
                     if count > 0 {
