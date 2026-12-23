@@ -71,41 +71,52 @@ extension CardDetailView {
     }
 
     private func lensArtwork(card: PokemonCard) -> some View {
-        Button {
-            isFullscreenPresented = true
-        } label: {
-            CardThumbnailImageView(card: card, bucket: .detail)
-                .frame(maxWidth: 244)
-                .aspectRatio(5.0 / 7.0, contentMode: .fit)
-                .ptlShadow(.card)
-                .padding(.horizontal, PTLSpacing.lg)
-                .padding(.vertical, PTLSpacing.xs)
-                .frame(maxWidth: .infinity)
-                .background {
-                    RadialGradient(
-                        colors: [appTheme.palette.accentSoft, appTheme.palette.background],
-                        center: .center, startRadius: 12, endRadius: 210
-                    )
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                        .background(appTheme.palette.surface, in: Circle())
-                        .foregroundStyle(appTheme.palette.accentText)
-                        .padding(PTLSpacing.xs)
-                        .accessibilityHidden(true)
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L10n.CardDetail.openFullscreen)
-        .accessibilityHint(L10n.CardDetail.fullscreenHint)
-        .accessibilityIdentifier("cardLens.artwork")
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-            let translation = value.translation
-            guard abs(translation.width) >= 48, abs(translation.width) > abs(translation.height) * 1.5 else { return }
-            browse(translation.width < 0 ? 1 : -1)
-        })
+        CardThumbnailImageView(card: card, bucket: .detail)
+            .frame(maxWidth: 244)
+            .aspectRatio(5.0 / 7.0, contentMode: .fit)
+            .ptlShadow(.card)
+            .padding(.horizontal, PTLSpacing.lg)
+            .padding(.vertical, PTLSpacing.xs)
+            .frame(maxWidth: .infinity)
+            .background {
+                RadialGradient(
+                    colors: [appTheme.palette.accentSoft, appTheme.palette.background],
+                    center: .center, startRadius: 12, endRadius: 210
+                )
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(appTheme.palette.surface, in: Circle())
+                    .foregroundStyle(appTheme.palette.accentText)
+                    .padding(PTLSpacing.xs)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            // One recognizer selects tap OR swipe. A native Button combined
+            // with a simultaneous drag can activate fullscreen after paging.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .exclusively(before: TapGesture())
+                    .onEnded { value in
+                        switch value {
+                        case .first(let drag):
+                            let translation = drag.translation
+                            guard abs(translation.width) >= 48,
+                                  abs(translation.width) > abs(translation.height) * 1.5 else { return }
+                            browse(translation.width < 0 ? 1 : -1)
+                        case .second:
+                            isFullscreenPresented = true
+                        }
+                    }
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(L10n.CardDetail.openFullscreen)
+            .accessibilityHint(L10n.CardDetail.fullscreenHint)
+            .accessibilityIdentifier("cardLens.artwork")
+            .accessibilityAction { isFullscreenPresented = true }
     }
 
     private func lensIdentity(card: PokemonCard, compact: Bool = false) -> some View {
