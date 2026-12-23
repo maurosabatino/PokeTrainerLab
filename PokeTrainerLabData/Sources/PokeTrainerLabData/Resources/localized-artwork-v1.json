@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "entries": {
+    "it-IT": {
+      "smp-sm198": "https://cdn.pokemon-france.com/wp-content/uploads/tcg/it/smp/SM198.webp"
+    }
+  },
+  "evidence": {
+    "it-IT/smp-sm198": "Italian Bulbasaur, SM198, Italian attacks Carica / Frustata, verified against the actual image bytes on 2026-12-22."
+  }
+}
