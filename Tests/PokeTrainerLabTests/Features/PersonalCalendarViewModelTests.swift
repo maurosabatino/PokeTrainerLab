@@ -1,9 +1,12 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class PersonalCalendarViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class PersonalCalendarViewModelTests {
+    @Test
     func testSaveEditDeleteAndReminderReschedule() async {
         let repository = InMemoryPersonalEventRepository()
         let scheduler = FakeReminderScheduler(granted: true)
@@ -18,24 +21,25 @@ final class PersonalCalendarViewModelTests: XCTestCase {
         )
 
         let saved = await model.save(event)
-        XCTAssertTrue(saved)
-        XCTAssertEqual(model.upcomingEvents.map(\.title), ["League night"])
-        XCTAssertEqual(model.nextEvent?.id, event.id)
-        XCTAssertEqual(scheduler.rescheduleCount, 1)
-        XCTAssertFalse(model.reminderDenied)
+        #expect(saved)
+        #expect((model.upcomingEvents.map(\.title)) == ["League night"])
+        #expect((model.nextEvent?.id) == (event.id))
+        #expect((scheduler.rescheduleCount) == 1)
+        #expect(!(model.reminderDenied))
 
         var edited = event
         edited.title = "League Cup"
         let editedSaved = await model.save(edited)
-        XCTAssertTrue(editedSaved)
-        XCTAssertEqual(model.events.count, 1)
-        XCTAssertEqual(model.events.first?.title, "League Cup")
+        #expect(editedSaved)
+        #expect((model.events.count) == 1)
+        #expect((model.events.first?.title) == "League Cup")
 
         await model.delete(edited)
-        XCTAssertTrue(model.events.isEmpty)
-        XCTAssertEqual(scheduler.rescheduleCount, 3)
+        #expect(model.events.isEmpty)
+        #expect((scheduler.rescheduleCount) == 3)
     }
 
+    @Test
     func testDeniedNotificationsSaveEventWithoutReminder() async {
         let model = PersonalCalendarViewModel(
             repository: InMemoryPersonalEventRepository(),
@@ -50,16 +54,17 @@ final class PersonalCalendarViewModelTests: XCTestCase {
 
         let saved = await model.save(event)
 
-        XCTAssertTrue(saved)
-        XCTAssertTrue(model.reminderDenied)
-        XCTAssertEqual(model.events.first?.reminderLeadTime, EventReminderLeadTime.none)
+        #expect(saved)
+        #expect(model.reminderDenied)
+        #expect((model.events.first?.reminderLeadTime) == (EventReminderLeadTime.none))
     }
 
+    @Test
     func testBlankTitleIsRejected() async {
         let model = PersonalCalendarViewModel(repository: InMemoryPersonalEventRepository())
         let saved = await model.save(PersonalEvent(title: "  ", startsAt: Date()))
-        XCTAssertFalse(saved)
-        XCTAssertTrue(model.events.isEmpty)
+        #expect(!saved)
+        #expect(model.events.isEmpty)
     }
 }
 

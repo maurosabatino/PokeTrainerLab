@@ -1,12 +1,14 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class ExpansionPresentationTests: XCTestCase {
+@Suite(.serialized)
+final class ExpansionPresentationTests {
+    @Test
     func testIndependentGridAndListPreferencesPerSetAndLanguage() throws {
         let suite = "ExpansionPresentationTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = ExpansionPresentationStore(defaults: defaults)
         let first = fixture("30th", language: .appDefault)
@@ -24,32 +26,34 @@ final class ExpansionPresentationTests: XCTestCase {
         store.save(saved, set: first)
         store.savePage(7, set: first)
 
-        XCTAssertEqual(store.load(set: first), saved)
-        XCTAssertEqual(store.page(set: first), 7)
+        #expect((store.load(set: first)) == saved)
+        #expect((store.page(set: first)) == 7)
         for set in [other, english] {
-            XCTAssertEqual(store.load(set: set), ExpansionPresentation())
-            XCTAssertEqual(store.page(set: set), 0)
+            #expect((store.load(set: set)) == ExpansionPresentation())
+            #expect((store.page(set: set)) == 0)
         }
     }
 
+    @Test
     func testAlbumCoverAndLastPartialPageDoNotConsumeCards() {
         let binder = ExpansionBinderPagination(count: 30, pockets: 9, skipFirstPage: true)
-        XCTAssertEqual(binder.pageCount, 5)
-        XCTAssertNil(binder.slotIndex(page: 0, pocket: 0))
-        XCTAssertEqual(binder.slotIndex(page: 1, pocket: 0), 0)
-        XCTAssertEqual(binder.slotIndex(page: 4, pocket: 2), 29)
-        XCTAssertNil(binder.slotIndex(page: 4, pocket: 3))
-        XCTAssertEqual(binder.page(containing: 29), 4)
+        #expect((binder.pageCount) == 5)
+        #expect((binder.slotIndex(page: 0, pocket: 0)) == nil)
+        #expect((binder.slotIndex(page: 1, pocket: 0)) == 0)
+        #expect((binder.slotIndex(page: 4, pocket: 2)) == 29)
+        #expect((binder.slotIndex(page: 4, pocket: 3)) == nil)
+        #expect((binder.page(containing: 29)) == 4)
     }
 
+    @Test
     func testAlbumReflowKeepsFirstVisibleCardOnNewPage() {
         let old = ExpansionBinderPagination(count: 161, pockets: 9, skipFirstPage: false)
         let new = ExpansionBinderPagination(count: 161, pockets: 12, skipFirstPage: true)
         let firstCard = 45
         let destination = new.preservingAnchor(from: old, page: 5)
-        XCTAssertEqual(destination, new.page(containing: firstCard))
-        XCTAssertEqual(ExpansionBinderPagination.normalizedNumber(" TG01 "), "TG1")
-        XCTAssertEqual(ExpansionBinderPagination.normalizedNumber("#007a"), "7A")
+        #expect(destination == (new.page(containing: firstCard)))
+        #expect((ExpansionBinderPagination.normalizedNumber(" TG01 ")) == "TG1")
+        #expect((ExpansionBinderPagination.normalizedNumber("#007a")) == "7A")
     }
 
     private func fixture(_ code: String, language: CardLanguage) -> CardSet {

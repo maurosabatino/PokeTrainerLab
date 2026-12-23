@@ -1,20 +1,24 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
-final class HomeDashboardBuilderTests: XCTestCase {
+@Suite(.serialized)
+final class HomeDashboardBuilderTests {
+    @Test
     func test_greetingPeriod_boundaries() {
-        XCTAssertEqual(HomeGreetingPeriod(hour: 4), .night)
-        XCTAssertEqual(HomeGreetingPeriod(hour: 5), .morning)
-        XCTAssertEqual(HomeGreetingPeriod(hour: 11), .morning)
-        XCTAssertEqual(HomeGreetingPeriod(hour: 12), .afternoon)
-        XCTAssertEqual(HomeGreetingPeriod(hour: 17), .afternoon)
-        XCTAssertEqual(HomeGreetingPeriod(hour: 18), .evening)
-        XCTAssertEqual(HomeGreetingPeriod(hour: 22), .evening)
-        XCTAssertEqual(HomeGreetingPeriod(hour: 23), .night)
-        XCTAssertEqual(HomeGreetingPeriod(hour: 0), .night)
+        #expect(HomeGreetingPeriod(hour: 4) == .night)
+        #expect(HomeGreetingPeriod(hour: 5) == .morning)
+        #expect(HomeGreetingPeriod(hour: 11) == .morning)
+        #expect(HomeGreetingPeriod(hour: 12) == .afternoon)
+        #expect(HomeGreetingPeriod(hour: 17) == .afternoon)
+        #expect(HomeGreetingPeriod(hour: 18) == .evening)
+        #expect(HomeGreetingPeriod(hour: 22) == .evening)
+        #expect(HomeGreetingPeriod(hour: 23) == .night)
+        #expect(HomeGreetingPeriod(hour: 0) == .night)
     }
 
+    @Test
     func test_upcomingEvents_futureOnlySoonestFirstCapped() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         let past = PersonalEvent(title: "Past", startsAt: now.addingTimeInterval(-60))
@@ -28,11 +32,12 @@ final class HomeDashboardBuilderTests: XCTestCase {
         let upcoming = HomeDashboardBuilder.upcomingEvents(
             events: [past, atNow] + future.reversed(), now: now
         )
-        XCTAssertEqual(upcoming.count, HomeDashboardBuilder.upcomingLimit)
-        XCTAssertEqual(upcoming.first?.title, "Event 1")
-        XCTAssertEqual(upcoming.last?.title, "Event 8")
+        #expect((upcoming.count) == (HomeDashboardBuilder.upcomingLimit))
+        #expect((upcoming.first?.title) == "Event 1")
+        #expect((upcoming.last?.title) == "Event 8")
     }
 
+    @Test
     func test_build_recentMatchesTrendAndStatistics() {
         let base = Date(timeIntervalSince1970: 1_000_000)
         let outcomes: [MatchOutcome] = [
@@ -50,27 +55,29 @@ final class HomeDashboardBuilderTests: XCTestCase {
             events: [], matches: matches, watchAlerts: [],
             watchlistCount: 0, watchlistChecked: true, now: base
         ))
-        XCTAssertEqual(summary.recentMatches.count, 5)
-        XCTAssertEqual(summary.recentMatches.first?.opponentArchetype.name, "Opponent 11")
-        XCTAssertEqual(summary.trendPoints.count, 10)
+        #expect((summary.recentMatches.count) == 5)
+        #expect((summary.recentMatches.first?.opponentArchetype.name) == "Opponent 11")
+        #expect((summary.trendPoints.count) == 10)
         // Last ten chronologically: tie, win, win, loss, win, tie, win,
         // loss, win, win -> score 0.5+1+1+0+1+0.5+1+0+1+1 = 7.
-        XCTAssertEqual(summary.trendPoints.last?.scoreRate ?? 0, 0.7, accuracy: 0.0001)
-        XCTAssertEqual(summary.recentStatistics.wins, 6)
-        XCTAssertEqual(summary.recentStatistics.losses, 2)
-        XCTAssertEqual(summary.recentStatistics.ties, 2)
+        #expect(isApproximatelyEqual(summary.trendPoints.last?.scoreRate ?? 0, 0.7, accuracy: 0.0001))
+        #expect((summary.recentStatistics.wins) == 6)
+        #expect((summary.recentStatistics.losses) == 2)
+        #expect((summary.recentStatistics.ties) == 2)
     }
 
+    @Test
     func test_build_noMatches_emptyTrend() {
         let summary = HomeDashboardBuilder.build(HomeDashboardInput(
             events: [], matches: [], watchAlerts: [],
             watchlistCount: 0, watchlistChecked: false, now: Date()
         ))
-        XCTAssertTrue(summary.recentMatches.isEmpty)
-        XCTAssertTrue(summary.trendPoints.isEmpty)
-        XCTAssertEqual(summary.recentStatistics.totalMatches, 0)
+        #expect(summary.recentMatches.isEmpty)
+        #expect(summary.trendPoints.isEmpty)
+        #expect((summary.recentStatistics.totalMatches) == 0)
     }
 
+    @Test
     func test_missingSummary_countsCopiesAndDistinctCards() {
         let gaps = [
             CardGap(deckLimitID: "a", name: "A", required: 4, owned: 1),
@@ -78,10 +85,11 @@ final class HomeDashboardBuilderTests: XCTestCase {
             CardGap(deckLimitID: "c", name: "C", required: 1, owned: 0)
         ]
         let summary = HomeDashboardBuilder.missingSummary(gaps: gaps)
-        XCTAssertEqual(summary.copies, 4)
-        XCTAssertEqual(summary.distinctCards, 2)
+        #expect((summary.copies) == 4)
+        #expect((summary.distinctCards) == 2)
     }
 
+    @Test
     func test_mainCard_prefersPokemonWithArtworkThenQuantity() {
         let trainer = Self.card(id: "trainer", name: "Trainer", type: .trainer, hasArtwork: true)
         let plain = Self.card(id: "plain", name: "Plain", type: .pokemon, hasArtwork: false)
@@ -96,13 +104,8 @@ final class HomeDashboardBuilderTests: XCTestCase {
         let catalog = Dictionary(
             uniqueKeysWithValues: [trainer, plain, ace, support].map { ($0.id, $0) }
         )
-        XCTAssertEqual(
-            HomeDashboardBuilder.mainCard(deck: deck, cardsByVariantID: catalog)?.id,
-            "ace"
-        )
-        XCTAssertNil(
-            HomeDashboardBuilder.mainCard(deck: deck, cardsByVariantID: [:])
-        )
+        #expect((HomeDashboardBuilder.mainCard(deck: deck, cardsByVariantID: catalog)?.id) == "ace")
+        #expect((HomeDashboardBuilder.mainCard(deck: deck, cardsByVariantID: [:])) == nil)
     }
 
     private static func deckCard(
@@ -139,7 +142,9 @@ final class HomeDashboardBuilderTests: XCTestCase {
 }
 
 @MainActor
-final class HomeDashboardViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class HomeDashboardViewModelTests {
+    @Test
     func test_load_watchlistAlertFromCacheAndChecked() async {
         let item = Self.watchItem()
         let viewModel = HomeDashboardViewModel()
@@ -150,12 +155,13 @@ final class HomeDashboardViewModelTests: XCTestCase {
             pricingProvider: StubPricingProvider(pricing: Self.pricing(low: 40)),
             logger: nil
         ))
-        XCTAssertEqual(viewModel.summary.watchAlerts.count, 1)
-        XCTAssertEqual(viewModel.summary.watchAlerts.first?.priceEUR, 40)
-        XCTAssertTrue(viewModel.summary.watchlistChecked)
-        XCTAssertFalse(viewModel.watchlistUnavailable)
+        #expect((viewModel.summary.watchAlerts.count) == 1)
+        #expect((viewModel.summary.watchAlerts.first?.priceEUR) == 40)
+        #expect(viewModel.summary.watchlistChecked)
+        #expect(!(viewModel.watchlistUnavailable))
     }
 
+    @Test
     func test_load_watchlistWithoutCachedPrice_isUncheckedNotEmpty() async {
         let viewModel = HomeDashboardViewModel()
         await viewModel.load(HomeDashboardViewModel.LoadRequest(
@@ -165,11 +171,12 @@ final class HomeDashboardViewModelTests: XCTestCase {
             pricingProvider: StubPricingProvider(pricing: nil),
             logger: nil
         ))
-        XCTAssertTrue(viewModel.summary.watchAlerts.isEmpty)
-        XCTAssertEqual(viewModel.summary.watchlistCount, 1)
-        XCTAssertFalse(viewModel.summary.watchlistChecked)
+        #expect(viewModel.summary.watchAlerts.isEmpty)
+        #expect((viewModel.summary.watchlistCount) == 1)
+        #expect(!(viewModel.summary.watchlistChecked))
     }
 
+    @Test
     func test_load_missingRepositories_sectionsUnavailable() async {
         let viewModel = HomeDashboardViewModel()
         await viewModel.load(HomeDashboardViewModel.LoadRequest(
@@ -179,11 +186,11 @@ final class HomeDashboardViewModelTests: XCTestCase {
             pricingProvider: nil,
             logger: nil
         ))
-        XCTAssertTrue(viewModel.eventsUnavailable)
-        XCTAssertTrue(viewModel.matchesUnavailable)
-        XCTAssertTrue(viewModel.watchlistUnavailable)
-        XCTAssertTrue(viewModel.summary.upcomingEvents.isEmpty)
-        XCTAssertTrue(viewModel.summary.recentMatches.isEmpty)
+        #expect(viewModel.eventsUnavailable)
+        #expect(viewModel.matchesUnavailable)
+        #expect(viewModel.watchlistUnavailable)
+        #expect(viewModel.summary.upcomingEvents.isEmpty)
+        #expect(viewModel.summary.recentMatches.isEmpty)
     }
 
     private static func watchItem() -> PriceWatchItem {

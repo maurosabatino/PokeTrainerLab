@@ -1,6 +1,6 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 /// Launch snapshot for the Pokédex: summary-only species persisted to
@@ -8,7 +8,8 @@ import XCTest
 /// replaced (and re-saved) by the background full-catalog refresh.
 /// Typed stubs, temp-directory store, no live data.
 @MainActor
-final class PokedexSnapshotTests: XCTestCase {
+@Suite(.serialized)
+final class PokedexSnapshotTests {
     private enum StubError: Error { case offline }
 
     private struct CardStub: CardRepository {
@@ -90,39 +91,42 @@ final class PokedexSnapshotTests: XCTestCase {
         )
     }
 
+    @Test
     func testSnapshotRoundtripKeepsSummaryCountsWithoutPrintings() throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
 
         try store.save(PokedexSnapshot(catalog: makeCatalog(), language: .english))
-        let loaded = try XCTUnwrap(store.load(language: .english))
+        let loaded = try #require(store.load(language: .english))
 
-        XCTAssertEqual(loaded.version, PokedexSnapshot.currentVersion)
-        XCTAssertEqual(loaded.pokemonCardsWithoutDexID, 1)
-        XCTAssertEqual(loaded.pokemonCardsTotal, 3)
+        #expect((loaded.version) == (PokedexSnapshot.currentVersion))
+        #expect((loaded.pokemonCardsWithoutDexID) == 1)
+        #expect((loaded.pokemonCardsTotal) == 3)
         let catalog = loaded.makeCatalog()
-        let species = try XCTUnwrap(catalog.species(dexID: 1))
-        XCTAssertTrue(species.isSummaryOnly)
-        XCTAssertTrue(species.printings.isEmpty)
-        XCTAssertEqual(species.displayName, "Bulbasaur")
-        XCTAssertEqual(Set(species.searchableNames), ["Bulbasaur", "Bulbasaur ex"])
-        XCTAssertEqual(species.printingsCount, 2)
-        XCTAssertEqual(species.cardCount, 2)
-        XCTAssertEqual(species.ownedPrintingsCount, 1)
-        XCTAssertEqual(species.ownedCopies, 3)
+        let species = try #require(catalog.species(dexID: 1))
+        #expect(species.isSummaryOnly)
+        #expect(species.printings.isEmpty)
+        #expect((species.displayName) == "Bulbasaur")
+        #expect(Set(species.searchableNames) == ["Bulbasaur", "Bulbasaur ex"])
+        #expect((species.printingsCount) == 2)
+        #expect((species.cardCount) == 2)
+        #expect((species.ownedPrintingsCount) == 1)
+        #expect((species.ownedCopies) == 3)
     }
 
+    @Test
     func testSnapshotForAnotherLanguageIsStale() throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
 
         try store.save(PokedexSnapshot(catalog: makeCatalog(), language: .english))
-        XCTAssertNil(store.load(language: .appDefault))
-        XCTAssertNil(store.load(language: .japanese))
-        XCTAssertNil(store.load(language: nil))
-        XCTAssertNotNil(store.load(language: .english))
+        #expect((store.load(language: .appDefault)) == nil)
+        #expect((store.load(language: .japanese)) == nil)
+        #expect((store.load(language: nil)) == nil)
+        #expect((store.load(language: .english)) != nil)
     }
 
+    @Test
     func testSnapshotWithStaleVersionOrCorruptFileIsIgnored() throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -136,12 +140,13 @@ final class PokedexSnapshotTests: XCTestCase {
             species: current.species
         )
         try store.save(stale)
-        XCTAssertNil(store.load(language: .english))
+        #expect((store.load(language: .english)) == nil)
 
         try Data("not json".utf8).write(to: store.fileURL)
-        XCTAssertNil(store.load(language: .english))
+        #expect((store.load(language: .english)) == nil)
     }
 
+    @Test
     func testViewModelRefreshReplacesAndResavesSnapshot() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -159,25 +164,26 @@ final class PokedexSnapshotTests: XCTestCase {
         )
 
         // Initialization does not synchronously publish a disk snapshot.
-        XCTAssertNil(model.catalog)
-        XCTAssertFalse(model.hasLoadedFreshCatalog)
+        #expect((model.catalog) == nil)
+        #expect(!(model.hasLoadedFreshCatalog))
 
         await model.load()
 
-        XCTAssertFalse(model.isShowingSnapshot)
-        XCTAssertTrue(model.hasLoadedFreshCatalog)
-        XCTAssertNil(model.errorMessage)
-        let fresh = try XCTUnwrap(model.species(dexID: 1))
-        XCTAssertFalse(fresh.isSummaryOnly)
-        XCTAssertEqual(fresh.printings.count, 1)
-        XCTAssertEqual(fresh.ownedCopies, 5)
+        #expect(!(model.isShowingSnapshot))
+        #expect(model.hasLoadedFreshCatalog)
+        #expect((model.errorMessage) == nil)
+        let fresh = try #require(model.species(dexID: 1))
+        #expect(!(fresh.isSummaryOnly))
+        #expect((fresh.printings.count) == 1)
+        #expect((fresh.ownedCopies) == 5)
 
         // Re-saved for the next launch with the fresh counts.
-        let resaved = try XCTUnwrap(store.load(language: .english))
-        XCTAssertEqual(resaved.species.first?.printingsCount, 1)
-        XCTAssertEqual(resaved.species.first?.ownedCopies, 5)
+        let resaved = try #require(store.load(language: .english))
+        #expect((resaved.species.first?.printingsCount) == 1)
+        #expect((resaved.species.first?.ownedCopies) == 5)
     }
 
+    @Test
     func testViewModelIgnoresStaleLanguageSnapshot() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -190,11 +196,12 @@ final class PokedexSnapshotTests: XCTestCase {
         )
         await model.load()
 
-        XCTAssertTrue(model.hasLoadedFreshCatalog)
-        XCTAssertFalse(model.isShowingSnapshot)
-        XCTAssertTrue(model.visibleSpecies.isEmpty)
+        #expect(model.hasLoadedFreshCatalog)
+        #expect(!(model.isShowingSnapshot))
+        #expect(model.visibleSpecies.isEmpty)
     }
 
+    @Test
     func testFailedRefreshKeepsSnapshotAndStaysRetryable() async throws {
         let (store, directory) = makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -207,10 +214,10 @@ final class PokedexSnapshotTests: XCTestCase {
         )
         await model.load()
 
-        XCTAssertTrue(model.isShowingSnapshot)
-        XCTAssertTrue(model.refreshFailed)
-        XCTAssertFalse(model.hasLoadedFreshCatalog)
-        XCTAssertNil(model.errorMessage)
-        XCTAssertEqual(model.visibleSpecies.map(\.dexID), [1])
+        #expect(model.isShowingSnapshot)
+        #expect(model.refreshFailed)
+        #expect(!(model.hasLoadedFreshCatalog))
+        #expect((model.errorMessage) == nil)
+        #expect((model.visibleSpecies.map(\.dexID)) == [1])
     }
 }

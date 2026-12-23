@@ -1,27 +1,30 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabDesignSystem
 
 /// Theme catalog guarantees: exact approved Studio pulito values, WCAG
 /// AA contrast for every text-bearing pair in every catalog theme
 /// (light and dark), a complete declarative registry, visibly distinct
 /// palettes, and shape radii inside the documented ranges.
-final class PTLDesignTokenTests: XCTestCase {
+@Suite(.serialized)
+final class PTLDesignTokenTests {
+    @Test
     func test_studioLightMatchesApprovedTokens() {
         let spec = PTLColors.spec(for: .studio)
-        XCTAssertEqual(spec.background.light, 0xF4F6F9)
-        XCTAssertEqual(spec.surface.light, 0xFFFFFF)
-        XCTAssertEqual(spec.surfaceMuted.light, 0xE9EDF3)
-        XCTAssertEqual(spec.textPrimary.light, 0x17233B)
+        #expect((spec.background.light) == 0xF4F6F9)
+        #expect((spec.surface.light) == 0xFFFFFF)
+        #expect((spec.surfaceMuted.light) == 0xE9EDF3)
+        #expect((spec.textPrimary.light) == 0x17233B)
         // textSecondary/accent darkened in the 2026-12-17 accessibility
         // audit so every text pair clears WCAG AA (see PTLColors).
-        XCTAssertEqual(spec.textSecondary.light, 0x55657D)
-        XCTAssertEqual(spec.accent.light, 0x486AB8)
-        XCTAssertEqual(spec.accentSoft.light, 0xDCE6F7)
-        XCTAssertEqual(spec.success.light, 0x1E7A5A)
-        XCTAssertEqual(spec.successSoft.light, 0xC9F0DC)
+        #expect((spec.textSecondary.light) == 0x55657D)
+        #expect((spec.accent.light) == 0x486AB8)
+        #expect((spec.accentSoft.light) == 0xDCE6F7)
+        #expect((spec.success.light) == 0x1E7A5A)
+        #expect((spec.successSoft.light) == 0xC9F0DC)
     }
 
+    @Test
     func test_allThemesMeetAAContrastLightAndDark() {
         for theme in AppTheme.allCases {
             let spec = PTLColors.spec(for: theme)
@@ -57,35 +60,31 @@ final class PTLDesignTokenTests: XCTestCase {
                 (spec.danger, spec.background)
             ]
             for (foreground, background) in pairs {
-                XCTAssertGreaterThanOrEqual(
-                    contrastRatio(foreground.light, background.light), 4.5,
-                    "\(theme) light pair below AA"
-                )
-                XCTAssertGreaterThanOrEqual(
-                    contrastRatio(foreground.dark, background.dark), 4.5,
-                    "\(theme) dark pair below AA"
-                )
+                #expect(contrastRatio(foreground.light, background.light) >= 4.5, Comment(rawValue: "\(theme) light pair below AA"))
+                #expect(contrastRatio(foreground.dark, background.dark) >= 4.5, Comment(rawValue: "\(theme) dark pair below AA"))
             }
         }
     }
 
+    @Test
     func test_cornerRadiiStayInDocumentedRanges() {
         for theme in AppTheme.allCases {
-            XCTAssertTrue((24 ... 28).contains(theme.cornerRadius), "\(theme) card radius")
-            XCTAssertTrue((16 ... 20).contains(theme.gridCardRadius), "\(theme) grid radius")
+            #expect((24 ... 28).contains(theme.cornerRadius), Comment(rawValue: "\(theme) card radius"))
+            #expect((16 ... 20).contains(theme.gridCardRadius), Comment(rawValue: "\(theme) grid radius"))
         }
-        XCTAssertEqual(PTLCornerRadius.tabBar, 32)
-        XCTAssertEqual(PTLCornerRadius.tabBarMargin, 16)
-        XCTAssertTrue((24 ... 28).contains(PTLCornerRadius.card))
-        XCTAssertTrue((16 ... 20).contains(PTLCornerRadius.gridCard))
+        #expect((PTLCornerRadius.tabBar) == 32)
+        #expect((PTLCornerRadius.tabBarMargin) == 16)
+        #expect((24 ... 28).contains(PTLCornerRadius.card))
+        #expect((16 ... 20).contains(PTLCornerRadius.gridCard))
     }
 
+    @Test
     func test_catalogRegistryIsCompleteAndPalettesAreDistinct() {
         // Every case has a registry entry (a theme added without one
         // would silently fall back to Studio and fail here), and the
         // catalog is the full ten-theme set.
-        XCTAssertEqual(Set(AppTheme.registry.keys), Set(AppTheme.allCases))
-        XCTAssertEqual(AppTheme.allCases.count, 10)
+        #expect(Set(AppTheme.registry.keys) == Set(AppTheme.allCases))
+        #expect((AppTheme.allCases.count) == 10)
         // No two themes share a palette, and the visible identity
         // tokens (background, accent, hero) are never all equal, so
         // switching theme is always perceptible.
@@ -93,13 +92,10 @@ final class PTLDesignTokenTests: XCTestCase {
             for other in AppTheme.allCases.dropFirst(index + 1) {
                 let spec = PTLColors.spec(for: theme)
                 let otherSpec = PTLColors.spec(for: other)
-                XCTAssertNotEqual(spec, otherSpec, "\(theme) vs \(other)")
-                XCTAssertFalse(
-                    spec.background == otherSpec.background
+                #expect(spec != otherSpec, Comment(rawValue: "\(theme) vs \(other)"))
+                #expect(!(spec.background == otherSpec.background
                         && spec.accent == otherSpec.accent
-                        && spec.hero == otherSpec.hero,
-                    "\(theme) vs \(other) would look identical"
-                )
+                        && spec.hero == otherSpec.hero), Comment(rawValue: "\(theme) vs \(other) would look identical"))
             }
         }
         // Studio pulito and Album stay cold: blue channel dominates red
@@ -109,20 +105,21 @@ final class PTLDesignTokenTests: XCTestCase {
         for theme in [AppTheme.studio, .album] {
             let spec = PTLColors.spec(for: theme)
             for hex in [spec.background.light, spec.surfaceMuted.light, spec.accentSoft.light] {
-                XCTAssertGreaterThan(hex & 0xFF, (hex >> 16) & 0xFF, "\(theme)")
+                #expect((hex & 0xFF) > ((hex >> 16) & 0xFF), Comment(rawValue: "\(theme)"))
             }
         }
     }
 
+    @Test
     func test_spacingScaleIsMonotonicAndMotionRespectsReduceMotion() {
         let scale = [
             PTLSpacing.xxs, PTLSpacing.xs, PTLSpacing.sm, PTLSpacing.md,
             PTLSpacing.lg, PTLSpacing.xl, PTLSpacing.xxl
         ]
-        XCTAssertEqual(scale, scale.sorted())
-        XCTAssertGreaterThan(PTLSpacing.section, PTLSpacing.lg)
-        XCTAssertNil(PTLMotion.animation(PTLMotion.quick, reduceMotion: true))
-        XCTAssertNotNil(PTLMotion.animation(PTLMotion.quick, reduceMotion: false))
+        #expect(scale == (scale.sorted()))
+        #expect((PTLSpacing.section) > (PTLSpacing.lg))
+        #expect((PTLMotion.animation(PTLMotion.quick, reduceMotion: true)) == nil)
+        #expect((PTLMotion.animation(PTLMotion.quick, reduceMotion: false)) != nil)
     }
 
     private func contrastRatio(_ first: UInt32, _ second: UInt32) -> Double {

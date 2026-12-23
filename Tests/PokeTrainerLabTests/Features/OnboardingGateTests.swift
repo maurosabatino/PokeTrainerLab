@@ -1,30 +1,33 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class OnboardingGateTests: XCTestCase {
+@Suite(.serialized)
+final class OnboardingGateTests {
+    @Test
     func testPresentsOnlyForBrandNewUser() {
-        XCTAssertTrue(OnboardingGate.shouldPresent(.init(
+        #expect(OnboardingGate.shouldPresent(.init(
             hasCompletedOnboarding: false, deckCount: 0, ownedCopiesCount: 0
         )))
-        XCTAssertFalse(OnboardingGate.shouldPresent(.init(
+        #expect(!(OnboardingGate.shouldPresent(.init(
             hasCompletedOnboarding: true, deckCount: 0, ownedCopiesCount: 0
-        )))
-        XCTAssertFalse(OnboardingGate.shouldPresent(.init(
+        ))))
+        #expect(!(OnboardingGate.shouldPresent(.init(
             hasCompletedOnboarding: false, deckCount: 1, ownedCopiesCount: 0
-        )))
-        XCTAssertFalse(OnboardingGate.shouldPresent(.init(
+        ))))
+        #expect(!(OnboardingGate.shouldPresent(.init(
             hasCompletedOnboarding: false, deckCount: 0, ownedCopiesCount: 12
-        )))
+        ))))
     }
 
+    @Test
     func testCompletionStorePersists() {
         let suite = "onboarding-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite) ?? .standard
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = OnboardingCompletionStore(defaults: defaults)
-        XCTAssertFalse(store.hasCompleted)
+        #expect(!(store.hasCompleted))
         store.markCompleted()
-        XCTAssertTrue(store.hasCompleted)
+        #expect(store.hasCompleted)
     }
 }

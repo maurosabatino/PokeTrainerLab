@@ -1,10 +1,12 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class WidgetSnapshotTests: XCTestCase {
+@Suite(.serialized)
+final class WidgetSnapshotTests {
     private let now = Date(timeIntervalSince1970: 1_767_225_600)
 
+    @Test
     func testBuilderPicksEarliestFutureLeagueAndKeepsRecord() {
         let snapshot = WidgetSnapshotBuilder.build(
             WidgetSnapshotBuilder.Input(
@@ -20,11 +22,12 @@ final class WidgetSnapshotTests: XCTestCase {
                 now: now
             )
         )
-        XCTAssertEqual(snapshot.deckName, "Dragapult ex")
-        XCTAssertEqual(snapshot.recordText, "13–8–1")
-        XCTAssertEqual(snapshot.nextLeagueName, "League Cup")
+        #expect((snapshot.deckName) == "Dragapult ex")
+        #expect((snapshot.recordText) == "13–8–1")
+        #expect((snapshot.nextLeagueName) == "League Cup")
     }
 
+    @Test
     func testBuilderNeverInventsDeckRecordOrLeague() {
         let snapshot = WidgetSnapshotBuilder.build(
             WidgetSnapshotBuilder.Input(
@@ -36,13 +39,14 @@ final class WidgetSnapshotTests: XCTestCase {
                 now: now
             )
         )
-        XCTAssertNil(snapshot.deckName)
-        XCTAssertFalse(snapshot.hasRecord)
-        XCTAssertNil(snapshot.recordText)
-        XCTAssertNil(snapshot.nextLeagueName)
-        XCTAssertNil(snapshot.nextLeagueDate)
+        #expect((snapshot.deckName) == nil)
+        #expect(!(snapshot.hasRecord))
+        #expect((snapshot.recordText) == nil)
+        #expect((snapshot.nextLeagueName) == nil)
+        #expect((snapshot.nextLeagueDate) == nil)
     }
 
+    @Test
     func testStoreRoundTripsThroughInjectedDefaults() {
         let suite = "widget-snapshot-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)
@@ -58,39 +62,42 @@ final class WidgetSnapshotTests: XCTestCase {
             generatedAt: now
         )
         store.save(snapshot)
-        XCTAssertEqual(store.load(), snapshot)
+        #expect((store.load()) == snapshot)
     }
 
+    @Test
     func testStoreWithoutDefaultsIsEmptyNotCrashing() {
-        XCTAssertNil(WidgetSnapshotStore(defaults: nil).load())
+        #expect((WidgetSnapshotStore(defaults: nil).load()) == nil)
     }
 
+    @Test
     func testTimelinePlannerClearsLeagueAtStartAndDropsStaleLeague() {
         let leagueDate = now.addingTimeInterval(7_200)
         let snapshot = WidgetSnapshot(
             deckName: nil, wins: nil, losses: nil, ties: nil,
             nextLeagueName: "League Cup", nextLeagueDate: leagueDate, generatedAt: now
         )
-        XCTAssertTrue(snapshot.hasLeague)
+        #expect(snapshot.hasLeague)
         let plan = WidgetTimelinePlanner.plan(snapshot: snapshot, now: now)
-        XCTAssertEqual(plan.entries.count, 2)
-        XCTAssertEqual(plan.entries.last?.date, leagueDate)
-        XCTAssertNil(plan.entries.last?.snapshot?.nextLeagueName)
-        XCTAssertEqual(plan.refreshAfter, now.addingTimeInterval(3_600))
+        #expect((plan.entries.count) == 2)
+        #expect((plan.entries.last?.date) == leagueDate)
+        #expect((plan.entries.last?.snapshot?.nextLeagueName) == nil)
+        #expect((plan.refreshAfter) == (now.addingTimeInterval(3_600)))
 
         let stale = WidgetTimelinePlanner.plan(
             snapshot: snapshot, now: leagueDate.addingTimeInterval(60)
         )
-        XCTAssertEqual(stale.entries.count, 1)
-        XCTAssertNil(stale.entries.first?.snapshot?.nextLeagueName)
+        #expect((stale.entries.count) == 1)
+        #expect((stale.entries.first?.snapshot?.nextLeagueName) == nil)
     }
 
+    @Test
     func testBuilderClampsNegativeRecord() {
         let snapshot = WidgetSnapshotBuilder.build(.init(
             deckName: "Deck", wins: -1, losses: 0, ties: 0,
             leagueCandidates: [], now: now
         ))
-        XCTAssertEqual(snapshot.wins, 0)
-        XCTAssertFalse(snapshot.hasRecord)
+        #expect((snapshot.wins) == 0)
+        #expect(!(snapshot.hasRecord))
     }
 }

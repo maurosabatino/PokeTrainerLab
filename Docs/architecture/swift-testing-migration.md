@@ -39,3 +39,16 @@ All 48 Swift Testing cases passed in a Release build on the iPhone 17 Pro QA sim
 All 253 existing test functions preserved and executed: 235 Data and 18 CLI. CLI passed all 18; Data had 13 failing tests and 17 recorded issues. The ten affected suites were rerun with their exact original XCTest source: 102 tests executed, same 17 failures (including both 60-second URLProtocol redirect timeouts). No new failure was introduced by conversion. In particular these failures include repository projections/identity, collection import idempotence/rollback, pre-migration backup filename, catalog sync, mapper foil/artwork, and sync timestamp clamping. The migrated Data suite excluding the already-verified BoundedHTTPDownloadTests was rerun after formatting: same 15 issues.
 
 Lifecycle migration uses `init`/`deinit` for isolated test fixtures and explicit cleanup for temporary database directories; URLProtocol fixtures remain serialized. Domain, Data, CLI, DesignSystem and ASEF all compile with their native test entry points.
+
+## iOS application verification
+
+The standard Debug unit-test scheme successfully built and ran on the dedicated iPhone 17 Pro QA simulator: 245 total cases, 242 passed, two failed, one skipped. All eight issues in the two failed tests were reproduced with the exact original XCTest versions:
+
+- `BackupExportTests.test_restoreMergesOwnershipAndCompetitionWithoutDuplicatingMatches` (timestamp equality)
+- `CardBrowsingViewModelTests.test_cardDetail_languageSelectorDefaultsAndLegacyHoloOwnershipMerges` (alias ownership behavior)
+
+The `DeckImportViewModel.State.resolved` test pattern was updated to match its current four associated values, with the original deck assertions intact. The marketplace selection uses an explicit `MarketplaceCatalog.japanese` rather than an ambiguous shorthand; actor-isolated and mutating values are evaluated before Swift Testing's macro captures them. These are test-only changes. The Release build-for-testing attempt with `ENABLE_TESTABILITY=YES` failed in app linking (GRDB symbols referenced by optimized `AppDependencyContainer.makeBundledDatabase`); the standard Debug XCTest/Swift Testing test scheme works. No app or package architecture was changed to conceal that build configuration issue.
+
+## Coverage and intentional XCTest exceptions
+
+A mechanical comparison of all original test method names and counts against repository revision `1f2a0d4` found no differences: 1047 original test functions across all modules. 1036 were converted to Swift Testing; 11 retain XCTest (4 performance uses of `measure`, 6 UI automation tests with XCTest waiters, attachments and failure handling, one Keychain integration test with dynamic entitlement-dependent skip). The owner's new language-policy test is outside this count and was left untouched. UI test sources were not changed or rerun as part of this migration. All 22 failing migrated tests (7 Domain, 13 Data, 2 app) reproduced with their original XCTest versions. Keep them visible until the underlying behavior/fixtures can be reviewed and corrected independently.

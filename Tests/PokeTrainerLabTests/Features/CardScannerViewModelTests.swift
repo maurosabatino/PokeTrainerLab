@@ -1,77 +1,84 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class CardScannerViewModelTests: XCTestCase {
-
+@Suite(.serialized)
+final class CardScannerViewModelTests {
+    @Test
     func test_prepare_unsupportedDeviceFallsBackToManual() async {
         let viewModel = makeViewModel(availability: .unsupported)
         await viewModel.prepare()
-        XCTAssertEqual(viewModel.phase, .unavailable)
-        XCTAssertTrue(viewModel.showsManualFallback)
+        #expect((viewModel.phase) == .unavailable)
+        #expect(viewModel.showsManualFallback)
     }
 
+    @Test
     func test_prepare_deniedPermissionFallsBackToManual() async {
         let viewModel = makeViewModel(availability: .permissionDenied)
         await viewModel.prepare()
-        XCTAssertEqual(viewModel.phase, .permissionDenied)
-        XCTAssertTrue(viewModel.showsManualFallback)
+        #expect((viewModel.phase) == .permissionDenied)
+        #expect(viewModel.showsManualFallback)
     }
 
+    @Test
     func test_recognition_needsStableSightingBeforeConfirmation() async {
         let viewModel = makeViewModel(availability: .available)
         await viewModel.prepare()
         await viewModel.handleRecognizedLines(["Charizard ex", "OBF 125/197"])
-        XCTAssertEqual(viewModel.phase, .scanning)
-        XCTAssertEqual(viewModel.candidateMatches.first?.card.id, "obf-125")
+        #expect((viewModel.phase) == .scanning)
+        #expect((viewModel.candidateMatches.first?.card.id) == "obf-125")
         await viewModel.handleRecognizedLines(["Charizard ex", "OBF 125/197"])
-        XCTAssertEqual(viewModel.phase, .confirming)
-        XCTAssertEqual(viewModel.selectedMatch?.card.id, "obf-125")
+        #expect((viewModel.phase) == .confirming)
+        #expect((viewModel.selectedMatch?.card.id) == "obf-125")
     }
 
+    @Test
     func test_recognition_neverAddsAutomatically() async {
         let ownership = ScannerOwnershipRepository()
         let viewModel = makeViewModel(availability: .available, ownershipRepository: ownership)
         await viewModel.prepare()
         await viewModel.handleRecognizedLines(["OBF 125/197"], force: true)
-        XCTAssertEqual(viewModel.phase, .confirming)
+        #expect((viewModel.phase) == .confirming)
         let savedBeforeConfirmation = await ownership.savedCount
-        XCTAssertEqual(savedBeforeConfirmation, 0)
+        #expect(savedBeforeConfirmation == 0)
         await viewModel.addSelectedToCollection()
         let savedAfterConfirmation = await ownership.savedCount
-        XCTAssertEqual(savedAfterConfirmation, 1)
-        XCTAssertNotNil(viewModel.successMessage)
+        #expect(savedAfterConfirmation == 1)
+        #expect((viewModel.successMessage) != nil)
     }
 
+    @Test
     func test_manualSearch_byPrintedCodeAndByName() async {
         let viewModel = makeViewModel(availability: .unsupported)
         await viewModel.prepare()
         viewModel.manualText = "OBF 125/197"
         await viewModel.searchManually()
-        XCTAssertEqual(viewModel.manualMatches.first?.card.id, "obf-125")
+        #expect((viewModel.manualMatches.first?.card.id) == "obf-125")
         viewModel.manualText = "chariz"
         await viewModel.searchManually()
-        XCTAssertEqual(viewModel.manualMatches.first?.card.id, "obf-125")
+        #expect((viewModel.manualMatches.first?.card.id) == "obf-125")
         if let match = viewModel.manualMatches.first {
             await viewModel.selectManualMatch(match)
         }
-        XCTAssertEqual(viewModel.phase, .confirming)
+        #expect((viewModel.phase) == .confirming)
     }
 
+    @Test
     func test_addSelectedToDeck_respectsCopyLimitMessage() async {
         let deckRepository = ScannerDeckRepository(decks: [Deck(name: "Test")])
         let viewModel = makeViewModel(availability: .available, deckRepository: deckRepository)
         await viewModel.prepare()
         await viewModel.handleRecognizedLines(["OBF 125/197"], force: true)
         guard let deck = viewModel.decks.first else {
-            XCTFail("Expected the deck to be loaded for confirmation")
+            Issue.record(Comment(rawValue: "Expected the deck to be loaded for confirmation"))
             return
         }
         await viewModel.addSelectedToDeck(deck)
-        XCTAssertNotNil(viewModel.successMessage)
+        #expect((viewModel.successMessage) != nil)
         let savedDecks = await deckRepository.savedDecks
-        XCTAssertEqual(savedDecks.first?.cards.first?.quantity, 1)
+        #expect((savedDecks.first?.cards.first?.quantity) == 1)
     }
 
     private func makeViewModel(

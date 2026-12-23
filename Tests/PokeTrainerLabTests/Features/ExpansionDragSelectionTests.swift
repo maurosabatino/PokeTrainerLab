@@ -1,36 +1,29 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
-final class ExpansionDragSelectionTests: XCTestCase {
+@Suite(.serialized)
+final class ExpansionDragSelectionTests {
     private let ids = ["a", "b", "c", "d", "e"]
 
+    @Test
     func test_rangeForward() {
-        XCTAssertEqual(
-            ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "b", currentID: "d"),
-            ["b", "c", "d"]
-        )
+        #expect((ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "b", currentID: "d")) == ["b", "c", "d"])
     }
 
+    @Test
     func test_rangeBackward() {
-        XCTAssertEqual(
-            ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "d", currentID: "b"),
-            ["b", "c", "d"]
-        )
+        #expect((ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "d", currentID: "b")) == ["b", "c", "d"])
     }
 
+    @Test
     func test_rangeSingleCell() {
-        XCTAssertEqual(
-            ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "c", currentID: "c"),
-            ["c"]
-        )
+        #expect((ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "c", currentID: "c")) == ["c"])
     }
 
+    @Test
     func test_rangeUnknownIDIsEmpty() {
-        XCTAssertTrue(
-            ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "x", currentID: "c").isEmpty
-        )
-        XCTAssertTrue(
-            ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "c", currentID: "x").isEmpty
-        )
+        #expect(ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "x", currentID: "c").isEmpty)
+        #expect(ExpansionDragSelection.rangeIDs(orderedIDs: ids, anchorID: "c", currentID: "x").isEmpty)
     }
 }

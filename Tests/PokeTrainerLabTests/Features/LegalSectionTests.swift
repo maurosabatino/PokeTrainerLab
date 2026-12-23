@@ -1,35 +1,34 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 /// Release-readiness legal section: version formatting and the document
 /// inventory shown in Settings (privacy, IP disclaimer, credits).
-final class LegalSectionTests: XCTestCase {
+@Suite(.serialized)
+final class LegalSectionTests {
+    @Test
     func test_versionTextCombinesMarketingVersionAndBuild() {
-        XCTAssertEqual(
-            LegalSection.versionText(marketingVersion: "1.0.0", build: "1"),
-            "1.0.0 (1)"
-        )
+        #expect((LegalSection.versionText(marketingVersion: "1.0.0", build: "1")) == "1.0.0 (1)")
     }
 
+    @Test
     func test_versionTextFallsBackWithoutBuild() {
-        XCTAssertEqual(
-            LegalSection.versionText(marketingVersion: "1.0.0", build: nil),
-            "1.0.0"
-        )
+        #expect((LegalSection.versionText(marketingVersion: "1.0.0", build: nil)) == "1.0.0")
     }
 
+    @Test
     func test_versionTextFallsBackWithoutVersion() {
-        XCTAssertEqual(LegalSection.versionText(marketingVersion: nil, build: "1"), "—")
-        XCTAssertEqual(LegalSection.versionText(marketingVersion: nil, build: nil), "—")
+        #expect((LegalSection.versionText(marketingVersion: nil, build: "1")) == "—")
+        #expect((LegalSection.versionText(marketingVersion: nil, build: nil)) == "—")
     }
 
+    @Test
     func test_legalDocumentsCoverPrivacyDisclaimerAndCredits() {
-        XCTAssertEqual(LegalDocument.all.map(\.id), ["privacy", "disclaimer", "credits"])
+        #expect((LegalDocument.all.map(\.id)) == ["privacy", "disclaimer", "credits"])
         for document in LegalDocument.all {
-            XCTAssertFalse(document.title.isEmpty)
-            XCTAssertFalse(document.body.isEmpty)
-            XCTAssertFalse(document.systemImage.isEmpty)
+            #expect(!(document.title.isEmpty))
+            #expect(!(document.body.isEmpty))
+            #expect(!(document.systemImage.isEmpty))
         }
     }
 }

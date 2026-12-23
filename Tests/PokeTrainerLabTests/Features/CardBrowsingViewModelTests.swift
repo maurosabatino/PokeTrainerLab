@@ -1,65 +1,71 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class CardBrowsingViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class CardBrowsingViewModelTests {
+    @Test
     func test_searchUpdatesResultsAndClearsWhenQueryIsRemoved() async {
         let model = SearchViewModel(cardRepository: BrowsingCardRepository())
         await model.load()
-        XCTAssertTrue(model.results.isEmpty)
+        #expect(model.results.isEmpty)
         model.searchText = "pineco"
         await model.updateResults(debounce: false)
-        XCTAssertEqual(model.results.map(\.name), ["Pineco"])
+        #expect((model.results.map(\.name)) == ["Pineco"])
         model.searchText = ""
         await model.updateResults(debounce: false)
-        XCTAssertTrue(model.results.isEmpty)
+        #expect(model.results.isEmpty)
     }
 
+    @Test
     func test_searchCombinesQueryAndCardTypeFilter() async {
         let model = SearchViewModel(cardRepository: BrowsingCardRepository())
         await model.load()
         model.searchText = "PINECO"
         model.selectedCardType = .trainer
         await model.updateResults(debounce: false)
-        XCTAssertTrue(model.results.isEmpty)
+        #expect(model.results.isEmpty)
         model.resetFilters()
         await model.updateResults(debounce: false)
-        XCTAssertEqual(model.results.count, 1)
+        #expect((model.results.count) == 1)
     }
 
+    @Test
     func test_searchFormatFilter_defaultsToAllAndResetRestoresIt() async {
         // The Scarlet & Violet set code establishes Expanded legality
         // even though the fixture has no regulation mark for Standard.
         let model = SearchViewModel(cardRepository: BrowsingCardRepository())
         await model.load()
-        XCTAssertEqual(model.selectedFormatFilter, .all)
-        XCTAssertFalse(model.hasActiveFilters)
+        #expect((model.selectedFormatFilter) == .all)
+        #expect(!(model.hasActiveFilters))
         model.searchText = "pineco"
         await model.updateResults(debounce: false)
-        XCTAssertEqual(model.results.map(\.name), ["Pineco"])
+        #expect((model.results.map(\.name)) == ["Pineco"])
 
         model.selectFormatFilter(.standard)
-        XCTAssertTrue(model.hasActiveFilters)
-        XCTAssertEqual(model.activeFiltersCount, 1)
+        #expect(model.hasActiveFilters)
+        #expect((model.activeFiltersCount) == 1)
         await model.updateResults(debounce: false)
-        XCTAssertTrue(model.results.isEmpty)
+        #expect(model.results.isEmpty)
 
         model.selectFormatFilter(.expanded)
         await model.updateResults(debounce: false)
-        XCTAssertEqual(model.results.map(\.name), ["Pineco"])
+        #expect((model.results.map(\.name)) == ["Pineco"])
 
         model.resetFilters()
-        XCTAssertEqual(model.selectedFormatFilter, .all)
-        XCTAssertFalse(model.hasActiveFilters)
+        #expect((model.selectedFormatFilter) == .all)
+        #expect(!(model.hasActiveFilters))
         await model.updateResults(debounce: false)
-        XCTAssertEqual(model.results.map(\.name), ["Pineco"])
+        #expect((model.results.map(\.name)) == ["Pineco"])
     }
 
     // Slice C: single flag selector defaults to the catalog language,
     // tracked languages stay visible, and ownership recorded on the
     // pre-fix `__holo` phantom merges into the canonical stamped
     // holo (summed per language, persisted, alias row deleted).
+    @Test
     func test_cardDetail_languageSelectorDefaultsAndLegacyHoloOwnershipMerges() async {
         let italian = CardLanguage(identifier: "it-IT")
         let canonical = PokemonCard(
@@ -96,29 +102,27 @@ final class CardBrowsingViewModelTests: XCTestCase {
         )
         await model.load()
 
-        XCTAssertEqual(model.selectedOwnershipLanguage, italian)
-        XCTAssertEqual(model.supportedOwnershipLanguages.first, italian)
-        XCTAssertTrue(model.supportedOwnershipLanguages.contains(.japanese))
+        #expect((model.selectedOwnershipLanguage) == italian)
+        #expect((model.supportedOwnershipLanguages.first) == italian)
+        #expect(model.supportedOwnershipLanguages.contains(.japanese))
         // 2 IT (__holo) + 1 legacy unspecified (__normal+stamp) + 1 EN.
-        XCTAssertEqual(model.copiesCount(for: canonical), 4)
-        XCTAssertEqual(model.copiesCount(for: canonical, language: italian), 3)
-        XCTAssertEqual(model.trackedLanguages(for: canonical), [italian, .english])
+        #expect((model.copiesCount(for: canonical)) == 4)
+        #expect((model.copiesCount(for: canonical, language: italian)) == 3)
+        #expect((model.trackedLanguages(for: canonical)) == [italian, .english])
         let saved = await ownershipRepository.saved
-        XCTAssertEqual(saved.map(\.variantID), ["30th-001_it-IT"])
-        XCTAssertEqual(saved.first?.copiesCount, 4)
+        #expect((saved.map(\.variantID)) == ["30th-001_it-IT"])
+        #expect((saved.first?.copiesCount) == 4)
         let deleted = await ownershipRepository.deleted
-        XCTAssertEqual(
-            Set(deleted),
-            ["30th-001_it-IT__holo", "30th-001_it-IT__normal+stamp-30th"]
-        )
+        #expect(Set(deleted) == ["30th-001_it-IT__holo", "30th-001_it-IT__normal+stamp-30th"])
 
         model.selectOwnershipLanguage(.english)
-        XCTAssertEqual(model.selectedOwnershipLanguage, .english)
+        #expect((model.selectedOwnershipLanguage) == .english)
         await model.incrementOwnership(for: canonical, language: .english)
-        XCTAssertEqual(model.copiesCount(for: canonical, language: .english), 2)
-        XCTAssertEqual(model.copiesCount(for: canonical, language: italian), 3)
+        #expect((model.copiesCount(for: canonical, language: .english)) == 2)
+        #expect((model.copiesCount(for: canonical, language: italian)) == 3)
     }
 
+    @Test
     func test_pricingFailureKeepsCardAndCachedPricesVisible() async {
         let repository = BrowsingCardRepository()
         let model = CardDetailViewModel(
@@ -127,13 +131,14 @@ final class CardBrowsingViewModelTests: XCTestCase {
         )
         await model.load()
         await model.loadPricing(using: OfflinePricingProvider())
-        XCTAssertEqual(model.card?.name, "Pineco")
-        XCTAssertEqual(model.pricing?.entries.first?.low, 0.02)
-        XCTAssertNotNil(model.pricingErrorMessage)
-        XCTAssertNil(model.errorMessage)
-        XCTAssertFalse(model.isLoadingPricing)
+        #expect((model.card?.name) == "Pineco")
+        #expect((model.pricing?.entries.first?.low) == 0.02)
+        #expect((model.pricingErrorMessage) != nil)
+        #expect((model.errorMessage) == nil)
+        #expect(!(model.isLoadingPricing))
     }
 
+    @Test
     func test_lensSwitchKeepsCopiesScopedAndIgnoresLateQuote() async {
         let first = LensCardRepository.printing(138)
         let second = LensCardRepository.printing(141)
@@ -146,23 +151,23 @@ final class CardBrowsingViewModelTests: XCTestCase {
             ])
         )
         await model.load()
-        XCTAssertEqual(model.lensPrintings.map(\.id), [first.id, second.id])
+        #expect((model.lensPrintings.map(\.id)) == [first.id, second.id])
         let provider = LensPricingProvider()
         let oldLoad = Task { await model.loadPricing(using: provider) }
         await provider.waitForFirstRefresh()
 
         model.selectPrinting(second)
-        XCTAssertEqual(model.card?.id, second.id)
-        XCTAssertEqual(model.variants.map(\.id), [second.id])
-        XCTAssertNil(model.pricing)
-        XCTAssertEqual(model.copiesCount(for: second, language: .appDefault), 0)
-        XCTAssertEqual(model.copiesCount(for: second, language: .english), 2)
+        #expect((model.card?.id) == (second.id))
+        #expect((model.variants.map(\.id)) == [second.id])
+        #expect((model.pricing) == nil)
+        #expect((model.copiesCount(for: second, language: .appDefault)) == 0)
+        #expect((model.copiesCount(for: second, language: .english)) == 2)
         await model.loadPricing(using: provider)
         await provider.finishFirstRefresh()
         await oldLoad.value
-        XCTAssertEqual(model.card?.id, second.id)
-        XCTAssertEqual(model.pricing?.variantID, second.identity.variantID)
-        XCTAssertFalse(model.isLoadingPricing)
+        #expect((model.card?.id) == (second.id))
+        #expect((model.pricing?.variantID) == (second.identity.variantID))
+        #expect(!(model.isLoadingPricing))
     }
 
 }
@@ -280,7 +285,7 @@ private struct LensCardRepository: CardRepository {
     func cards() async throws -> [PokemonCard] { printings }
     func cards(set _: CardSet) async throws -> [PokemonCard] { printings }
     func card(id: PokemonCard.ID, language _: CardLanguage) async throws -> PokemonCard {
-        try XCTUnwrap(printings.first { $0.id == id })
+        try #require(printings.first { $0.id == id })
     }
     func cards(matchingDeckLimitID _: String, language _: CardLanguage) async throws -> [PokemonCard] {
         printings

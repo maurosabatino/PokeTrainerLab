@@ -1,11 +1,13 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class PendingAppActionTests: XCTestCase {
+@Suite(.serialized)
+final class PendingAppActionTests {
+    @Test
     func testStoreConsumesOnceAndDropsStaleActions() throws {
         let suite = "pending-action-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = PendingAppActionStore(defaults: defaults)
         let now = Date(timeIntervalSince1970: 1_767_225_600)
@@ -14,19 +16,20 @@ final class PendingAppActionTests: XCTestCase {
             opponentArchetype: "Gardevoir ex", outcome: "win", createdAt: now
         )
         store.save(action)
-        XCTAssertEqual(store.consume(now: now), action)
-        XCTAssertNil(store.consume(now: now))
+        #expect((store.consume(now: now)) == action)
+        #expect((store.consume(now: now)) == nil)
 
         store.save(action)
-        XCTAssertNil(store.consume(now: now.addingTimeInterval(25 * 3_600)))
+        #expect((store.consume(now: now.addingTimeInterval(25 * 3_600))) == nil)
     }
 
+    @Test
     func testStoreWithoutDefaultsIsNilSafe() {
         let store = PendingAppActionStore(defaults: nil)
         store.save(PendingAppAction(
             kind: .openDeck, deckName: "Deck", opponentArchetype: nil,
             outcome: nil, createdAt: Date()
         ))
-        XCTAssertNil(store.consume())
+        #expect((store.consume()) == nil)
     }
 }

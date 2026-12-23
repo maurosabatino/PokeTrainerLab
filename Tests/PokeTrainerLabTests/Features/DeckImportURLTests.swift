@@ -1,10 +1,11 @@
 import Foundation
 import PokeTrainerLabData
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class DeckImportURLTests: XCTestCase {
+@Suite(.serialized)
+final class DeckImportURLTests {
     private struct StubFetcher: DecklistURLFetcher {
         let result: Result<String, DecklistURLFetchError>
 
@@ -31,37 +32,41 @@ final class DeckImportURLTests: XCTestCase {
     }
 
     @MainActor
+    @Test
     func testFetchFillsImportTextFromHTMLPreBlock() async throws {
         let html = "<html><body><pre>4 Dreepy TWM 128\n2 Boss's Orders MEG 172</pre></body></html>"
         let model = try makeModel(fetcher: StubFetcher(result: .success(html)))
         model.urlText = "https://example.com/deck"
         await model.fetchDecklistFromURL()
-        XCTAssertNil(model.urlError)
-        XCTAssertTrue(model.importText.contains("4 Dreepy TWM 128"))
+        #expect((model.urlError) == nil)
+        #expect(model.importText.contains("4 Dreepy TWM 128"))
     }
 
     @MainActor
+    @Test
     func testFetchReportsNoDecklistHonestly() async throws {
         let model = try makeModel(fetcher: StubFetcher(result: .success("<html><body>JS app</body></html>")))
         model.urlText = "https://example.com/deck"
         await model.fetchDecklistFromURL()
-        XCTAssertEqual(model.urlError, L10n.Decks.Import.urlNoDecklist)
-        XCTAssertTrue(model.importText.isEmpty)
+        #expect((model.urlError) == (L10n.Decks.Import.urlNoDecklist))
+        #expect(model.importText.isEmpty)
     }
 
     @MainActor
+    @Test
     func testFetchReportsHTTPError() async throws {
         let model = try makeModel(fetcher: StubFetcher(result: .failure(.httpStatus(404))))
         model.urlText = "https://example.com/missing"
         await model.fetchDecklistFromURL()
-        XCTAssertEqual(model.urlError, L10n.Decks.Import.urlHTTPError(404))
+        #expect((model.urlError) == (L10n.Decks.Import.urlHTTPError(404)))
     }
 
     @MainActor
+    @Test
     func testFetchRejectsInvalidURLWithoutFetching() async throws {
         let model = try makeModel(fetcher: StubFetcher(result: .success("4 Dreepy TWM 128")))
         model.urlText = "not a url"
         await model.fetchDecklistFromURL()
-        XCTAssertEqual(model.urlError, L10n.Decks.Import.urlInvalid)
+        #expect((model.urlError) == (L10n.Decks.Import.urlInvalid))
     }
 }

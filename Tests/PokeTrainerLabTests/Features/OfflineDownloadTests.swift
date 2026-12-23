@@ -1,19 +1,23 @@
 import PokeTrainerLabData
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class OfflineDownloadTests: XCTestCase {
+@Suite(.serialized)
+final class OfflineDownloadTests {
+    @Test
     func test_offlineProgressLimiterCoalescesBurstsBeforeMainActorDelivery() {
         let limiter = OfflineProgressLimiter()
         let start = ContinuousClock.now
-        XCTAssertTrue(limiter.admit(now: start))
-        XCTAssertEqual((0..<20_000).count { _ in limiter.admit(now: start) }, 0)
-        XCTAssertFalse(limiter.admit(now: start + .milliseconds(124)))
-        XCTAssertTrue(limiter.admit(now: start + .milliseconds(125)))
+        #expect(limiter.admit(now: start))
+        #expect(((0..<20_000).count { _ in limiter.admit(now: start) }) == 0)
+        #expect(!(limiter.admit(now: start + .milliseconds(124))))
+        #expect(limiter.admit(now: start + .milliseconds(125)))
     }
 
+    @Test
     func test_completedSetsResumeWithoutRefetchingBrandingOrBulkDownloadingCardImages() async throws {
         let fixture = try state()
         let state = fixture.state
@@ -27,21 +31,22 @@ final class OfflineDownloadTests: XCTestCase {
         let config = configuration(sets: [first, second], state: state, sync: sync, images: images)
         let initial = await worker.start(config).value
         let resumed = await worker.start(config).value
-        XCTAssertTrue(initial)
-        XCTAssertTrue(resumed)
+        #expect(initial)
+        #expect(resumed)
         let requests = await sync.calls
         let imageRequests = await images.calls
-        XCTAssertEqual(requests, ["two"])
+        #expect(requests == ["two"])
         // Branding completion persists: the resumed pass recounts
         // nothing and publishes no progress. Card artwork never bulk.
-        XCTAssertEqual(imageRequests, ["branding:one", "branding:two"])
-        XCTAssertNil(worker.progress)
+        #expect(imageRequests == ["branding:one", "branding:two"])
+        #expect((worker.progress) == nil)
         let restored = OfflineDownloadState(preferences: fixture.preferences)
-        XCTAssertTrue(restored.isComplete(second))
-        XCTAssertTrue(restored.isBrandingSettled(first))
-        XCTAssertTrue(restored.isBrandingSettled(second))
+        #expect(restored.isComplete(second))
+        #expect(restored.isBrandingSettled(first))
+        #expect(restored.isBrandingSettled(second))
     }
 
+    @Test
     func test_partialCatalogAndImportedFinishesDoNotCountAsComplete() async throws {
         let fixture = try state()
         let state = fixture.state
@@ -51,11 +56,12 @@ final class OfflineDownloadTests: XCTestCase {
         let worker = BackgroundCardSyncCoordinator()
         let config = configuration(sets: [set("one", count: 2)], state: state, sync: sync, cards: cards)
         let success = await worker.start(config).value
-        XCTAssertTrue(success)
+        #expect(success)
         let requests = await sync.calls
-        XCTAssertEqual(requests, ["one"])
+        #expect(requests == ["one"])
     }
 
+    @Test
     func test_failedSetIsNotCheckpointedAndIsRetriedAfterRelaunch() async throws {
         let fixture = try state()
         let state = fixture.state
@@ -64,17 +70,18 @@ final class OfflineDownloadTests: XCTestCase {
         let worker = BackgroundCardSyncCoordinator()
         let failing = OfflineSyncStub(failures: ["two"])
         let initial = await worker.start(configuration(sets: sets, state: state, sync: failing)).value
-        XCTAssertFalse(initial)
-        XCTAssertTrue(state.isComplete(sets[0]))
-        XCTAssertFalse(state.isComplete(sets[1]))
+        #expect(!initial)
+        #expect(state.isComplete(sets[0]))
+        #expect(!(state.isComplete(sets[1])))
         let resumedSync = OfflineSyncStub()
         let restored = OfflineDownloadState(preferences: fixture.preferences)
         let resumed = await worker.start(configuration(sets: sets, state: restored, sync: resumedSync)).value
         let retried = await resumedSync.calls
-        XCTAssertTrue(resumed)
-        XCTAssertEqual(retried, ["two"])
+        #expect(resumed)
+        #expect(retried == ["two"])
     }
 
+    @Test
     func test_cancellationDoesNotCommitCurrentSetOrLeaveStaleProgress() async throws {
         let fixture = try state()
         let state = fixture.state
@@ -86,12 +93,13 @@ final class OfflineDownloadTests: XCTestCase {
         await sync.waitUntilStarted()
         worker.stop()
         let success = await work.value
-        XCTAssertFalse(success)
-        XCTAssertFalse(state.isComplete(currentSet))
-        XCTAssertFalse(worker.isRunning)
-        XCTAssertNil(worker.progress)
+        #expect(!success)
+        #expect(!(state.isComplete(currentSet)))
+        #expect(!(worker.isRunning))
+        #expect((worker.progress) == nil)
     }
 
+    @Test
     func test_updatedSetSignatureRequiresRefreshEvenWhenRowCountMatches() async throws {
         let fixture = try state()
         let state = fixture.state
@@ -102,11 +110,12 @@ final class OfflineDownloadTests: XCTestCase {
         let worker = BackgroundCardSyncCoordinator()
         let result = await worker.start(configuration(sets: [updated], state: state, sync: sync, cards: [card("one-1")])).value
         let calls = await sync.calls
-        XCTAssertTrue(result)
-        XCTAssertEqual(calls, ["one"])
-        XCTAssertTrue(state.isComplete(updated))
+        #expect(result)
+        #expect(calls == ["one"])
+        #expect(state.isComplete(updated))
     }
 
+    @Test
     func test_optedInCardImageFailurePreventsReportingFullDownloadSuccess() async throws {
         let fixture = try state()
         let state = fixture.state
@@ -117,12 +126,13 @@ final class OfflineDownloadTests: XCTestCase {
             sets: [set("one")], state: state, sync: OfflineSyncStub(),
             images: OfflineImageStub(failsKind: .cardImages)
         )).value
-        XCTAssertFalse(result)
-        XCTAssertEqual(worker.failedSetCodes, ["one"])
+        #expect(!result)
+        #expect((worker.failedSetCodes) == ["one"])
         // Data checkpoint is separate: the set's cards stay complete.
-        XCTAssertTrue(state.isComplete(set("one")))
+        #expect(state.isComplete(set("one")))
     }
 
+    @Test
     func test_brandingFailureDoesNotFailDataDownloadOrCheckpoint() async throws {
         let fixture = try state()
         let state = fixture.state
@@ -132,30 +142,32 @@ final class OfflineDownloadTests: XCTestCase {
             sets: [set("one")], state: state, sync: OfflineSyncStub(),
             images: OfflineImageStub(failsKind: .setBranding)
         )).value
-        XCTAssertTrue(result)
-        XCTAssertTrue(worker.failedSetCodes.isEmpty)
-        XCTAssertTrue(state.isComplete(set("one")))
+        #expect(result)
+        #expect(worker.failedSetCodes.isEmpty)
+        #expect(state.isComplete(set("one")))
         // The failure is negative-cached: settled within the TTL, so
         // the next launch does not retry the network for this set.
-        XCTAssertTrue(state.isBrandingSettled(set("one")))
+        #expect(state.isBrandingSettled(set("one")))
     }
 
+    @Test
     func test_brandingFailureRetriesOnlyAfterTTLAndSignatureChangeReopens() throws {
         let fixture = try state()
         defer { fixture.cleanUp() }
         let state = fixture.state
         let failedAt = Date(timeIntervalSince1970: 1_000_000)
         state.markBrandingFailed(set("one"), now: failedAt)
-        XCTAssertTrue(state.isBrandingSettled(set("one"), now: failedAt.addingTimeInterval(3600)))
+        #expect(state.isBrandingSettled(set("one"), now: failedAt.addingTimeInterval(3600)))
         let afterTTL = failedAt.addingTimeInterval(OfflineDownloadState.brandingFailureTTL + 1)
-        XCTAssertFalse(state.isBrandingSettled(set("one"), now: afterTTL))
+        #expect(!(state.isBrandingSettled(set("one"), now: afterTTL)))
         state.markBrandingComplete(set("one", hash: "old"))
-        XCTAssertTrue(state.isBrandingSettled(set("one", hash: "old"), now: afterTTL))
-        XCTAssertFalse(state.isBrandingSettled(set("one", hash: "new"), now: afterTTL))
+        #expect(state.isBrandingSettled(set("one", hash: "old"), now: afterTTL))
+        #expect(!(state.isBrandingSettled(set("one", hash: "new"), now: afterTTL)))
         state.clearBrandingState()
-        XCTAssertFalse(state.isBrandingSettled(set("one", hash: "old"), now: afterTTL))
+        #expect(!(state.isBrandingSettled(set("one", hash: "old"), now: afterTTL)))
     }
 
+    @Test
     func test_onlyOptedInSetsDownloadCardImagesInBulk() async throws {
         let fixture = try state()
         let state = fixture.state
@@ -167,10 +179,11 @@ final class OfflineDownloadTests: XCTestCase {
             sets: [set("one"), set("two")], state: state, sync: OfflineSyncStub(), images: images
         )).value
         let calls = await images.calls
-        XCTAssertTrue(result)
-        XCTAssertEqual(calls, ["branding:one", "branding:two", "cards:two"])
+        #expect(result)
+        #expect(calls == ["branding:one", "branding:two", "cards:two"])
     }
 
+    @Test
     func test_optedInArtworkSuccessDoesNotRecheckEveryLaunch() async throws {
         let fixture = try state()
         defer { fixture.cleanUp() }
@@ -185,12 +198,13 @@ final class OfflineDownloadTests: XCTestCase {
         worker.onProgress = { phases.append($0.phase) }
         let resumed = await worker.start(configuration(sets: [cardSet], state: restored, sync: sync, images: images)).value
         let calls = await images.calls
-        XCTAssertTrue(first && resumed)
-        XCTAssertEqual(calls, ["branding:mep", "cards:mep"])
-        XCTAssertTrue(phases.isEmpty)
-        XCTAssertFalse(restored.isCardArtworkSettled(set("mep", hash: "updated")))
+        #expect(first && resumed)
+        #expect(calls == ["branding:mep", "cards:mep"])
+        #expect(phases.isEmpty)
+        #expect(!(restored.isCardArtworkSettled(set("mep", hash: "updated"))))
     }
 
+    @Test
     func test_failedArtworkBacksOffSilentlyUntilManualRetryOrExpiry() async throws {
         let fixture = try state()
         defer { fixture.cleanUp() }
@@ -203,21 +217,22 @@ final class OfflineDownloadTests: XCTestCase {
         let first = await worker.start(config).value
         let resumed = await worker.start(config).value
         let calls = await images.calls
-        XCTAssertFalse(first)
-        XCTAssertFalse(resumed, "A deferred failure is not a successful offline download")
-        XCTAssertEqual(calls, ["branding:mep", "cards:mep"])
+        #expect(!first)
+        #expect(!resumed, Comment(rawValue: "A deferred failure is not a successful offline download"))
+        #expect(calls == ["branding:mep", "cards:mep"])
         let checkAfterExpiry = Date().addingTimeInterval(OfflineDownloadState.cardImageFailureTTL + 1)
-        XCTAssertFalse(fixture.state.isCardArtworkSettled(cardSet, now: checkAfterExpiry))
+        #expect(!(fixture.state.isCardArtworkSettled(cardSet, now: checkAfterExpiry)))
         fixture.state.clearCardArtworkState(for: cardSet)
         let retry = OfflineImageStub()
         let manuallyResumed = await worker.start(configuration(
             sets: [cardSet], state: fixture.state, sync: sync, images: retry
         )).value
         let retryCalls = await retry.calls
-        XCTAssertTrue(manuallyResumed)
-        XCTAssertEqual(retryCalls, ["cards:mep"])
+        #expect(manuallyResumed)
+        #expect(retryCalls == ["cards:mep"])
     }
 
+    @Test
     func test_legacyRequestedDownloadHasNoCardImageOptIn() throws {
         let fixture = try state()
         defer { fixture.cleanUp() }
@@ -226,18 +241,19 @@ final class OfflineDownloadTests: XCTestCase {
         fixture.state.request(language: .english)
         fixture.state.markComplete(set("one"))
         let restored = OfflineDownloadState(preferences: fixture.preferences)
-        XCTAssertTrue(restored.isRequested)
-        XCTAssertEqual(restored.imagePolicy, .dataAndBrandingOnly)
-        XCTAssertFalse(restored.isCardImageOptedIn(set("one")))
-        XCTAssertEqual(restored.optedInImageSetCount, 0)
+        #expect(restored.isRequested)
+        #expect((restored.imagePolicy) == .dataAndBrandingOnly)
+        #expect(!(restored.isCardImageOptedIn(set("one"))))
+        #expect((restored.optedInImageSetCount) == 0)
         restored.setCardImageOptIn(true, for: set("one"))
-        XCTAssertTrue(OfflineDownloadState(preferences: fixture.preferences).isCardImageOptedIn(set("one")))
+        #expect(OfflineDownloadState(preferences: fixture.preferences).isCardImageOptedIn(set("one")))
         restored.setCardImageOptIn(false, for: set("one"))
-        XCTAssertFalse(restored.isCardImageOptedIn(set("one")))
+        #expect(!(restored.isCardImageOptedIn(set("one"))))
         restored.reset()
-        XCTAssertEqual(restored.optedInImageSetCount, 0)
+        #expect((restored.optedInImageSetCount) == 0)
     }
 
+    @Test
     func test_requestAndPausePersistWithoutLosingCompletedSets() throws {
         let fixture = try state()
         let state = fixture.state
@@ -245,16 +261,16 @@ final class OfflineDownloadTests: XCTestCase {
         state.request(language: .appDefault)
         state.markComplete(set("one"))
         let restored = OfflineDownloadState(preferences: fixture.preferences)
-        XCTAssertTrue(restored.isRequested)
-        XCTAssertEqual(restored.language, .appDefault)
+        #expect(restored.isRequested)
+        #expect((restored.language) == .appDefault)
         restored.pause()
-        XCTAssertFalse(state.isRequested)
-        XCTAssertTrue(state.isPaused)
-        XCTAssertTrue(state.isComplete(set("one")))
+        #expect(!(state.isRequested))
+        #expect(state.isPaused)
+        #expect(state.isComplete(set("one")))
         restored.request(language: .english)
-        XCTAssertFalse(state.isPaused)
+        #expect(!(state.isPaused))
         restored.reset()
-        XCTAssertFalse(state.isComplete(set("one")))
+        #expect(!(state.isComplete(set("one"))))
     }
 
     private struct StateFixture {
@@ -268,7 +284,7 @@ final class OfflineDownloadTests: XCTestCase {
 
     private func state() throws -> StateFixture {
         let suite = "OfflineDownloadTests-\(UUID().uuidString)"
-        let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let preferences = try #require(UserDefaults(suiteName: suite))
         return StateFixture(state: OfflineDownloadState(preferences: preferences), preferences: preferences, suite: suite)
     }
 

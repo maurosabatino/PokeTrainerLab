@@ -1,62 +1,60 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class CardPrintingPresentationTests: XCTestCase {
+@Suite(.serialized)
+final class CardPrintingPresentationTests {
+    @Test
     func testSpecialIllustrationKeepsRarityPrimaryEvenWithHoloFinish() {
         let card = printing(number: "138", rarity: "Rara illustrazione speciale", foil: "holo")
         let rarity = String(localized: "printing.presentation.rarity.specialIllustration")
-        XCTAssertEqual(CardPrintingPresentation.rarityLabel(for: card), rarity)
-        XCTAssertEqual(CardPrintingPresentation.railSubtitle(for: card, among: [card]), rarity)
-        XCTAssertEqual(
-            CardPrintingPresentation.finishLabel(for: card),
-            String(localized: "printing.presentation.finish.holographic")
-        )
-        XCTAssertFalse(CardPrintingPresentation.railTitle(for: card, among: [card]).localizedCaseInsensitiveContains("holo"))
+        #expect((CardPrintingPresentation.rarityLabel(for: card)) == rarity)
+        #expect((CardPrintingPresentation.railSubtitle(for: card, among: [card])) == rarity)
+        #expect((CardPrintingPresentation.finishLabel(for: card)) == String(localized: "printing.presentation.finish.holographic"))
+        #expect(!(CardPrintingPresentation.railTitle(for: card, among: [card]).localizedCaseInsensitiveContains("holo")))
     }
 
+    @Test
     func testThirtyAnniversaryStandardPrintHasStampedHoloDescriptionWithoutAnotherPrinting() {
         let card = printing(number: "001", set: "30th", rarity: "Common", foil: "normal+stamp-30th-anniversary")
         let expected = [
             String(localized: "printing.presentation.finish.holographic"),
             String(localized: "printing.presentation.finish.anniversaryStamp")
         ].joined(separator: " · ")
-        XCTAssertEqual(CardPrintingPresentation.finishLabel(for: card), expected)
-        XCTAssertEqual(CardPrintingPresentation.railSubtitle(for: card, among: [card]), CardPrintingPresentation.rarityLabel(for: card))
-        XCTAssertFalse(expected.contains("normal+stamp"))
+        #expect((CardPrintingPresentation.finishLabel(for: card)) == expected)
+        #expect((CardPrintingPresentation.railSubtitle(for: card, among: [card])) == (CardPrintingPresentation.rarityLabel(for: card)))
+        #expect(!(expected.contains("normal+stamp")))
     }
 
+    @Test
     func testRegularAndReverseKeepUniqueSameNumberQualifiers() {
         let regular = printing(number: "007", rarity: "Common", foil: nil)
         let reverse = printing(number: "007", rarity: "Common", foil: "reverse", suffix: "__reverse")
         let choices = [regular, reverse]
-        XCTAssertNil(CardPrintingPresentation.finishLabel(for: regular))
-        XCTAssertEqual(
-            CardPrintingPresentation.railSubtitle(for: regular, among: choices),
-            String(localized: "my_collection.filter.finish.regular")
-        )
-        XCTAssertEqual(
-            CardPrintingPresentation.railSubtitle(for: reverse, among: choices),
-            String(localized: "my_collection.filter.finish.reverse")
-        )
-        XCTAssertEqual(CardPrintingPresentation.identifier(for: regular), CardPrintingPresentation.identifier(for: reverse))
+        #expect((CardPrintingPresentation.finishLabel(for: regular)) == nil)
+        #expect((CardPrintingPresentation.railSubtitle(for: regular, among: choices)) == String(localized: "my_collection.filter.finish.regular"))
+        #expect((CardPrintingPresentation.railSubtitle(for: reverse, among: choices)) == String(localized: "my_collection.filter.finish.reverse"))
+        #expect((CardPrintingPresentation.identifier(for: regular)) == (CardPrintingPresentation.identifier(for: reverse)))
     }
 
+    @Test
     func testUnknownRawFinishStaysOutOfLabelsAndAmbiguousAliasesStayDistinct() {
         let standard = printing(number: "008", rarity: "Unknown", foil: "supplier-legacy-unknown")
         let first = printing(number: "008", rarity: "Unknown", foil: "normal+stamp-private-sample", suffix: "__a")
         let second = printing(number: "008", rarity: "Unknown", foil: "normal+stamp-other-sample", suffix: "__b")
-        XCTAssertNil(CardPrintingPresentation.rarityLabel(for: standard))
-        XCTAssertNil(CardPrintingPresentation.finishLabel(for: standard))
+        #expect((CardPrintingPresentation.rarityLabel(for: standard)) == nil)
+        #expect((CardPrintingPresentation.finishLabel(for: standard)) == nil)
         let choices = [standard, first, second]
         let one = CardPrintingPresentation.railTitle(for: first, among: choices)
         let two = CardPrintingPresentation.railTitle(for: second, among: choices)
-        XCTAssertNotEqual(one, two)
-        XCTAssertFalse(one.contains("private-sample"))
-        XCTAssertFalse(two.contains("other-sample"))
+        #expect(one != two)
+        #expect(!(one.contains("private-sample")))
+        #expect(!(two.contains("other-sample")))
     }
 
+    @Test
     func testAnniversaryStampDoesNotPromoteUnknownSetOrNonPrimaryVariant() {
         let notMainSet = printing(number: "001", set: "30th-c", rarity: "Common", foil: "normal+stamp-30th-anniversary")
         let otherPrinting = printing(
@@ -64,8 +62,8 @@ final class CardPrintingPresentationTests: XCTestCase {
         )
         for card in [notMainSet, otherPrinting] {
             let finish = CardPrintingPresentation.finishLabel(for: card)
-            XCTAssertTrue(finish?.contains(String(localized: "my_collection.filter.finish.regular")) == true)
-            XCTAssertFalse(finish?.contains(String(localized: "printing.presentation.finish.holographic")) == true)
+            #expect(finish?.contains(String(localized: "my_collection.filter.finish.regular")) == true)
+            #expect(!(finish?.contains(String(localized: "printing.presentation.finish.holographic")) == true))
         }
     }
 

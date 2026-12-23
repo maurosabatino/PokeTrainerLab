@@ -1,15 +1,19 @@
-import XCTest
+import Foundation
+import Testing
 import PokeTrainerLabDesignSystem
 @testable import PokeTrainerLab
 
-final class PTLStateViewTests: XCTestCase {
+@Suite(.serialized)
+final class PTLStateViewTests {
+    @Test
     func test_defaultSystemImagePerKind() {
-        XCTAssertEqual(PTLStateContent.defaultSystemImage(for: .empty), "tray")
-        XCTAssertEqual(PTLStateContent.defaultSystemImage(for: .error), "wifi.exclamationmark")
-        XCTAssertEqual(PTLStateContent.defaultSystemImage(for: .loading), "hourglass")
-        XCTAssertEqual(PTLStateContent.defaultSystemImage(for: .noResults), "magnifyingglass")
+        #expect((PTLStateContent.defaultSystemImage(for: .empty)) == "tray")
+        #expect((PTLStateContent.defaultSystemImage(for: .error)) == "wifi.exclamationmark")
+        #expect((PTLStateContent.defaultSystemImage(for: .loading)) == "hourglass")
+        #expect((PTLStateContent.defaultSystemImage(for: .noResults)) == "magnifyingglass")
     }
 
+    @Test
     func test_explicitSystemImageAndActionAreKept() {
         let content = PTLStateContent(
             kind: .error,
@@ -18,8 +22,8 @@ final class PTLStateViewTests: XCTestCase {
             systemImage: "exclamationmark.triangle.fill",
             actionTitle: "Retry"
         )
-        XCTAssertEqual(content.systemImage, "exclamationmark.triangle.fill")
-        XCTAssertEqual(content.actionTitle, "Retry")
-        XCTAssertEqual(content.message, "Detail")
+        #expect((content.systemImage) == "exclamationmark.triangle.fill")
+        #expect((content.actionTitle) == "Retry")
+        #expect((content.message) == "Detail")
     }
 }

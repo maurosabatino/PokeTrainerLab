@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 /// Search pre-debounce (performance audit 2026-12-19): no section may
@@ -7,7 +8,9 @@ import XCTest
 /// superseded keystroke publishes nothing, and broad queries are capped
 /// with their totals declared.
 @MainActor
-final class SearchViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class SearchViewModelTests {
+    @Test
     func test_noSectionPublishesBeforeDebounce_andCancellationPublishesNothing() async throws {
         let model = makeModel(debounce: .seconds(30))
         await model.load()
@@ -17,19 +20,20 @@ final class SearchViewModelTests: XCTestCase {
         try await waitUntil { model.isSearching }
 
         // Cards, expansions and global sections all wait for the debounce.
-        XCTAssertTrue(model.results.isEmpty)
-        XCTAssertTrue(model.expansionResults.isEmpty)
-        XCTAssertTrue(model.globalResults.isEmpty)
-        XCTAssertEqual(model.totalCardResults, 0)
+        #expect(model.results.isEmpty)
+        #expect(model.expansionResults.isEmpty)
+        #expect(model.globalResults.isEmpty)
+        #expect((model.totalCardResults) == 0)
 
         search.cancel()
         await search.value
-        XCTAssertTrue(model.results.isEmpty)
-        XCTAssertTrue(model.expansionResults.isEmpty)
-        XCTAssertTrue(model.globalResults.isEmpty)
-        XCTAssertFalse(model.isSearching)
+        #expect(model.results.isEmpty)
+        #expect(model.expansionResults.isEmpty)
+        #expect(model.globalResults.isEmpty)
+        #expect(!(model.isSearching))
     }
 
+    @Test
     func test_supersededSearchNeverOverwritesTheLatestQuery() async throws {
         let model = makeModel(debounce: .milliseconds(200))
         await model.load()
@@ -43,11 +47,12 @@ final class SearchViewModelTests: XCTestCase {
         await stale.value
         await latest.value
 
-        XCTAssertTrue(model.results.isEmpty)
-        XCTAssertEqual(model.totalCardResults, 0)
-        XCTAssertFalse(model.isSearching)
+        #expect(model.results.isEmpty)
+        #expect((model.totalCardResults) == 0)
+        #expect(!(model.isSearching))
     }
 
+    @Test
     func test_broadQueryIsCappedWithTotalsDeclared() async {
         let cards = (0..<250).map { makeCard(id: "sv01-\($0)", name: "Pineco \($0)") }
         let sets = (0..<30).map { makeSet(id: "\($0)", name: "Pineco Set \($0)", sortOrder: $0) }
@@ -61,23 +66,24 @@ final class SearchViewModelTests: XCTestCase {
         model.searchText = "pineco"
         await model.updateResults(debounce: false)
 
-        XCTAssertEqual(model.results.count, SearchViewModel.cardResultsLimit)
-        XCTAssertEqual(model.totalCardResults, 250)
-        XCTAssertTrue(model.isCardResultsTruncated)
-        XCTAssertEqual(model.expansionResults.count, SearchViewModel.expansionResultsLimit)
-        XCTAssertEqual(model.totalExpansionResults, 30)
-        XCTAssertTrue(model.isExpansionResultsTruncated)
-        XCTAssertEqual(model.globalResults.decks.map(\.name), ["Pineco deck"])
-        XCTAssertFalse(model.isSearching)
+        #expect((model.results.count) == (SearchViewModel.cardResultsLimit))
+        #expect((model.totalCardResults) == 250)
+        #expect(model.isCardResultsTruncated)
+        #expect((model.expansionResults.count) == (SearchViewModel.expansionResultsLimit))
+        #expect((model.totalExpansionResults) == 30)
+        #expect(model.isExpansionResultsTruncated)
+        #expect((model.globalResults.decks.map(\.name)) == ["Pineco deck"])
+        #expect(!(model.isSearching))
 
         model.searchText = ""
         await model.updateResults(debounce: false)
-        XCTAssertTrue(model.results.isEmpty)
-        XCTAssertEqual(model.totalCardResults, 0)
-        XCTAssertEqual(model.totalExpansionResults, 0)
-        XCTAssertTrue(model.globalResults.isEmpty)
+        #expect(model.results.isEmpty)
+        #expect((model.totalCardResults) == 0)
+        #expect((model.totalExpansionResults) == 0)
+        #expect(model.globalResults.isEmpty)
     }
 
+    @Test
     func test_expansionIsSearchableWhileCardCatalogLoads_thenMoveTextIsStillSearchable() async throws {
         let gate = CatalogGate()
         let card = makeCard(
@@ -98,16 +104,16 @@ final class SearchViewModelTests: XCTestCase {
         let earlyCardResults = model.results
         model.searchText = "eclat rare"
         await model.updateResults(debounce: false)
-        XCTAssertTrue(model.expansionResults.isEmpty)
+        #expect(model.expansionResults.isEmpty)
 
         await gate.release()
         await load.value
-        XCTAssertEqual(earlyResults, ["Bosco Ombroso"])
-        XCTAssertTrue(wasLoading)
-        XCTAssertTrue(earlyCardResults.isEmpty)
-        XCTAssertEqual(model.results.map(\.id), [card.id])
-        XCTAssertTrue(model.expansionResults.isEmpty)
-        XCTAssertFalse(model.isLoading)
+        #expect(earlyResults == ["Bosco Ombroso"])
+        #expect(wasLoading)
+        #expect(earlyCardResults.isEmpty)
+        #expect((model.results.map(\.id)) == [card.id])
+        #expect(model.expansionResults.isEmpty)
+        #expect(!(model.isLoading))
     }
 
     // MARK: - Fixtures
@@ -129,7 +135,7 @@ final class SearchViewModelTests: XCTestCase {
         for _ in 0..<200 where !condition() {
             try await Task.sleep(for: .milliseconds(5))
         }
-        XCTAssertTrue(condition())
+        #expect(condition())
     }
 
     private func makeCard(id: String, name: String, rules: [CardRuleBlock] = []) -> PokemonCard {

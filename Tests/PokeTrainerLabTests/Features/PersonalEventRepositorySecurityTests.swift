@@ -1,12 +1,14 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class PersonalEventRepositorySecurityTests: XCTestCase {
+@Suite(.serialized)
+final class PersonalEventRepositorySecurityTests {
+    @Test
     func testCorruptedStoreThrowsAndIsNotOverwrittenBySave() async throws {
         let suite = "personal-events-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let corrupted = Data("not json".utf8)
         defaults.set(corrupted, forKey: "pokeTrainerLab.personalEvents.v1")
@@ -14,17 +16,17 @@ final class PersonalEventRepositorySecurityTests: XCTestCase {
 
         do {
             _ = try await repository.events()
-            XCTFail("expected corrupted store error")
+            Issue.record(Comment(rawValue: "expected corrupted store error"))
         } catch {
-            XCTAssertEqual(error as? PersonalEventRepositoryError, .corruptedStore)
+            #expect((error as? PersonalEventRepositoryError) == .corruptedStore)
         }
         do {
             try await repository.save(PersonalEvent(title: "League", startsAt: Date()))
-            XCTFail("expected corrupted store error")
+            Issue.record(Comment(rawValue: "expected corrupted store error"))
         } catch {
-            XCTAssertEqual(error as? PersonalEventRepositoryError, .corruptedStore)
+            #expect((error as? PersonalEventRepositoryError) == .corruptedStore)
         }
         // The unreadable payload is preserved for recovery, not destroyed.
-        XCTAssertEqual(defaults.data(forKey: "pokeTrainerLab.personalEvents.v1"), corrupted)
+        #expect((defaults.data(forKey: "pokeTrainerLab.personalEvents.v1")) == corrupted)
     }
 }

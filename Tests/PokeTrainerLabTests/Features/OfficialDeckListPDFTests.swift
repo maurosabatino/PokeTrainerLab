@@ -1,22 +1,26 @@
 import PDFKit
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
-final class OfficialDeckListPDFTests: XCTestCase {
+@Suite(.serialized)
+final class OfficialDeckListPDFTests {
+    @Test
     func test_renderer_producesSingleA4PageForTypicalDeck() throws {
         let data = OfficialDeckListPDFRenderer().pdfData(input(document: typicalDocument()))
-        XCTAssertTrue(data.starts(with: Array("%PDF".utf8)))
-        let pdf = try XCTUnwrap(PDFDocument(data: data))
-        XCTAssertEqual(pdf.pageCount, 1)
-        let bounds = try XCTUnwrap(pdf.page(at: 0)).bounds(for: .mediaBox)
-        XCTAssertEqual(bounds.width, OfficialDeckListPDFRenderer.pageSize.width, accuracy: 1)
-        XCTAssertEqual(bounds.height, OfficialDeckListPDFRenderer.pageSize.height, accuracy: 1)
-        let text = try XCTUnwrap(pdf.page(at: 0)).string ?? ""
-        XCTAssertTrue(text.contains("Play! Pokémon Deck List"))
-        XCTAssertTrue(text.contains("TOTAL CARDS: 60 / 60"))
+        #expect(data.starts(with: Array("%PDF".utf8)))
+        let pdf = try #require(PDFDocument(data: data))
+        #expect((pdf.pageCount) == 1)
+        let bounds = try #require(pdf.page(at: 0)).bounds(for: .mediaBox)
+        #expect(isApproximatelyEqual(bounds.width, OfficialDeckListPDFRenderer.pageSize.width, accuracy: 1))
+        #expect(isApproximatelyEqual(bounds.height, OfficialDeckListPDFRenderer.pageSize.height, accuracy: 1))
+        let text = try #require(pdf.page(at: 0)).string ?? ""
+        #expect(text.contains("Play! Pokémon Deck List"))
+        #expect(text.contains("TOTAL CARDS: 60 / 60"))
     }
 
+    @Test
     func test_renderer_flowsLongSectionsOntoFurtherPages() throws {
         var document = typicalDocument()
         document = OfficialDeckListDocument(
@@ -40,31 +44,32 @@ final class OfficialDeckListPDFTests: XCTestCase {
         let data = OfficialDeckListPDFRenderer().pdfData(
             input(document: document, warningLines: ["Unresolved:"])
         )
-        let pdf = try XCTUnwrap(PDFDocument(data: data))
-        XCTAssertGreaterThan(pdf.pageCount, 1)
+        let pdf = try #require(PDFDocument(data: data))
+        #expect((pdf.pageCount) > 1)
         let allText = (0..<pdf.pageCount)
             .compactMap { pdf.page(at: $0)?.string }
             .joined(separator: "\n")
-        XCTAssertTrue(allText.contains("ghost-id"))
-        XCTAssertTrue(allText.contains("Trainer 39"))
+        #expect(allText.contains("ghost-id"))
+        #expect(allText.contains("Trainer 39"))
     }
 
+    @Test
     func test_draft_splitsLegacyDisplayNameAndAppliesIdentity() {
         var profile = UserProfile.default
         profile.displayName = "Mauro Sabatino"
         var draft = PlayIdentityDraft(profile: profile)
-        XCTAssertEqual(draft.firstName, "Mauro")
-        XCTAssertEqual(draft.lastName, "Sabatino")
+        #expect((draft.firstName) == "Mauro")
+        #expect((draft.lastName) == "Sabatino")
 
         draft.playerID = " 1234567 "
         draft.hasDateOfBirth = true
         draft.dateOfBirth = PlayerBirthDate(year: 1990, month: 3, day: 14).date()
             ?? Date(timeIntervalSince1970: 0)
         let updated = draft.applied(to: profile)
-        XCTAssertEqual(updated.playerID, "1234567")
-        XCTAssertEqual(updated.dateOfBirth, PlayerBirthDate(year: 1990, month: 3, day: 14))
-        XCTAssertEqual(updated.displayName, "Mauro Sabatino")
-        XCTAssertEqual(updated.competitiveFormat, profile.competitiveFormat)
+        #expect((updated.playerID) == "1234567")
+        #expect((updated.dateOfBirth) == PlayerBirthDate(year: 1990, month: 3, day: 14))
+        #expect((updated.displayName) == "Mauro Sabatino")
+        #expect((updated.competitiveFormat) == (profile.competitiveFormat))
     }
 
     private func input(

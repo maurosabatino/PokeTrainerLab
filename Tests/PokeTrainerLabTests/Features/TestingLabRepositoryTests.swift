@@ -1,16 +1,18 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class TestingLabRepositoryTests: XCTestCase {
+@Suite(.serialized)
+final class TestingLabRepositoryTests {
     private func makeRepository() throws -> UserDefaultsTestingLabRepository {
         let suiteName = "testing-lab-tests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         return UserDefaultsTestingLabRepository(defaults: defaults)
     }
 
+    @Test
     func testGauntletTargetsRoundTripAndReplacePerArchetype() async throws {
         let repository = try makeRepository()
         let deckID = UUID()
@@ -25,30 +27,31 @@ final class TestingLabRepositoryTests: XCTestCase {
             deckID: UUID(), archetypeName: "Gardevoir ex", targetGames: 3
         ))
         let targets = try await repository.targets(deckID: deckID)
-        XCTAssertEqual(targets.count, 1)
-        XCTAssertEqual(targets.first?.targetGames, 8)
+        #expect((targets.count) == 1)
+        #expect((targets.first?.targetGames) == 8)
 
-        let target = try XCTUnwrap(targets.first)
+        let target = try #require(targets.first)
         try await repository.deleteTarget(id: target.id)
         let remaining = try await repository.targets(deckID: deckID)
-        XCTAssertTrue(remaining.isEmpty)
+        #expect(remaining.isEmpty)
     }
 
+    @Test
     func testSavedReviewIsOptInRoundTripAndDeletable() async throws {
         let repository = try makeRepository()
         let matchID = UUID()
         let missing = try await repository.review(matchID: matchID)
-        XCTAssertNil(missing)
+        #expect(missing == nil)
 
         try await repository.save(SavedGameReview(
             matchID: matchID, modelID: "gemini-test", text: "FACTS:\nYou won."
         ))
         let saved = try await repository.review(matchID: matchID)
-        XCTAssertEqual(saved?.text, "FACTS:\nYou won.")
-        XCTAssertEqual(saved?.modelID, "gemini-test")
+        #expect((saved?.text) == "FACTS:\nYou won.")
+        #expect((saved?.modelID) == "gemini-test")
 
         try await repository.deleteReview(matchID: matchID)
         let deleted = try await repository.review(matchID: matchID)
-        XCTAssertNil(deleted)
+        #expect(deleted == nil)
     }
 }

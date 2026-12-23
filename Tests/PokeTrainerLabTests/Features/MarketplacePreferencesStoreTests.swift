@@ -1,10 +1,11 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class MarketplacePreferencesStoreTests: XCTestCase {
+@Suite(.serialized)
+final class MarketplacePreferencesStoreTests {
     private final class FakeRepository:
         MarketplacePreferencesRepository, @unchecked Sendable {
         var stored: MarketplacePreferences
@@ -22,6 +23,7 @@ final class MarketplacePreferencesStoreTests: XCTestCase {
         }
     }
 
+    @Test
     func testStorePersistsEveryChange() {
         let repository = FakeRepository()
         let store = MarketplacePreferencesStore(repository: repository)
@@ -31,41 +33,39 @@ final class MarketplacePreferencesStoreTests: XCTestCase {
         store.setMinimumCondition(.mintOnly)
         store.setLanguage("ja", enabled: true)
 
-        XCTAssertEqual(repository.saveCount, 4)
-        XCTAssertEqual(repository.stored, store.preferences)
-        XCTAssertFalse(
-            store.preferences.selection(for: .japanese)
-                .isCardmarketEnabled
-        )
-        XCTAssertTrue(
-            store.preferences.selection(for: .international)
-                .isCardmarketEnabled
-        )
-        XCTAssertEqual(store.preferences.linkOpening, .inApp)
-        XCTAssertEqual(store.preferences.minimumCondition, .mintOnly)
-        XCTAssertEqual(store.preferences.languageCodes, ["it", "ja"])
+        #expect((repository.saveCount) == 4)
+        #expect((repository.stored) == (store.preferences))
+        #expect(!(store.preferences.selection(for: MarketplaceCatalog.japanese)
+                .isCardmarketEnabled))
+        #expect(store.preferences.selection(for: .international)
+            .isCardmarketEnabled)
+        #expect((store.preferences.linkOpening) == .inApp)
+        #expect((store.preferences.minimumCondition) == .mintOnly)
+        #expect((store.preferences.languageCodes) == ["it", "ja"])
     }
 
+    @Test
     func testUserDefaultsRepositoryDefaultsAndRoundTrips() throws {
         let suite = "MarketplacePreferencesStoreTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let repository = UserDefaultsMarketplacePreferencesRepository(
             userDefaults: defaults
         )
 
-        XCTAssertEqual(repository.load(), .default)
+        #expect((repository.load()) == .default)
 
         var preferences = MarketplacePreferences.default
         preferences.setEnabled(false, for: .cardTrader, in: .international)
         preferences.linkOpening = .inApp
         repository.save(preferences)
-        XCTAssertEqual(repository.load(), preferences)
+        #expect((repository.load()) == preferences)
     }
 
+    @Test
     func testUserDefaultsRepositoryCorruptedValueReadsAsDefault() throws {
         let suite = "MarketplacePreferencesStoreTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(
             Data("not json".utf8),
@@ -74,6 +74,6 @@ final class MarketplacePreferencesStoreTests: XCTestCase {
         let repository = UserDefaultsMarketplacePreferencesRepository(
             userDefaults: defaults
         )
-        XCTAssertEqual(repository.load(), .default)
+        #expect((repository.load()) == .default)
     }
 }

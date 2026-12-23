@@ -1,9 +1,10 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class HomeCompetitionOverviewViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class HomeCompetitionOverviewViewModelTests {
     private struct MatchStub: MatchRecordRepository {
         let stored: [MatchRecord]
 
@@ -29,6 +30,7 @@ final class HomeCompetitionOverviewViewModelTests: XCTestCase {
     }
 
     @MainActor
+    @Test
     func testLoadPublishesDeckRecordAndTopMetaArchetype() async {
         let deckID = UUID()
         let opponent = DeckArchetype(name: "Gardevoir ex")
@@ -56,20 +58,21 @@ final class HomeCompetitionOverviewViewModelTests: XCTestCase {
             logger: nil
         ))
 
-        XCTAssertEqual(model.deckStatistics, MatchStatistics(wins: 2, losses: 1))
-        XCTAssertEqual(model.metaTopArchetype?.name, "Dragapult ex")
-        XCTAssertEqual(model.metaTopShare ?? 0, 0.5, accuracy: 0.001)
-        XCTAssertEqual(model.metaEventName, "Regional Example")
+        #expect((model.deckStatistics) == MatchStatistics(wins: 2, losses: 1))
+        #expect((model.metaTopArchetype?.name) == "Dragapult ex")
+        #expect(isApproximatelyEqual(model.metaTopShare ?? 0, 0.5, accuracy: 0.001))
+        #expect((model.metaEventName) == "Regional Example")
     }
 
     @MainActor
+    @Test
     func testLoadWithoutRepositoriesLeavesSummariesEmpty() async {
         let model = HomeCompetitionOverviewViewModel()
         await model.load(HomeCompetitionOverviewViewModel.LoadRequest(
             deckID: nil, matchRepository: nil, tournamentRepository: nil, logger: nil
         ))
-        XCTAssertNil(model.deckStatistics)
-        XCTAssertNil(model.metaTopArchetype)
+        #expect((model.deckStatistics) == nil)
+        #expect((model.metaTopArchetype) == nil)
     }
 
     private func standing(id: String, archetype: String?) -> TournamentStanding {

@@ -1,6 +1,6 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 /// "La mia collezione" pipeline: search by name/number/illustrator,
@@ -8,7 +8,8 @@ import XCTest
 /// the batch data path (ownership + summary projection for exactly
 /// the owned printings, never the full catalog).
 @MainActor
-final class MyCollectionTests: XCTestCase {
+@Suite(.serialized)
+final class MyCollectionTests {
     private func summary(
         id: String,
         name: String = "Gengar ex",
@@ -66,6 +67,7 @@ final class MyCollectionTests: XCTestCase {
         )
     }
 
+    @Test
     func testShowcasePrefersArtworkAndDoesNotRepeatTheFeaturedPrinting() {
         let artwork = URL(string: "https://example.com/card.webp")
         let older = entry(summary(id: "old"), updatedAt: nil)
@@ -80,10 +82,11 @@ final class MyCollectionTests: XCTestCase {
         let newest = entry(summary(id: "new", number: "2"), updatedAt: Date(timeIntervalSince1970: 3))
         let showcase = MyCollectionShowcase(entries: [older, foil, feature, newest])
 
-        XCTAssertEqual(showcase.featured?.variantID, "art")
-        XCTAssertEqual(showcase.recent.map(\.variantID), ["new"])
+        #expect((showcase.featured?.variantID) == "art")
+        #expect((showcase.recent.map(\.variantID)) == ["new"])
     }
 
+    @Test
     func testShowcaseSetProgressFoldsFoilsAndKeepsLanguagesSeparate() {
         let italian = CardLanguage.appDefault
         let date = Date(timeIntervalSince1970: 2)
@@ -99,14 +102,15 @@ final class MyCollectionTests: XCTestCase {
         }
 
         let progress = showcase.progress(in: sets)
-        XCTAssertEqual(progress.featured?.owned, 3)
-        XCTAssertEqual(progress.nearComplete.map(\.id), [italian.identifier])
-        XCTAssertEqual(progress.nearComplete.first?.missing, 1)
-        XCTAssertTrue(showcase.progress(in: []).nearComplete.isEmpty)
+        #expect((progress.featured?.owned) == 3)
+        #expect((progress.nearComplete.map(\.id)) == [italian.identifier])
+        #expect((progress.nearComplete.first?.missing) == 1)
+        #expect(showcase.progress(in: []).nearComplete.isEmpty)
     }
 
     // MARK: - Search
 
+    @Test
     func testSearchMatchesNameNumberAndIllustrator() {
         let gengar = entry(summary(id: "g1"))
         let pikachu = entry(summary(
@@ -114,17 +118,18 @@ final class MyCollectionTests: XCTestCase {
             illustrator: "Atsuko Nishida"
         ))
         let all = [gengar, pikachu]
-        XCTAssertEqual(items(all, query: "gengar").map(\.id), [gengar.id])
-        XCTAssertEqual(items(all, query: "154").map(\.id), [gengar.id])
-        XCTAssertEqual(items(all, query: "154/198").map(\.id), [gengar.id])
-        XCTAssertEqual(items(all, query: "5ban").map(\.id), [gengar.id])
-        XCTAssertEqual(items(all, query: "nishida pikachu").map(\.id), [pikachu.id])
-        XCTAssertTrue(items(all, query: "charizard").isEmpty)
-        XCTAssertEqual(items(all, query: "  ").count, 2)
+        #expect((items(all, query: "gengar").map(\.id)) == [gengar.id])
+        #expect((items(all, query: "154").map(\.id)) == [gengar.id])
+        #expect((items(all, query: "154/198").map(\.id)) == [gengar.id])
+        #expect((items(all, query: "5ban").map(\.id)) == [gengar.id])
+        #expect((items(all, query: "nishida pikachu").map(\.id)) == [pikachu.id])
+        #expect(items(all, query: "charizard").isEmpty)
+        #expect((items(all, query: "  ").count) == 2)
     }
 
     // MARK: - Filters
 
+    @Test
     func testFiltersCombine() {
         let regular = entry(summary(id: "a"), copies: 4, priceEUR: 5)
         let reverse = entry(
@@ -142,31 +147,32 @@ final class MyCollectionTests: XCTestCase {
 
         var filters = MyCollectionFilters()
         filters.finish = .reverse
-        XCTAssertEqual(items(all, filters: filters).map(\.id), [reverse.id])
+        #expect((items(all, filters: filters).map(\.id)) == [reverse.id])
 
         filters = MyCollectionFilters()
         filters.copies = .playset
-        XCTAssertEqual(items(all, filters: filters).map(\.id), [regular.id])
+        #expect((items(all, filters: filters).map(\.id)) == [regular.id])
 
         filters = MyCollectionFilters()
         filters.price = .over50
-        XCTAssertEqual(items(all, filters: filters).map(\.id), [reverse.id])
+        #expect((items(all, filters: filters).map(\.id)) == [reverse.id])
 
         filters = MyCollectionFilters()
         filters.price = .unpriced
-        XCTAssertEqual(items(all, filters: filters).map(\.id), [trainer.id])
+        #expect((items(all, filters: filters).map(\.id)) == [trainer.id])
 
         filters = MyCollectionFilters()
         filters.cardType = .trainer
         filters.rarity = "UNCOMMON"
         filters.setCode = "30c"
         filters.language = .appDefault
-        XCTAssertEqual(items(all, filters: filters).map(\.id), [trainer.id])
-        XCTAssertEqual(filters.activeCount, 4)
+        #expect((items(all, filters: filters).map(\.id)) == [trainer.id])
+        #expect((filters.activeCount) == 4)
     }
 
     // MARK: - Grouping
 
+    @Test
     func testGroupedFoldsVariantsSeparateKeepsThem() {
         let regular = entry(summary(id: "g-reg"), copies: 2, priceEUR: 40)
         let reverse = entry(
@@ -176,35 +182,37 @@ final class MyCollectionTests: XCTestCase {
         let other = entry(summary(id: "p1", name: "Pikachu", number: "025", numeric: 25))
 
         let grouped = items([reverse, regular, other], grouping: .grouped)
-        XCTAssertEqual(grouped.count, 2)
+        #expect((grouped.count) == 2)
         let gengar = grouped.first { $0.variantCount == 2 }
-        XCTAssertEqual(gengar?.totalCopies, 3)
-        XCTAssertEqual(gengar?.representative.id, regular.id)
-        XCTAssertEqual(gengar?.priceEUR, 55)
+        #expect((gengar?.totalCopies) == 3)
+        #expect((gengar?.representative.id) == (regular.id))
+        #expect((gengar?.priceEUR) == 55)
 
         let separate = items([reverse, regular, other], grouping: .separate)
-        XCTAssertEqual(separate.count, 3)
+        #expect((separate.count) == 3)
     }
 
     // MARK: - Sorting
 
+    @Test
     func testSortByPriceMissingLastBothDirections() {
         let cheap = entry(summary(id: "a", name: "Abra"), priceEUR: 1)
         let pricey = entry(summary(id: "b", name: "Blastoise"), priceEUR: 90)
         let unpriced = entry(summary(id: "c", name: "Charmander"))
         let zeroPriced = entry(summary(id: "d", name: "Ditto"), priceEUR: 0)
-        XCTAssertNil(zeroPriced.priceEUR)
+        #expect((zeroPriced.priceEUR) == nil)
 
         let descending = items(
             [cheap, unpriced, pricey], sort: .price, ascending: false
         )
-        XCTAssertEqual(descending.map(\.id), [pricey.id, cheap.id, unpriced.id])
+        #expect((descending.map(\.id)) == [pricey.id, cheap.id, unpriced.id])
         let ascending = items(
             [cheap, unpriced, pricey], sort: .price, ascending: true
         )
-        XCTAssertEqual(ascending.map(\.id), [cheap.id, pricey.id, unpriced.id])
+        #expect((ascending.map(\.id)) == [cheap.id, pricey.id, unpriced.id])
     }
 
+    @Test
     func testSortByDateSetAndName() {
         let old = entry(
             summary(id: "a", name: "Zapdos", setCode: "me1", abbreviation: "MEG",
@@ -219,36 +227,26 @@ final class MyCollectionTests: XCTestCase {
         let unstamped = entry(summary(id: "c", name: "Mew", number: "001", numeric: 1))
         let all = [old, recent, unstamped]
 
-        XCTAssertEqual(
-            items(all, sort: .dateAdded, ascending: false).map(\.id),
-            [recent.id, old.id, unstamped.id]
-        )
-        XCTAssertEqual(
-            items(all, sort: .name, ascending: true).map(\.id),
-            [recent.id, unstamped.id, old.id]
-        )
+        #expect((items(all, sort: .dateAdded, ascending: false).map(\.id)) == [recent.id, old.id, unstamped.id])
+        #expect((items(all, sort: .name, ascending: true).map(\.id)) == [recent.id, unstamped.id, old.id])
         // Set sort: 30C before MEG, collector number inside the set.
-        XCTAssertEqual(
-            items(all, sort: .set, ascending: true).map(\.id),
-            [unstamped.id, recent.id, old.id]
-        )
+        #expect((items(all, sort: .set, ascending: true).map(\.id)) == [unstamped.id, recent.id, old.id])
     }
 
+    @Test
     func testPaginationPrefix() {
         let many = (0 ..< 130).map { (index: Int) in
             entry(summary(id: "c\(index)", name: "Card \(index)", number: "\(index)", numeric: index))
         }
         let all = items(many)
-        XCTAssertEqual(
-            MyCollectionLogic.page(items: all, visibleCount: MyCollectionLogic.pageSize).count,
-            60
-        )
-        XCTAssertEqual(MyCollectionLogic.page(items: all, visibleCount: 120).count, 120)
-        XCTAssertEqual(MyCollectionLogic.page(items: all, visibleCount: 999).count, 130)
+        #expect((MyCollectionLogic.page(items: all, visibleCount: MyCollectionLogic.pageSize).count) == 60)
+        #expect((MyCollectionLogic.page(items: all, visibleCount: 120).count) == 120)
+        #expect((MyCollectionLogic.page(items: all, visibleCount: 999).count) == 130)
     }
 
     // MARK: - Entry building
 
+    @Test
     func testBuildEntriesPerCopyLanguageAndLegacy() {
         let italian = summary(id: "g1", language: .appDefault)
         let english = summary(id: "g1", name: "Gengar ex", language: .english)
@@ -269,13 +267,13 @@ final class MyCollectionTests: XCTestCase {
             priceEURByKey: ["g1|en-US": 50, "g1": 40],
             preferredLanguage: .appDefault
         )
-        XCTAssertEqual(entries.count, 3)
+        #expect((entries.count) == 3)
         let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
-        XCTAssertEqual(byID["g1|it-IT"]?.copies, 2)
-        XCTAssertEqual(byID["g1|it-IT"]?.priceEUR, 40)
-        XCTAssertEqual(byID["g1|en-US"]?.copies, 1)
-        XCTAssertEqual(byID["g1|en-US"]?.priceEUR, 50)
-        XCTAssertEqual(byID["p1|it-IT"]?.copies, 3)
+        #expect((byID["g1|it-IT"]?.copies) == 2)
+        #expect((byID["g1|it-IT"]?.priceEUR) == 40)
+        #expect((byID["g1|en-US"]?.copies) == 1)
+        #expect((byID["g1|en-US"]?.priceEUR) == 50)
+        #expect((byID["p1|it-IT"]?.copies) == 3)
     }
 
     // MARK: - View model batch path
@@ -335,7 +333,7 @@ final class MyCollectionTests: XCTestCase {
         let log: CallLog
         func pricing(for _: String) async throws -> CardPricing? { nil }
         func pricing(language _: CardLanguage) async throws -> [CardPricing] {
-            XCTFail("Should not load complete language pricing")
+            Issue.record(Comment(rawValue: "Should not load complete language pricing"))
             return []
         }
         func pricing(variantIDs: [String]) async throws -> [CardPricing] {
@@ -356,6 +354,7 @@ final class MyCollectionTests: XCTestCase {
         func save(_: [CardPricing]) async throws {}
     }
 
+    @Test
     func testLargeCollectionMakesOneSummaryRequestAndKeepsFilterOptions() async {
         let log = CallLog()
         let summaries = (0 ..< 1_003).map { (index: Int) in
@@ -370,14 +369,15 @@ final class MyCollectionTests: XCTestCase {
 
         await model.load()
 
-        XCTAssertEqual(log.summaryBatchSizes, [1_003])
-        XCTAssertEqual(log.fullCatalogCalls, 0)
-        XCTAssertEqual(model.totalCopies, 1_003)
-        XCTAssertEqual(model.availableSets.map(\.code), Array(Set(summaries.map(\.setCode))).sorted())
-        XCTAssertEqual(model.availableCardTypes, [.pokemon])
-        XCTAssertEqual(model.availableLanguages, Array(Set(summaries.map(\.language))).sorted())
+        #expect((log.summaryBatchSizes) == [1_003])
+        #expect((log.fullCatalogCalls) == 0)
+        #expect((model.totalCopies) == 1_003)
+        #expect((model.availableSets.map(\.code)) == (Array(Set(summaries.map(\.setCode))).sorted()))
+        #expect((model.availableCardTypes) == [.pokemon])
+        #expect((model.availableLanguages) == (Array(Set(summaries.map(\.language))).sorted()))
     }
 
+    @Test
     func testViewModelLoadsOwnedBatchOnlyAndPaginates() async {
         let log = CallLog()
         let summaries = [summary(id: "g1")]
@@ -395,32 +395,30 @@ final class MyCollectionTests: XCTestCase {
         )
         await viewModel.load()
 
-        XCTAssertTrue(viewModel.hasLoadedOnce)
-        XCTAssertNil(viewModel.errorMessage)
-        XCTAssertEqual(viewModel.totalPrintings, 131)
-        XCTAssertEqual(log.fullCatalogCalls, 0)
-        XCTAssertEqual(log.summaryBatchSizes, [131])
-        XCTAssertEqual(log.pricingBatches.map { Set($0) }, [Set(ownerships.map(\.variantID))])
-        XCTAssertEqual(
-            viewModel.entries.first { $0.variantID == "g1" }?.priceEUR, 44.10
-        )
-        XCTAssertEqual(viewModel.visibleItems.count, MyCollectionLogic.pageSize)
-        XCTAssertTrue(viewModel.hasMorePages)
+        #expect(viewModel.hasLoadedOnce)
+        #expect((viewModel.errorMessage) == nil)
+        #expect((viewModel.totalPrintings) == 131)
+        #expect((log.fullCatalogCalls) == 0)
+        #expect((log.summaryBatchSizes) == [131])
+        #expect((log.pricingBatches.map { Set($0) }) == [Set(ownerships.map(\.variantID))])
+        #expect((viewModel.entries.first { $0.variantID == "g1" }?.priceEUR) == 44.10)
+        #expect((viewModel.visibleItems.count) == (MyCollectionLogic.pageSize))
+        #expect(viewModel.hasMorePages)
 
         if let last = viewModel.visibleItems.last {
             viewModel.loadMoreIfNeeded(currentItemID: last.id)
         }
-        XCTAssertEqual(viewModel.visibleItems.count, 120)
+        #expect((viewModel.visibleItems.count) == 120)
 
         viewModel.searchText = "5ban"
         await viewModel.waitForDisplayUpdate()
-        XCTAssertEqual(viewModel.displayItems.count, 131)
+        #expect((viewModel.displayItems.count) == 131)
 
         viewModel.searchText = "no-such-card"
         viewModel.searchText = "gengar"
         await viewModel.waitForDisplayUpdate()
-        XCTAssertEqual(viewModel.displayItems.count, 1)
-        XCTAssertEqual(viewModel.visibleItems.count, 1)
-        XCTAssertEqual(viewModel.visibleItems.first?.representative.variantID, "g1")
+        #expect((viewModel.displayItems.count) == 1)
+        #expect((viewModel.visibleItems.count) == 1)
+        #expect((viewModel.visibleItems.first?.representative.variantID) == "g1")
     }
 }

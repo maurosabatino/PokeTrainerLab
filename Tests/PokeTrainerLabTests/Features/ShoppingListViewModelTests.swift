@@ -1,10 +1,14 @@
 import PokeTrainerLabDomain
 import Security
+import Foundation
+import Testing
 import XCTest
 @testable import PokeTrainerLab
 
 @MainActor
-final class ShoppingListViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class ShoppingListViewModelTests {
+    @Test
     func test_loadAggregatesMissingCardsAcrossDecks() async {
         let card = Self.makeCard()
         let model = ShoppingListViewModel(
@@ -20,14 +24,15 @@ final class ShoppingListViewModelTests: XCTestCase {
 
         await model.load()
 
-        XCTAssertNil(model.errorMessage)
-        XCTAssertEqual(model.deckCount, 2)
-        XCTAssertEqual(model.shoppingList.items.count, 1)
-        XCTAssertEqual(model.shoppingList.items.first?.missing, 3)
-        XCTAssertEqual(model.representativeCard(for: model.shoppingList.items[0])?.id, card.id)
-        XCTAssertEqual(model.exportText(), "3 Spinarak ME3 1")
+        #expect((model.errorMessage) == nil)
+        #expect((model.deckCount) == 2)
+        #expect((model.shoppingList.items.count) == 1)
+        #expect((model.shoppingList.items.first?.missing) == 3)
+        #expect((model.representativeCard(for: model.shoppingList.items[0])?.id) == (card.id))
+        #expect((model.exportText()) == "3 Spinarak ME3 1")
     }
 
+    @Test
     func test_loadFailureSurfacesErrorMessage() async {
         let model = ShoppingListViewModel(
             cardRepository: ShoppingStubCardRepository(cards: []),
@@ -36,15 +41,16 @@ final class ShoppingListViewModelTests: XCTestCase {
 
         await model.load()
 
-        XCTAssertNotNil(model.errorMessage)
-        XCTAssertTrue(model.shoppingList.isEmpty)
-        XCTAssertFalse(model.isLoading)
+        #expect((model.errorMessage) != nil)
+        #expect(model.shoppingList.isEmpty)
+        #expect(!(model.isLoading))
     }
 
+    @Test
     func test_purchasePlanUsesCachedPricingAndPersistedBudget() async throws {
         let card = Self.makeCard()
         let suiteName = "ShoppingListViewModelTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = ShoppingListViewModel(
             cardRepository: ShoppingStubCardRepository(cards: [card]),
@@ -58,38 +64,17 @@ final class ShoppingListViewModelTests: XCTestCase {
         await model.load()
         model.setBudgetEUR(5)
 
-        XCTAssertEqual(model.purchasePlan.lines.first?.unitPriceEUR, 2)
-        XCTAssertEqual(model.purchasePlan.estimatedTotalEUR, 4)
-        XCTAssertEqual(model.purchasePlan.lines.first?.fitsBudget, true)
-        XCTAssertEqual(model.purchasePlan.remainingBudgetEUR, 1)
+        #expect((model.purchasePlan.lines.first?.unitPriceEUR) == 2)
+        #expect((model.purchasePlan.estimatedTotalEUR) == 4)
+        #expect((model.purchasePlan.lines.first?.fitsBudget) == true)
+        #expect((model.purchasePlan.remainingBudgetEUR) == 1)
 
         let reloaded = ShoppingListViewModel(
             cardRepository: ShoppingStubCardRepository(cards: [card]),
             deckRepository: ShoppingStubDeckRepository(decks: []),
             userDefaults: defaults
         )
-        XCTAssertEqual(reloaded.budgetEUR, 5)
-    }
-
-    func testCardTraderKeychainRoundTrip() throws {
-        let keychain = KeychainAPIKeyStore(service: "com.maurosabatino.poketrainerlab.tests.\(UUID())")
-        let store = KeychainCardTraderTokenStore(store: keychain)
-        defer { try? store.removeToken() }
-        let initialToken: String?
-        do {
-            initialToken = try store.loadToken()
-        } catch let error as KeychainAPIKeyStoreError where error.status == errSecMissingEntitlement {
-            throw XCTSkip("The test host needs code signing to access the Keychain")
-        }
-        XCTAssertNil(initialToken)
-        try keychain.saveSecret("legacy-token", account: "cardtrader")
-        XCTAssertEqual(try store.loadToken(), "legacy-token")
-        try store.saveToken("fake-token")
-        XCTAssertEqual(try store.loadToken(), "fake-token")
-        try store.saveToken("replacement")
-        XCTAssertEqual(try store.loadToken(), "replacement")
-        try store.removeToken()
-        XCTAssertNil(try store.loadToken())
+        #expect((reloaded.budgetEUR) == 5)
     }
 
     private static func makeCard() -> PokemonCard {
@@ -192,4 +177,30 @@ private struct ShoppingStubPricingProvider: CardPricingProvider {
     func refreshPricing(cardID: String, language: CardLanguage) async throws -> CardPricing? {
         nil
     }
+}
+
+// The live Keychain requires a signed host; XCTest provides a dynamic skip.
+@MainActor
+final class CardTraderKeychainEntitlementTests: XCTestCase {
+    func testCardTraderKeychainRoundTrip() throws {
+        let keychain = KeychainAPIKeyStore(service: "com.maurosabatino.poketrainerlab.tests.\(UUID())")
+        let store = KeychainCardTraderTokenStore(store: keychain)
+        defer { try? store.removeToken() }
+        let initialToken: String?
+        do {
+            initialToken = try store.loadToken()
+        } catch let error as KeychainAPIKeyStoreError where error.status == errSecMissingEntitlement {
+            throw XCTSkip("The test host needs code signing to access the Keychain")
+        }
+        XCTAssertNil(initialToken)
+        try keychain.saveSecret("legacy-token", account: "cardtrader")
+        XCTAssertEqual(try store.loadToken(), "legacy-token")
+        try store.saveToken("fake-token")
+        XCTAssertEqual(try store.loadToken(), "fake-token")
+        try store.saveToken("replacement")
+        XCTAssertEqual(try store.loadToken(), "replacement")
+        try store.removeToken()
+        XCTAssertNil(try store.loadToken())
+    }
+
 }

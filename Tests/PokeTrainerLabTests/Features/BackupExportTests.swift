@@ -3,26 +3,29 @@ import Foundation
 import PokeTrainerLabData
 import PokeTrainerLabDomain
 import UniformTypeIdentifiers
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class BackupExportTests: XCTestCase {
+@Suite(.serialized)
+final class BackupExportTests {
+    @Test
     func testDeckShareProducesCurrentFilesWithTheRightTypeAndName() async throws {
         let deck = Deck(name: "Charizard / ex")
         let csv = DeckFileExporter.CSV(deck: deck, cardsByVariantID: [:])
         let json = DeckFileExporter.JSON(deck: deck, cardsByVariantID: [:], logger: nil)
 
-        XCTAssertEqual(csv.suggestedFilename, "Charizard-ex.csv")
-        XCTAssertEqual(json.suggestedFilename, "Charizard-ex.json")
+        #expect((csv.suggestedFilename) == "Charizard-ex.csv")
+        #expect((json.suggestedFilename) == "Charizard-ex.json")
 
         let actualCSV = try await csv.exported(as: .commaSeparatedText)
         let actualJSON = try await json.exported(as: .json)
         let expectedCSV = ExportDeckCSVUseCase().execute(deck: deck, cardsByVariantID: [:])
         let expectedJSON = try ExportDeckJSONUseCase().execute(deck: deck, cardsByVariantID: [:])
-        XCTAssertEqual(String(data: actualCSV, encoding: .utf8), expectedCSV)
-        XCTAssertEqual(actualJSON, expectedJSON)
+        #expect(String(data: actualCSV, encoding: .utf8) == expectedCSV)
+        #expect(actualJSON == expectedJSON)
     }
 
+    @Test
     func test_backupEnvelopeRoundTripsDecksAndProfile() throws {
         let deck = Deck(name: "Charizard ex", cards: [])
         let backup = UserDataBackup(
@@ -31,12 +34,13 @@ final class BackupExportTests: XCTestCase {
             profile: .default
         )
         let decoded = try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup))
-        XCTAssertEqual(decoded.version, UserDataBackup.currentVersion)
-        XCTAssertEqual(decoded.decks, [deck])
-        XCTAssertEqual(decoded.profile, .default)
-        XCTAssertNil(decoded.deckNotes)
+        #expect((decoded.version) == (UserDataBackup.currentVersion))
+        #expect((decoded.decks) == [deck])
+        #expect((decoded.profile) == .default)
+        #expect((decoded.deckNotes) == nil)
     }
 
+    @Test
     func test_backupRoundTripsDeckNotes() throws {
         let deck = Deck(name: "Charizard ex")
         let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
@@ -45,9 +49,10 @@ final class BackupExportTests: XCTestCase {
 
         let restored = try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup))
 
-        XCTAssertEqual(restored.deckNotes, [note])
+        #expect((restored.deckNotes) == [note])
     }
 
+    @Test
     func test_backupIncludesOwnershipAndCompetitionWithBattleLog() throws {
         let deck = Deck(name: "Charizard ex")
         let when = Date(timeIntervalSince1970: 1_700_000_000)
@@ -62,24 +67,26 @@ final class BackupExportTests: XCTestCase {
 
         let restored = try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup))
 
-        XCTAssertEqual(restored.ownership, ownership)
-        XCTAssertEqual(restored.competition, archive)
+        #expect((restored.ownership) == ownership)
+        #expect((restored.competition) == archive)
     }
 
+    @Test
     func test_legacyBackupCanStillBeRead() throws {
         let backup = UserDataBackup(exportedAt: .distantPast, decks: [], profile: .default)
         let encoded = try BackupSerializer.backupJSON(backup)
-        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         legacy["version"] = 1
 
         let restored = try BackupSerializer.decodeBackup(JSONSerialization.data(withJSONObject: legacy))
 
-        XCTAssertNil(restored.ownership)
-        XCTAssertNil(restored.competition)
-        XCTAssertEqual(restored.profile, .default)
+        #expect((restored.ownership) == nil)
+        #expect((restored.competition) == nil)
+        #expect((restored.profile) == .default)
     }
 
     @MainActor
+    @Test
     func test_restoreMergesOwnershipAndCompetitionWithoutDuplicatingMatches() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -110,40 +117,43 @@ final class BackupExportTests: XCTestCase {
         await model.restoreBackup(from: url)
         await model.restoreBackup(from: url)
 
-        XCTAssertNil(model.errorMessage)
+        #expect((model.errorMessage) == nil)
         let restored = try await matches.matches()
-        XCTAssertEqual(restored, [match])
+        #expect(restored == [match])
         let ownership = try await database.cardOwnershipRepository.ownerships()
-        XCTAssertEqual(Set(ownership), [previous, imported])
+        #expect(Set(ownership) == [previous, imported])
     }
 
+    @Test
     func test_decodeBackupRejectsUnsupportedVersion() throws {
         let json = """
         {"version":99,"exportedAt":"2026-12-15T00:00:00Z","decks":[],"profile":\
         {"cardLanguage":{"identifier":"it-IT"},"appLanguage":"it","competitiveFormat":"standard"}}
         """
-        XCTAssertThrowsError(try BackupSerializer.decodeBackup(Data(json.utf8)))
+        #expect(throws: (any Error).self) { _ = try BackupSerializer.decodeBackup(Data(json.utf8)) }
     }
 
+    @Test
     func test_csvFieldEscaping() {
-        XCTAssertEqual(BackupSerializer.escapeCSVField("Pikachu"), "Pikachu")
-        XCTAssertEqual(BackupSerializer.escapeCSVField("a,b"), "\"a,b\"")
-        XCTAssertEqual(BackupSerializer.escapeCSVField("say \"hi\""), "\"say \"\"hi\"\"\"")
+        #expect((BackupSerializer.escapeCSVField("Pikachu")) == "Pikachu")
+        #expect((BackupSerializer.escapeCSVField("a,b")) == "\"a,b\"")
+        #expect((BackupSerializer.escapeCSVField("say \"hi\"")) == "\"say \"\"hi\"\"\"")
         // A carriage return must be quoted too, or the importer reads it
         // as a record break on re-import.
-        XCTAssertEqual(BackupSerializer.escapeCSVField("a\rb"), "\"a\rb\"")
-        XCTAssertEqual(BackupSerializer.escapeCSVField("a\nb"), "\"a\nb\"")
+        #expect((BackupSerializer.escapeCSVField("a\rb")) == "\"a\rb\"")
+        #expect((BackupSerializer.escapeCSVField("a\nb")) == "\"a\nb\"")
         // Formula injection: spreadsheet-evaluated prefixes are
         // neutralised with the text marker, even after leading space.
-        XCTAssertEqual(BackupSerializer.escapeCSVField("=2+5"), "'=2+5")
-        XCTAssertEqual(BackupSerializer.escapeCSVField("  @SUM(A1)"), "'  @SUM(A1)")
-        XCTAssertEqual(BackupSerializer.escapeCSVField("-Pikachu"), "'-Pikachu")
+        #expect((BackupSerializer.escapeCSVField("=2+5")) == "'=2+5")
+        #expect((BackupSerializer.escapeCSVField("  @SUM(A1)")) == "'  @SUM(A1)")
+        #expect((BackupSerializer.escapeCSVField("-Pikachu")) == "'-Pikachu")
     }
 
     /// Deterministic mutations of a valid backup: decode either throws
     /// or returns a backup satisfying the same invariants restore
     /// relies on (unique IDs, non-negative ownership). Fixed seed, so
     /// a failure reproduces exactly.
+    @Test
     func test_fuzz_decodeBackup_neverCrashesAndAcceptedBackupsStayValid() throws {
         let deck = Deck(name: "Charizard ex")
         let backup = UserDataBackup(
@@ -167,19 +177,18 @@ final class BackupExportTests: XCTestCase {
                 }
             }
             guard let decoded = try? BackupSerializer.decodeBackup(Data(bytes)) else { continue }
-            XCTAssertEqual(
-                Set(decoded.decks.map(\.id)).count, decoded.decks.count, "seed \(index)"
-            )
+            #expect((Set(decoded.decks.map(\.id)).count) == (decoded.decks.count), Comment(rawValue: "seed \(index)"))
             for ownership in decoded.ownership ?? [] {
-                XCTAssertGreaterThanOrEqual(ownership.copiesCount, 0, "seed \(index)")
-                XCTAssertFalse(ownership.variantID.isEmpty, "seed \(index)")
+                #expect((ownership.copiesCount) >= 0, Comment(rawValue: "seed \(index)"))
+                #expect(!(ownership.variantID.isEmpty), Comment(rawValue: "seed \(index)"))
             }
         }
     }
 
+    @Test
     func test_decodeBackupRejectsOversizedAndDuplicateDeckIDs() throws {
         let oversized = Data(count: BackupSerializer.maxBackupBytes + 1)
-        XCTAssertThrowsError(try BackupSerializer.decodeBackup(oversized))
+        #expect(throws: (any Error).self) { _ = try BackupSerializer.decodeBackup(oversized) }
 
         let deck = Deck(name: "Duplicated")
         let backup = UserDataBackup(
@@ -187,11 +196,10 @@ final class BackupExportTests: XCTestCase {
             decks: [deck, deck],
             profile: .default
         )
-        XCTAssertThrowsError(
-            try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup))
-        )
+        #expect(throws: (any Error).self) { _ = try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup)) }
     }
 
+    @Test
     func test_decodeBackupRejectsImplausibleQuantities() throws {
         let deck = Deck(name: "Hostile", cards: [
             DeckCard(
@@ -204,18 +212,17 @@ final class BackupExportTests: XCTestCase {
             decks: [deck], profile: .default,
             ownership: [CardOwnership(variantID: "v", copiesCount: Int.max)]
         )
-        XCTAssertThrowsError(
-            try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup))
-        )
+        #expect(throws: (any Error).self) { _ = try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup)) }
     }
 
+    @Test
     func test_collectionCSVSkipsOwnershipsMissingFromCatalog() {
         let result = BackupSerializer.collectionCSV(
             cards: [],
             ownerships: [CardOwnership(variantID: "sv01-001", copiesCount: 2)]
         )
-        XCTAssertEqual(result.skipped, 1)
-        XCTAssertTrue(result.csv.hasPrefix("Type,Locale,Id,Number,Name,Variant,Quantity"))
+        #expect((result.skipped) == 1)
+        #expect(result.csv.hasPrefix("Type,Locale,Id,Number,Name,Variant,Quantity"))
     }
 }
 
@@ -225,6 +232,7 @@ private struct BackupProfile: UserProfileRepository {
 }
 
 extension BackupExportTests {
+    @Test
     func test_decodeBackupRejectsUnresolvedQuantityAndDuplicateDeckCardIDs() throws {
         func backup(deck: Deck) -> UserDataBackup {
             UserDataBackup(
@@ -239,10 +247,7 @@ extension BackupExportTests {
                     collectorNumber: "1", section: .energy
                 )
             ])
-            XCTAssertThrowsError(
-                try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: deck))),
-                "quantity \(quantity)"
-            )
+            #expect(throws: (any Error).self, Comment(rawValue: "quantity \(quantity)")) { _ = try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: deck))) }
         }
         let sharedID = UUID()
         func row(_ variantID: String) -> DeckCard {
@@ -252,9 +257,7 @@ extension BackupExportTests {
             )
         }
         let duplicated = Deck(name: "Duplicated", cards: [row("a"), row("b")])
-        XCTAssertThrowsError(
-            try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: duplicated)))
-        )
+        #expect(throws: (any Error).self) { _ = try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: duplicated))) }
 
         let valid = Deck(name: "Valid", unresolvedImportLines: [
             DeckImportLine(
@@ -262,8 +265,6 @@ extension BackupExportTests {
                 collectorNumber: "1", section: .energy
             )
         ])
-        XCTAssertNoThrow(
-            try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: valid)))
-        )
+        #expect(throws: Never.self) { _ = try BackupSerializer.decodeBackup(BackupSerializer.backupJSON(backup(deck: valid))) }
     }
 }

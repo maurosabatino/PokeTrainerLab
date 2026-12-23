@@ -1,69 +1,77 @@
-import XCTest
+import Foundation
+import Testing
 import PokeTrainerLabDesignSystem
 @testable import PokeTrainerLab
 
 @MainActor
-final class AppAppearanceTests: XCTestCase {
+@Suite(.serialized)
+final class AppAppearanceTests {
+    @Test
     func test_freshPreferencesDefaultToStudio() throws {
         let name = "AppAppearanceTests-\(UUID().uuidString)"
-        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        let preferences = try #require(UserDefaults(suiteName: name))
         defer { preferences.removePersistentDomain(forName: name) }
-        XCTAssertEqual(AppAppearance(preferences: preferences).theme, .studio)
+        #expect((AppAppearance(preferences: preferences).theme) == .studio)
     }
 
+    @Test
     func test_styleChangesSurviveNewStoreInstances() throws {
         let name = "AppAppearanceTests-\(UUID().uuidString)"
-        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        let preferences = try #require(UserDefaults(suiteName: name))
         defer { preferences.removePersistentDomain(forName: name) }
         let appearance = AppAppearance(preferences: preferences)
         appearance.theme = .album
-        XCTAssertEqual(AppAppearance(preferences: preferences).theme, .album)
+        #expect((AppAppearance(preferences: preferences).theme) == .album)
         appearance.theme = .arena
-        XCTAssertEqual(AppAppearance(preferences: preferences).theme, .arena)
+        #expect((AppAppearance(preferences: preferences).theme) == .arena)
     }
 
+    @Test
     func test_everyCatalogThemePersistsAcrossInstances() throws {
         let name = "AppAppearanceTests-\(UUID().uuidString)"
-        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        let preferences = try #require(UserDefaults(suiteName: name))
         defer { preferences.removePersistentDomain(forName: name) }
         let appearance = AppAppearance(preferences: preferences)
         for theme in AppTheme.allCases {
             appearance.theme = theme
-            XCTAssertEqual(AppAppearance(preferences: preferences).theme, theme)
-            XCTAssertEqual(AppAppearance.persistedTheme(preferences: preferences), theme)
+            #expect((AppAppearance(preferences: preferences).theme) == theme)
+            #expect((AppAppearance.persistedTheme(preferences: preferences)) == theme)
         }
     }
 
+    @Test
     func test_persistedRawValuesAreStable() {
         // Raw values are the on-disk selection key: renaming one would
         // silently reset existing users to Studio.
-        XCTAssertEqual(AppTheme.studio.rawValue, "studio")
-        XCTAssertEqual(AppTheme.album.rawValue, "album")
-        XCTAssertEqual(AppTheme.arena.rawValue, "arena")
-        XCTAssertEqual(AppTheme.vetroProfondo.rawValue, "vetro-profondo")
-        XCTAssertEqual(AppTheme.notteHolo.rawValue, "notte-holo")
+        #expect((AppTheme.studio.rawValue) == "studio")
+        #expect((AppTheme.album.rawValue) == "album")
+        #expect((AppTheme.arena.rawValue) == "arena")
+        #expect((AppTheme.vetroProfondo.rawValue) == "vetro-profondo")
+        #expect((AppTheme.notteHolo.rawValue) == "notte-holo")
     }
 
+    @Test
     func test_unknownSavedStyleFallsBackWithoutChangingOtherPreferences() throws {
         let name = "AppAppearanceTests-\(UUID().uuidString)"
-        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        let preferences = try #require(UserDefaults(suiteName: name))
         defer { preferences.removePersistentDomain(forName: name) }
         preferences.set("future-style", forKey: AppAppearance.storageKey)
         preferences.set("it-IT", forKey: "cardLanguage")
-        XCTAssertEqual(AppAppearance(preferences: preferences).theme, .studio)
-        XCTAssertEqual(preferences.string(forKey: "cardLanguage"), "it-IT")
+        #expect((AppAppearance(preferences: preferences).theme) == .studio)
+        #expect((preferences.string(forKey: "cardLanguage")) == "it-IT")
     }
 
+    @Test
     func test_injectedStoresAreIndependent() throws {
         let firstName = "AppAppearanceTests-\(UUID().uuidString)"
         let secondName = "AppAppearanceTests-\(UUID().uuidString)"
-        let first = try XCTUnwrap(UserDefaults(suiteName: firstName))
-        let second = try XCTUnwrap(UserDefaults(suiteName: secondName))
+        let first = try #require(UserDefaults(suiteName: firstName))
+        let second = try #require(UserDefaults(suiteName: secondName))
         defer {
             first.removePersistentDomain(forName: firstName)
             second.removePersistentDomain(forName: secondName)
         }
         AppAppearance(preferences: first).theme = .arena
-        XCTAssertEqual(AppAppearance(preferences: second).theme, .studio)
+        #expect((AppAppearance(preferences: second).theme) == .studio)
     }
 }

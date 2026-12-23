@@ -1,13 +1,14 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 /// Watch-card data path: batch summary lookup for artwork/detail,
 /// first-load state, and the zero-price guard at the view-model
 /// boundary. Typed stub repositories, no network, no notifications.
 @MainActor
-final class PriceWatchViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class PriceWatchViewModelTests {
     private struct WatchStub: PriceWatchRepository {
         let items: [PriceWatchItem]
         func watchItems() async throws -> [PriceWatchItem] { items }
@@ -85,6 +86,7 @@ final class PriceWatchViewModelTests: XCTestCase {
         )
     }
 
+    @Test
     func testLoadMatchesSummaryOnExactLanguageAndEndsLoading() async {
         let item = watchItem()
         let viewModel = PriceWatchViewModel(
@@ -94,17 +96,15 @@ final class PriceWatchViewModelTests: XCTestCase {
                 card(language: .appDefault)
             ])
         )
-        XCTAssertTrue(viewModel.isLoading)
+        #expect(viewModel.isLoading)
         await viewModel.load()
-        XCTAssertFalse(viewModel.isLoading)
-        XCTAssertEqual(viewModel.summary(for: item)?.language, .appDefault)
-        XCTAssertEqual(
-            viewModel.summary(for: item)?.images.front?.absoluteString,
-            "https://example.com/g.png"
-        )
-        XCTAssertEqual(viewModel.cardTraderState(for: item), .notChecked)
+        #expect(!(viewModel.isLoading))
+        #expect((viewModel.summary(for: item)?.language) == .appDefault)
+        #expect((viewModel.summary(for: item)?.images.front?.absoluteString) == "https://example.com/g.png")
+        #expect((viewModel.cardTraderState(for: item)) == .notChecked)
     }
 
+    @Test
     func testLoadWithoutExactLanguageSummaryKeepsPlaceholderPath() async {
         let item = watchItem()
         let viewModel = PriceWatchViewModel(
@@ -112,10 +112,11 @@ final class PriceWatchViewModelTests: XCTestCase {
             cardRepository: CardStub(stored: [card(language: .english)])
         )
         await viewModel.load()
-        XCTAssertNil(viewModel.summary(for: item))
-        XCTAssertEqual(viewModel.items, [item])
+        #expect((viewModel.summary(for: item)) == nil)
+        #expect((viewModel.items) == [item])
     }
 
+    @Test
     func testZeroCachedPriceIsNoPriceAndNeverBelowThreshold() async {
         let item = watchItem()
         let viewModel = PriceWatchViewModel(
@@ -123,10 +124,11 @@ final class PriceWatchViewModelTests: XCTestCase {
             pricingProvider: PricingStub(pricing: pricing(low: 0))
         )
         await viewModel.load()
-        XCTAssertNil(viewModel.cachedPriceEUR(for: item))
-        XCTAssertFalse(viewModel.isBelowThreshold(item))
+        #expect((viewModel.cachedPriceEUR(for: item)) == nil)
+        #expect(!(viewModel.isBelowThreshold(item)))
     }
 
+    @Test
     func testRealCachedPriceBelowThresholdStillAlerts() async {
         let item = watchItem()
         let viewModel = PriceWatchViewModel(
@@ -134,14 +136,15 @@ final class PriceWatchViewModelTests: XCTestCase {
             pricingProvider: PricingStub(pricing: pricing(low: 44.10))
         )
         await viewModel.load()
-        XCTAssertEqual(viewModel.cachedPriceEUR(for: item), 44.10)
-        XCTAssertTrue(viewModel.isBelowThreshold(item))
+        #expect((viewModel.cachedPriceEUR(for: item)) == 44.10)
+        #expect(viewModel.isBelowThreshold(item))
     }
 
     // Marketplace preferences: Cardmarket disabled for the watch's
     // catalog hides the cached price and the below-threshold state;
     // re-enabling (live update from Settings) restores both from the
     // stored cache without a reload.
+    @Test
     func testCardmarketDisabledHidesCachedPriceUntilReenabled() async {
         let item = watchItem()
         var preferences = MarketplacePreferences.default
@@ -152,16 +155,17 @@ final class PriceWatchViewModelTests: XCTestCase {
             marketplacePreferences: preferences
         )
         await viewModel.load()
-        XCTAssertNil(viewModel.cachedPriceEUR(for: item))
-        XCTAssertFalse(viewModel.isBelowThreshold(item))
-        XCTAssertFalse(viewModel.selection(for: item).isCardmarketEnabled)
-        XCTAssertTrue(viewModel.selection(for: item).isCardTraderEnabled)
+        #expect((viewModel.cachedPriceEUR(for: item)) == nil)
+        #expect(!(viewModel.isBelowThreshold(item)))
+        #expect(!(viewModel.selection(for: item).isCardmarketEnabled))
+        #expect(viewModel.selection(for: item).isCardTraderEnabled)
 
         viewModel.updateMarketplacePreferences(.default)
-        XCTAssertEqual(viewModel.cachedPriceEUR(for: item), 44.10)
-        XCTAssertTrue(viewModel.isBelowThreshold(item))
+        #expect((viewModel.cachedPriceEUR(for: item)) == 44.10)
+        #expect(viewModel.isBelowThreshold(item))
     }
 
+    @Test
     func testJapaneseWatchUsesJapaneseCatalogSelection() async {
         let item = watchItem(language: .japanese)
         var preferences = MarketplacePreferences.default
@@ -172,12 +176,13 @@ final class PriceWatchViewModelTests: XCTestCase {
             marketplacePreferences: preferences
         )
         await viewModel.load()
-        XCTAssertTrue(viewModel.isEnabled(.cardmarket, for: item))
-        XCTAssertFalse(viewModel.isEnabled(.cardTrader, for: item))
-        XCTAssertEqual(viewModel.cardTraderState(for: item), .notChecked)
-        XCTAssertFalse(viewModel.cardTraderNeedsConfirmation(item))
+        #expect(viewModel.isEnabled(.cardmarket, for: item))
+        #expect(!(viewModel.isEnabled(.cardTrader, for: item)))
+        #expect((viewModel.cardTraderState(for: item)) == .notChecked)
+        #expect(!(viewModel.cardTraderNeedsConfirmation(item)))
     }
 
+    @Test
     func testRemoveClearsCardData() async {
         let item = watchItem()
         let viewModel = PriceWatchViewModel(
@@ -186,10 +191,10 @@ final class PriceWatchViewModelTests: XCTestCase {
             pricingProvider: PricingStub(pricing: pricing(low: 44.10))
         )
         await viewModel.load()
-        XCTAssertNotNil(viewModel.summary(for: item))
+        #expect((viewModel.summary(for: item)) != nil)
         await viewModel.remove(item)
-        XCTAssertTrue(viewModel.items.isEmpty)
-        XCTAssertNil(viewModel.summary(for: item))
-        XCTAssertNil(viewModel.cachedPriceEUR(for: item))
+        #expect(viewModel.items.isEmpty)
+        #expect((viewModel.summary(for: item)) == nil)
+        #expect((viewModel.cachedPriceEUR(for: item)) == nil)
     }
 }

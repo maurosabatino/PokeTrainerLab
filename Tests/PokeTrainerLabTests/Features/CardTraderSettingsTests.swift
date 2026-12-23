@@ -1,7 +1,7 @@
 import Foundation
 import PokeTrainerLabData
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 private final class FakeTokenStore: CardTraderTokenStoring, @unchecked Sendable {
@@ -81,7 +81,8 @@ private final class FakeProvider: CardTraderProvider, @unchecked Sendable {
 }
 
 @MainActor
-final class CardTraderSettingsTests: XCTestCase {
+@Suite(.serialized)
+final class CardTraderSettingsTests {
     private func makeWorkspace(
         provider: FakeProvider = FakeProvider(),
         preferences: FakePreferencesRepository = FakePreferencesRepository(),
@@ -99,6 +100,7 @@ final class CardTraderSettingsTests: XCTestCase {
         )
     }
 
+    @Test
     func testOptInDefaultsOffAndTokenLivesOnlyInTokenStore() async {
         let preferences = FakePreferencesRepository()
         let tokenStore = FakeTokenStore()
@@ -107,23 +109,22 @@ final class CardTraderSettingsTests: XCTestCase {
                 preferences: preferences, tokenStore: tokenStore
             )
         )
-        XCTAssertFalse(viewModel.isEnabled)
-        XCTAssertFalse(viewModel.hasStoredToken)
+        #expect(!(viewModel.isEnabled))
+        #expect(!(viewModel.hasStoredToken))
 
         viewModel.setEnabled(true)
         viewModel.tokenInput = "  pasted-jwt  "
         await viewModel.saveToken()
 
-        XCTAssertTrue(viewModel.hasStoredToken)
-        XCTAssertEqual(viewModel.tokenInput, "")
-        XCTAssertEqual(tokenStore.stored, "pasted-jwt")
+        #expect(viewModel.hasStoredToken)
+        #expect((viewModel.tokenInput) == "")
+        #expect((tokenStore.stored) == "pasted-jwt")
         // Preferences (UserDefaults) must never contain the token.
         let encoded = try? JSONEncoder().encode(preferences.saved)
-        XCTAssertFalse(
-            String(decoding: encoded ?? Data(), as: UTF8.self).contains("pasted-jwt")
-        )
+        #expect(!(String(decoding: encoded ?? Data(), as: UTF8.self).contains("pasted-jwt")))
     }
 
+    @Test
     func testRejectedTokenIsNeverSaved() async {
         let provider = FakeProvider()
         provider.validationError = .unauthorized
@@ -134,11 +135,12 @@ final class CardTraderSettingsTests: XCTestCase {
         viewModel.setEnabled(true)
         viewModel.tokenInput = "bad-jwt"
         await viewModel.saveToken()
-        XCTAssertNil(tokenStore.stored)
-        XCTAssertFalse(viewModel.hasStoredToken)
-        XCTAssertNotNil(viewModel.errorMessage)
+        #expect((tokenStore.stored) == nil)
+        #expect(!(viewModel.hasStoredToken))
+        #expect((viewModel.errorMessage) != nil)
     }
 
+    @Test
     func testRemoveTokenAlsoClearsMappingsAndCache() async {
         let mappingStore = FakeMappingStore()
         mappingStore.save(CardTraderMapping(
@@ -155,11 +157,12 @@ final class CardTraderSettingsTests: XCTestCase {
         viewModel.tokenInput = "jwt"
         await viewModel.saveToken()
         viewModel.removeToken()
-        XCTAssertFalse(viewModel.hasStoredToken)
-        XCTAssertTrue(mappingStore.mappings.isEmpty)
-        XCTAssertTrue(quoteCache.stored.isEmpty)
+        #expect(!(viewModel.hasStoredToken))
+        #expect(mappingStore.mappings.isEmpty)
+        #expect(quoteCache.stored.isEmpty)
     }
 
+    @Test
     func testServiceMakesNoRequestsWhileDisabledOrTokenless() async throws {
         let provider = FakeProvider()
         let reference = CardTraderCardReference(
@@ -170,7 +173,7 @@ final class CardTraderSettingsTests: XCTestCase {
             workspace: makeWorkspace(provider: provider)
         )
         let disabledOutcome = try await disabled.outcome(for: reference)
-        XCTAssertEqual(disabledOutcome, .disabled)
+        #expect(disabledOutcome == .disabled)
 
         let preferences = FakePreferencesRepository()
         preferences.save(CardTraderPreferences(isEnabled: true))
@@ -178,11 +181,12 @@ final class CardTraderSettingsTests: XCTestCase {
             workspace: makeWorkspace(provider: provider, preferences: preferences)
         )
         let tokenlessOutcome = try await tokenless.outcome(for: reference)
-        XCTAssertEqual(tokenlessOutcome, .noToken)
-        XCTAssertEqual(provider.quoteCalls, 0)
-        XCTAssertEqual(provider.expansionCalls, 0)
+        #expect(tokenlessOutcome == .noToken)
+        #expect((provider.quoteCalls) == 0)
+        #expect((provider.expansionCalls) == 0)
     }
 
+    @Test
     func testServiceAutoMapsUniqueBlueprintThenQuotes() async throws {
         let provider = FakeProvider()
         provider.blueprintsToReturn = [
@@ -208,17 +212,19 @@ final class CardTraderSettingsTests: XCTestCase {
         )
         let outcome = try await service.outcome(for: reference)
         guard case .quote(let quote) = outcome else {
-            return XCTFail("expected quote, got \(outcome)")
+            Issue.record(Comment(rawValue: "expected quote, got \(outcome)"))
+            return
         }
-        XCTAssertEqual(quote.minimumZeroPriceEUR, 44.0)
-        XCTAssertEqual(mappingStore.mappings["v1"]?.source, .automatic)
+        #expect((quote.minimumZeroPriceEUR) == 44.0)
+        #expect((mappingStore.mappings["v1"]?.source) == .automatic)
 
         // Second lookup reuses the stored mapping: no expansion fetch.
         _ = try await service.outcome(for: reference)
-        XCTAssertEqual(provider.expansionCalls, 1)
-        XCTAssertEqual(provider.quoteCalls, 2)
+        #expect((provider.expansionCalls) == 1)
+        #expect((provider.quoteCalls) == 2)
     }
 
+    @Test
     func testServiceSurfacesAmbiguousMappingForConfirmation() async throws {
         let provider = FakeProvider()
         provider.blueprintsToReturn = [
@@ -248,36 +254,35 @@ final class CardTraderSettingsTests: XCTestCase {
         )
         let outcome = try await service.outcome(for: reference)
         guard case .needsConfirmation(_, let candidates) = outcome else {
-            return XCTFail("expected needsConfirmation, got \(outcome)")
+            Issue.record(Comment(rawValue: "expected needsConfirmation, got \(outcome)"))
+            return
         }
-        XCTAssertEqual(candidates.count, 2)
-        XCTAssertTrue(mappingStore.mappings.isEmpty)
-        XCTAssertEqual(provider.quoteCalls, 0)
+        #expect((candidates.count) == 2)
+        #expect(mappingStore.mappings.isEmpty)
+        #expect((provider.quoteCalls) == 0)
 
         service.confirmMapping(candidate: candidates[1], reference: reference)
-        XCTAssertEqual(mappingStore.mappings["v1"]?.blueprintID, 101)
-        XCTAssertEqual(mappingStore.mappings["v1"]?.source, .userConfirmed)
+        #expect((mappingStore.mappings["v1"]?.blueprintID) == 101)
+        #expect((mappingStore.mappings["v1"]?.source) == .userConfirmed)
     }
 
+    @Test
     func testSecretInputClearsOnToggleOffAndDisappearAndIsCapped() {
         let viewModel = CardTraderSettingsViewModel(workspace: makeWorkspace())
         viewModel.setEnabled(true)
         viewModel.tokenInput = "pasted-but-unsaved"
         viewModel.setEnabled(false)
-        XCTAssertEqual(viewModel.tokenInput, "")
+        #expect((viewModel.tokenInput) == "")
 
         viewModel.setEnabled(true)
         viewModel.tokenInput = "pasted-again"
         viewModel.clearSecretInput()
-        XCTAssertEqual(viewModel.tokenInput, "")
+        #expect((viewModel.tokenInput) == "")
 
         viewModel.tokenInput = String(
             repeating: "t",
             count: CardTraderSettingsViewModel.maximumTokenInputLength + 100
         )
-        XCTAssertEqual(
-            viewModel.tokenInput.count,
-            CardTraderSettingsViewModel.maximumTokenInputLength
-        )
+        #expect((viewModel.tokenInput.count) == (CardTraderSettingsViewModel.maximumTokenInputLength))
     }
 }

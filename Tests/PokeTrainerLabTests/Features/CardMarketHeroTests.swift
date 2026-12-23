@@ -1,11 +1,12 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 /// Slice E "Mercato" hero: best real price across CardTrader Zero
 /// and cached Cardmarket/TCGplayer, absent prices never become 0.
-final class CardMarketHeroTests: XCTestCase {
+@Suite(.serialized)
+final class CardMarketHeroTests {
     private func pricing(entries: [CardPriceEntry]) -> CardPricing {
         CardPricing(
             variantID: "sv1-1_it-IT", language: .appDefault,
@@ -27,6 +28,7 @@ final class CardMarketHeroTests: XCTestCase {
         ))
     }
 
+    @Test
     func test_bestIsCheapestEurofferAcrossSources() {
         let summary = CardMarketSummary.make(
             pricing: pricing(entries: [
@@ -41,21 +43,19 @@ final class CardMarketHeroTests: XCTestCase {
             ]),
             cardTraderOutcome: quote(cents: 1_099)
         )
-        XCTAssertEqual(summary.best?.source, .cardTraderZero)
-        XCTAssertEqual(summary.best?.amount, 10.99)
-        XCTAssertEqual(summary.offers.count, 3)
+        #expect((summary.best?.source) == .cardTraderZero)
+        #expect((summary.best?.amount) == 10.99)
+        #expect((summary.offers.count) == 3)
         let cardmarket = summary.offer(for: .cardmarket)
-        XCTAssertEqual(cardmarket?.amount, 12.50)
-        XCTAssertEqual(
-            summary.delta(of: cardmarket ?? summary.offers[0]) ?? 0,
-            1.51, accuracy: 0.001
-        )
+        #expect((cardmarket?.amount) == 12.50)
+        #expect(isApproximatelyEqual(summary.delta(of: cardmarket ?? summary.offers[0]) ?? 0, 1.51, accuracy: 0.001))
         // USD is never delta-compared against the EUR hero.
         let tcgPlayer = summary.offer(for: .tcgPlayer)
-        XCTAssertNotNil(tcgPlayer)
-        XCTAssertNil(summary.delta(of: tcgPlayer ?? summary.offers[0]))
+        #expect(tcgPlayer != nil)
+        #expect((summary.delta(of: tcgPlayer ?? summary.offers[0])) == nil)
     }
 
+    @Test
     func test_zeroAndMissingPricesAreNeverOffers() {
         let summary = CardMarketSummary.make(
             pricing: pricing(entries: [
@@ -67,10 +67,11 @@ final class CardMarketHeroTests: XCTestCase {
             ]),
             cardTraderOutcome: quote(cents: 0)
         )
-        XCTAssertTrue(summary.offers.isEmpty)
-        XCTAssertNil(summary.best)
+        #expect(summary.offers.isEmpty)
+        #expect((summary.best) == nil)
     }
 
+    @Test
     func test_fallsBackToTrendWhenLowIsAbsentOrZero() {
         let summary = CardMarketSummary.make(
             pricing: pricing(entries: [
@@ -81,11 +82,12 @@ final class CardMarketHeroTests: XCTestCase {
             ]),
             cardTraderOutcome: .disabled
         )
-        XCTAssertEqual(summary.best?.source, .cardmarket)
-        XCTAssertEqual(summary.best?.amount, 20.00)
-        XCTAssertEqual(summary.best?.variantLabel, "holo")
+        #expect((summary.best?.source) == .cardmarket)
+        #expect((summary.best?.amount) == 20.00)
+        #expect((summary.best?.variantLabel) == "holo")
     }
 
+    @Test
     func test_usdOnlyHeroKeepsItsCurrency() {
         let summary = CardMarketSummary.make(
             pricing: pricing(entries: [
@@ -96,17 +98,18 @@ final class CardMarketHeroTests: XCTestCase {
             ]),
             cardTraderOutcome: nil
         )
-        XCTAssertEqual(summary.best?.source, .tcgPlayer)
-        XCTAssertEqual(summary.best?.currencyCode, "USD")
-        XCTAssertEqual(summary.best?.amount, 3.25)
+        #expect((summary.best?.source) == .tcgPlayer)
+        #expect((summary.best?.currencyCode) == "USD")
+        #expect((summary.best?.amount) == 3.25)
     }
 
+    @Test
     func test_noSourcesMeansNoBest() {
         let summary = CardMarketSummary.make(
             pricing: nil, cardTraderOutcome: .noToken
         )
-        XCTAssertTrue(summary.offers.isEmpty)
-        XCTAssertNil(summary.best)
+        #expect(summary.offers.isEmpty)
+        #expect((summary.best) == nil)
     }
 
     private var bothMarketsPricing: CardPricing {
@@ -122,6 +125,7 @@ final class CardMarketHeroTests: XCTestCase {
         ])
     }
 
+    @Test
     func test_disabledCardTraderIsHiddenFromSummary() {
         let summary = CardMarketSummary.make(
             pricing: bothMarketsPricing,
@@ -130,10 +134,11 @@ final class CardMarketHeroTests: XCTestCase {
                 isCardTraderEnabled: false
             )
         )
-        XCTAssertNil(summary.offer(for: .cardTraderZero))
-        XCTAssertEqual(summary.best?.source, .cardmarket)
+        #expect((summary.offer(for: .cardTraderZero)) == nil)
+        #expect((summary.best?.source) == .cardmarket)
     }
 
+    @Test
     func test_disabledCardmarketIsHiddenFromSummary() {
         let summary = CardMarketSummary.make(
             pricing: bothMarketsPricing,
@@ -142,12 +147,13 @@ final class CardMarketHeroTests: XCTestCase {
                 isCardmarketEnabled: false
             )
         )
-        XCTAssertNil(summary.offer(for: .cardmarket))
-        XCTAssertEqual(summary.best?.source, .cardTraderZero)
+        #expect((summary.offer(for: .cardmarket)) == nil)
+        #expect((summary.best?.source) == .cardTraderZero)
         // TCGplayer is not a selectable marketplace: it stays.
-        XCTAssertNotNil(summary.offer(for: .tcgPlayer))
+        #expect((summary.offer(for: .tcgPlayer)) != nil)
     }
 
+    @Test
     func test_bothDisabledLeavesOnlyTcgPlayer() {
         let summary = CardMarketSummary.make(
             pricing: bothMarketsPricing,
@@ -156,10 +162,11 @@ final class CardMarketHeroTests: XCTestCase {
                 isCardTraderEnabled: false, isCardmarketEnabled: false
             )
         )
-        XCTAssertEqual(summary.offers.map(\.source), [.tcgPlayer])
-        XCTAssertEqual(summary.best?.source, .tcgPlayer)
+        #expect((summary.offers.map(\.source)) == [.tcgPlayer])
+        #expect((summary.best?.source) == .tcgPlayer)
     }
 
+    @Test
     func test_cardTraderPrimaryWinsExactPriceTie() {
         let summary = CardMarketSummary.make(
             pricing: pricing(entries: [
@@ -169,9 +176,7 @@ final class CardMarketHeroTests: XCTestCase {
             ]),
             cardTraderOutcome: quote(cents: 1_099)
         )
-        XCTAssertEqual(summary.best?.source, .cardTraderZero)
-        XCTAssertEqual(
-            summary.offers.map(\.source), [.cardTraderZero, .cardmarket]
-        )
+        #expect((summary.best?.source) == .cardTraderZero)
+        #expect((summary.offers.map(\.source)) == [.cardTraderZero, .cardmarket])
     }
 }

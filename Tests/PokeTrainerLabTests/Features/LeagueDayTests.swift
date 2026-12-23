@@ -1,10 +1,11 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class LeagueDayViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class LeagueDayViewModelTests {
     private func makeDeck() -> Deck {
         Deck(name: "Charizard", cards: [
             DeckCard(
@@ -30,6 +31,7 @@ final class LeagueDayViewModelTests: XCTestCase {
         return (model, store, competition)
     }
 
+    @Test
     func testTournamentDay_locksVariantSyncsMatchesAndFinishesWithCP() async throws {
         let deck = makeDeck()
         let variant = DeckVariant(
@@ -42,64 +44,65 @@ final class LeagueDayViewModelTests: XCTestCase {
         let session = await model.startSession(
             title: "League Cup", deck: deck, variant: nil, event: nil, format: .standard
         )
-        XCTAssertEqual(session?.deckVariantID, variant.id)
-        XCTAssertEqual(session?.variantName, "v2")
-        XCTAssertEqual(session?.variantContentHash, variant.contentHash)
+        #expect((session?.deckVariantID) == (variant.id))
+        #expect((session?.variantName) == "v2")
+        #expect((session?.variantContentHash) == (variant.contentHash))
 
         // One active day at a time.
         let second = await model.startSession(
             title: "Other", deck: deck, variant: nil, event: nil, format: .standard
         )
-        XCTAssertNil(second)
-        XCTAssertNotNil(model.errorMessage)
+        #expect(second == nil)
+        #expect((model.errorMessage) != nil)
 
-        guard let session else { return XCTFail("session expected") }
+        guard let session else { Issue.record(Comment(rawValue: "session expected")); return }
         let round = await model.addRound(
             sessionID: session.id, tableNote: "12", opponentName: "Luca",
             opponentArchetype: "Gardevoir ex", outcome: nil, wentFirst: true, notes: nil
         )
-        XCTAssertEqual(round?.number, 1)
-        XCTAssertTrue(competition.matches.isEmpty)
+        #expect((round?.number) == 1)
+        #expect(competition.matches.isEmpty)
 
         // Few-tap result: lands in the match tracker on the locked variant.
-        await model.recordOutcome(sessionID: session.id, roundID: try XCTUnwrap(round).id, outcome: .win)
-        XCTAssertEqual(competition.matches.count, 1)
-        XCTAssertEqual(competition.matches.first?.deckVariantID, variant.id)
-        XCTAssertEqual(competition.matches.first?.outcome, .win)
-        XCTAssertEqual(competition.matches.first?.event, "League Cup")
+        await model.recordOutcome(sessionID: session.id, roundID: try #require(round).id, outcome: .win)
+        #expect((competition.matches.count) == 1)
+        #expect((competition.matches.first?.deckVariantID) == (variant.id))
+        #expect((competition.matches.first?.outcome) == .win)
+        #expect((competition.matches.first?.event) == "League Cup")
 
         // Correction updates the same record, never duplicates it.
-        await model.recordOutcome(sessionID: session.id, roundID: try XCTUnwrap(round).id, outcome: .loss)
-        XCTAssertEqual(competition.matches.count, 1)
-        XCTAssertEqual(competition.matches.first?.outcome, .loss)
+        await model.recordOutcome(sessionID: session.id, roundID: try #require(round).id, outcome: .loss)
+        #expect((competition.matches.count) == 1)
+        #expect((competition.matches.first?.outcome) == .loss)
 
         let round2 = await model.addRound(
             sessionID: session.id, tableNote: nil, opponentName: nil,
             opponentArchetype: "Dragapult ex", outcome: .tie, wentFirst: nil, notes: nil
         )
-        XCTAssertEqual(round2?.number, 2)
-        XCTAssertEqual(competition.matches.count, 2)
-        XCTAssertEqual(model.summary(for: try XCTUnwrap(model.session(id: session.id))).recordText, "0-1-1")
+        #expect((round2?.number) == 2)
+        #expect((competition.matches.count) == 2)
+        #expect((model.summary(for: try #require(model.session(id: session.id))).recordText) == "0-1-1")
 
         // Clearing a result removes its tracker record.
-        await model.recordOutcome(sessionID: session.id, roundID: try XCTUnwrap(round2).id, outcome: nil)
-        XCTAssertEqual(competition.matches.count, 1)
+        await model.recordOutcome(sessionID: session.id, roundID: try #require(round2).id, outcome: nil)
+        #expect((competition.matches.count) == 1)
 
         let finished = await model.finishSession(
             sessionID: session.id, finalPlacement: 4,
             championshipSeason: "2025-26", championshipPoints: 50,
             championshipEventType: .leagueCup
         )
-        XCTAssertTrue(finished)
-        XCTAssertNil(model.activeSession)
-        XCTAssertEqual(model.pastSessions.first?.finalPlacement, 4)
-        XCTAssertEqual(model.championshipPoints.first?.points, 50)
-        XCTAssertEqual(model.championshipPoints.first?.leagueDaySessionID, session.id)
-        XCTAssertEqual(model.seasonTotals.first?.totalPoints, 50)
-        XCTAssertEqual(store.stored.sessions.count, 1)
-        XCTAssertEqual(store.stored.championshipPoints.count, 1)
+        #expect(finished)
+        #expect((model.activeSession) == nil)
+        #expect((model.pastSessions.first?.finalPlacement) == 4)
+        #expect((model.championshipPoints.first?.points) == 50)
+        #expect((model.championshipPoints.first?.leagueDaySessionID) == (session.id))
+        #expect((model.seasonTotals.first?.totalPoints) == 50)
+        #expect((store.stored.sessions.count) == 1)
+        #expect((store.stored.championshipPoints.count) == 1)
     }
 
+    @Test
     func testStartWithoutVariant_snapshotsCurrentListAsV1() async {
         let deck = makeDeck()
         let (model, _, competition) = makeModel(deck: deck)
@@ -107,11 +110,12 @@ final class LeagueDayViewModelTests: XCTestCase {
         let session = await model.startSession(
             title: "League night", deck: deck, variant: nil, event: nil, format: .standard
         )
-        XCTAssertEqual(session?.variantName, "v1")
-        XCTAssertEqual(competition.variants.count, 1)
-        XCTAssertEqual(session?.deckVariantID, competition.variants.first?.id)
+        #expect((session?.variantName) == "v1")
+        #expect((competition.variants.count) == 1)
+        #expect((session?.deckVariantID) == (competition.variants.first?.id))
     }
 
+    @Test
     func testLoansChecklistAndChampionshipValidation() async throws {
         let deck = makeDeck()
         let (model, _, _) = makeModel(deck: deck)
@@ -123,44 +127,46 @@ final class LeagueDayViewModelTests: XCTestCase {
             expectedReturnAt: Date().addingTimeInterval(-3600)
         )
         let saved = await model.saveLoan(loan)
-        XCTAssertTrue(saved)
-        XCTAssertEqual(model.outstandingLoans.count, 1)
-        XCTAssertTrue(model.outstandingLoans.first?.isOverdue(now: Date()) ?? false)
+        #expect(saved)
+        #expect((model.outstandingLoans.count) == 1)
+        #expect(model.outstandingLoans.first?.isOverdue(now: Date()) ?? false)
 
         await model.setLoanReturnedQuantity(loan, quantity: 2)
-        XCTAssertEqual(model.outstandingLoans.first?.outstandingQuantity, 1)
+        #expect((model.outstandingLoans.first?.outstandingQuantity) == 1)
 
-        await model.toggleLoanReturned(try XCTUnwrap(model.outstandingLoans.first))
-        XCTAssertTrue(model.outstandingLoans.isEmpty)
-        XCTAssertEqual(model.returnedLoans.count, 1)
+        await model.toggleLoanReturned(try #require(model.outstandingLoans.first))
+        #expect(model.outstandingLoans.isEmpty)
+        #expect((model.returnedLoans.count) == 1)
 
-        await model.toggleLoanReturned(try XCTUnwrap(model.returnedLoans.first))
-        XCTAssertEqual(model.outstandingLoans.first?.outstandingQuantity, 3)
+        await model.toggleLoanReturned(try #require(model.returnedLoans.first))
+        #expect((model.outstandingLoans.first?.outstandingQuantity) == 3)
 
         // Blank season/event CP entries are refused, not stored.
         let invalid = await model.saveChampionshipPoints(ChampionshipPointsEntry(
             season: "  ", eventName: "Cup", points: 10
         ))
-        XCTAssertFalse(invalid)
-        XCTAssertTrue(model.championshipPoints.isEmpty)
+        #expect(!invalid)
+        #expect(model.championshipPoints.isEmpty)
 
         let valid = await model.saveChampionshipPoints(ChampionshipPointsEntry(
             season: "2025-26", eventType: .regional, eventName: "Regional",
             placement: 16, points: 120
         ))
-        XCTAssertTrue(valid)
-        XCTAssertEqual(model.lastSeason, "2025-26")
-        await model.deleteChampionshipPoints(id: try XCTUnwrap(model.championshipPoints.first).id)
-        XCTAssertTrue(model.championshipPoints.isEmpty)
+        #expect(valid)
+        #expect((model.lastSeason) == "2025-26")
+        await model.deleteChampionshipPoints(id: try #require(model.championshipPoints.first).id)
+        #expect(model.championshipPoints.isEmpty)
     }
 }
 
-final class LeagueDayRepositoryTests: XCTestCase {
+@Suite(.serialized)
+final class LeagueDayRepositoryTests {
     private func makeDefaults() throws -> (UserDefaults, String) {
         let suite = "league-day-tests-\(UUID().uuidString)"
-        return (try XCTUnwrap(UserDefaults(suiteName: suite)), suite)
+        return (try #require(UserDefaults(suiteName: suite)), suite)
     }
 
+    @Test
     func testRoundTripAndLegacyBareStorePayload() async throws {
         let (defaults, suite) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -172,8 +178,8 @@ final class LeagueDayRepositoryTests: XCTestCase {
             forKey: "pokeTrainerLab.leagueDay.v1"
         )
         let legacy = try await repository.store()
-        XCTAssertTrue(legacy.sessions.isEmpty)
-        XCTAssertTrue(legacy.loans.isEmpty)
+        #expect(legacy.sessions.isEmpty)
+        #expect(legacy.loans.isEmpty)
 
         let loan = CardLoan(
             direction: .borrowedIn, variantID: "p1", deckLimitID: "deck_pikachu",
@@ -184,17 +190,18 @@ final class LeagueDayRepositoryTests: XCTestCase {
             season: "2025-26", eventName: "Cup", points: 50
         ))
         let stored = try await repository.store()
-        XCTAssertEqual(stored.loans.first?.cardName, "Pikachu")
-        XCTAssertEqual(stored.championshipPoints.first?.points, 50)
+        #expect((stored.loans.first?.cardName) == "Pikachu")
+        #expect((stored.championshipPoints.first?.points) == 50)
         let outstanding = try await repository.outstandingLoans()
-        XCTAssertEqual(outstanding.count, 1)
+        #expect((outstanding.count) == 1)
 
         try await repository.deleteLoan(id: loan.id)
         let afterDelete = try await repository.store()
-        XCTAssertTrue(afterDelete.loans.isEmpty)
-        XCTAssertEqual(afterDelete.championshipPoints.count, 1)
+        #expect(afterDelete.loans.isEmpty)
+        #expect((afterDelete.championshipPoints.count) == 1)
     }
 
+    @Test
     func testCorruptedStoreThrowsAndIsNotOverwritten() async throws {
         let (defaults, suite) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -204,20 +211,20 @@ final class LeagueDayRepositoryTests: XCTestCase {
 
         do {
             _ = try await repository.store()
-            XCTFail("expected corrupted store error")
+            Issue.record(Comment(rawValue: "expected corrupted store error"))
         } catch {
-            XCTAssertEqual(error as? LeagueDayRepositoryError, .corruptedStore)
+            #expect((error as? LeagueDayRepositoryError) == .corruptedStore)
         }
         do {
             try await repository.saveLoan(CardLoan(
                 direction: .lentOut, variantID: "p1", deckLimitID: "d",
                 cardName: "Pikachu", quantity: 1, counterparty: "Luca"
             ))
-            XCTFail("expected corrupted store error")
+            Issue.record(Comment(rawValue: "expected corrupted store error"))
         } catch {
-            XCTAssertEqual(error as? LeagueDayRepositoryError, .corruptedStore)
+            #expect((error as? LeagueDayRepositoryError) == .corruptedStore)
         }
-        XCTAssertEqual(defaults.data(forKey: "pokeTrainerLab.leagueDay.v1"), corrupted)
+        #expect((defaults.data(forKey: "pokeTrainerLab.leagueDay.v1")) == corrupted)
     }
 }
 

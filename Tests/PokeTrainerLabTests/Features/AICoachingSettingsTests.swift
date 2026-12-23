@@ -1,6 +1,6 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 /// In-memory fake for the Keychain boundary: same protocol, no Security
@@ -45,7 +45,9 @@ private struct FakeProvider: AICoachingProvider {
 }
 
 @MainActor
-final class AICoachingSettingsTests: XCTestCase {
+@Suite(.serialized)
+final class AICoachingSettingsTests {
+    @Test
     func testOptInDefaultsOffAndKeyLivesOnlyInKeyStore() {
         let preferences = FakePreferencesRepository()
         let keyStore = FakeAPIKeyStore()
@@ -53,27 +55,26 @@ final class AICoachingSettingsTests: XCTestCase {
             preferencesRepository: preferences, keyStore: keyStore,
             provider: FakeProvider()
         )
-        XCTAssertFalse(viewModel.isEnabled)
-        XCTAssertFalse(viewModel.hasStoredKey)
+        #expect(!(viewModel.isEnabled))
+        #expect(!(viewModel.hasStoredKey))
 
         viewModel.setEnabled(true)
         viewModel.keyInput = "  pasted-key  "
         viewModel.saveKey()
 
-        XCTAssertTrue(viewModel.hasStoredKey)
-        XCTAssertEqual(viewModel.keyInput, "")
+        #expect(viewModel.hasStoredKey)
+        #expect((viewModel.keyInput) == "")
         // Preferences (UserDefaults) must never contain the key.
-        XCTAssertEqual(preferences.saved?.isEnabled, true)
+        #expect((preferences.saved?.isEnabled) == true)
         let encoded = try? JSONEncoder().encode(preferences.saved)
-        XCTAssertFalse(
-            String(decoding: encoded ?? Data(), as: UTF8.self).contains("pasted-key")
-        )
+        #expect(!(String(decoding: encoded ?? Data(), as: UTF8.self).contains("pasted-key")))
 
         viewModel.removeKey()
-        XCTAssertFalse(viewModel.hasStoredKey)
-        XCTAssertTrue(keyStore.stored.isEmpty)
+        #expect(!(viewModel.hasStoredKey))
+        #expect(keyStore.stored.isEmpty)
     }
 
+    @Test
     func testModelFallsBackToFreeTierDefaultWhenCleared() {
         let preferences = FakePreferencesRepository()
         let viewModel = AICoachingSettingsViewModel(
@@ -82,13 +83,14 @@ final class AICoachingSettingsTests: XCTestCase {
         )
         viewModel.modelInput = "  "
         viewModel.saveModel()
-        XCTAssertEqual(viewModel.preferences.modelID, "gemini-3.5-flash-lite")
+        #expect((viewModel.preferences.modelID) == "gemini-3.5-flash-lite")
 
         viewModel.modelInput = "gemini-3.6-flash"
         viewModel.saveModel()
-        XCTAssertEqual(preferences.saved?.modelID, "gemini-3.6-flash")
+        #expect((preferences.saved?.modelID) == "gemini-3.6-flash")
     }
 
+    @Test
     func testConnectionTestSurfacesQuotaHonestly() async {
         let keyStore = FakeAPIKeyStore()
         try? keyStore.saveAPIKey("k", for: .gemini)
@@ -101,11 +103,12 @@ final class AICoachingSettingsTests: XCTestCase {
         )
         viewModel.refresh()
         await viewModel.testConnection()
-        XCTAssertNotNil(viewModel.errorMessage)
-        XCTAssertTrue(viewModel.errorMessage?.contains("60") ?? false)
-        XCTAssertNil(viewModel.statusMessage)
+        #expect((viewModel.errorMessage) != nil)
+        #expect(viewModel.errorMessage?.contains("60") ?? false)
+        #expect((viewModel.statusMessage) == nil)
     }
 
+    @Test
     func testSecretInputClearsOnToggleOffAndDisappearAndIsCapped() {
         let viewModel = AICoachingSettingsViewModel(
             preferencesRepository: FakePreferencesRepository(),
@@ -115,19 +118,16 @@ final class AICoachingSettingsTests: XCTestCase {
         viewModel.setEnabled(true)
         viewModel.keyInput = "pasted-but-unsaved"
         viewModel.setEnabled(false)
-        XCTAssertEqual(viewModel.keyInput, "")
+        #expect((viewModel.keyInput) == "")
 
         viewModel.setEnabled(true)
         viewModel.keyInput = "pasted-again"
         viewModel.clearSecretInput()
-        XCTAssertEqual(viewModel.keyInput, "")
+        #expect((viewModel.keyInput) == "")
 
         viewModel.keyInput = String(
             repeating: "k", count: AICoachingSettingsViewModel.maximumKeyInputLength + 100
         )
-        XCTAssertEqual(
-            viewModel.keyInput.count,
-            AICoachingSettingsViewModel.maximumKeyInputLength
-        )
+        #expect((viewModel.keyInput.count) == (AICoachingSettingsViewModel.maximumKeyInputLength))
     }
 }

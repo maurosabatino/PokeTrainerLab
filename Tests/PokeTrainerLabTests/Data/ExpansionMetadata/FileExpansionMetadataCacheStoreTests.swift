@@ -1,21 +1,24 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 import PokeTrainerLabDomain
 import PokeTrainerLabData
 
-final class FileExpansionMetadataCacheStoreTests: XCTestCase {
+@Suite(.serialized)
+final class FileExpansionMetadataCacheStoreTests {
     private var temporaryDirectory: URL!
 
-    override func setUpWithError() throws {
+    init() {
         temporaryDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         try? FileManager.default.removeItem(at: temporaryDirectory)
         temporaryDirectory = nil
     }
 
+    @Test
     func test_metadata_returnsSavedMetadataWhenHashMatches() async throws {
         let sut = FileExpansionMetadataCacheStore(
             directoryURL: temporaryDirectory
@@ -35,9 +38,10 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
 
         let loadedMetadata = try await sut.metadata(for: set)
 
-        XCTAssertEqual(loadedMetadata, metadata)
+        #expect(loadedMetadata == metadata)
     }
 
+    @Test
     func test_metadata_returnsNilWhenHashDoesNotMatch() async throws {
         let sut = FileExpansionMetadataCacheStore(
             directoryURL: temporaryDirectory
@@ -59,9 +63,10 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
 
         let loadedMetadata = try await sut.metadata(for: updatedSet)
 
-        XCTAssertNil(loadedMetadata)
+        #expect(loadedMetadata == nil)
     }
 
+    @Test
     func test_metadata_returnsNilWhenNoFileExists() async throws {
         let sut = FileExpansionMetadataCacheStore(
             directoryURL: temporaryDirectory
@@ -71,11 +76,12 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
             for: makeSet(hash: "hash")
         )
 
-        XCTAssertNil(metadata)
+        #expect(metadata == nil)
     }
 
     // Regression 2026-12-19: metadata computed before the download
     // (zero slots, empty hash) stuck forever, rendering `0 / 0`.
+    @Test
     func test_metadata_rejectsStaleZeroSlotsForNonEmptySet() async throws {
         let sut = FileExpansionMetadataCacheStore(directoryURL: temporaryDirectory)
         let set = makeSet(hash: "")
@@ -86,7 +92,7 @@ final class FileExpansionMetadataCacheStoreTests: XCTestCase {
         )
         try await sut.save(stale, for: set)
         let loaded = try await sut.metadata(for: set)
-        XCTAssertNil(loaded)
+        #expect(loaded == nil)
     }
 
     private func makeSet(hash: String) -> CardSet {

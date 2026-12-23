@@ -1,20 +1,22 @@
 import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import UIKit
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 /// The disk-backed pipeline behind `PTLImagePipeline`: candidate
 /// fallback, disk-only prefetch, download coalescing and cache
 /// accounting, against a stubbed `URLSession` (no live network).
-final class ImagePipelineTests: XCTestCase {
+@Suite(.serialized)
+final class ImagePipelineTests {
     private var directory: URL!
     private var session: URLSession!
     private var pipeline: ImagePipeline!
     private var defaults: UserDefaults!
     private var defaultsSuite: String!
 
-    override func setUpWithError() throws {
+    init() throws {
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ImagePipelineTests-\(UUID().uuidString)", isDirectory: true)
         let config = URLSessionConfiguration.ephemeral
@@ -23,7 +25,7 @@ final class ImagePipelineTests: XCTestCase {
         // Isolated winner store: remembered chains must not leak
         // between tests (or into the standard defaults).
         defaultsSuite = "ImagePipelineTests-\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
+        defaults = try #require(UserDefaults(suiteName: defaultsSuite))
         pipeline = ImagePipeline(
             directory: directory,
             winnerStore: ImageChainWinnerStore(defaults: defaults),
@@ -32,80 +34,84 @@ final class ImagePipelineTests: XCTestCase {
         ImageFixtureProtocol.resetCounts()
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         session.invalidateAndCancel()
         defaults.removePersistentDomain(forName: defaultsSuite)
         try? FileManager.default.removeItem(at: directory)
     }
 
     private func url(_ path: String) throws -> URL {
-        try XCTUnwrap(URL(string: "https://example.com/\(path)"))
+        try #require(URL(string: "https://example.com/\(path)"))
     }
 
+    @Test
     func test_imageFallsBackAcrossCandidatesAndCachesWinner() async throws {
         let missing = try url("missing.png")
         let card = try url("card.png")
         let image = try await pipeline.image(
             for: PTLImageRequest(candidates: [missing, card], bucket: .thumbnail)
         )
-        XCTAssertGreaterThan(image.size.width, 0)
+        #expect((image.size.width) > 0)
         let cardCached = await pipeline.isCached(url: card)
-        XCTAssertTrue(cardCached)
+        #expect(cardCached)
         let missingCached = await pipeline.isCached(url: missing)
-        XCTAssertFalse(missingCached)
+        #expect(!missingCached)
 
         // Second load is served without another download.
         _ = try await pipeline.image(for: PTLImageRequest(url: card, bucket: .detail))
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/card.png"), 1)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 1)
+        #expect((ImageFixtureProtocol.count(forPath: "/card.png")) == 1)
+        #expect((ImageFixtureProtocol.count(forPath: "/missing.png")) == 1)
     }
 
+    @Test
     func test_legendHalvesShareOneDownloadAndDiskFileButNotDisplayPixels() async throws {
         let path = "/images/m6a/cards/m6a_151152_49uhte7p.webp"
         let base = "https://www.30th.pokemon-card.com\(path)"
-        let upper = try XCTUnwrap(URL(string: base + "#ptl-m6a-151"))
-        let lower = try XCTUnwrap(URL(string: base + "#ptl-m6a-152"))
-        XCTAssertNil(PTLPublishedArtworkRegion.source(for: try url("card.png#ptl-m6a-151")).region)
-        XCTAssertEqual(PTLPublishedArtworkRegion.source(for: upper).url.absoluteString, base)
-        XCTAssertEqual(PTLPublishedArtworkRegion.source(for: lower).url.absoluteString, base)
+        let upper = try #require(URL(string: base + "#ptl-m6a-151"))
+        let lower = try #require(URL(string: base + "#ptl-m6a-152"))
+        #expect((PTLPublishedArtworkRegion.source(for: try url("card.png#ptl-m6a-151")).region) == nil)
+        #expect((PTLPublishedArtworkRegion.source(for: upper).url.absoluteString) == base)
+        #expect((PTLPublishedArtworkRegion.source(for: lower).url.absoluteString) == base)
 
         async let previewUpper = pipeline.image(for: PTLImageRequest(url: upper, bucket: .fullscreen))
         async let previewLower = pipeline.image(for: PTLImageRequest(url: lower, bucket: .fullscreen))
         let (top, bottom) = try await (previewUpper, previewLower)
         let expected = CGSize(width: 800, height: 573)
-        XCTAssertEqual(top.size, expected)
-        XCTAssertEqual(bottom.size, expected)
-        XCTAssertNotEqual(top.pngData(), bottom.pngData())
+        #expect((top.size) == expected)
+        #expect((bottom.size) == expected)
+        #expect((top.pngData()) != (bottom.pngData()))
         let cached = await pipeline.cachedURLs(among: [upper, lower])
-        XCTAssertEqual(cached, [upper, lower])
+        #expect(cached == [upper, lower])
         let warmed = await pipeline.prefetch(.prefetch(url: lower))
-        XCTAssertTrue(warmed)
+        #expect(warmed)
         let usage = await pipeline.usage()
         let counted = await pipeline.usageBytes(for: [upper, lower])
-        XCTAssertEqual(usage.fileCount, 1)
-        XCTAssertEqual(counted, usage.totalBytes)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: path), 1)
+        #expect((usage.fileCount) == 1)
+        #expect(counted == (usage.totalBytes))
+        #expect((ImageFixtureProtocol.count(forPath: path)) == 1)
     }
 
+    @Test
     func test_prefetchIsDiskOnlyAndReportsUsage() async throws {
         let card = try url("card.png")
         let warmed = await pipeline.prefetch(.prefetch(url: card))
-        XCTAssertTrue(warmed)
+        #expect(warmed)
         let cached = await pipeline.cachedURLs(among: [card, try url("missing.png")])
-        XCTAssertEqual(cached, [card])
+        #expect(cached == [card])
 
         let usage = await pipeline.usage()
-        XCTAssertEqual(usage.fileCount, 1)
-        XCTAssertGreaterThan(usage.totalBytes, 0)
+        #expect((usage.fileCount) == 1)
+        #expect((usage.totalBytes) > 0)
         let cardBytes = await pipeline.usageBytes(for: [card, card])
-        XCTAssertEqual(cardBytes, usage.totalBytes)
+        #expect(cardBytes == (usage.totalBytes))
 
         // Already on disk: prefetching again does not re-download.
         let warmedAgain = await pipeline.prefetch(.prefetch(url: card))
-        XCTAssertTrue(warmedAgain)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/card.png"), 1)
+        #expect(warmedAgain)
+        #expect((ImageFixtureProtocol.count(forPath: "/card.png")) == 1)
     }
 
+    @Test
     func test_diskCapRetainsRecentlyReadFileAndEvictsOldestAfterSuccessiveWrites() async throws {
         let first = try url("card-first.png")
         let second = try url("card-second.png")
@@ -113,7 +119,7 @@ final class ImagePipelineTests: XCTestCase {
         let fourth = try url("card-fourth.png")
         _ = await pipeline.prefetchCandidate(first, priority: .prefetch)
         let firstUsage = await pipeline.usage()
-        XCTAssertGreaterThan(firstUsage.totalBytes, 0)
+        #expect((firstUsage.totalBytes) > 0)
         let limited = ImagePipeline(
             directory: directory, maxDiskBytes: firstUsage.totalBytes * 2,
             winnerStore: ImageChainWinnerStore(defaults: defaults), session: session
@@ -122,17 +128,19 @@ final class ImagePipelineTests: XCTestCase {
         _ = try await limited.image(forCandidate: first, bucket: .thumbnail, priority: .visible)
         _ = await limited.prefetchCandidate(third, priority: .prefetch)
         let cachedAfterThird = await limited.cachedURLs(among: [first, second, third])
-        XCTAssertEqual(cachedAfterThird, [first, third])
+        #expect(cachedAfterThird == [first, third])
 
         _ = await limited.prefetchCandidate(fourth, priority: .prefetch)
         let cachedAfterFourth = await limited.cachedURLs(among: [first, second, third, fourth])
-        XCTAssertEqual(cachedAfterFourth, [third, fourth])
+        #expect(cachedAfterFourth == [third, fourth])
         let finalUsage = await limited.usage()
-        XCTAssertEqual(finalUsage.fileCount, 2)
-        XCTAssertLessThanOrEqual(finalUsage.totalBytes, limited.maxDiskBytes)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: first.path), 1)
+        #expect((finalUsage.fileCount) == 2)
+        let diskLimit = await limited.maxDiskBytes
+        #expect(finalUsage.totalBytes <= diskLimit)
+        #expect((ImageFixtureProtocol.count(forPath: first.path)) == 1)
     }
 
+    @Test
     func test_clearCacheAndExplicitEnforcementStillAccountForExistingFiles() async throws {
         let card = try url("card.png")
         let limited = ImagePipeline(
@@ -141,42 +149,45 @@ final class ImagePipelineTests: XCTestCase {
         )
         let stored = await limited.prefetchCandidate(card, priority: .prefetch)
         let oversized = await limited.usage()
-        XCTAssertTrue(stored)
-        XCTAssertEqual(oversized.fileCount, 1, "The active write remains protected")
+        #expect(stored)
+        #expect((oversized.fileCount) == 1, Comment(rawValue: "The active write remains protected"))
         await limited.enforceDiskCap()
         let enforced = await limited.usage()
-        XCTAssertEqual(enforced.fileCount, 0)
+        #expect((enforced.fileCount) == 0)
         _ = await limited.prefetchCandidate(card, priority: .prefetch)
         try await limited.clearCache()
         let cleared = await limited.usage()
-        XCTAssertEqual(cleared.totalBytes, 0)
+        #expect((cleared.totalBytes) == 0)
     }
 
+    @Test
     func test_prefetchFailureIsNotCached() async throws {
         let missing = try url("missing.png")
         let warmed = await pipeline.prefetch(.prefetch(url: missing))
-        XCTAssertFalse(warmed)
+        #expect(!warmed)
         let cached = await pipeline.isCached(url: missing)
-        XCTAssertFalse(cached)
+        #expect(!cached)
     }
 
+    @Test
     func test_concurrentRequestsForSameURLShareOneDownload() async throws {
         let card = try url("card.png")
         async let first = pipeline.image(for: PTLImageRequest(url: card, bucket: .thumbnail))
         async let second = pipeline.image(for: PTLImageRequest(url: card, bucket: .detail))
         _ = try await (first, second)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/card.png"), 1)
+        #expect((ImageFixtureProtocol.count(forPath: "/card.png")) == 1)
     }
 
     /// The winner survives a new pipeline instance (app relaunch):
     /// the dead first candidate is not re-requested even though the
     /// winner itself is served from disk.
+    @Test
     func test_chainWinnerPersistsAcrossPipelineInstances() async throws {
         let missing = try url("missing.png")
         let card = try url("card.png")
         let request = PTLImageRequest(candidates: [missing, card], bucket: .thumbnail)
         _ = try await pipeline.image(for: request)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 1)
+        #expect((ImageFixtureProtocol.count(forPath: "/missing.png")) == 1)
 
         let relaunched = ImagePipeline(
             directory: directory,
@@ -184,10 +195,11 @@ final class ImagePipelineTests: XCTestCase {
             session: session
         )
         _ = try await relaunched.image(for: request)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 1)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/card.png"), 1)
+        #expect((ImageFixtureProtocol.count(forPath: "/missing.png")) == 1)
+        #expect((ImageFixtureProtocol.count(forPath: "/card.png")) == 1)
     }
 
+    @Test
     func test_clearCacheForgetsChainWinners() async throws {
         let missing = try url("missing.png")
         let card = try url("card.png")
@@ -196,27 +208,29 @@ final class ImagePipelineTests: XCTestCase {
         try await pipeline.clearCache()
 
         _ = try await pipeline.image(for: request)
-        XCTAssertEqual(ImageFixtureProtocol.count(forPath: "/missing.png"), 2)
+        #expect((ImageFixtureProtocol.count(forPath: "/missing.png")) == 2)
     }
 
+    @Test
     func test_oversizedDownloadIsAbortedAndNotCached() async throws {
         let huge = try url("huge.png")
         let warmed = await pipeline.prefetch(.prefetch(url: huge))
-        XCTAssertFalse(warmed)
+        #expect(!warmed)
         let cached = await pipeline.isCached(url: huge)
-        XCTAssertFalse(cached)
+        #expect(!cached)
         do {
             _ = try await pipeline.image(
                 for: PTLImageRequest(url: huge, bucket: .thumbnail)
             )
-            XCTFail("expected responseTooLarge")
+            Issue.record(Comment(rawValue: "expected responseTooLarge"))
         } catch let error as PTLImagePipelineError {
-            XCTAssertEqual(error, .responseTooLarge)
+            #expect(error == .responseTooLarge)
         }
     }
 
     // MARK: - Winner store
 
+    @Test
     func test_winnerStoreExpiresAfterTTLAndDropsEntry() throws {
         let store = ImageChainWinnerStore(defaults: defaults)
         let chain = [try url("it.png"), try url("en.png")]
@@ -225,15 +239,16 @@ final class ImagePipelineTests: XCTestCase {
         let fresh = store.winner(
             for: chain, now: start.addingTimeInterval(ImageChainWinnerStore.ttl - 1)
         )
-        XCTAssertEqual(fresh, chain[1])
+        #expect(fresh == chain[1])
         let expired = store.winner(
             for: chain, now: start.addingTimeInterval(ImageChainWinnerStore.ttl + 1)
         )
-        XCTAssertNil(expired)
+        #expect(expired == nil)
         // Dropped, not just ignored: an earlier clock does not revive it.
-        XCTAssertNil(store.winner(for: chain, now: start))
+        #expect((store.winner(for: chain, now: start)) == nil)
     }
 
+    @Test
     func test_winnerStoreSameWinnerDoesNotRefreshTTL() throws {
         let store = ImageChainWinnerStore(defaults: defaults)
         let chain = [try url("it.png"), try url("en.png")]
@@ -246,20 +261,21 @@ final class ImagePipelineTests: XCTestCase {
         let winner = store.winner(
             for: chain, now: start.addingTimeInterval(ImageChainWinnerStore.ttl + 1)
         )
-        XCTAssertNil(winner)
+        #expect(winner == nil)
     }
 
+    @Test
     func test_winnerStoreChainIdentityIsExactAndOrdered() throws {
         let store = ImageChainWinnerStore(defaults: defaults)
         let italian = try url("it.png")
         let english = try url("en.png")
         let symbol = try url("symbol.png")
         store.remember(english, for: [italian, english, symbol])
-        XCTAssertEqual(store.winner(for: [italian, english, symbol]), english)
+        #expect((store.winner(for: [italian, english, symbol])) == english)
         // Changed or reordered chain (new metadata, language switch)
         // is a different chain and starts unremembered.
-        XCTAssertNil(store.winner(for: [italian, english]))
-        XCTAssertNil(store.winner(for: [english, italian, symbol]))
+        #expect((store.winner(for: [italian, english])) == nil)
+        #expect((store.winner(for: [english, italian, symbol])) == nil)
     }
 
     // MARK: - Branding prefetch
@@ -268,6 +284,7 @@ final class ImagePipelineTests: XCTestCase {
     /// candidate, counts the chain once, does not report the dead
     /// localised logo as a failure, and the next pass (cache evicted,
     /// winner remembered) retries only the winner.
+    @Test
     func test_brandingPrefetchWalksChainOnceAndRemembersWinner() async throws {
         let stub = ChainPrefetchStub(failing: [try url("it-logo.png")])
         let useCase = ImagePrefetchUseCase(cardRepository: EmptyCardRepository(), pipeline: stub)
@@ -280,28 +297,25 @@ final class ImagePipelineTests: XCTestCase {
         let request = ImagePrefetchRequest(sets: [set], kind: .setBranding, maxConcurrent: 2)
 
         let first = await useCase.execute(request: request, language: .english)
-        XCTAssertEqual(first.total, 1)
-        XCTAssertEqual(first.completed, 1)
-        XCTAssertEqual(first.failed, 0)
+        #expect((first.total) == 1)
+        #expect((first.completed) == 1)
+        #expect((first.failed) == 0)
         var attempts = await stub.prefetchAttempts
-        XCTAssertEqual(
-            attempts.map(\.absoluteString),
-            ["https://example.com/it-logo.png", "https://example.com/symbol.png"]
-        )
+        #expect((attempts.map(\.absoluteString)) == ["https://example.com/it-logo.png", "https://example.com/symbol.png"])
 
         // Already satisfied: a chain with a cached candidate is skipped.
         let second = await useCase.execute(request: request, language: .english)
-        XCTAssertEqual(second.total, 0)
-        XCTAssertEqual(second.failed, 0)
+        #expect((second.total) == 0)
+        #expect((second.failed) == 0)
 
         // Cache evicted but winner remembered: only the winner is retried.
         await stub.evictCachedKeepingWinners()
         let third = await useCase.execute(request: request, language: .english)
-        XCTAssertEqual(third.total, 1)
-        XCTAssertEqual(third.failed, 0)
+        #expect((third.total) == 1)
+        #expect((third.failed) == 0)
         attempts = await stub.prefetchAttempts
-        XCTAssertEqual(attempts.count, 3)
-        XCTAssertEqual(attempts.last?.absoluteString, "https://example.com/symbol.png")
+        #expect((attempts.count) == 3)
+        #expect((attempts.last?.absoluteString) == "https://example.com/symbol.png")
     }
 
     /// More concurrent downloads than the shared gate allows: the
@@ -309,6 +323,7 @@ final class ImagePipelineTests: XCTestCase {
     /// every download still lands exactly once — no lost grant, no
     /// duplicate fetch. The limit itself is asserted in
     /// `DownloadConcurrencyGateTests`.
+    @Test
     func test_concurrentDownloadsQueueThroughGlobalGate() async throws {
         let gated = ImagePipeline(
             directory: directory,
@@ -325,23 +340,24 @@ final class ImagePipelineTests: XCTestCase {
             for await result in group { results.append(result) }
             return results
         }
-        XCTAssertEqual(warmed.count, urls.count)
-        XCTAssertTrue(warmed.allSatisfy { $0 })
+        #expect((warmed.count) == (urls.count))
+        #expect(warmed.allSatisfy { $0 })
         let cached = await gated.cachedURLs(among: urls)
-        XCTAssertEqual(cached, Set(urls))
+        #expect(cached == Set(urls))
         for candidate in urls {
-            XCTAssertEqual(ImageFixtureProtocol.count(forPath: candidate.path), 1)
+            #expect((ImageFixtureProtocol.count(forPath: candidate.path)) == 1)
         }
     }
 
+    @Test
     func test_clearCacheEmptiesDiskAndUsage() async throws {
         let card = try url("card.png")
         _ = await pipeline.prefetch(.prefetch(url: card))
         try await pipeline.clearCache()
         let cached = await pipeline.isCached(url: card)
-        XCTAssertFalse(cached)
+        #expect(!cached)
         let usage = await pipeline.usage()
-        XCTAssertEqual(usage, .zero)
+        #expect(usage == .zero)
     }
 }
 

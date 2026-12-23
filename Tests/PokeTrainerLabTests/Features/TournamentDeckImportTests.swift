@@ -1,11 +1,13 @@
 import Foundation
 import PokeTrainerLabData
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
-final class TournamentDeckImportTests: XCTestCase {
+@Suite(.serialized)
+final class TournamentDeckImportTests {
     @MainActor
+    @Test
     func testImportPreservesEveryLineWhenLocalCatalogIsEmpty() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -19,14 +21,15 @@ final class TournamentDeckImportTests: XCTestCase {
         )
 
         await model.importDeck()
-        guard case .resolved(let preview, _, _) = model.state else {
-            return XCTFail("Expected a preview containing the unresolved tournament line")
+        guard case .resolved(let preview, _, _, _) = model.state else {
+            Issue.record(Comment(rawValue: "Expected a preview containing the unresolved tournament line"))
+            return
         }
-        XCTAssertEqual(preview.unresolvedImportLines, [line])
+        #expect((preview.unresolvedImportLines) == [line])
         let saved = await model.saveDeck()
-        XCTAssertEqual(saved?.id, preview.id)
+        #expect((saved?.id) == (preview.id))
         let reloaded = try await repository.deck(id: preview.id)
-        XCTAssertEqual(reloaded?.unresolvedImportLines, [line])
+        #expect((reloaded?.unresolvedImportLines) == [line])
     }
 }
 

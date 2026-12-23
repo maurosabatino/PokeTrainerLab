@@ -1,8 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 import PokeTrainerLabDomain
 
-final class ExpansionStatsTests: XCTestCase {
+@Suite(.serialized)
+final class ExpansionStatsTests {
     private func card(
         variantID: String,
         number: Int,
@@ -33,23 +35,19 @@ final class ExpansionStatsTests: XCTestCase {
 
     /// Italian catalog designations and 30th Celebration rarities
     /// must never surface as raw keys (COMUNE, PIKACHU_RARE, ...).
+    @Test
     func test_rarityLabelsAreLocalized() {
-        XCTAssertEqual(CardRarity(designation: "COMUNE").italianName, "Comune")
-        XCTAssertEqual(CardRarity(designation: "RARA_DOPPIA").italianName, "Doppio Rara")
-        XCTAssertEqual(CardRarity(designation: "PIKACHU_RARE").italianName, "Rara Pikachu")
-        XCTAssertEqual(CardRarity(designation: "RGB_RARE").italianName, "Rara RGB")
-        XCTAssertEqual(
-            CardRarity(designation: "FUTURISTIC_RARE").italianName,
-            "Rara Futuristica"
-        )
-        XCTAssertEqual(
-            CardRarity(designation: "SOME_NEW_RARE").italianName,
-            "Some New Rare"
-        )
+        #expect((CardRarity(designation: "COMUNE").italianName) == "Comune")
+        #expect((CardRarity(designation: "RARA_DOPPIA").italianName) == "Doppio Rara")
+        #expect((CardRarity(designation: "PIKACHU_RARE").italianName) == "Rara Pikachu")
+        #expect((CardRarity(designation: "RGB_RARE").italianName) == "Rara RGB")
+        #expect((CardRarity(designation: "FUTURISTIC_RARE").italianName) == "Rara Futuristica")
+        #expect((CardRarity(designation: "SOME_NEW_RARE").italianName) == "Some New Rare")
     }
 
     /// Master figures derive from the loaded cards, ignoring stale
     /// persisted metadata that still counted phantom variants.
+    @Test
     func test_masterCountsIgnoreStaleSummaryMetadata() {
         let cards = [
             card(variantID: "30th-001", number: 1, rarity: "Comune"),
@@ -69,23 +67,21 @@ final class ExpansionStatsTests: XCTestCase {
             ],
             summary: staleSummary
         )
-        XCTAssertEqual(stats?.totalVariants, 2)
-        XCTAssertEqual(stats?.ownedVariants, 1)
-        XCTAssertEqual(stats?.totalCopies, 2)
-        XCTAssertEqual(
-            Set(stats?.rarityBreakdown.map(\.label) ?? []),
-            ["Comune", "Rara Pikachu"]
-        )
+        #expect((stats?.totalVariants) == 2)
+        #expect((stats?.ownedVariants) == 1)
+        #expect((stats?.totalCopies) == 2)
+        #expect(Set(stats?.rarityBreakdown.map(\.label) ?? []) == ["Comune", "Rara Pikachu"])
     }
 
     /// Completion renders with one fraction digit (96,9%), not the
     /// integer-length bug that produced 96,89441%.
+    @Test
     func test_completionPercentFormatHasOneFractionDigit() {
         let ratio = 156.0 / 161.0
         let formatted = ratio.formatted(
             .percent.precision(.fractionLength(1))
         )
-        XCTAssertTrue(formatted.hasSuffix("%"))
-        XCTAssertFalse(formatted.contains("89441"))
+        #expect(formatted.hasSuffix("%"))
+        #expect(!(formatted.contains("89441")))
     }
 }

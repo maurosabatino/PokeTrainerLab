@@ -1,16 +1,19 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
-final class HelpSectionTests: XCTestCase {
+@Suite(.serialized)
+final class HelpSectionTests {
+    @Test
     func testGuideTopicsAreCompleteAndUnique() {
         let topics = HelpTopic.all
-        XCTAssertEqual(topics.count, 9)
-        XCTAssertEqual(Set(topics.map(\.id)).count, topics.count)
+        #expect((topics.count) == 9)
+        #expect((Set(topics.map(\.id)).count) == (topics.count))
         for topic in topics {
-            XCTAssertFalse(topic.title.isEmpty, topic.id)
-            XCTAssertFalse(topic.body.isEmpty, topic.id)
-            XCTAssertFalse(topic.systemImage.isEmpty, topic.id)
+            #expect(!(topic.title.isEmpty), Comment(rawValue: topic.id))
+            #expect(!(topic.body.isEmpty), Comment(rawValue: topic.id))
+            #expect(!(topic.systemImage.isEmpty), Comment(rawValue: topic.id))
         }
-        XCTAssertEqual(topics.last?.id, "changelog")
+        #expect((topics.last?.id) == "changelog")
     }
 }

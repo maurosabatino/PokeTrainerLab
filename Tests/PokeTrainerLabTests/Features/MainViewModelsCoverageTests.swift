@@ -1,13 +1,14 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 /// Coverage for the main ViewModels that had no tests: Pokédex,
 /// tournament browser/results, metagame, decks list. Fakes are typed
 /// structs/classes (no closure-parameterized logic), no live network.
 @MainActor
-final class MainViewModelsCoverageTests: XCTestCase {
+@Suite(.serialized)
+final class MainViewModelsCoverageTests {
     private enum StubError: Error { case offline }
 
     // MARK: - Pokédex
@@ -65,6 +66,7 @@ final class MainViewModelsCoverageTests: XCTestCase {
         )
     }
 
+    @Test
     func testPokedexLoadBuildsSpeciesAndSumsDuplicateOwnership() async {
         let card = pokemon(id: "sv01-001", name: "Bulbasaur", dexID: 1)
         let model = PokedexViewModel(
@@ -76,19 +78,20 @@ final class MainViewModelsCoverageTests: XCTestCase {
             preferredLanguage: .english
         )
         await model.load()
-        XCTAssertNil(model.errorMessage)
-        XCTAssertEqual(model.catalog?.species.map(\.dexID), [1])
-        XCTAssertEqual(model.visibleSpecies.first?.ownedCopies, 5)
-        XCTAssertEqual(model.species(dexID: 1)?.displayName, "Bulbasaur")
-        XCTAssertNil(model.species(dexID: 999))
+        #expect((model.errorMessage) == nil)
+        #expect((model.catalog?.species.map(\.dexID)) == [1])
+        #expect((model.visibleSpecies.first?.ownedCopies) == 5)
+        #expect((model.species(dexID: 1)?.displayName) == "Bulbasaur")
+        #expect((model.species(dexID: 999)) == nil)
     }
 
+    @Test
     func testPokedexLoadFailureSurfacesErrorAndStaysRetryable() async {
         let model = PokedexViewModel(cardRepository: CardStub(stored: [], failing: true))
         await model.load()
-        XCTAssertNotNil(model.errorMessage)
-        XCTAssertNil(model.catalog)
-        XCTAssertFalse(model.isLoading)
+        #expect((model.errorMessage) != nil)
+        #expect((model.catalog) == nil)
+        #expect(!(model.isLoading))
     }
 
     private final class ExpansionPreferencesSpy: ExpansionViewPreferencesStore {
@@ -98,20 +101,22 @@ final class MainViewModelsCoverageTests: XCTestCase {
         func save(_ preferences: ExpansionViewPreferences) { writes += 1; value = preferences }
     }
 
+    @Test
     func testExpansionInitializationRestoresPreferencesWithoutWriting() {
         let preferences = ExpansionPreferencesSpy()
         let set = CardSet(id: "fixture", code: "fixture", name: "Fixture", abbreviation: "FX",
                           language: .english, recordsCount: 0, seriesID: "fx", sortOrder: 0)
         let model = ExpansionViewModel(set: set, cardRepository: CardStub(stored: []), preferencesStore: preferences)
-        XCTAssertEqual(model.displayMode, .master)
-        XCTAssertEqual(model.sortMode, .name)
-        XCTAssertEqual(preferences.writes, 0)
+        #expect((model.displayMode) == .master)
+        #expect((model.sortMode) == .name)
+        #expect((preferences.writes) == 0)
         model.displayMode = .master
-        XCTAssertEqual(preferences.writes, 0)
+        #expect((preferences.writes) == 0)
         model.displayMode = .regular
-        XCTAssertEqual(preferences.writes, 1)
+        #expect((preferences.writes) == 1)
     }
 
+    @Test
     func testExpansionLatestFilterWinsAndBinderKeepsEveryPocket() async {
         let weedle = pokemon(id: "sv01-013", name: "Weedle", dexID: 13)
         let kakuna = pokemon(id: "sv01-014", name: "Kakuna", dexID: 14)
@@ -125,34 +130,34 @@ final class MainViewModelsCoverageTests: XCTestCase {
             cardRepository: CardStub(stored: [weedle, kakuna]),
             cardOwnershipRepository: OwnershipStub(stored: [ownership])
         )
-        XCTAssertFalse(model.canShowStats)
-        XCTAssertNil(model.makeStatsRoute())
+        #expect(!(model.canShowStats))
+        #expect((model.makeStatsRoute()) == nil)
         await model.load()
-        XCTAssertEqual(model.binderSlots.count, 2)
-        XCTAssertEqual(model.binderOwnedIDs.count, 1)
+        #expect((model.binderSlots.count) == 2)
+        #expect((model.binderOwnedIDs.count) == 1)
 
         model.searchText = "weedle"
         let superseded = model.applyFilters(debounce: true)
         model.searchText = "kakuna"
         await model.applyFilters().value
         await superseded.value
-        XCTAssertEqual(model.filteredCards.map(\.id), [kakuna.id])
-        XCTAssertTrue(model.canShowStats)
+        #expect((model.filteredCards.map(\.id)) == [kakuna.id])
+        #expect(model.canShowStats)
         let route = model.makeStatsRoute()
-        XCTAssertEqual(route?.setName, "Fixture")
-        XCTAssertEqual(route?.stats.totalSlots, 2, "Statistics uses the whole expansion, not filtered results.")
-        XCTAssertEqual(route?.stats.totalCopies, 2)
-        XCTAssertEqual(model.binderVisibleIDs.count, 1)
-        XCTAssertEqual(model.binderSlots.count, 2)
+        #expect((route?.setName) == "Fixture")
+        #expect((route?.stats.totalSlots) == 2, Comment(rawValue: "Statistics uses the whole expansion, not filtered results."))
+        #expect((route?.stats.totalCopies) == 2)
+        #expect((model.binderVisibleIDs.count) == 1)
+        #expect((model.binderSlots.count) == 2)
 
         await model.refreshOwnership()
-        XCTAssertEqual(model.filteredCards.map(\.id), [kakuna.id])
-        XCTAssertEqual(model.binderOwnedIDs.count, 1)
+        #expect((model.filteredCards.map(\.id)) == [kakuna.id])
+        #expect((model.binderOwnedIDs.count) == 1)
 
         model.searchText = ""
         model.ownershipFilter = .owned
         await model.applyFilters().value
-        XCTAssertEqual(model.filteredSlots.map(\.representativeCard.id), [weedle.id])
+        #expect((model.filteredSlots.map(\.representativeCard.id)) == [weedle.id])
     }
 
     // MARK: - Tournaments
@@ -182,6 +187,7 @@ final class MainViewModelsCoverageTests: XCTestCase {
         )
     }
 
+    @Test
     func testTournamentBrowserPaginatesAndDeduplicates() async {
         let stub = TournamentStub()
         stub.pages = [
@@ -191,22 +197,24 @@ final class MainViewModelsCoverageTests: XCTestCase {
         let model = TournamentBrowserViewModel(repository: stub, logger: nil)
         await model.loadNextPage()
         await model.loadNextPage()
-        XCTAssertEqual(model.events.map(\.id), ["a", "b", "c"])
-        XCTAssertFalse(model.hasMore)
+        #expect((model.events.map(\.id)) == ["a", "b", "c"])
+        #expect(!(model.hasMore))
         await model.loadNextPage()
-        XCTAssertEqual(stub.requestedPages, [1, 2])
+        #expect((stub.requestedPages) == [1, 2])
     }
 
+    @Test
     func testTournamentBrowserFailureSurfacesError() async {
         let stub = TournamentStub()
         stub.failing = true
         let model = TournamentBrowserViewModel(repository: stub, logger: nil)
         await model.loadNextPage()
-        XCTAssertNotNil(model.errorMessage)
-        XCTAssertTrue(model.events.isEmpty)
-        XCTAssertFalse(model.isLoading)
+        #expect((model.errorMessage) != nil)
+        #expect(model.events.isEmpty)
+        #expect(!(model.isLoading))
     }
 
+    @Test
     func testTournamentResultsDropsUnplacedStandings() async {
         let stub = TournamentStub()
         stub.standingsByEvent["a"] = [
@@ -221,18 +229,19 @@ final class MainViewModelsCoverageTests: XCTestCase {
         ]
         let model = TournamentResultsViewModel(repository: stub, logger: nil)
         await model.load(event: tournament(id: "a"))
-        XCTAssertEqual(model.standings.map(\.id), ["1"])
-        XCTAssertTrue(model.loaded)
+        #expect((model.standings.map(\.id)) == ["1"])
+        #expect(model.loaded)
     }
 
+    @Test
     func testMetagameWithNoRecentEventsLoadsEmptySnapshot() async {
         let stub = TournamentStub()
         stub.pages = [1: TournamentPage(events: [], hasMore: false)]
         let model = MetagameViewModel(repository: stub, matchupRepository: nil, logger: nil)
         await model.load(deckID: nil, now: Date(timeIntervalSince1970: 1_767_225_600))
-        XCTAssertNil(model.errorMessage)
-        XCTAssertEqual(model.snapshot?.eventCount, 0)
-        XCTAssertFalse(model.isLoading)
+        #expect((model.errorMessage) == nil)
+        #expect((model.snapshot?.eventCount) == 0)
+        #expect(!(model.isLoading))
     }
 
     // MARK: - Decks
@@ -260,24 +269,26 @@ final class MainViewModelsCoverageTests: XCTestCase {
         }
     }
 
+    @Test
     func testDecksCreateTrimsNameRejectsBlankAndDeletes() async {
         let stub = DeckStub()
         let model = DecksViewModel(deckRepository: stub)
         let blank = await model.createDeck(name: "   ")
-        XCTAssertNil(blank)
+        #expect(blank == nil)
         let created = await model.createDeck(name: "  Dragapult  ")
-        XCTAssertEqual(created?.name, "Dragapult")
-        XCTAssertEqual(model.decks.map(\.name), ["Dragapult"])
+        #expect((created?.name) == "Dragapult")
+        #expect((model.decks.map(\.name)) == ["Dragapult"])
         if let created { await model.delete(deck: created) }
-        XCTAssertTrue(model.decks.isEmpty)
+        #expect(model.decks.isEmpty)
     }
 
+    @Test
     func testDecksLoadFailureSurfacesError() async {
         let stub = DeckStub()
         stub.failing = true
         let model = DecksViewModel(deckRepository: stub)
         await model.load()
-        XCTAssertNotNil(model.errorMessage)
-        XCTAssertFalse(model.isLoading)
+        #expect((model.errorMessage) != nil)
+        #expect(!(model.isLoading))
     }
 }

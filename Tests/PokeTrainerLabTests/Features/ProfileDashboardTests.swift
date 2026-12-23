@@ -1,8 +1,11 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
-final class ProfileDashboardTests: XCTestCase {
+@Suite(.serialized)
+final class ProfileDashboardTests {
+    @Test
     func test_builder_aggregatesRealData() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         let deckA = Deck(name: "A", cards: [
@@ -45,22 +48,23 @@ final class ProfileDashboardTests: XCTestCase {
             now: now
         ))
 
-        XCTAssertEqual(dashboard.deckCount, 2)
-        XCTAssertEqual(dashboard.wins, 2)
-        XCTAssertEqual(dashboard.losses, 1)
-        XCTAssertEqual(dashboard.ties, 1)
-        XCTAssertEqual(dashboard.winRate, 0.5)
-        XCTAssertEqual(dashboard.collectionProgress, 0.78, accuracy: 0.0001)
+        #expect((dashboard.deckCount) == 2)
+        #expect((dashboard.wins) == 2)
+        #expect((dashboard.losses) == 1)
+        #expect((dashboard.ties) == 1)
+        #expect((dashboard.winRate) == 0.5)
+        #expect(isApproximatelyEqual(dashboard.collectionProgress, 0.78, accuracy: 0.0001))
         // Max required by one deck (4 Boss), not the sum across decks.
-        XCTAssertEqual(dashboard.missingCopies, 1)
-        XCTAssertEqual(dashboard.watchlistBelowThreshold, 2)
-        XCTAssertEqual(dashboard.nextEvent?.title, "Torneo")
+        #expect((dashboard.missingCopies) == 1)
+        #expect((dashboard.watchlistBelowThreshold) == 2)
+        #expect((dashboard.nextEvent?.title) == "Torneo")
         // Trend price only, priced copies declared separately.
-        XCTAssertEqual(dashboard.estimatedValueEUR, 9, accuracy: 0.0001)
-        XCTAssertEqual(dashboard.pricedOwnedCopies, 3)
-        XCTAssertEqual(dashboard.totalOwnedCopies, 5)
+        #expect(isApproximatelyEqual(dashboard.estimatedValueEUR, 9, accuracy: 0.0001))
+        #expect((dashboard.pricedOwnedCopies) == 3)
+        #expect((dashboard.totalOwnedCopies) == 5)
     }
 
+    @Test
     func test_builder_emptyDataHasNoInventedNumbers() {
         let dashboard = ProfileDashboardBuilder.build(ProfileDashboardInput(
             decks: [], matches: [], ownedPrintings: 0, totalPrintings: 0,
@@ -68,13 +72,14 @@ final class ProfileDashboardTests: XCTestCase {
             watchlistBelowThreshold: 0, events: [], ownerships: [],
             pricing: [], now: Date(timeIntervalSince1970: 0)
         ))
-        XCTAssertNil(dashboard.winRate)
-        XCTAssertEqual(dashboard.collectionProgress, 0)
-        XCTAssertEqual(dashboard.missingCopies, 0)
-        XCTAssertNil(dashboard.nextEvent)
-        XCTAssertEqual(dashboard.estimatedValueEUR, 0)
+        #expect((dashboard.winRate) == nil)
+        #expect((dashboard.collectionProgress) == 0)
+        #expect((dashboard.missingCopies) == 0)
+        #expect((dashboard.nextEvent) == nil)
+        #expect((dashboard.estimatedValueEUR) == 0)
     }
 
+    @Test
     func test_userProfile_decodesLegacyWithoutDisplayName() throws {
         let json = """
         {"cardLanguage":{"identifier":"it-IT"},"appLanguage":"it","competitiveFormat":"standard"}
@@ -82,8 +87,8 @@ final class ProfileDashboardTests: XCTestCase {
         let profile = try JSONDecoder().decode(
             UserProfile.self, from: Data(json.utf8)
         )
-        XCTAssertEqual(profile.displayName, "")
-        XCTAssertEqual(profile.competitiveFormat, .standard)
+        #expect((profile.displayName) == "")
+        #expect((profile.competitiveFormat) == .standard)
     }
 
     private func deckCard(deckLimitID: String, quantity: Int) -> DeckCard {

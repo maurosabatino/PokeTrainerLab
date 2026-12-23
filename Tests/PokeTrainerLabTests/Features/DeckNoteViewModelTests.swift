@@ -1,9 +1,12 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
-final class DeckNoteViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class DeckNoteViewModelTests {
     @MainActor
+    @Test
     func testFailedSavePreservesDraftAndRetryPersistsIt() async throws {
         let deckID = UUID()
         let repository = FailingOnceDeckNoteRepository()
@@ -13,25 +16,25 @@ final class DeckNoteViewModelTests: XCTestCase {
         model.body = "Set up a second attacker."
 
         let firstResult = await model.save()
-        XCTAssertFalse(firstResult)
-        XCTAssertNotNil(model.errorMessage)
-        XCTAssertTrue(model.hasChanges)
-        XCTAssertEqual(model.body, "Set up a second attacker.")
+        #expect(!firstResult)
+        #expect((model.errorMessage) != nil)
+        #expect(model.hasChanges)
+        #expect((model.body) == "Set up a second attacker.")
 
         let retryResult = await model.save()
-        XCTAssertTrue(retryResult)
-        XCTAssertNil(model.errorMessage)
-        XCTAssertFalse(model.hasChanges)
+        #expect(retryResult)
+        #expect((model.errorMessage) == nil)
+        #expect(!(model.hasChanges))
         let saved = try await repository.note(for: deckID)
-        XCTAssertEqual(saved?.title, model.title)
-        XCTAssertEqual(saved?.body, model.body)
+        #expect((saved?.title) == (model.title))
+        #expect((saved?.body) == (model.body))
 
         model.title = ""
         model.body = ""
         let deleteResult = await model.save()
-        XCTAssertTrue(deleteResult)
+        #expect(deleteResult)
         let deleted = try await repository.note(for: deckID)
-        XCTAssertNil(deleted)
+        #expect(deleted == nil)
     }
 }
 

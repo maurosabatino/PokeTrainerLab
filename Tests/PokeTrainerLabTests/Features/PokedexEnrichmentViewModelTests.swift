@@ -1,6 +1,6 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLab
 
 private struct StubEnrichmentRepository: PokedexEnrichmentRepository {
@@ -12,8 +12,8 @@ private struct StubEnrichmentRepository: PokedexEnrichmentRepository {
 }
 
 @MainActor
-final class PokedexEnrichmentViewModelTests: XCTestCase {
-
+@Suite(.serialized)
+final class PokedexEnrichmentViewModelTests {
     private func sampleEnrichment() -> PokedexSpeciesEnrichment {
         PokedexSpeciesEnrichment(
             dexID: 6,
@@ -28,35 +28,39 @@ final class PokedexEnrichmentViewModelTests: XCTestCase {
         )
     }
 
+    @Test
     func test_load_successPublishesEnrichment() async {
         let viewModel = PokedexEnrichmentViewModel(dexID: 6)
         await viewModel.load(repository: StubEnrichmentRepository(result: .success(sampleEnrichment())))
-        XCTAssertEqual(viewModel.enrichment?.slug, "charizard")
-        XCTAssertFalse(viewModel.loadFailed)
-        XCTAssertFalse(viewModel.isLoading)
+        #expect((viewModel.enrichment?.slug) == "charizard")
+        #expect(!(viewModel.loadFailed))
+        #expect(!(viewModel.isLoading))
     }
 
+    @Test
     func test_load_failureIsSoftStateForOfflineFallback() async {
         let viewModel = PokedexEnrichmentViewModel(dexID: 6)
         await viewModel.load(repository: StubEnrichmentRepository(result: .failure(.network)))
-        XCTAssertNil(viewModel.enrichment)
-        XCTAssertTrue(viewModel.loadFailed)
+        #expect((viewModel.enrichment) == nil)
+        #expect(viewModel.loadFailed)
     }
 
+    @Test
     func test_load_withoutRepositoryStaysHidden() async {
         let viewModel = PokedexEnrichmentViewModel(dexID: 6)
         await viewModel.load(repository: nil)
-        XCTAssertNil(viewModel.enrichment)
-        XCTAssertFalse(viewModel.loadFailed)
-        XCTAssertFalse(viewModel.isLoading)
+        #expect((viewModel.enrichment) == nil)
+        #expect(!(viewModel.loadFailed))
+        #expect(!(viewModel.isLoading))
     }
 
+    @Test
     func test_retry_afterFailureCanSucceed() async {
         let viewModel = PokedexEnrichmentViewModel(dexID: 6)
         await viewModel.load(repository: StubEnrichmentRepository(result: .failure(.network)))
-        XCTAssertTrue(viewModel.loadFailed)
+        #expect(viewModel.loadFailed)
         await viewModel.retry(repository: StubEnrichmentRepository(result: .success(sampleEnrichment())))
-        XCTAssertEqual(viewModel.enrichment?.slug, "charizard")
-        XCTAssertFalse(viewModel.loadFailed)
+        #expect((viewModel.enrichment?.slug) == "charizard")
+        #expect(!(viewModel.loadFailed))
     }
 }

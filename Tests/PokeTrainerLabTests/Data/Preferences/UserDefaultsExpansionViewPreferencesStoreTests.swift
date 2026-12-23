@@ -1,26 +1,26 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
-final class ExpansionViewPrefsStoreTests: XCTestCase {
+@Suite(.serialized)
+final class ExpansionViewPrefsStoreTests {
     private var suiteName: String!
     private var userDefaults: UserDefaults!
 
-    override func setUp() {
-        super.setUp()
-
+    init() {
         suiteName = "ExpansionViewPrefsStoreTests-\(UUID().uuidString)"
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
     }
 
-    override func tearDown() {
+    deinit {
         userDefaults.removePersistentDomain(forName: suiteName)
         userDefaults = nil
         suiteName = nil
 
-        super.tearDown()
     }
 
+    @Test
     func test_load_returnsDefaultWhenNoPreferencesWereSaved() {
         let sut = ExpansionViewPrefsStore(
             userDefaults: userDefaults
@@ -28,9 +28,10 @@ final class ExpansionViewPrefsStoreTests: XCTestCase {
 
         let preferences = sut.load()
 
-        XCTAssertEqual(preferences, .default)
+        #expect(preferences == .default)
     }
 
+    @Test
     func test_load_returnsSavedPreferences() {
         let sut = ExpansionViewPrefsStore(
             userDefaults: userDefaults
@@ -45,9 +46,10 @@ final class ExpansionViewPrefsStoreTests: XCTestCase {
 
         let loadedPreferences = sut.load()
 
-        XCTAssertEqual(loadedPreferences, savedPreferences)
+        #expect(loadedPreferences == savedPreferences)
     }
 
+    @Test
     func test_load_returnsDefaultWhenSavedDataIsInvalid() {
         userDefaults.set(
             Data("invalid".utf8),
@@ -60,6 +62,6 @@ final class ExpansionViewPrefsStoreTests: XCTestCase {
 
         let preferences = sut.load()
 
-        XCTAssertEqual(preferences, .default)
+        #expect(preferences == .default)
     }
 }
