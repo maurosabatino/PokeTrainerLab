@@ -1,6 +1,6 @@
 # Shared local catalogue resource manifests (v1)
 
-The iOS application and macOS data CLI use the same local SPM resources.
+The iOS application and macOS data CLI use the same local SPM resources. The [shared archive index](catalog-archive.md) now owns paper, artwork and Pocket data; this manifest is for auxiliary flattened indexes and Malie finishes.
 This vertical adds an explicit integrity/shape validation boundary, not a
 new complete offline collection catalogue. It never uses an LLM or network
 and does not touch the mutable user database.

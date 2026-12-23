@@ -54,8 +54,7 @@ public struct CatalogResourceManifest: Codable, Equatable, Sendable {
         switch expectedBundle {
         case "PokeTrainerLabDomain": required = ["PokedexSpeciesNames.json", "dex-import-crosswalk-v1.json"]
         case "PokeTrainerLabData":
-            required = ["english-artwork-v1.json", "localized-artwork-v1.json", "catalog-repair-v1.json",
-                        "malie-reprints-v1.json", "pocket-catalog-v1.json"]
+            required = ["malie-reprints-v1.json"]
             guard resources.contains(where: { $0.schema == "malieFinishes" }) else {
                 throw CatalogResourceIntegrityError("Missing Malie finish resources")
             }

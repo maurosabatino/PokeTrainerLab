@@ -90,13 +90,12 @@ struct CollectionView: View {
                     offlineDownloads: offlineDownloads
                     )
                 case let .pocketSet(code):
-                    if let set = pocketCatalog?.sets.first(where: { $0.code == code }) {
-                        PocketSetView(set: set)
+                    if let pocketRepository {
+                        PocketSetDestination(repository: pocketRepository, code: code, number: nil)
                     }
                 case let .pocketCard(code, number):
-                    if let set = pocketCatalog?.sets.first(where: { $0.code == code }),
-                       let card = set.cards.first(where: { $0.number == number }) {
-                        PocketCardDetailView(set: set, card: card)
+                    if let pocketRepository {
+                        PocketSetDestination(repository: pocketRepository, code: code, number: number)
                     }
                 }
             }
@@ -203,7 +202,7 @@ struct CollectionView: View {
                 if viewModel.catalogScope == .pocket {
                     if pocketCatalog == nil, let pocketRepository {
                         do {
-                            let catalog = try await pocketRepository.catalog()
+                            let catalog = try await pocketRepository.catalogSummaries()
                             try Task.checkCancellation()
                             pocketCatalog = catalog
                             pocketError = false

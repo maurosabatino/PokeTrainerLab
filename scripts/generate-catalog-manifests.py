@@ -10,11 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = 'catalog-resource-manifest-v1.json'
 BUNDLES = ('PokeTrainerLabData', 'PokeTrainerLabDomain')
 SCOPES = {
-    'english-artwork-v1.json': ('englishArtwork', 'overlay'),
-    'localized-artwork-v1.json': ('localizedArtwork', 'overlay'),
-    'catalog-repair-v1.json': ('catalogRepair', 'overlay'),
     'malie-reprints-v1.json': ('malieReprints', 'index'),
-    'pocket-catalog-v1.json': ('pocketCatalog', 'scopedSnapshot'),
     'PokedexSpeciesNames.json': ('speciesNames', 'index'),
     'dex-import-crosswalk-v1.json': ('dexCrosswalk', 'index'),
 }
@@ -77,7 +73,7 @@ def build(root,bundle):
         try: validate(scope[0],json.loads(raw,object_pairs_hook=unique_object))
         except ValueError as e: raise ValueError(f'{logical}: {e}') from e
         resources.append(dict(path=logical,bundleName=path.name,schema=scope[0],schemaVersion=1,kind=scope[1],size=len(raw),sha256=hashlib.sha256(raw).hexdigest()))
-    expected={name for name in SCOPES if (name in {'PokedexSpeciesNames.json','dex-import-crosswalk-v1.json'}) == (bundle=='PokeTrainerLabDomain')}
+    expected={'PokedexSpeciesNames.json','dex-import-crosswalk-v1.json'} if bundle=='PokeTrainerLabDomain' else {'malie-reprints-v1.json'}
     if not expected <= names: raise ValueError(f'missing resources: {sorted(expected-names)}')
     if bundle=='PokeTrainerLabData' and not any(r['schema']=='malieFinishes' for r in resources): raise ValueError('missing Malie finish resources')
     return (json.dumps(dict(schemaVersion=1,bundle=bundle,completeGlobalCatalog=False,resources=resources),sort_keys=True,indent=2)+'\n').encode()

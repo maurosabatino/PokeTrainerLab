@@ -24,7 +24,7 @@ def fixture():
 
 class ExportTests(unittest.TestCase):
     def test_public_whitelist_and_determinism(self):
-        db=fixture();p,manifest,excluded=m.snapshot(db);self.assertEqual(p,m.snapshot(db)[0]);self.assertEqual(excluded,1);self.assertEqual(manifest['cardCount'],1);self.assertEqual(manifest['coverage'],{'belowExpected':1});self.assertFalse(manifest['completeGlobalCatalog']);self.assertNotIn(b'DO NOT EXPORT',b''.join(p.values()));self.assertNotIn(b'__dex_secret',b''.join(p.values()));self.assertEqual(json.loads(p['set-it-IT--set.json'])['cards'][0]['pokemon_details_json'],{'types':['fairy']})
+        db=fixture();p,manifest,excluded=m.snapshot(db);self.assertEqual(p,m.snapshot(db)[0]);self.assertEqual(excluded,1);self.assertEqual(manifest['cardCount'],1);self.assertEqual(manifest['coverage'],{'belowExpected':1});self.assertFalse(manifest['completeGlobalCatalog']);self.assertNotIn(b'DO NOT EXPORT',b''.join(p.values()));self.assertNotIn(b'__dex_secret',b''.join(p.values()));self.assertEqual(json.loads(p['international/it-IT/sets/set.json'])['cards'][0]['pokemon_details_json'],{'types':['fairy']})
     def test_reject_signed_and_private_url(self):
         for url in ('https://assets.tcgdex.net/path?token=secret','https://me:password@assets.tcgdex.net/path','https://localhost/a','file:///Users/mauro/private'):
             self.assertRaises(ValueError,m.public_url,url)

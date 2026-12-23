@@ -73,11 +73,13 @@ final class CatalogSnapshotSeederTests {
         #expect((shards.count) == 2)
         try manager.copyItem(at: bundled.root.appendingPathComponent(bundled.manifest.series.path), to: root.appendingPathComponent(bundled.manifest.series.path))
         for shard in shards {
-            try manager.copyItem(at: bundled.root.appendingPathComponent(shard.path), to: root.appendingPathComponent(shard.path))
+            let destination = root.appendingPathComponent(shard.path)
+            try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try manager.copyItem(at: bundled.root.appendingPathComponent(shard.path), to: destination)
         }
         // Match file count and manifest aggregates, then corrupt the *last*
         // shard. First shard + series are inserted inside staging transaction.
-        let manifest = CatalogSnapshotReader.Manifest(schemaVersion: 1, kind: "scopedSnapshot", source: "fixture subset", completeGlobalCatalog: false, languages: bundled.manifest.languages, series: bundled.manifest.series,
+        let manifest = CatalogSnapshotReader.Manifest(schemaVersion: bundled.manifest.schemaVersion, kind: "scopedSnapshot", source: "fixture subset", completeGlobalCatalog: false, languages: bundled.manifest.languages, series: bundled.manifest.series,
                                                       shards: shards, setCount: shards.count, cardCount: shards.reduce(0) { $0 + $1.cardCount }, coverage: ["atLeastExpected": shards.count])
         try JSONEncoder().encode(manifest).write(to: root.appendingPathComponent("snapshot-manifest-v1.json"))
         let corrupt = root.appendingPathComponent(shards[1].path)

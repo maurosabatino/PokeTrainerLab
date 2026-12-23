@@ -57,17 +57,14 @@ public struct CatalogSnapshotReader: Sendable {
     private static let jsonKeys = ["pokemon_details_json", "trainer_details_json", "energy_details_json", "rule_marks_json", "rules_json"]
 
     public static func bundled() throws -> Self {
-        guard let url = Bundle.module.url(forResource: "CatalogSnapshot", withExtension: nil) else {
-            throw CatalogResourceIntegrityError("Missing bundled CatalogSnapshot")
-        }
-        return try Self(root: url)
+        try Self(root: CatalogArchive.bundled().paperRoot())
     }
 
     public init(root: URL) throws {
         self.root = root
         let manifestData = try Data(contentsOf: root.appendingPathComponent(Self.manifestName))
         manifest = try JSONDecoder().decode(Manifest.self, from: manifestData)
-        guard manifest.schemaVersion == 1, manifest.kind == "scopedSnapshot", !manifest.completeGlobalCatalog,
+        guard [1, 2].contains(manifest.schemaVersion), manifest.kind == "scopedSnapshot", !manifest.completeGlobalCatalog,
               manifest.languages == Self.languages, manifest.series.path == "series.json",
               !manifest.shards.isEmpty, manifest.cardCount >= 0, manifest.setCount >= 0 else {
             throw CatalogResourceIntegrityError("Unsupported snapshot scope")
@@ -77,10 +74,22 @@ public struct CatalogSnapshotReader: Sendable {
             guard Self.languages.contains(shard.language),
                   shard.setCode.range(of: "^[A-Za-z0-9._+\\-]+$", options: .regularExpression) != nil,
                   shard.setCode != ".", shard.setCode != "..",
-                  shard.path == "set-\(shard.language)--\(shard.setCode).json",
+                  shard.path == (manifest.schemaVersion == 1 ? "set-\(shard.language)--\(shard.setCode).json"
+                    : try CatalogArchive.setPath(language: shard.language, code: shard.setCode)),
                   paths.insert(shard.path).inserted else { throw CatalogResourceIntegrityError("Invalid/duplicate snapshot shard") }
         }
-        let actual = try Set(FileManager.default.contentsOfDirectory(atPath: root.path))
+        let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        var actual = Set<String>()
+        while let url = enumerator?.nextObject() as? URL {
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard values.isSymbolicLink != true else { throw CatalogResourceIntegrityError("Unexpected snapshot symbolic link") }
+            if values.isRegularFile == true {
+                let base = root.resolvingSymlinksInPath().path + "/"
+                let path = url.resolvingSymlinksInPath().path
+                guard path.hasPrefix(base) else { throw CatalogResourceIntegrityError("File outside catalog root") }
+                actual.insert(String(path.dropFirst(base.count)))
+            }
+        }
         guard actual == paths else { throw CatalogResourceIntegrityError("Missing/unlisted snapshot files") }
     }
 

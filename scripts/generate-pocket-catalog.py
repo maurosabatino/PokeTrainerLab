@@ -7,6 +7,7 @@ The English image fallback is a documented provider path, not scraped
 artwork. No physical card IDs, placeholder scans or guessed translations.
 """
 import argparse
+import catalog_layout
 import collections
 import concurrent.futures
 import hashlib
@@ -158,14 +159,17 @@ def generate(ref):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-ref', default='2.15.0')
-    parser.add_argument('--output', type=Path, default=Path('PokeTrainerLabData/Sources/PokeTrainerLabData/Resources/pocket-catalog-v1.json'))
+    parser.add_argument('--output', type=Path, help='Optional legacy export; default writes per-set catalog shards')
     parser.add_argument('--branding-only', action='store_true', help='Enrich the existing roster without changing any cards')
     args=parser.parse_args()
     if args.branding_only:
-        snapshot = enrich_set_branding(json.loads(args.output.read_text(encoding='utf-8')), args.source_ref)
+        snapshot = enrich_set_branding(json.loads(args.output.read_text(encoding='utf-8')) if args.output else catalog_layout.read_pocket(), args.source_ref)
     else:
         snapshot = generate(args.source_ref)
-    args.output.write_text(json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(',', ':'))+'\n', encoding='utf-8')
+    if args.output:
+        args.output.write_text(json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(',', ':'))+'\n', encoding='utf-8')
+    else:
+        catalog_layout.replace_pocket(snapshot)
     print(f"{len(snapshot['sets'])} sets, {sum(len(s['cards']) for s in snapshot['sets'])} cards")
 
 if __name__ == '__main__':

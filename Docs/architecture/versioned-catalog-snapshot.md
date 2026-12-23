@@ -1,7 +1,7 @@
 # Versioned local paper catalogue snapshot (v1)
 
 The repository now contains public catalogue records as compact JSON, in the
-Data SPM `CatalogSnapshot/` directory, copied as a directory resource on iOS
+Data SPM `Catalog/paper/` directory, copied as a directory resource on iOS
 and macOS. This is a scoped, incomplete snapshot of the expanded QA source,
 not an assertion that all published cards or scans exist.
 
@@ -26,10 +26,10 @@ exported. Public source JSON detail payloads are normalized as nested objects
 rather than double-escaped strings. Actual public upstream images/branding
 are references only; no bytes or fallback overlay maps are included.
 
-`CatalogSnapshot/snapshot-manifest-v1.json` declares language scope, explicitly
+`Catalog/paper/snapshot-manifest-v1.json` declares language scope, explicitly
 false global completeness, per-shard SHA-256, byte length, count, actual
 unique collector numbers versus expected set count, and coverage category.
-`series.json` contains series metadata and `set-<locale>--<code>.json` contains
+The v2 physical path layout is described in [Shared indexed catalogue](catalog-archive.md). `series.json` contains series metadata and each `international/<locale>/sets/<code>.json` or `japanese/sets/<code>.json` contains
 one exact set and its records. Empty sets are represented, orphan metadata is
 an explicit quarantine shard. `atLeastExpected` is a cardinality result, **not**
 proof of complete collector identity, exact variants or complete gameplay.

@@ -6,6 +6,11 @@ public struct PocketCatalog: Codable, Sendable {
     public let schemaVersion: Int
     public let sets: [PocketSet]
 
+    public init(schemaVersion: Int, sets: [PocketSet]) {
+        self.schemaVersion = schemaVersion
+        self.sets = sets
+    }
+
     /// Sections are determined from the complete catalog, not the filtered
     /// results. Special sets inherit the season active on their release date.
     public func sections(search: String = "", sortByName: Bool = false) -> [PocketSeriesSection] {
@@ -61,6 +66,22 @@ public struct PocketSet: Codable, Sendable, Identifiable {
     public let localizedLogo: URL?
     public let englishLogo: URL?
     public let cards: [PocketCard]
+    /// Populated only on an index summary; the full set has authoritative cards.
+    public let declaredCardCount: Int?
+    public var cardCount: Int { declaredCardCount ?? cards.count }
+
+    public init(code: String, series: String, name: String, englishName: String, releaseDate: String,
+                localizedLogo: URL?, englishLogo: URL?, cards: [PocketCard], declaredCardCount: Int? = nil) {
+        self.code = code
+        self.series = series
+        self.name = name
+        self.englishName = englishName
+        self.releaseDate = releaseDate
+        self.localizedLogo = localizedLogo
+        self.englishLogo = englishLogo
+        self.cards = cards
+        self.declaredCardCount = declaredCardCount
+    }
 
     public var logoCandidates: [URL] { [localizedLogo, englishLogo].compactMap { $0 } }
     public var isPromo: Bool { code.hasPrefix("P-") }
@@ -104,4 +125,11 @@ public struct PocketCard: Codable, Sendable, Identifiable {
 
 public protocol PocketCatalogRepository: Sendable {
     func catalog() async throws -> PocketCatalog
+    func catalogSummaries() async throws -> PocketCatalog
+    func set(code: String) async throws -> PocketSet?
+}
+
+public extension PocketCatalogRepository {
+    func catalogSummaries() async throws -> PocketCatalog { try await catalog() }
+    func set(code: String) async throws -> PocketSet? { try await catalog().sets.first { $0.code == code } }
 }

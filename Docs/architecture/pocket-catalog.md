@@ -87,3 +87,5 @@ as listed by Limitless); the source series value is retained. Promo checklists
 follow the regular releases in date order. Filtering applies after grouping
 so searching a special set does not change its series. Name sorting remains
 available within sections. No physical TCG or ownership data is changed.
+
+The shared [archive index](catalog-archive.md) now stores Pocket set metadata and counts. Opening a set verifies and decodes that single shard.

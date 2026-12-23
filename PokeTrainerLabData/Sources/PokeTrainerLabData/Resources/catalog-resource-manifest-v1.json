@@ -246,33 +246,6 @@
       "size": 147051
     },
     {
-      "bundleName": "catalog-repair-v1.json",
-      "kind": "overlay",
-      "path": "catalog-repair-v1.json",
-      "schema": "catalogRepair",
-      "schemaVersion": 1,
-      "sha256": "134ae6f3931da086f066cc0aac4724f5d2bd32e4c958b3e3c504a30d99c777df",
-      "size": 1149806
-    },
-    {
-      "bundleName": "english-artwork-v1.json",
-      "kind": "overlay",
-      "path": "english-artwork-v1.json",
-      "schema": "englishArtwork",
-      "schemaVersion": 1,
-      "sha256": "811e265d82dd4af0258044ea7eec9094ab33108fb91c0c55dfadf88787afb5b3",
-      "size": 1338610
-    },
-    {
-      "bundleName": "localized-artwork-v1.json",
-      "kind": "overlay",
-      "path": "localized-artwork-v1.json",
-      "schema": "localizedArtwork",
-      "schemaVersion": 1,
-      "sha256": "3e824b193e521ee89961671a43bce8fcc8942683ea3eb56fd32cd7f7d7b74ff9",
-      "size": 321
-    },
-    {
       "bundleName": "malie-reprints-v1.json",
       "kind": "index",
       "path": "malie-reprints-v1.json",
@@ -280,15 +253,6 @@
       "schemaVersion": 1,
       "sha256": "bb2bbb6641412b0b922a80f5e9a962998e22896cb74ee87fad2577cd8c7b5882",
       "size": 293220
-    },
-    {
-      "bundleName": "pocket-catalog-v1.json",
-      "kind": "scopedSnapshot",
-      "path": "pocket-catalog-v1.json",
-      "schema": "pocketCatalog",
-      "schemaVersion": 1,
-      "sha256": "db85b222bd0046485a5722cc1ce1caed887e97c2fcb47be081ad58c613854e77",
-      "size": 1504839
     }
   ],
   "schemaVersion": 1

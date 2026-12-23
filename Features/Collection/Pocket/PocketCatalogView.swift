@@ -21,7 +21,7 @@ struct PocketCatalogBrowser: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.section) {
-            Text("Catalogo digitale · \(catalog.sets.count) set · \(catalog.sets.reduce(0) { $0 + $1.cards.count }) carte")
+            Text("Catalogo digitale · \(catalog.sets.count) set · \(catalog.sets.reduce(0) { $0 + $1.cardCount }) carte")
                 .font(.subheadline)
                 .foregroundStyle(appTheme.palette.textSecondary)
             if sections.isEmpty {
@@ -42,7 +42,7 @@ struct PocketCatalogBrowser: View {
                                         .frame(width: 104, height: 66)
                                     VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                                         Text(set.name).font(.headline).foregroundStyle(appTheme.palette.textPrimary)
-                                        Text("\(set.code) · \(set.cards.count) carte")
+                                        Text("\(set.code) · \(set.cardCount) carte")
                                             .font(.subheadline).foregroundStyle(appTheme.palette.textSecondary)
                                         Text(set.releaseDate).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                                     }
@@ -77,6 +77,46 @@ private struct PocketSetLogo: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Loads just the selected set on the destination's task, so overview and
+/// search retain the lightweight metadata index rather than all cards.
+struct PocketSetDestination: View {
+    let repository: any PocketCatalogRepository
+    let code: String
+    let number: Int?
+    @State private var set: PocketSet?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let set {
+                if let number {
+                    if let card = set.cards.first(where: { $0.number == number }) {
+                        PocketCardDetailView(set: set, card: card)
+                    } else {
+                        ContentUnavailableView("Carta non disponibile", systemImage: "exclamationmark.triangle")
+                    }
+                } else {
+                    PocketSetView(set: set)
+                }
+            } else if failed {
+                ContentUnavailableView("Espansione non disponibile", systemImage: "exclamationmark.triangle")
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: code) {
+            do {
+                let result = try await repository.set(code: code)
+                try Task.checkCancellation()
+                set = result
+                failed = result == nil
+            } catch is CancellationError {} catch {
+                failed = true
+            }
+        }
     }
 }
 

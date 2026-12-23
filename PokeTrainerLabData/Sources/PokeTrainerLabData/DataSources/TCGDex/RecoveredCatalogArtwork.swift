@@ -6,36 +6,12 @@ import PokeTrainerLabDomain
 /// The original index is retained byte-for-byte; only direct HTTPS assets
 /// from known providers are eligible at runtime (no viewer/redirect APIs).
 enum RecoveredCatalogArtwork {
-    private struct Repair: Decodable {
-        let schemaVersion: Int
-        let cards: [String: [String]]
-        let branding: [String: [String]]
-        let printings: [String: [String]]?
-    }
-    private struct English: Decodable {
-        let schemaVersion: Int
-        let entries: [String: String]
-        let numericAliases: [String: String]
-        let ambiguousNumericKeys: [String]
-    }
-    private struct Localized: Decodable {
-        let schemaVersion: Int
-        let entries: [String: [String: String]]
-    }
-    private static let repair: Repair? = load("catalog-repair-v1")
-    private static let english: English? = load("english-artwork-v1")
-    private static let localized: Localized? = load("localized-artwork-v1")
+    private static let store = CatalogArtworkStore.shared
     private static let allowedHosts: Set<String> = [
         "img.cardcorpus.com", "assets.tcgdex.net", "images.pokemontcg.io",
         "cdn.pokemon-france.com", "www.pokemon.com", "s3.limitlesstcg.com",
         "limitlesstcg.nyc3.cdn.digitaloceanspaces.com", "pokeka-chart.com", "pcg-search.com"
     ]
-
-    private static func load<T: Decodable>(_ resource: String) -> T? {
-        guard let url = Bundle.module.url(forResource: resource, withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
-    }
 
     private static func asset(_ value: String) -> URL? {
         guard let url = URL(string: value), url.scheme == "https",
@@ -54,14 +30,14 @@ enum RecoveredCatalogArtwork {
     }
 
     private static func repairURLs(set: String, number: String, language: CardLanguage) -> [URL] {
-        guard repair?.schemaVersion == 1 else { return [] }
+        let shard = store.shard(language: language.identifier, code: set.lowercased())
         let key = "\(language.identifier)|\(set.lowercased())|\(normalizedNumber(number))"
-        return (repair?.cards[key] ?? []).compactMap(asset)
+        return (shard?.cards[key] ?? []).compactMap(asset)
     }
 
     static func brandingURLs(set: String, language: CardLanguage) -> [URL] {
-        guard repair?.schemaVersion == 1 else { return [] }
-        return (repair?.branding["\(language.identifier)|\(set.lowercased())"] ?? []).compactMap { raw in
+        let shard = store.shard(language: language.identifier, code: set.lowercased())
+        return (shard?.branding["\(language.identifier)|\(set.lowercased())"] ?? []).compactMap { raw in
             if language == .japanese, let url = URL(string: raw),
                url.scheme == "https", url.host == "www.pokemon-card.com",
                url.user == nil, url.password == nil, url.fragment == nil, url.query == nil,
@@ -75,22 +51,25 @@ enum RecoveredCatalogArtwork {
     }
 
     private static func englishURL(set: String, number: String) -> URL? {
-        guard let english, english.schemaVersion == 1 else { return nil }
         let set = set.lowercased()
         let exact = "\(set)-\(number.lowercased())"
-        if let value = english.entries[exact], let url = asset(value) { return url }
+        if let shard = lookupShard(language: .english, key: exact), let value = shard.englishEntries[exact], let url = asset(value) { return url }
         let canonical = "\(set)-\(normalizedNumber(number))"
-        guard !english.ambiguousNumericKeys.contains(canonical) else { return nil }
-        return (english.entries[canonical] ?? english.numericAliases[canonical]).flatMap(asset)
+        guard let shard = lookupShard(language: .english, key: canonical), !shard.ambiguousNumericKeys.contains(canonical) else { return nil }
+        return (shard.englishEntries[canonical] ?? shard.numericAliases[canonical]).flatMap(asset)
+    }
+
+    private static func lookupShard(language: CardLanguage, key: String) -> CatalogArtworkShard? {
+        guard let code = CatalogArtworkShard.lookupSet(for: key) else { return nil }
+        return store.shard(language: language.identifier, code: code)
     }
 
     private static func localArtwork(set: String, number: String, language: CardLanguage) -> URL? {
         if let url = repairURLs(set: set, number: number, language: language).first { return url }
-        guard localized?.schemaVersion == 1 else { return nil }
         let key = "\(set.lowercased())-\(number.lowercased())"
         let canonical = "\(set.lowercased())-\(normalizedNumber(number))"
-        let entries = localized?.entries[language.identifier]
-        return (entries?[key] ?? entries?[canonical]).flatMap(asset)
+        let exact = lookupShard(language: language, key: key)?.localizedEntries[key]
+        return (exact ?? lookupShard(language: language, key: canonical)?.localizedEntries[canonical]).flatMap(asset)
     }
 
     static func images(
@@ -101,9 +80,9 @@ enum RecoveredCatalogArtwork {
             setCode: set, collectorNumber: number, language: language)
         guard provider == .tcgDex else { return CardImages(front: original, foil: foil, etch: etch) }
         // An edition-specific image is never reused on a sibling finish.
-        if repair?.schemaVersion == 1, let variantID {
+        if let variantID {
             let key = "\(language.identifier)|\(set.lowercased())|\(normalizedNumber(number))|\(variantID)"
-            if let exact = repair?.printings?[key]?.compactMap(asset).first {
+            if let exact = store.shard(language: language.identifier, code: set.lowercased())?.printings[key]?.compactMap(asset).first {
                 return CardImages(front: exact, foil: foil, etch: etch, artworkLanguage: language)
             }
         }

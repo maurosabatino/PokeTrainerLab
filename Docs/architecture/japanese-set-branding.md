@@ -30,14 +30,13 @@ From the project's root on macOS, with Python 3 and the Xcode toolchain:
 ```sh
 python3 scripts/test-generate-japanese-branding.py
 python3 scripts/generate-japanese-branding.py --apply
-python3 scripts/generate-catalog-manifests.py
-python3 scripts/generate-catalog-manifests.py --check
+python3 scripts/catalog_layout.py --check
 swift test --package-path PokeTrainerLabData --filter RecoveredCatalogArtworkTests
 ```
 
 The default ignored cache reuses downloaded source bytes; use `--cache` with an
 empty directory for a fresh online verification. `--apply` updates only Japanese
-branding in `PokeTrainerLabData/.../Resources/catalog-repair-v1.json`. The
+shards under `PokeTrainerLabData/.../Catalog/artwork/japanese/sets/` and refreshes the [archive index](catalog-archive.md). The
 versioned evidence is [`scripts/catalog-evidence/japanese-set-branding-v1.json`](../../scripts/catalog-evidence/japanese-set-branding-v1.json).
 Existing verified artwork and the unrelated card/printing and international
 branding data are retained.

@@ -9,9 +9,10 @@ import re
 import sqlite3
 import sys
 from urllib.parse import urlsplit
+import catalog_layout
 
 ROOT=Path(__file__).resolve().parents[1]
-DEFAULT=ROOT/'PokeTrainerLabData/Sources/PokeTrainerLabData/CatalogSnapshot'
+DEFAULT=catalog_layout.CATALOG/'paper'
 SERIES='id name number_of_set sort_order'.split()
 SETS='code language name abbreviation records_count total_count release_date legal_standard legal_expanded resource_path hash logo_url symbol_url series_id sort_order'.split()
 CARDS='id language set_code set_abbreviation name card_type regulation_mark collector_number_full collector_number_numerator collector_number_denominator collector_number_numeric rarity_designation rarity_icon foil_type foil_mask illustrator variant_id functional_card_id deck_limit_id localized_name_key archetype_id source_provider image_front image_foil image_etch pokemon_details_json trainer_details_json energy_details_json rule_marks_json rules_json'.split()
@@ -68,14 +69,14 @@ def snapshot(db):
     for key in sorted(sets.keys() | groups.keys()):
         language,code=key; metadata=sets.get(key); cards=groups.get(key,[])
         if language not in ('it-IT','ja-JP') or not re.fullmatch(r'[A-Za-z0-9._+\-]+',code) or code in ('.','..'):raise ValueError('Invalid shard identity')
-        path=f'set-{language}--{code}.json'
+        path=catalog_layout.paper_path(language,code)
         numbers=len({r['collector_number_numerator'] for r in cards})
         expected=max(metadata['records_count'],metadata['total_count']) if metadata else None
         status=('orphanSetMetadata' if metadata is None else 'empty' if not cards else 'belowExpected' if numbers<expected else 'atLeastExpected')
         raw=encoded({'schemaVersion':1,'language':language,'setCode':code,'set':metadata,'cards':cards})
         payloads[path]=raw
         shards.append(dict(path=path,language=language,setCode=code,sha256=hashlib.sha256(raw).hexdigest(),size=len(raw),cardCount=len(cards),distinctNumbers=numbers,expectedNumbers=expected,coverage=status))
-    raw=payloads['series.json']; manifest=dict(schemaVersion=1,kind='scopedSnapshot',source='public TCGdex records from expanded QA snapshot',completeGlobalCatalog=False,languages=['it-IT','ja-JP'],series=dict(path='series.json',sha256=hashlib.sha256(raw).hexdigest(),size=len(raw),count=len(series)),shards=shards,setCount=len(sets),cardCount=sum(len(v) for v in groups.values()),coverage=dict(collections.Counter(s['coverage'] for s in shards)))
+    raw=payloads['series.json']; manifest=dict(schemaVersion=2,kind='scopedSnapshot',source='public TCGdex records from expanded QA snapshot',completeGlobalCatalog=False,languages=['it-IT','ja-JP'],series=dict(path='series.json',sha256=hashlib.sha256(raw).hexdigest(),size=len(raw),count=len(series)),shards=shards,setCount=len(sets),cardCount=sum(len(v) for v in groups.values()),coverage=dict(collections.Counter(s['coverage'] for s in shards)))
     payloads[MANIFEST]=encoded(manifest)
     return payloads,manifest,excluded
 
@@ -85,16 +86,17 @@ def main():
     with sqlite3.connect(args.db.resolve().as_uri()+'?mode=ro',uri=True) as db:payloads,manifest,excluded=snapshot(db)
     root=args.output
     if args.check:
-        if not root.is_dir() or {p.name for p in root.iterdir()}!=set(payloads):raise ValueError('Missing/unlisted snapshot file')
+        if not root.is_dir() or {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}!=set(payloads):raise ValueError('Missing/unlisted snapshot file')
         for name,value in payloads.items():
             if (root/name).read_bytes()!=value:raise ValueError(f'Stale snapshot: {name}')
     else:
         root.mkdir(parents=True,exist_ok=True)
-        extra={p.name for p in root.iterdir()}-set(payloads)
+        extra={p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}-set(payloads)
         if extra:raise ValueError(f'Refusing to overwrite snapshot with extra files: {sorted(extra)}')
         # Publish manifest last; an interrupted run cannot falsely validate.
         for name,value in payloads.items():
-            path=root/name;tmp=path.with_suffix('.tmp');tmp.write_bytes(value);tmp.replace(path)
+            catalog_layout.write(root/name,value)
+        if root.resolve()==DEFAULT.resolve() and (catalog_layout.CATALOG/'index.json').exists():catalog_layout.refresh_index()
     print(f'{manifest["cardCount"]} public cards, {manifest["setCount"]} sets, {len(manifest["shards"])} shards, {sum(map(len,payloads.values())):,} bytes; filtered {excluded} synthetic records (not exported)')
     print(json.dumps(manifest['coverage'],sort_keys=True))
 

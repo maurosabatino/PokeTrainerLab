@@ -6,6 +6,7 @@ No fuzzy matching, no generated images, no series-logo substitution. Network
 responses are cached under ignored build/; only URLs and provenance are saved.
 """
 import argparse
+import catalog_layout
 import collections
 from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
@@ -127,7 +128,8 @@ def main():
     parser.add_argument('--apply',action='store_true')
     args=parser.parse_args(); cache=args.cache; cache.mkdir(parents=True,exist_ok=True)
     subprocess.run(['swiftc',str(ROOT/'scripts/fetch-branding-image.swift'),'-o',str(cache/'fetch-branding-image')],check=True)
-    sets=sorted([json.loads(f.read_text())['set'] for f in (DATA/'CatalogSnapshot').glob('set-ja-*.json')],key=lambda x:x['code'].casefold())
+    index=catalog_layout.read(catalog_layout.CATALOG/'index.json')
+    sets=sorted([catalog_layout.verified(catalog_layout.CATALOG,e['file'])['set'] for e in index['paper']['sets'] if e['language']=='ja-JP' and e['name'] is not None],key=lambda x:x['code'].casefold())
     corpus=json.loads(fetch(CARD_CORPUS,cache).read_text())['sets']; assert len(corpus)>100
     mapfile=ROOT/'PokeTrainerLabDomain/Sources/PokeTrainerLabDomain/Models/Sets/JapaneseSetNames.swift'
     names=dict(re.findall(r'"([^"]+)": "([^"]+)"',mapfile.read_text().split('private static let names:',1)[1]))
@@ -177,7 +179,7 @@ def main():
     print(dict(counts)); print('sets with network/decode problems:',sum(bool(e['problems']) for _,e,_ in rows))
     args.report.write_text(json.dumps(report,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
     if args.apply:
-        resource=DATA/'Resources/catalog-repair-v1.json'; old=json.loads(resource.read_text()); branding=old['branding']
+        old,_,_=catalog_layout.read_artwork(); branding=old['branding']
         for code,_,refs in rows:
             key='ja-JP|'+code.lower()
             if not refs:continue
@@ -189,6 +191,6 @@ def main():
             existing_art=[u for u in prior if urlparse(u).hostname=='img.cardcorpus.com']
             logos=[r['url'] for r in report['sets'][code]['candidates'] if r['kind']=='logo']
             branding[key]=list(dict.fromkeys(logos+existing_art+refs+prior))
-        resource.write_text(json.dumps(old,sort_keys=True,ensure_ascii=False,separators=(',',':'))+'\n')
+        catalog_layout.replace_repair(old)
 
 if __name__=='__main__':main()
