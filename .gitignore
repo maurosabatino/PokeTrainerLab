@@ -40,3 +40,6 @@ fastlane/test_output
 *.p12
 *.mobileprovision
 graphify-out
+
+# Local third-party Dex audit input and personal backups (never commit)
+/DEX/

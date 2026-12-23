@@ -20,3 +20,4 @@ Full documentation lives in [`Docs/`](Docs/README.md):
 - [Design System](Docs/03%20Architecture/DesignSystem.md) — PTL tokens and components
 - [Japanese expansion branding](Docs/architecture/japanese-set-branding.md) — reproducible logo and packaging recovery
 - [Shared indexed catalog](Docs/architecture/catalog-archive.md) — per-set data, integrity and reproducible generation
+- [Local Dex catalog audit](Docs/architecture/dex-catalog-audit.md) — optional read-only quality comparison and public-source corroboration
