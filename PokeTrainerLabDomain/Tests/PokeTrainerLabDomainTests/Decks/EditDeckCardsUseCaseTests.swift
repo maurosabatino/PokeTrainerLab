@@ -135,6 +135,66 @@ final class EditDeckCardsUseCaseTests {
         #expect(result == .copyLimitReached(deckLimitID: energy.identity.deckLimitID, maximum: 4))
     }
 
+    // MARK: - Language policy
+
+    @Test
+    func testCustomLanguagePolicyControlsAddingCardsAndUIQueries() throws {
+        let useCase = EditDeckCardsUseCase(languagePolicy: DeckLanguagePolicy(allowedLanguageCodes: ["ja"]))
+        let japanese = TestCardFactory.make(.init(id: "jp", name: "Dreepy", language: .japanese))
+        let italian = TestCardFactory.make(.init(id: "it", name: "Dreepy", language: .italian))
+        let deck = Deck(name: "Test")
+        let catalog = [japanese, italian]
+
+        #expect(useCase.canAddCopy(of: japanese, to: deck))
+        #expect(!useCase.canAddCopy(of: italian, to: deck))
+        let allowed = useCase.execute(deck: deck, edit: .add(card: japanese), catalog: catalog)
+        let updated = try #require(updatedDeck(from: allowed))
+        #expect(updated.cards.count == 1)
+        #expect(updated.cards.first?.variantID == japanese.id)
+        #expect(updated.cards.first?.quantity == 1)
+
+        let rejected = useCase.execute(deck: deck, edit: .add(card: italian), catalog: catalog)
+        #expect(rejected == .unsupportedCatalog(variantID: italian.id))
+    }
+
+    @Test
+    func testCustomLanguagePolicyControlsQuantityIncreases() throws {
+        let useCase = EditDeckCardsUseCase(languagePolicy: DeckLanguagePolicy(allowedLanguageCodes: ["ja"]))
+        let japanese = TestCardFactory.make(.init(id: "jp", name: "Dreepy", language: .japanese))
+        let italian = TestCardFactory.make(.init(id: "it", name: "Pikachu", language: .italian))
+        let japaneseRow = deckCard(japanese, quantity: 1)
+        let italianRow = deckCard(italian, quantity: 1)
+        let deck = Deck(name: "Existing", cards: [japaneseRow, italianRow])
+        let catalog = [japanese, italian]
+
+        #expect(useCase.canIncrement(japaneseRow, in: deck, catalog: catalog))
+        #expect(!useCase.canIncrement(italianRow, in: deck, catalog: catalog))
+        let allowed = useCase.execute(deck: deck, edit: .setQuantity(variantID: japanese.id, quantity: 2), catalog: catalog)
+        let updated = try #require(updatedDeck(from: allowed))
+        #expect(updated.cards.first(where: { $0.variantID == japanese.id })?.quantity == 2)
+        let rejected = useCase.execute(deck: deck, edit: .setQuantity(variantID: italian.id, quantity: 2), catalog: catalog)
+        #expect(rejected == .unsupportedCatalog(variantID: italian.id))
+
+        let beyondLimit = useCase.execute(deck: deck, edit: .setQuantity(variantID: japanese.id, quantity: 5), catalog: catalog)
+        #expect(beyondLimit == .copyLimitReached(deckLimitID: japanese.identity.deckLimitID, maximum: 4))
+    }
+
+    @Test
+    func testCustomLanguagePolicyAllowsReducingOrRemovingDisallowedRows() throws {
+        let useCase = EditDeckCardsUseCase(languagePolicy: DeckLanguagePolicy(allowedLanguageCodes: ["ja"]))
+        let italian = TestCardFactory.make(.init(id: "it", name: "Dreepy", language: .italian))
+        let deck = Deck(name: "Existing", cards: [deckCard(italian, quantity: 2)])
+
+        let decreased = useCase.execute(deck: deck, edit: .setQuantity(variantID: italian.id, quantity: 1), catalog: [italian])
+        let updated = try #require(updatedDeck(from: decreased))
+        #expect(updated.cards.first?.quantity == 1)
+
+        let zero = useCase.execute(deck: deck, edit: .setQuantity(variantID: italian.id, quantity: 0), catalog: [italian])
+        #expect(updatedDeck(from: zero)?.cards.isEmpty == true)
+        let removed = useCase.execute(deck: deck, edit: .remove(variantID: italian.id), catalog: [italian])
+        #expect(updatedDeck(from: removed)?.cards.isEmpty == true)
+    }
+
     // MARK: - Set quantity
 
     @Test

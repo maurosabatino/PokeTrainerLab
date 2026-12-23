@@ -35,11 +35,14 @@ public enum DeckEditResult: Sendable, Hashable {
 /// Nothing is saved when the edit is rejected.
 public struct EditDeckCardsUseCase: Sendable {
     private let resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase
+    private let languagePolicy: DeckLanguagePolicy
 
     public init(
-        resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase()
+        resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase(),
+        languagePolicy: DeckLanguagePolicy = .europe
     ) {
         self.resolveDeckCopyLimitUseCase = resolveDeckCopyLimitUseCase
+        self.languagePolicy = languagePolicy
     }
 
     public func execute(
@@ -83,7 +86,7 @@ public struct EditDeckCardsUseCase: Sendable {
 
     /// Whether one more copy of `card` fits under its copy limit.
     public func canAddCopy(of card: PokemonCard, to deck: Deck) -> Bool {
-        guard card.language.isInternationalDeckLanguage else { return false }
+        guard languagePolicy.allows(card.language) else { return false }
         switch resolveDeckCopyLimitUseCase.execute(card: card) {
         case .unlimited:
             return true
@@ -111,7 +114,7 @@ public struct EditDeckCardsUseCase: Sendable {
     private static let defaultMaximum = 4
 
     private func add(card: PokemonCard, to deck: Deck) -> DeckEditResult {
-        guard card.language.isInternationalDeckLanguage else { return .unsupportedCatalog(variantID: card.id) }
+        guard languagePolicy.allows(card.language) else { return .unsupportedCatalog(variantID: card.id) }
         guard canAddCopy(of: card, to: deck) else {
             return .copyLimitReached(
                 deckLimitID: card.identity.deckLimitID,
@@ -149,7 +152,7 @@ public struct EditDeckCardsUseCase: Sendable {
             return remove(variantID: variantID, from: deck)
         }
         if quantity > deckCard.quantity {
-            if let card = catalog.first(where: { $0.id == variantID }), !card.language.isInternationalDeckLanguage {
+            if let card = catalog.first(where: { $0.id == variantID }), !languagePolicy.allows(card.language) {
                 return .unsupportedCatalog(variantID: variantID)
             }
             let maximum = maximumCopies(of: deckCard, catalog: catalog)
