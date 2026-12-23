@@ -7,7 +7,7 @@ import PokeTrainerLabDesignSystem
 /// Pocket Tilt at rest — large centred card, CoreMotion/drag 3D tilt,
 /// holographic shine on holo/reverse printings, variant chips — and
 /// Immersive Zoom on pinch/double-tap — pan with clamp and a minimap
-/// showing the visible area. Horizontal swipe steps sibling printings.
+/// showing the visible area. Variants remain accessible through explicit controls.
 /// Geometry lives in `CardFullscreenTransform`; this view renders it.
 struct CardDetailFullscreenSheet: View {
     @Environment(\.appTheme) private var appTheme
@@ -192,7 +192,7 @@ struct CardDetailFullscreenSheet: View {
 
     private func cardContactShadow(_ stock: CardStockProjection) -> some View {
         RoundedRectangle(cornerRadius: PTLCornerRadius.gridCard)
-            .fill(PTLColors.overlayShadow)
+            .fill(PTLColors.overlayShadow.opacity(0.55))
             .scaleEffect(0.98)
             .blur(radius: 16)
             .offset(stock.shadow)
@@ -201,15 +201,7 @@ struct CardDetailFullscreenSheet: View {
     }
 
     private var backdrop: some View {
-        ZStack {
-            PTLColors.fullscreenBackground
-            RadialGradient(
-                colors: [PTLColors.overlayText.opacity(0.15), .clear],
-                center: UnitPoint(x: 0.5, y: 0.42), startRadius: 8, endRadius: 410
-            )
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+        CardArtworkBackdrop(candidates: card.images.frontCandidates)
     }
 
     // MARK: - Minimap + bottom chrome
