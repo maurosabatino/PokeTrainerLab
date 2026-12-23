@@ -98,6 +98,41 @@ final class PhysicalExpansionUITests: XCTestCase {
         }
     }
 
+    func testPrismaticFoilVariantsInFullscreen() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "sv08.5", query: "PRE")
+        let first = app.descendants(matching: .any)["expansion.card.sv08.5-001_it-IT"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        first.tap()
+        let artwork = app.buttons["cardLens.artwork"]
+        XCTAssertTrue(artwork.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Master Ball")).firstMatch.waitForExistence(timeout: 20))
+        artwork.tap()
+        let stock = app.descendants(matching: .any)["cardFullscreen.stock"].firstMatch
+        XCTAssertTrue(stock.waitForExistence(timeout: 15))
+        let variants = app.buttons["Varianti"]
+        XCTAssertTrue(variants.isEnabled)
+        for finish in ["Poké Ball", "Master Ball"] {
+            variants.tap()
+            let option = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", finish)).firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 10))
+            option.tap()
+            let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", finish), object: stock)
+            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 15), .completed)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Prismatic fullscreen \(finish)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            stock.swipeLeft()
+            XCTAssertTrue(stock.label.contains(finish))
+        }
+        app.buttons["xmark"].tap()
+        XCTAssertTrue(artwork.waitForExistence(timeout: 10))
+    }
+
     func testDeltaDominionMagmortarSearchAndReturn() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
