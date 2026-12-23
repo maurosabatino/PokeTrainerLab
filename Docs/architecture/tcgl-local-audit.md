@@ -100,3 +100,14 @@ is not. Do not construct speculative requests, replay account tokens,
 intercept encrypted account traffic, or treat a blocked response as a
 public asset. Continue using the local-only import route unless a public
 URL can be validated.
+
+The follow-up on Prismatic Evolutions confirmed that opening only Munkidori
+PRE 044's regular printing downloaded all four digital material manifests:
+standard holo, reverse, Poké Ball, Master Ball. Its bundle contains seven
+textures: one shared front, four whiteprint masks and two separate etch
+textures. In fact the two Ball whiteprints have identical decoded PNG
+SHA-256 digests, while their 1024px etch textures differ. Budew PRE 004
+likewise has four material manifests and six textures (standard non-foil
+needs no whiteprint). A per-printing bundle cache can therefore deduplicate
+shared fronts and identical layers by content hash, without merging physical
+variant IDs or guessing from rarity.
