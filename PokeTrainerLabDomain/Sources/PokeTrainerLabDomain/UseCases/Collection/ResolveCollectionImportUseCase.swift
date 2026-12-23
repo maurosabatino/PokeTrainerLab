@@ -19,16 +19,42 @@ public struct ResolveCollectionImportUseCase: Sendable {
         }
     }
 
-    /// Dex ids use pokemon-tcg-data style set codes (`sv3`, `me1`,
-    /// `sv105b`, `me55`); TCGDex pads and punctuates differently
-    /// (`sv03`, `me01`, `sv10.5b`, `30th`). Returns the TCGDex code.
+    private struct DexCrosswalk: Decodable, Sendable {
+        let schemaVersion: Int
+        let entries: [String: String]
+    }
+
+    private static let crosswalk: [String: String] = {
+        guard let url = Bundle.module.url(forResource: "dex-import-crosswalk-v1", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode(DexCrosswalk.self, from: data),
+              decoded.schemaVersion == 1 else { return [:] }
+        return decoded.entries
+    }()
+
+    /// Use the verified exact-printing crosswalk before set aliases. The
+    /// imported number must agree with the source ID; the target number
+    /// may differ in its provider-specific notation. Never map Japanese
+    /// IDs through the English printing namespace.
     public func setCode(for row: CollectionImportRow) -> String? {
-        guard let split = row.cardID.lastIndex(of: "-") else { return nil }
-        var dexSet = String(row.cardID[..<split]).lowercased()
+        reference(for: row)?.set
+    }
+
+    private func reference(for row: CollectionImportRow) -> (set: String, number: String)? {
+        let sourceID = row.cardID.lowercased()
+        guard let split = sourceID.lastIndex(of: "-") else { return nil }
+        var dexSet = String(sourceID[..<split])
+        let isJapanese = dexSet.hasPrefix("jpn_") || ["ja", "ja-jp", "japanese", "japan"].contains(row.locale.lowercased())
         if dexSet.hasPrefix("jpn_") { dexSet = String(dexSet.dropFirst(4)) }
-        let number = String(row.cardID[row.cardID.index(after: split)...])
+        let number = String(sourceID[sourceID.index(after: split)...])
         guard !dexSet.isEmpty, normalizedNumber(number) == normalizedNumber(row.number) else { return nil }
-        return Self.tcgDexSetCode(dexSet)
+        if !isJapanese, let target = Self.crosswalk[sourceID], let targetSplit = target.lastIndex(of: "-") {
+            let set = String(target[..<targetSplit])
+            let targetNumber = String(target[target.index(after: targetSplit)...])
+            guard !set.isEmpty, !targetNumber.isEmpty else { return nil }
+            return (set, targetNumber)
+        }
+        return (Self.tcgDexSetCode(dexSet), row.number)
     }
 
     static func tcgDexSetCode(_ dexSet: String) -> String {
@@ -76,15 +102,15 @@ public struct ResolveCollectionImportUseCase: Sendable {
                 issues.append(.init(line: row.line, name: row.name, reason: .unsupportedLanguage, detail: detail))
                 continue
             }
-            guard let set = setCode(for: row),
+            guard let reference = reference(for: row),
                   // Japanese/Korean/Chinese printings are tracked on
                   // the catalog (international) printing with the copy
                   // language recorded in ownership, since set codes
                   // and numbering differ in those markets.
-                  let matches = index[key(set: set, number: row.number, language: language)]
+                  let matches = index[key(set: reference.set, number: reference.number, language: language)]
                       ?? (language == .japanese
                           ? nil
-                          : index[key(set: set, number: row.number, language: internationalLanguage)]),
+                          : index[key(set: reference.set, number: reference.number, language: internationalLanguage)]),
                   !matches.isEmpty
             else {
                 issues.append(.init(line: row.line, name: row.name, reason: .cardNotFound, detail: detail))

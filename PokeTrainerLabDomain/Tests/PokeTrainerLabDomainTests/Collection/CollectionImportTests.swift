@@ -60,6 +60,23 @@ final class CollectionImportTests: XCTestCase {
         XCTAssertEqual(plan.cards.first { $0.foil != nil }?.images, card.images)
     }
 
+    func testExactDexCrosswalkMapsLegacySetAndProviderNumber() throws {
+        let parsed = try ParseCollectionCSVUseCase().execute("""
+        \(header)
+        collection;International;base6-1;1/110;Charizard;Normal;1
+        collection;International;bwp-bw004;BW004;Pikachu;Normal;2
+        """)
+        let first = TestCardFactory.make(.init(id: "lc-1", name: "Charizard", setCode: "lc"))
+        let second = TestCardFactory.make(.init(id: "bwp-BW04", name: "Pikachu", setCode: "bwp",
+            collectorNumberFull: "BW04", collectorNumberNumerator: "BW04"))
+        let resolver = ResolveCollectionImportUseCase()
+        XCTAssertEqual(resolver.setCode(for: parsed.rows[0]), "lc")
+        let plan = resolver.execute(parsed, cards: [first, second], internationalLanguage: .english)
+        XCTAssertTrue(plan.issues.isEmpty)
+        XCTAssertEqual(plan.copiesCount, 3)
+        XCTAssertEqual(Set(plan.cards.map(\.id)), [first.id, second.id])
+    }
+
     func test_resolveReportsUnsupportedLocaleMissingCardAndInconsistentID() throws {
         let parsed = try ParseCollectionCSVUseCase().execute("""
         \(header)
