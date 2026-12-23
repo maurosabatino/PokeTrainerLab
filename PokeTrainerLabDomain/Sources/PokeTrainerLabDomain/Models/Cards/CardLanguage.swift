@@ -39,8 +39,7 @@ public struct CardLanguage: Sendable, Hashable, Codable, Comparable, CustomStrin
     /// The player's international physical deck catalog. Asian-language
     /// printings and an unspecified language remain collectable, not playable.
     public var isInternationalDeckLanguage: Bool {
-        let language = identifier.lowercased().split(separator: "-").first.map(String.init)
-        return ["en", "it", "fr", "de", "es", "pt"].contains(language ?? "")
+        DeckLanguagePolicy.europe.allows(self)
     }
 
     public var shortCode: String { String(identifier.prefix(2)).uppercased() }
