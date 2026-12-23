@@ -96,7 +96,8 @@ enum RecoveredCatalogArtwork {
         }
         let englishRepair = repairURLs(set: set, number: number, language: .english).first
         let fallback = englishRepair ?? englishURL(set: set, number: number)
-        let isEnglishUpstream = original?.host == "assets.tcgdex.net" && original?.path.hasPrefix("/en/") == true
+        let isEnglishUpstream = (original?.host == "assets.tcgdex.net" && original?.path.hasPrefix("/en/") == true)
+            || (original != nil && original == fallback)
         // Prefer a present localized reference. Even a verified English repair
         // is not proof that a future localized scan cannot become available.
         if let original, !isEnglishUpstream || language == .english {

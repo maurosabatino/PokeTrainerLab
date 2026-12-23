@@ -92,27 +92,27 @@ final class BoundedHTTPDownloadTests: XCTestCase {
         let policy = BoundedHTTPRedirectPolicy.sameHostHTTPS
         let original = try XCTUnwrap(URL(string: "https://api.example.com/v2"))
         XCTAssertTrue(policy.allowsRedirect(
-            from: original, to: XCTUnwrap(URL(string: "https://api.example.com/other"))
+            from: original, to: try XCTUnwrap(URL(string: "https://api.example.com/other"))
         ))
         // Case and one trailing root dot are the same host.
         XCTAssertTrue(policy.allowsRedirect(
-            from: original, to: XCTUnwrap(URL(string: "https://API.example.com./other"))
+            from: original, to: try XCTUnwrap(URL(string: "https://API.example.com./other"))
         ))
         XCTAssertFalse(policy.allowsRedirect(
-            from: original, to: XCTUnwrap(URL(string: "https://evil.example.com/other"))
+            from: original, to: try XCTUnwrap(URL(string: "https://evil.example.com/other"))
         ))
         XCTAssertFalse(policy.allowsRedirect(
-            from: original, to: XCTUnwrap(URL(string: "https://api.example.com.evil.com/"))
+            from: original, to: try XCTUnwrap(URL(string: "https://api.example.com.evil.com/"))
         ))
         XCTAssertFalse(policy.allowsRedirect(
-            from: original, to: XCTUnwrap(URL(string: "http://api.example.com/other"))
+            from: original, to: try XCTUnwrap(URL(string: "http://api.example.com/other"))
         ))
         XCTAssertFalse(policy.allowsRedirect(
             from: original,
-            to: XCTUnwrap(URL(string: "https://user:pass@api.example.com/other"))
+            to: try XCTUnwrap(URL(string: "https://user:pass@api.example.com/other"))
         ))
         XCTAssertFalse(policy.allowsRedirect(
-            from: original, to: XCTUnwrap(URL(string: "https://api.example.com:8443/other"))
+            from: original, to: try XCTUnwrap(URL(string: "https://api.example.com:8443/other"))
         ))
     }
 

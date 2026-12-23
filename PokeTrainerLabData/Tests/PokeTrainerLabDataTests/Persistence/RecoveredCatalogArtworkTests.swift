@@ -10,6 +10,10 @@ final class RecoveredCatalogArtworkTests: XCTestCase {
         XCTAssertEqual(got.front?.host, "img.cardcorpus.com")
         XCTAssertEqual(got.artworkLanguage, .english)
         XCTAssertEqual(got.front?.lastPathComponent, "c71259ce151383b659aad6a9ce19adc4.avif")
+        let persisted = RecoveredCatalogArtwork.images(upstream: got.front, provider: .tcgDex,
+            set: "2024sv", number: "001", language: .appDefault)
+        XCTAssertEqual(persisted.front, got.front)
+        XCTAssertEqual(persisted.artworkLanguage, .english)
     }
     func testJapaneseVintageDoesNotUseWesternPrinting() throws {
         let got = RecoveredCatalogArtwork.images(upstream: nil, provider: .tcgDex,

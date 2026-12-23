@@ -203,8 +203,8 @@ final class TCGDexMapperTests: XCTestCase {
         }
         XCTAssertEqual(textBox.kind, "flavor")
         XCTAssertNil(textBox.name)
-        XCTAssertEqual(details.evolvesFrom, dto.evolveFrom)
-        XCTAssertEqual(details.resistances?.count, dto.resistances?.count ?? 0)
+        XCTAssertEqual(details.evolvesFrom, englishDTO.evolveFrom)
+        XCTAssertEqual(details.resistances?.count, englishDTO.resistances?.count ?? 0)
         XCTAssertEqual(textBox.text, "Spits fire that is hot enough to melt boulders. Known to unintentionally cause forest fires.")
         guard case let .attack(attack) = card.rules[1] else {
             return XCTFail("Expected second rule to be an attack")
