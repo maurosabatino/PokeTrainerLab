@@ -401,6 +401,7 @@ struct CollectionView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("expansions.set.\(summary.cardSet.code).\(summary.cardSet.language.identifier)")
                     }
                 } header: {
                     Text(seriesHeaderName(series: series, summaries: summaries))
