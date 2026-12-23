@@ -69,6 +69,29 @@ final class RecoveredCatalogArtworkTests: XCTestCase {
         XCTAssertNil(unverified.front)
     }
 
+    func testDistinctRuinWallIllustrationsAndWebEdition() {
+        let kabuto = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "neo2", number: "054",
+            language: .japanese, variantID: "neo2-054_ja-JP"
+        )
+        let aerodactyl = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "neo2", number: "057",
+            language: .japanese, variantID: "neo2-057_ja-JP"
+        )
+        XCTAssertEqual(kabuto.front?.lastPathComponent, "neo2054.jpg")
+        XCTAssertEqual(aerodactyl.front?.lastPathComponent, "neo2055.jpg")
+        let first = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "web1", number: "032",
+            language: .japanese, variantID: "web1-032_ja-JP__normal+stamp-1st-edition"
+        )
+        let unlimited = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "web1", number: "032",
+            language: .japanese, variantID: "web1-032_ja-JP"
+        )
+        XCTAssertEqual(first.front?.absoluteString, "https://pcg-search.com/img/web/web0032.png")
+        XCTAssertNil(unlimited.front)
+    }
+
     func testBrandingIndexIsExactAndProviderBounded() {
         let urls = RecoveredCatalogArtwork.brandingURLs(set: "me01", language: CardLanguage(identifier: "de-DE"))
         XCTAssertFalse(urls.isEmpty)
