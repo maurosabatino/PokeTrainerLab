@@ -20,16 +20,20 @@ public struct CardLanguage: Sendable, Hashable, Codable, Comparable, CustomStrin
     /// Canonical language for competitive identity fields (deck-limit ids,
     /// regulation marks). Must always be present in any persisted card.
     public static let english = CardLanguage(identifier: "en-US")
+    public static let italian = CardLanguage(identifier: "it-IT")
+    public static let french = CardLanguage(identifier: "fr-FR")
+    public static let german = CardLanguage(identifier: "de-DE")
+    public static let spanish = CardLanguage(identifier: "es-ES")
+    public static let portuguese = CardLanguage(identifier: "pt-BR")
     /// Project default when the user has not picked a language yet.
-    public static let appDefault = CardLanguage(identifier: "it-IT")
+    public static let appDefault = italian
     public static let japanese = CardLanguage(identifier: "ja-JP")
     public static let korean = CardLanguage(identifier: "ko-KR")
     public static let chinese = CardLanguage(identifier: "zh-TW")
     /// Languages a physical copy can be tracked in, catalog or not.
     public static let ownedCopyLanguages: [CardLanguage] = [
-        appDefault, english, japanese,
-        CardLanguage(identifier: "fr-FR"), CardLanguage(identifier: "de-DE"),
-        CardLanguage(identifier: "es-ES"), CardLanguage(identifier: "pt-BR"),
+        italian, english, japanese,
+        french, german, spanish, portuguese,
         korean, chinese
     ]
     /// The player's international physical deck catalog. Asian-language
