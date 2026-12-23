@@ -10,12 +10,14 @@ struct ExpansionPresentationSheet: View {
     @State private var draft: ExpansionPresentation
 
     private let sampleSlots: [CardCollectionSlot]
+    private let ownedSlotIDs: Set<String>
     private var palette: PTLColors.ThemePalette { appTheme.palette }
 
-    init(presentation: Binding<ExpansionPresentation>, sampleSlots: [CardCollectionSlot]) {
+    init(presentation: Binding<ExpansionPresentation>, sampleSlots: [CardCollectionSlot], ownedSlotIDs: Set<String>) {
         _presentation = presentation
         _draft = State(initialValue: presentation.wrappedValue)
         self.sampleSlots = sampleSlots
+        self.ownedSlotIDs = ownedSlotIDs
     }
 
     var body: some View {
@@ -28,6 +30,7 @@ struct ExpansionPresentationSheet: View {
                     case .list: listOptions
                     case .binder: binderOptions
                     }
+                    option("expansion.presentation.gray_missing_artwork", isOn: $draft.graysMissingArtwork, id: "grayMissingArtwork")
                     preview
                     Text(String(localized: "expansion.presentation.preferences_hint"))
                         .font(.footnote)
@@ -212,7 +215,7 @@ struct ExpansionPresentationSheet: View {
     private var preview: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             sectionHeading("expansion.presentation.preview")
-            ExpansionPresentationPreview(presentation: draft, sampleSlots: sampleSlots)
+            ExpansionPresentationPreview(presentation: draft, sampleSlots: sampleSlots, ownedSlotIDs: ownedSlotIDs)
                 .frame(maxWidth: .infinity)
                 .padding(PTLSpacing.sm)
                 .background(palette.surfaceMuted, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
@@ -319,6 +322,7 @@ private struct ExpansionPresentationPreview: View {
     @Environment(\.appTheme) private var appTheme
     let presentation: ExpansionPresentation
     let sampleSlots: [CardCollectionSlot]
+    let ownedSlotIDs: Set<String>
 
     private var palette: PTLColors.ThemePalette { appTheme.palette }
 
@@ -345,7 +349,7 @@ private struct ExpansionPresentationPreview: View {
             ForEach(sampleSlots.prefix(columns)) { slot in
                 let card = slot.representativeCard
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                    artwork(card)
+                    artwork(slot)
                     if options.showName {
                         Text(verbatim: card.name)
                             .font(.caption.weight(.semibold))
@@ -383,7 +387,7 @@ private struct ExpansionPresentationPreview: View {
         ].filter { !$0.isEmpty }.joined(separator: " · ")
 
         return HStack(spacing: PTLSpacing.sm) {
-            artwork(card)
+            artwork(slot)
                 .frame(width: options.isCompact ? 35 : 47)
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 if options.showName {
@@ -432,7 +436,7 @@ private struct ExpansionPresentationPreview: View {
                 ForEach(0..<(columns * rows), id: \.self) { index in
                     if index < 9, sampleSlots.indices.contains(index) {
                         let slot = sampleSlots[index]
-                        artwork(slot.representativeCard)
+                        artwork(slot)
                     } else {
                         RoundedRectangle(cornerRadius: 3)
                             .fill(palette.surfaceMuted)
@@ -456,8 +460,12 @@ private struct ExpansionPresentationPreview: View {
         Array(repeating: GridItem(.flexible(minimum: 0), spacing: spacing, alignment: .top), count: columns)
     }
 
-    private func artwork(_ card: PokemonCard) -> some View {
-        CardThumbnailImageView(card: card)
+    private func artwork(_ slot: CardCollectionSlot) -> some View {
+        let card = slot.representativeCard
+        return CardThumbnailImageView(card: card)
+            .saturation(ExpansionPresentation.desaturatesArtwork(
+                enabled: presentation.graysMissingArtwork, isOwned: ownedSlotIDs.contains(slot.id)
+            ) ? 0 : 1)
             .aspectRatio(0.716, contentMode: .fit)
             .accessibilityLabel(Text(verbatim: card.name))
     }

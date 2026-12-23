@@ -39,7 +39,8 @@ final class ExpansionViewPrefsStoreTests {
 
         let savedPreferences = ExpansionViewPreferences(
             displayMode: .master,
-            sortMode: .name
+            sortMode: .name,
+            ownershipFilter: .missing
         )
 
         sut.save(savedPreferences)
@@ -47,6 +48,20 @@ final class ExpansionViewPrefsStoreTests {
         let loadedPreferences = sut.load()
 
         #expect(loadedPreferences == savedPreferences)
+    }
+
+    @Test
+    func testLegacyPreferenceDefaultsOwnershipWithoutLosingLayoutAndSort() throws {
+        struct Legacy: Encodable {
+            let displayMode: String
+            let sortMode: String
+        }
+        let legacy = Legacy(displayMode: "master", sortMode: "name")
+        userDefaults.set(try JSONEncoder().encode(legacy), forKey: "pokeTrainerLab.expansionViewPreferences")
+        let loaded = ExpansionViewPrefsStore(userDefaults: userDefaults).load()
+        #expect(loaded.displayMode == .master)
+        #expect(loaded.sortMode == .name)
+        #expect(loaded.ownershipFilter == .all)
     }
 
     @Test

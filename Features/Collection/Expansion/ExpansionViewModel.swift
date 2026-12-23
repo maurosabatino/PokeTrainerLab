@@ -56,11 +56,15 @@ final class ExpansionViewModel {
     var ownedLanguageFilter: CardLanguage? {
         didSet { if self.ownedLanguageFilter != oldValue { applyFilters() } }
     }
-    /// Visible Tutte/Possedute/Mancanti segment. A slot counts as
+    /// Persistent Tutte/Possedute/Mancanti filter. A slot counts as
     /// owned when any of its variants has copies, matching the
     /// regular completion in the statistics header.
     var ownershipFilter: ExpansionOwnershipFilter = .all {
-        didSet { if ownershipFilter != oldValue { applyFilters() } }
+        didSet {
+            guard preferencesReady, ownershipFilter != oldValue else { return }
+            persistPreferences()
+            applyFilters()
+        }
     }
     private(set) var isCardImageOptedIn: Bool
 
@@ -128,6 +132,7 @@ final class ExpansionViewModel {
         if competitiveOnly {
             count += 1
         }
+        if ownershipFilter != .all { count += 1 }
 
         return count
     }
@@ -202,6 +207,7 @@ final class ExpansionViewModel {
         let preferences = preferencesStore?.load() ?? .default
         displayMode = preferences.displayMode
         sortMode = preferences.sortMode
+        ownershipFilter = preferences.ownershipFilter
         preferencesReady = true
     }
 
@@ -604,7 +610,7 @@ final class ExpansionViewModel {
 
     private func persistPreferences() {
         guard preferencesReady, let preferencesStore else { return }
-        let updated = ExpansionViewPreferences(displayMode: displayMode, sortMode: sortMode)
+        let updated = ExpansionViewPreferences(displayMode: displayMode, sortMode: sortMode, ownershipFilter: ownershipFilter)
         guard preferencesStore.load() != updated else { return }
         preferencesStore.save(updated)
     }

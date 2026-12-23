@@ -22,6 +22,7 @@ struct CardDetailView: View {
     @State var comparisonRequest: CardComparisonRequest?
     @State var lensDetent: PresentationDetent = .large
     @State var comparisonSelection: PokemonCard?
+    @State private var cardTraderFallbackLanguageCode: String?
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
     private let cardRepository: CardRepository
@@ -76,6 +77,7 @@ struct CardDetailView: View {
         .background(appTheme.palette.background)
         .navigationTitle(viewModel.card?.name ?? L10n.CardDetail.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { lensToolbar }
         .task {
             viewModel.configure(deepRepository: deepCollectionRepository)
             await viewModel.load(loadSupplementary: false)
@@ -174,6 +176,26 @@ struct CardDetailView: View {
         marketplacePreferences.selection(for: marketplaceCatalog)
     }
 
+    /// Reuse the already loaded market data. A failed/in-progress refresh
+    /// must not leave the previous listing looking like the current price.
+    var inlineMinimumListing: CardMarketOffer? {
+        guard let card = viewModel.card else { return nil }
+        let pricing = viewModel.isLoadingPricing || viewModel.pricingErrorMessage != nil ? nil : viewModel.pricing
+        var outcome = viewModel.isLoadingCardTrader || viewModel.cardTraderErrorMessage != nil
+            ? nil : viewModel.cardTraderOutcome
+        if case let .quote(quote) = outcome {
+            let language = marketplacePreferences.primaryLanguageCode ?? cardTraderFallbackLanguageCode
+            if quote.condition != marketplacePreferences.minimumCondition.cardTraderCondition
+                || quote.languageCode != language {
+                outcome = nil
+            }
+        }
+        return CardMarketSummary.minimumListing(
+            for: card.identity.variantID, language: card.language, pricing: pricing,
+            cardTraderOutcome: outcome, selection: marketplaceSelection
+        )
+    }
+
     func loadPrices(forceCardTraderRefresh: Bool = false) async {
         await viewModel.loadPricing(
             using: pricingProvider, selection: marketplaceSelection
@@ -186,6 +208,8 @@ struct CardDetailView: View {
     /// disabled for this card's catalog.
     private func loadCardTraderQuote(forceRefresh: Bool = false) async {
         guard marketplaceSelection.isCardTraderEnabled else { return }
+        // Read persisted preferences once per quote request, never inside the view body.
+        cardTraderFallbackLanguageCode = cardTraderWorkspace?.preferencesRepository.load().languageCode
         await viewModel.loadCardTraderQuote(
             workspace: cardTraderWorkspace,
             forceRefresh: forceRefresh,

@@ -66,7 +66,6 @@ extension CardDetailView {
             .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("cardLens.viewer")
-        .safeAreaInset(edge: .bottom, spacing: 0) { lensActions(card: card) }
         .tint(appTheme.palette.accent)
         .refreshable { await loadPrices(forceCardTraderRefresh: true) }
     }
@@ -120,26 +119,42 @@ extension CardDetailView {
 
     private func lensIdentity(card: PokemonCard, compact: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            Text(card.name)
-                .font(compact ? .headline : .title2.weight(.semibold))
-                .foregroundStyle(appTheme.palette.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text(verbatim: CardPrintingPresentation.identifier(for: card))
-                .font(.subheadline)
-                .foregroundStyle(appTheme.palette.textSecondary)
-            if !compact {
+            if compact {
+                lensTitle(card, compact: true)
+                lensIdentifier(card)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) {
+                        lensTitle(card, compact: false)
+                            .fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: PTLSpacing.xs)
+                        lensPrice()
+                    }
+                    VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                        lensTitle(card, compact: false)
+                        lensPrice()
+                    }
+                }
+                HStack(spacing: PTLSpacing.sm) {
+                    lensIdentifier(card)
+                    Spacer(minLength: PTLSpacing.xs)
+                    lensCollectionButton(card)
+                }
                 if let language = card.images.artworkLanguage, language != card.language {
                     Text(verbatim: "Immagine \(language.shortCode)")
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(appTheme.palette.textSecondary)
                 }
-                let rarity = CardPrintingPresentation.rarityLabel(for: card)
-                let finish = CardPrintingPresentation.finishLabel(for: card)
-                if let rarity {
-                    Text(rarity).font(.footnote.weight(.semibold))
+                if let rarity = CardPrintingPresentation.rarityLabel(for: card) {
+                    HStack(spacing: PTLSpacing.xs) {
+                        Text(rarity).font(.footnote.weight(.semibold))
+                        if let symbol = CardPrintingPresentation.raritySymbol(for: card) {
+                            CardRarityMark(symbol: symbol)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
                 }
-                if let finish {
+                if let finish = CardPrintingPresentation.finishLabel(for: card) {
                     Text(verbatim: "\(L10n.MyCollection.Filter.finish): \(finish)")
                         .font(.footnote)
                         .foregroundStyle(appTheme.palette.textSecondary)
@@ -154,62 +169,89 @@ extension CardDetailView {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("cardLens.identity")
     }
 
-    private func lensActions(card: PokemonCard) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: PTLSpacing.xs))
-            : AnyLayout(HStackLayout(spacing: PTLSpacing.sm))
-        // Floating controls use native Liquid Glass rather than filling
-        // the entire bottom width with opaque, custom pill backgrounds.
-        return GlassEffectContainer(spacing: PTLSpacing.sm) {
-            layout { lensActionButtons(card: card) }
-                .buttonBorderShape(.capsule)
-                .controlSize(.regular)
-        }
-        .padding(.horizontal, PTLSpacing.md)
-        .padding(.vertical, PTLSpacing.xs)
-        .frame(maxWidth: 700)
-        .frame(maxWidth: .infinity)
+    private func lensTitle(_ card: PokemonCard, compact: Bool) -> some View {
+        Text(card.name)
+            .font(compact ? .headline : .title2.weight(.semibold))
+            .foregroundStyle(appTheme.palette.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func lensIdentifier(_ card: PokemonCard) -> some View {
+        Text(verbatim: CardPrintingPresentation.identifier(for: card))
+            .font(.subheadline)
+            .foregroundStyle(appTheme.palette.textSecondary)
+            .accessibilityIdentifier("cardLens.identity")
     }
 
     @ViewBuilder
-    private func lensActionButtons(card: PokemonCard) -> some View {
-        Button {
-            presentLens(.collection)
-        } label: {
-            let language = viewModel.selectedOwnershipLanguage
-            Label {
-                let count = viewModel.copiesCount(for: card, language: language)
-                Text(verbatim: "\(L10n.MyCollection.copiesBadge(count)) · \(language.shortCode)")
-                    .monospacedDigit()
-                    .accessibilityLabel(L10n.Common.Accessibility.ownedCopies(name: card.name, count: count))
-                    .accessibilityValue(language.localizedName)
-            } icon: {
-                Image(systemName: "square.stack")
+    private func lensPrice() -> some View {
+        if let offer = inlineMinimumListing {
+            let price = offer.amount.formatted(.currency(code: offer.currencyCode))
+            Button { presentLens(.market) } label: {
+                HStack(spacing: 4) {
+                    Text(verbatim: String(format: String(localized: "card_detail.pricing.inlineFrom"), price))
+                        .font(.footnote.weight(.semibold))
+                        .monospacedDigit()
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(appTheme.palette.textPrimary)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .font(.subheadline.weight(.medium))
-            .padding(.horizontal, PTLSpacing.xs)
-            .frame(minHeight: 34)
+            .buttonStyle(.plain)
+            .accessibilityHint(L10n.CardDetail.lensMarket)
+            .accessibilityIdentifier("cardLens.price")
         }
-        .buttonStyle(.glass)
-        .frame(minHeight: 44)
-        .accessibilityIdentifier("cardLens.copies")
+    }
 
-        Button {
-            presentLens(.play)
-        } label: {
-            Label(L10n.CardDetail.lensSheet, systemImage: "info.circle")
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, PTLSpacing.xs)
-                .frame(minHeight: 34)
+    private func lensCollectionButton(_ card: PokemonCard) -> some View {
+        let count = viewModel.copiesCount(for: card)
+        return Button { presentLens(.collection) } label: {
+            Image(systemName: "rectangle.stack.badge.plus")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(appTheme.palette.accentText)
+                .frame(width: 33, height: 33)
+                .glassEffect(.regular.interactive(), in: Circle())
+                .overlay(alignment: .bottomTrailing) {
+                    if count > 0 {
+                        Text(count, format: .number)
+                            .font(.caption2.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(appTheme.palette.background)
+                            .padding(.horizontal, 3)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(appTheme.palette.accentText, in: Capsule())
+                            .overlay { Capsule().strokeBorder(appTheme.palette.background, lineWidth: 1) }
+                            .offset(x: 3, y: 3)
+                    }
+                }
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .ptlProminentButtonStyle()
-        .tint(appTheme.palette.accent)
-        .frame(minHeight: 44)
-        .accessibilityIdentifier("cardLens.sheet")
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.Common.Accessibility.ownedCopies(name: card.name, count: count))
+        .accessibilityHint(L10n.CardDetail.collection)
+        .accessibilityIdentifier("cardLens.copies")
+    }
+
+    @ToolbarContentBuilder
+    var lensToolbar: some ToolbarContent {
+        if viewModel.card != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { presentLens(.play) } label: {
+                    Image(systemName: "info.circle")
+                }
+                .accessibilityLabel(L10n.CardDetail.lensSheet)
+                .accessibilityIdentifier("cardLens.sheet")
+            }
+        }
     }
 
     private func presentLens(_ section: CardLensSection) {
@@ -450,5 +492,99 @@ extension CardDetailView {
             }
         }
         .foregroundStyle(appTheme.palette.textPrimary)
+    }
+}
+
+/// Card-printing symbols retain their printed ink colors even on a dark
+/// app theme. A tiny neutral backing keeps black ink legible.
+private struct CardRarityMark: View {
+    let symbol: CardPrintingPresentation.RaritySymbol
+    @ScaledMetric(relativeTo: .caption2) private var symbolSize = 9.5
+
+    private var glyph: String {
+        switch symbol {
+        case .circle: "circle.fill"
+        case .diamond: "diamond.fill"
+        default: "star.fill"
+        }
+    }
+
+    private var count: Int {
+        switch symbol {
+        case .doubleStar, .silverStars, .doubleGoldStar, .megaAttack: 2
+        case .tripleGoldStar: 3
+        default: 1
+        }
+    }
+
+    private func ink(at index: Int) -> Color {
+        switch symbol {
+        case .silverStars: Color(red: 0.43, green: 0.47, blue: 0.51)
+        case .goldStar, .doubleGoldStar, .tripleGoldStar: Color(red: 0.72, green: 0.45, blue: 0.05)
+        case .aceSpecStar: Color(red: 0.89, green: 0.01, blue: 0.47)
+        case .megaAttack: index == 0 ? Color(red: 0.88, green: 0.36, blue: 0.66) : Color(red: 0.18, green: 0.63, blue: 0.38)
+        default: .black
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if symbol == .megaHyper {
+                megaHyperMark
+            } else {
+                ForEach(0..<count, id: \.self) { index in
+                    Image(systemName: glyph)
+                        .font(.system(size: symbolSize, weight: .medium))
+                        .foregroundStyle(ink(at: index))
+                }
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
+        .background(Color(red: 0.87, green: 0.90, blue: 0.92), in: RoundedRectangle(cornerRadius: 3))
+        .accessibilityHidden(true)
+    }
+    /// Reconstructs the printed MHR shape as two nested four-point stars
+    /// (not an unrelated five-point system glyph). The gold field and dark
+    /// olive border match the MEG187 print and official checklist legend.
+    private var megaHyperMark: some View {
+        let outline = Color(red: 0.25, green: 0.30, blue: 0.04)
+        return ZStack {
+            MegaRarityStar()
+                .fill(Color(red: 0.88, green: 0.79, blue: 0.27))
+            MegaRarityStar()
+                .strokeBorder(outline, lineWidth: 0.9)
+            MegaRarityStar()
+                .fill(outline)
+                .scaleEffect(0.45)
+        }
+        .frame(width: symbolSize, height: symbolSize)
+    }
+}
+
+/// Four symmetric points with concave diagonal valleys. The inset respects
+/// the stroke width rather than clipping the four tips at tiny badge sizes.
+private struct MegaRarityStar: InsettableShape {
+    var insetAmount: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let points: [(CGFloat, CGFloat)] = [
+            (0.5, 0), (0.65, 0.35), (1, 0.5), (0.65, 0.65),
+            (0.5, 1), (0.35, 0.65), (0, 0.5), (0.35, 0.35)
+        ]
+        var path = Path()
+        for (index, point) in points.enumerated() {
+            let p = CGPoint(x: r.minX + point.0 * r.width, y: r.minY + point.1 * r.height)
+            if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var shape = self
+        shape.insetAmount += amount
+        return shape
     }
 }

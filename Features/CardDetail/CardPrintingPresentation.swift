@@ -11,6 +11,45 @@ enum CardPrintingPresentation {
         return standardRarity(key) ?? specialistRarity(key) ?? historicalRarity(key)
     }
 
+    enum RaritySymbol: Equatable {
+        case circle, diamond, star, doubleStar, silverStars, goldStar, doubleGoldStar
+        case tripleGoldStar, aceSpecStar, megaHyper, megaAttack
+    }
+
+    /// Modern international checklist legend (Scarlet & Violet and Mega
+    /// Evolution). Physical rarity symbols are independent of foil finish.
+    /// No Western symbols are guessed for Japanese/Asian or older labels.
+    /// Sources: Pokémon International, PAL/PBL/DRI/TEF/ASC checklist legends:
+    /// https://assets.pokemon.com/assets/cms2/pdf/trading-card-game/checklist/pal_web_cardlist_en.pdf
+    /// https://www.pokemon.com/static-assets/content-assets/cms2/pdf/trading-card-game/checklist/pbl_web_cardlist_en.pdf
+    /// https://www.pokemon.com/static-assets/content-assets/cms2/pdf/trading-card-game/checklist/dri_web_cardlist_en.pdf
+    /// https://www.pokemon.com/static-assets/content-assets/cms2/pdf/trading-card-game/checklist/tef_web_cardlist_en.pdf
+    /// https://www.pokemon.com/static-assets/content-assets/cms2-it-it/pdf/trading-card-game/checklist/asc_web_cardlist_it.pdf
+    static func raritySymbol(for card: PokemonCard) -> RaritySymbol? {
+        guard card.language.isInternationalDeckLanguage,
+              let rarity = card.rarity else { return nil }
+        let set = card.setCode.lowercased()
+        let isSVExpansion = set.hasPrefix("sv") && set.dropFirst(2).first?.isNumber == true
+        let isMEExpansion = set.hasPrefix("me") && set.dropFirst(2).first?.isNumber == true
+        guard isSVExpansion || isMEExpansion else { return nil }
+        // Black Star promos and unfamiliar provider designations keep their
+        // text instead of being assigned a speculative geometric symbol.
+        switch token(rarity.designation) {
+        case "common", "comune": return .circle
+        case "uncommon", "non-comune": return .diamond
+        case "rare", "rara", "rare-holo", "holo-rare", "rara-olo", "rara-olografica", "olografica-rara": return .star
+        case "double-rare", "rara-doppia": return .doubleStar
+        case "ultra-rare", "ultrarara", "rara-ultra", "full-art-rare": return .silverStars
+        case "illustration-rare", "rara-illustrazione": return .goldStar
+        case "special-illustration-rare", "rara-illustrazione-speciale": return .doubleGoldStar
+        case "hyper-rare", "rara-iper": return isSVExpansion ? .tripleGoldStar : nil
+        case "ace-spec-rare", "rara-asso-tattico": return isSVExpansion ? .aceSpecStar : nil
+        case "mega-hyper-rare", "mega-iper-raro", "rara-iper-mega": return isMEExpansion ? .megaHyper : nil
+        case "mega-attack-rare", "rara-attacco-mega": return isMEExpansion ? .megaAttack : nil
+        default: return nil
+        }
+    }
+
     private static func standardRarity(_ key: String) -> String? {
         switch key {
         case "common", "comune":
@@ -27,6 +66,10 @@ enum CardPrintingPresentation {
             return String(localized: "printing.presentation.rarity.specialIllustration")
         case "hyper-rare", "rara-iper":
             return String(localized: "printing.presentation.rarity.hyper")
+        case "mega-hyper-rare", "mega-iper-raro", "rara-iper-mega":
+            return String(localized: "printing.presentation.rarity.megaHyper")
+        case "mega-attack-rare", "rara-attacco-mega":
+            return String(localized: "printing.presentation.rarity.megaAttack")
         case "ultra-rare", "ultrarara", "rara-ultra", "full-art-rare":
             return String(localized: "printing.presentation.rarity.ultra")
         case "secret-rare", "rare-secret", "segreto-rara", "rara-segreta":

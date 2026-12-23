@@ -9,6 +9,7 @@ struct ExpansionCardsGrid: View {
     let layout: PTLCollectionLayout
     let gridOptions: ExpansionGridOptions
     let listOptions: ExpansionListOptions
+    let graysMissingArtwork: Bool
     let canEdit: Bool
     let isEditing: Bool
     let editLanguage: CardLanguage
@@ -211,13 +212,15 @@ struct ExpansionCardsGrid: View {
         case .grid:
             ExpansionArtworkCell(
                 slot: slot, ownership: ownershipBySlotID[slot.id], options: gridOptions,
-                isSelecting: isSelecting, isSelected: isSelected, relevance: relevance
+                isSelecting: isSelecting, isSelected: isSelected, relevance: relevance,
+                graysMissingArtwork: graysMissingArtwork
             )
         case .list:
             ExpansionCardRowView(
                 slot: slot, ownershipSummary: ownershipBySlotID[slot.id],
                 relevance: relevance, options: listOptions, isSelectionModeEnabled: isSelecting,
-                isSelected: isSelected, showsInlineEditor: showsInlineEditor
+                isSelected: isSelected, showsInlineEditor: showsInlineEditor,
+                graysMissingArtwork: graysMissingArtwork
             )
         }
     }

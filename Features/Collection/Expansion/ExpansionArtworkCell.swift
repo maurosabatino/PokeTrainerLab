@@ -10,6 +10,7 @@ struct ExpansionArtworkCell: View {
     let isSelecting: Bool
     let isSelected: Bool
     let relevance: CompetitiveRelevance?
+    var graysMissingArtwork = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
@@ -49,6 +50,9 @@ struct ExpansionArtworkCell: View {
             .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
             .overlay {
                 CardThumbnailImageView(card: slot.representativeCard)
+                    .saturation(ExpansionPresentation.desaturatesArtwork(
+                        enabled: graysMissingArtwork, isOwned: ownership?.isOwned
+                    ) ? 0 : 1)
             }
             .overlay(alignment: .topLeading) {
                 if isSelecting {

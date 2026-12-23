@@ -10,6 +10,7 @@ struct ExpansionBinderView: View {
     let visibleSlotIDs: Set<String>
     let ownedSlotIDs: Set<String>
     let options: ExpansionBinderOptions
+    let graysMissingArtwork: Bool
     @Binding var page: Int
     let onOpen: (CardCollectionSlot) -> Void
 
@@ -243,8 +244,8 @@ struct ExpansionBinderView: View {
             pocketArtwork(slot)
         } else if slot.representativeCard.images.front != nil {
             pocketArtwork(slot)
-                .saturation(0)
-                .opacity(0.55)
+                .saturation(graysMissingArtwork ? 0 : 1)
+                .opacity(graysMissingArtwork ? 0.55 : 1)
                 .overlay {
                     RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
                         .strokeBorder(theme.palette.border, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))

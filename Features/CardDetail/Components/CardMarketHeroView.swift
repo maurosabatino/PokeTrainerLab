@@ -116,6 +116,58 @@ struct CardMarketSummary: Hashable {
         return CardMarketSummary(offers: offers)
     }
 
+    /// The compact "from" label is a minimum listing, not a trend or
+    /// average. Unverified finish aliases and stale source dates do not
+    /// qualify; the full market sheet still exposes its broader base-card
+    /// statistics, timestamps and cache guidance.
+    static func minimumListing(
+        for variantID: String,
+        language: CardLanguage,
+        pricing: CardPricing?,
+        cardTraderOutcome: CardTraderQuoteOutcome?,
+        selection: MarketplaceCatalogSelection,
+        now: Date = .now
+    ) -> CardMarketOffer? {
+        var offers: [CardMarketOffer] = []
+        func isRecent(_ date: Date, within maxAge: TimeInterval) -> Bool {
+            let age = now.timeIntervalSince(date)
+            return age >= 0 && age <= maxAge
+        }
+        // CardTrader's resolver already matches the selected exact printing.
+        // Honor its existing six-hour device cache window (the sheet explains
+        // that upstream itself may cache the data for up to another day).
+        if selection.isCardTraderEnabled,
+           case let .quote(quote) = cardTraderOutcome,
+           isRecent(quote.fetchedAt, within: 6 * 60 * 60),
+           let amount = usableAmount(quote.minimumZeroPriceEUR) {
+            offers.append(.init(source: .cardTraderZero, amount: amount, currencyCode: "EUR",
+                                variantLabel: nil, updatedAt: quote.fetchedAt))
+        }
+        // TCGdex prices identify a base catalog record, not every parallel
+        // finish. Never transfer its low price to a different variant ID.
+        if let pricing, pricing.variantID == variantID, pricing.language == language {
+            let usEntries = pricing.entries.filter { $0.market == .tcgPlayer }
+            for entry in pricing.entries {
+                let source: CardMarketSource
+                switch entry.market {
+                case .cardmarket:
+                    guard selection.isCardmarketEnabled, entry.variant == nil else { continue }
+                    source = .cardmarket
+                case .tcgPlayer:
+                    guard usEntries.count == 1,
+                          ["normal", "holofoil", "holo", ""].contains(entry.variant?.lowercased() ?? "") else { continue }
+                    source = .tcgPlayer
+                }
+                guard let amount = usableAmount(entry.low),
+                      let date = entry.updatedAt.flatMap(parseISODate),
+                      isRecent(date, within: 48 * 60 * 60) else { continue }
+                offers.append(.init(source: source, amount: amount, currencyCode: entry.currencyCode,
+                                    variantLabel: entry.variant, updatedAt: date))
+            }
+        }
+        return CardMarketSummary(offers: offers).best
+    }
+
     private static func bestOffer(
         in pricing: CardPricing, market: CardPriceMarket, source: CardMarketSource
     ) -> CardMarketOffer? {

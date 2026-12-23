@@ -2,9 +2,9 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 
-/// Visible ownership segment on the expansion screen: every slot,
+/// Ownership filter on the expansion screen: every slot,
 /// only slots with at least one owned variant, or only the gaps.
-enum ExpansionOwnershipFilter: String, CaseIterable, Hashable, Sendable {
+enum ExpansionOwnershipFilter: String, Codable, CaseIterable, Hashable, Sendable {
     case all
     case owned
     case missing

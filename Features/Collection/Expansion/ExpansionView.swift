@@ -101,7 +101,8 @@ struct ExpansionView: View {
             .sheet(isPresented: $isPresentationSheetPresented) {
                 ExpansionPresentationSheet(
                     presentation: $presentation,
-                    sampleSlots: Array(viewModel.binderSlots.prefix(25))
+                    sampleSlots: Array(viewModel.binderSlots.prefix(25)),
+                    ownedSlotIDs: viewModel.binderOwnedIDs
                 )
             }
             .onChange(of: presentation) { _, new in
@@ -120,6 +121,8 @@ struct ExpansionView: View {
                     activeFiltersCount: viewModel.activeFiltersCount,
                     selectedCardType: viewModel.selectedCardType,
                     selectedTags: viewModel.selectedTags,
+                    ownershipFilter: Bindable(viewModel).ownershipFilter,
+                    ownershipCounts: ownershipCounts,
                     onSelectDisplayMode: viewModel.selectDisplayMode,
                     onSelectSortMode: viewModel.selectSortMode,
                     onSelectCardType: viewModel.selectCardType,
@@ -266,6 +269,7 @@ struct ExpansionView: View {
                 visibleSlotIDs: viewModel.binderVisibleIDs,
                 ownedSlotIDs: viewModel.binderOwnedIDs,
                 options: presentation.binder,
+                graysMissingArtwork: presentation.graysMissingArtwork,
                 page: $binderPage,
                 onOpen: openCard
             )
@@ -304,7 +308,7 @@ struct ExpansionView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Lean header by design: ownership segment and one summary
+    /// Lean header by design: controls and one summary
     /// line, then the grid. The set banner, the statistics card and
     /// the offline-images section used to stack above the cards —
     /// the grid started below the fold and every state change
@@ -317,7 +321,6 @@ struct ExpansionView: View {
             }
             completionLine
                 .padding(.horizontal, PTLSpacing.xs)
-            ownershipFilterSegment
         }
     }
 
@@ -408,29 +411,12 @@ struct ExpansionView: View {
         }
     }
 
-    /// Always-visible Tutte/Possedute/Mancanti segment, with slot
-    /// counts from the precomputed statistics when available.
-    private var ownershipFilterSegment: some View {
-        Picker(
-            L10n.Collection.Expansion.OwnershipFilter.accessibility,
-            selection: Bindable(viewModel).ownershipFilter
-        ) {
-            ForEach(ExpansionOwnershipFilter.allCases, id: \.self) { filter in
-                Text(verbatim: ownershipFilterLabel(filter)).tag(filter)
-            }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityLabel(L10n.Collection.Expansion.OwnershipFilter.accessibility)
-    }
-
-    private func ownershipFilterLabel(_ filter: ExpansionOwnershipFilter) -> String {
-        guard let summary = viewModel.ownershipSummary else { return filter.label }
-        let count = switch filter {
-        case .all: summary.totalRegularSlotsCount
-        case .owned: summary.ownedRegularSlotsCount
-        case .missing: max(0, summary.totalRegularSlotsCount - summary.ownedRegularSlotsCount)
-        }
-        return "\(filter.label) \(count)"
+    private var ownershipCounts: [ExpansionOwnershipFilter: Int] {
+        guard let summary = viewModel.ownershipSummary else { return [:] }
+        let countsPrintings = viewModel.displayMode == .master && presentation.layout != .binder
+        let total = countsPrintings ? summary.totalMasterVariantsCount : summary.totalRegularSlotsCount
+        let owned = countsPrintings ? summary.ownedMasterVariantsCount : summary.ownedRegularSlotsCount
+        return [.all: total, .owned: owned, .missing: max(0, total - owned)]
     }
 
     @ViewBuilder
@@ -466,6 +452,7 @@ struct ExpansionView: View {
             layout: presentation.layout == .list ? .list : .grid,
             gridOptions: presentation.grid,
             listOptions: presentation.list,
+            graysMissingArtwork: presentation.graysMissingArtwork,
             canEdit: viewModel.canQuickEdit,
             isEditing: viewModel.isQuickEditing || viewModel.isApplyingBulkOwnership,
             editLanguage: viewModel.quickEditLanguage,

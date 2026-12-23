@@ -9,6 +9,8 @@ struct ExpansionViewOptionsSheet: View {
     let activeFiltersCount: Int
     let selectedCardType: CardType?
     let selectedTags: Set<CompetitiveTag>
+    @Binding var ownershipFilter: ExpansionOwnershipFilter
+    var ownershipCounts: [ExpansionOwnershipFilter: Int] = [:]
     let onSelectDisplayMode: (CollectionDisplayMode) -> Void
     let onSelectSortMode: (ExpansionSortMode) -> Void
     let onSelectCardType: (CardType?) -> Void
@@ -23,10 +25,10 @@ struct ExpansionViewOptionsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                    filtersSection
                     viewSection
                     sortSection
                     competitiveSection
-                    filtersSection
                 }
                 .padding(.horizontal, PTLSpacing.md)
                 .padding(.top, PTLSpacing.sm)
@@ -45,6 +47,7 @@ struct ExpansionViewOptionsSheet: View {
                         dismiss()
                     }
                     .fontWeight(.semibold)
+                    .accessibilityIdentifier("expansion.filters.done")
                 }
             }
         }
@@ -127,6 +130,14 @@ struct ExpansionViewOptionsSheet: View {
             title: L10n.Common.filters,
             subtitle: filtersSubtitle
         ) {
+            Picker(L10n.Collection.Expansion.OwnershipFilter.accessibility, selection: $ownershipFilter) {
+                ForEach(ExpansionOwnershipFilter.allCases, id: \.self) { filter in
+                    Text(verbatim: ownershipLabel(filter)).tag(filter)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("expansion.filters.ownership")
+
             CollectionFilterBar(
                 selectedCardType: selectedCardType,
                 selectedTags: selectedTags,
@@ -135,6 +146,11 @@ struct ExpansionViewOptionsSheet: View {
                 onReset: onResetFilters
             )
         }
+    }
+
+    private func ownershipLabel(_ filter: ExpansionOwnershipFilter) -> String {
+        guard let count = ownershipCounts[filter] else { return filter.label }
+        return "\(filter.label) \(count)"
     }
 
     private var filtersSubtitle: String {
@@ -157,6 +173,7 @@ struct ExpansionViewOptionsSheet: View {
         activeFiltersCount: 2,
         selectedCardType: .pokemon,
         selectedTags: [.hasAbility],
+        ownershipFilter: .constant(.all),
         onSelectDisplayMode: { _ in },
         onSelectSortMode: { _ in },
         onSelectCardType: { _ in },

@@ -112,6 +112,44 @@ final class CardMarketHeroTests {
         #expect((summary.best) == nil)
     }
 
+    @Test
+    func inlineMinimumUsesOnlyFreshActualLowForExactBaseVariant() {
+        let now = Date(timeIntervalSince1970: 100_000)
+        let updated = ISO8601DateFormatter().string(from: now.addingTimeInterval(-3600))
+        let stale = ISO8601DateFormatter().string(from: now.addingTimeInterval(-200_000))
+        let data = pricing(entries: [
+            CardPriceEntry(market: .cardmarket, currencyCode: "EUR", updatedAt: updated, low: 2),
+            CardPriceEntry(market: .cardmarket, currencyCode: "EUR", variant: "holo", updatedAt: updated, low: 0.1),
+            CardPriceEntry(market: .cardmarket, currencyCode: "EUR", updatedAt: stale, low: 0.2),
+            CardPriceEntry(market: .cardmarket, currencyCode: "EUR", updatedAt: updated, average: 0.3)
+        ])
+        let result = CardMarketSummary.minimumListing(for: data.variantID, language: .italian, pricing: data,
+            cardTraderOutcome: nil, selection: MarketplaceCatalogSelection(), now: now)
+        #expect(result?.amount == 2)
+        let otherVariant = CardMarketSummary.minimumListing(for: data.variantID + "__reverse", language: .italian, pricing: data,
+            cardTraderOutcome: nil, selection: MarketplaceCatalogSelection(), now: now)
+        #expect(otherVariant == nil)
+        let otherLanguage = CardMarketSummary.minimumListing(for: data.variantID, language: .english, pricing: data,
+            cardTraderOutcome: nil, selection: MarketplaceCatalogSelection(), now: now)
+        #expect(otherLanguage == nil)
+        let disabled = CardMarketSummary.minimumListing(for: data.variantID, language: .italian, pricing: data,
+            cardTraderOutcome: nil, selection: MarketplaceCatalogSelection(isCardmarketEnabled: false), now: now)
+        #expect(disabled == nil)
+    }
+
+    @Test
+    func inlineMinimumRejectsExpiredQuoteAndTrendOnly() {
+        let now = Date(timeIntervalSince1970: 100_000)
+        let data = pricing(entries: [CardPriceEntry(market: .cardmarket, currencyCode: "EUR",
+            updatedAt: ISO8601DateFormatter().string(from: now), trend: 3)])
+        let result = CardMarketSummary.minimumListing(for: data.variantID, language: data.language, pricing: data,
+            cardTraderOutcome: quote(cents: 100), selection: MarketplaceCatalogSelection(), now: now)
+        #expect(result == nil)
+        let freshQuote = CardMarketSummary.minimumListing(for: data.variantID, language: data.language, pricing: nil,
+            cardTraderOutcome: quote(cents: 100), selection: MarketplaceCatalogSelection(), now: Date(timeIntervalSince1970: 5_000))
+        #expect(freshQuote?.amount == 1)
+    }
+
     private var bothMarketsPricing: CardPricing {
         pricing(entries: [
             CardPriceEntry(

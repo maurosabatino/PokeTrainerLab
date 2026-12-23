@@ -148,6 +148,93 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertEqual(search.value as? String, "MCD24")
     }
 
+    func testGrayscaleGridAndPersistedOwnershipFilter() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "2024sv", query: "MCD24")
+        let options = app.buttons["expansion.presentation.open"]
+        XCTAssertTrue(options.waitForExistence(timeout: 20))
+        options.tap()
+        let layout = app.segmentedControls["expansion.presentation.layout"]
+        let grid = layout.buttons["Griglia"]
+        XCTAssertTrue(grid.waitForExistence(timeout: 10))
+        if !grid.isSelected { grid.tap() }
+        let grayscale = app.switches["expansion.presentation.grayMissingArtwork"]
+        XCTAssertTrue(grayscale.waitForExistence(timeout: 10))
+        if !grayscale.isHittable { app.swipeUp() }
+        if grayscale.value as? String == "0" { grayscale.tap() }
+        XCTAssertEqual(grayscale.value as? String, "1")
+        app.buttons["expansion.presentation.done"].tap()
+        let first = app.descendants(matching: .any)["expansion.card.2024sv-1_it-IT"].firstMatch
+        let second = app.descendants(matching: .any)["expansion.card.2024sv-2_it-IT"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Grid with grayscale missing artwork"; shot.lifetime = .keepAlways; add(shot)
+        let filters = app.buttons["expansion.filters.open"]
+        XCTAssertTrue(filters.waitForExistence(timeout: 10))
+        filters.tap()
+        let ownership = app.segmentedControls["expansion.filters.ownership"]
+        let missing = ownership.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mancanti")).firstMatch
+        XCTAssertTrue(missing.waitForExistence(timeout: 10))
+        missing.tap()
+        app.buttons["expansion.filters.done"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 15))
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: first)
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 15), .completed)
+        app.terminate()
+        app.launch()
+        openInternationalSet(app, code: "2024sv", query: "MCD24")
+        XCTAssertTrue(second.waitForExistence(timeout: 30))
+        XCTAssertFalse(first.exists)
+        filters.tap()
+        XCTAssertTrue(missing.waitForExistence(timeout: 10))
+        XCTAssertTrue(missing.isSelected)
+        ownership.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tutte")).firstMatch.tap()
+        app.buttons["expansion.filters.done"].tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        options.tap()
+        XCTAssertTrue(grayscale.waitForExistence(timeout: 10))
+        XCTAssertEqual(grayscale.value as? String, "1")
+        grayscale.tap()
+        let list = layout.buttons["Lista"]
+        list.tap()
+        if !grayscale.isHittable { app.swipeUp() }
+        XCTAssertEqual(grayscale.value as? String, "0")
+        grayscale.tap()
+        app.buttons["expansion.presentation.done"].tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2)
+        let listShot = XCTAttachment(screenshot: app.screenshot())
+        listShot.name = "List with grayscale missing artwork"; listShot.lifetime = .keepAlways; add(listShot)
+        options.tap()
+        XCTAssertTrue(grayscale.waitForExistence(timeout: 10))
+        if !grayscale.isHittable { app.swipeUp() }
+        XCTAssertEqual(grayscale.value as? String, "1")
+        grayscale.tap()
+        if !layout.buttons["Binder"].isHittable { app.swipeDown() }
+        layout.buttons["Binder"].tap()
+        if !grayscale.isHittable { app.swipeUp() }
+        XCTAssertEqual(grayscale.value as? String, "1")
+        grayscale.tap()
+        app.buttons["expansion.presentation.done"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["expansion.binder.pockets"].firstMatch.waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 2)
+        let binderShot = XCTAttachment(screenshot: app.screenshot())
+        binderShot.name = "Binder with grayscale disabled"; binderShot.lifetime = .keepAlways; add(binderShot)
+        options.tap()
+        XCTAssertTrue(grayscale.waitForExistence(timeout: 10))
+        if !grayscale.isHittable { app.swipeUp() }
+        XCTAssertEqual(grayscale.value as? String, "0")
+        grayscale.tap()
+        if !grid.isHittable { app.swipeDown() }
+        grid.tap()
+        app.buttons["expansion.presentation.done"].tap()
+    }
+
     func testRepeatedLargeExpansionDetailNavigation() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -340,20 +427,21 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(mep.exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "cardLens.reprint.")).count, 3)
         let viewer = app.scrollViews["cardLens.viewer"]
-        let actions = app.buttons["cardLens.copies"]
-        // XCTest may report a lazy cell as hittable even when the fixed
-        // bottom actions cover it. Scroll above the actual safe-area inset.
-        for _ in 0..<3 where asc.frame.maxY > actions.frame.minY {
+        let tabBar = app.tabBars.firstMatch
+        // The collection control is now inline above the reprint rail. Keep
+        // navigation targets above the native tab bar instead.
+        for _ in 0..<3 where !asc.isHittable || (tabBar.exists && asc.frame.maxY > tabBar.frame.minY) {
             viewer.swipeUp()
         }
-        XCTAssertLessThan(asc.frame.maxY, actions.frame.minY)
+        XCTAssertTrue(asc.isHittable)
+        if tabBar.exists { XCTAssertLessThan(asc.frame.maxY, tabBar.frame.minY) }
         asc.tap()
         XCTAssertFalse(app.buttons["cardLens.closeSheet"].exists)
         let identity = app.staticTexts["cardLens.identity"].firstMatch
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", "ASC"), object: identity)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 15), .completed)
         let current = app.buttons["cardLens.printing.me02.5-105_it-IT"]
-        if !current.exists || current.frame.maxY > actions.frame.minY { viewer.swipeUp() }
+        if !current.isHittable || (tabBar.exists && current.frame.maxY > tabBar.frame.minY) { viewer.swipeUp() }
         XCTAssertTrue(current.waitForExistence(timeout: 15))
         let duskBall = app.buttons["cardLens.printing.me02.5-105_it-IT__reverse+foil-duskball"]
         if !duskBall.exists {
@@ -392,6 +480,48 @@ final class PhysicalExpansionUITests: XCTestCase {
         let reopened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", "ASC"), object: stock)
         XCTAssertEqual(XCTWaiter.wait(for: [reopened], timeout: 15), .completed)
         app.buttons["xmark"].tap()
+    }
+
+    func testCompactCardDetailActionsRemainAccessible() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "sv10.5b", query: "BLK")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap(); search.typeText("003")
+        let card = app.descendants(matching: .any)["expansion.card.sv10.5b-003_it-IT"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        let bar = app.navigationBars["Serperior-ex"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 20))
+        let info = app.buttons["cardLens.sheet"]
+        let copies = app.buttons["cardLens.copies"]
+        XCTAssertTrue(info.waitForExistence(timeout: 15))
+        XCTAssertTrue(copies.waitForExistence(timeout: 15))
+        XCTAssertTrue(info.isHittable)
+        XCTAssertLessThan(info.frame.minY, copies.frame.minY)
+        Thread.sleep(forTimeInterval: 3)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Serperior-ex compact detail"; shot.lifetime = .keepAlways; add(shot)
+        copies.tap()
+        XCTAssertTrue(app.buttons["cardLens.closeSheet"].waitForExistence(timeout: 10))
+        app.buttons["cardLens.closeSheet"].tap()
+        info.tap()
+        XCTAssertTrue(app.buttons["cardLens.closeSheet"].waitForExistence(timeout: 10))
+        app.buttons["cardLens.closeSheet"].tap()
+        XCTAssertTrue(copies.waitForExistence(timeout: 10))
+        let price = app.buttons["cardLens.price"]
+        // Network availability is not a prerequisite for the detail. When
+        // the exact current minimum is present, it must open Mercato directly.
+        if price.waitForExistence(timeout: 4) {
+            price.tap()
+            let market = app.buttons["cardLens.tab.market"]
+            XCTAssertTrue(market.waitForExistence(timeout: 10))
+            XCTAssertTrue(market.isSelected)
+            app.buttons["cardLens.closeSheet"].tap()
+        }
     }
 
     func testDeltaDominionMagmortarSearchAndReturn() throws {

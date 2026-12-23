@@ -95,7 +95,7 @@ final class MainViewModelsCoverageTests {
     }
 
     private final class ExpansionPreferencesSpy: ExpansionViewPreferencesStore {
-        var value = ExpansionViewPreferences(displayMode: .master, sortMode: .name)
+        var value = ExpansionViewPreferences(displayMode: .master, sortMode: .name, ownershipFilter: .missing)
         private(set) var writes = 0
         func load() -> ExpansionViewPreferences { value }
         func save(_ preferences: ExpansionViewPreferences) { writes += 1; value = preferences }
@@ -109,11 +109,18 @@ final class MainViewModelsCoverageTests {
         let model = ExpansionViewModel(set: set, cardRepository: CardStub(stored: []), preferencesStore: preferences)
         #expect((model.displayMode) == .master)
         #expect((model.sortMode) == .name)
+        #expect(model.ownershipFilter == .missing)
         #expect((preferences.writes) == 0)
         model.displayMode = .master
         #expect((preferences.writes) == 0)
         model.displayMode = .regular
         #expect((preferences.writes) == 1)
+        model.ownershipFilter = .owned
+        #expect(preferences.value.ownershipFilter == .owned)
+        #expect(preferences.writes == 2)
+        model.resetFilters()
+        #expect(preferences.value.ownershipFilter == .all)
+        #expect(preferences.writes == 3)
     }
 
     @Test

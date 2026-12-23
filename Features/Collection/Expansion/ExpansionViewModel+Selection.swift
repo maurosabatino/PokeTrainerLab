@@ -34,6 +34,7 @@ extension ExpansionViewModel {
         selectedCardType = nil
         selectedTags = []
         competitiveOnly = false
+        ownershipFilter = .all
         applyFilters()
     }
 

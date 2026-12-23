@@ -15,6 +15,7 @@ struct ExpansionCardRowView: View {
     let isSelectionModeEnabled: Bool
     let isSelected: Bool
     let showsInlineEditor: Bool
+    var graysMissingArtwork = false
     @State private var cachedPrice: Double?
 
     var body: some View {
@@ -69,6 +70,9 @@ struct ExpansionCardRowView: View {
 
     private var thumbnail: some View {
         CardThumbnailImageView(card: slot.representativeCard, bucket: .rowThumbnail)
+            .saturation(ExpansionPresentation.desaturatesArtwork(
+                enabled: graysMissingArtwork, isOwned: ownershipSummary?.isOwned
+            ) ? 0 : 1)
             .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
             .frame(width: options.isCompact ? 35 : 47)
             .ptlCardArtworkShadow(elevated: false)

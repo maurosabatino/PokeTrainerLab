@@ -12,6 +12,7 @@ struct ExpansionGridOptions: Codable, Equatable {
     var showNumber = false
     var showSetCode = false
     var showOwnership = false
+    var grayMissingArtwork: Bool?
 
     var effectiveColumns: Int { min(4, max(2, columns)) }
 }
@@ -25,12 +26,14 @@ struct ExpansionListOptions: Codable, Equatable {
     var showPrice = false
     var showQuantity = true
     var quickEdit = false
+    var grayMissingArtwork: Bool?
 }
 
 struct ExpansionBinderOptions: Codable, Equatable {
     var pocketsPerPage = 9
     var skipFirstPage = false
     var rememberPage = true
+    var grayMissingArtwork: Bool?
 
     static let pocketChoices = [4, 9, 12, 15, 16, 20, 25]
     static func dimensions(for pocketsPerPage: Int) -> (columns: Int, rows: Int) {
@@ -54,6 +57,29 @@ struct ExpansionPresentation: Codable, Equatable {
     var grid = ExpansionGridOptions()
     var list = ExpansionListOptions()
     var binder = ExpansionBinderOptions()
+
+    /// Missing settings in older saved presentations preserve the original
+    /// default: full colour in grid/list, grayscale only in the binder.
+    var graysMissingArtwork: Bool {
+        get {
+            switch layout {
+            case .grid: grid.grayMissingArtwork ?? false
+            case .list: list.grayMissingArtwork ?? false
+            case .binder: binder.grayMissingArtwork ?? true
+            }
+        }
+        set {
+            switch layout {
+            case .grid: grid.grayMissingArtwork = newValue
+            case .list: list.grayMissingArtwork = newValue
+            case .binder: binder.grayMissingArtwork = newValue
+            }
+        }
+    }
+
+    static func desaturatesArtwork(enabled: Bool, isOwned: Bool?) -> Bool {
+        enabled && isOwned == false
+    }
 }
 
 /// Each set/language remembers its layout and independent settings. A new

@@ -38,6 +38,7 @@ extension ExpansionView {
                     viewOptionsToolbarIcon
                 }
                 .accessibilityLabel(L10n.Collection.viewOptionsAccessibility)
+                .accessibilityIdentifier("expansion.filters.open")
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {

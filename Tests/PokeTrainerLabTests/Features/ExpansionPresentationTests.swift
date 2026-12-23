@@ -35,6 +35,37 @@ final class ExpansionPresentationTests {
     }
 
     @Test
+    func testGrayscaleDefaultsAndIndependentLayoutPreferences() throws {
+        // Pre-feature JSON contains no grayscale preference; saved layout and
+        // column settings must survive decoding intact.
+        var legacy = ExpansionPresentation()
+        legacy.grid.columns = 4
+        let data = try JSONEncoder().encode(legacy)
+        var restored = try JSONDecoder().decode(ExpansionPresentation.self, from: data)
+        #expect(restored.grid.columns == 4)
+        #expect(!restored.graysMissingArtwork)
+        restored.graysMissingArtwork = true
+        restored.layout = .list
+        #expect(!restored.graysMissingArtwork)
+        restored.graysMissingArtwork = true
+        restored.layout = .binder
+        #expect(restored.graysMissingArtwork)
+        restored.graysMissingArtwork = false
+        restored.layout = .grid
+        #expect(restored.graysMissingArtwork)
+        let saved = try JSONDecoder().decode(ExpansionPresentation.self, from: JSONEncoder().encode(restored))
+        #expect(saved == restored)
+        #expect(saved.binder.grayMissingArtwork == false)
+    }
+
+    @Test(arguments: [true, false])
+    func testGrayscaleOnlyForKnownMissingArtwork(enabled: Bool) {
+        #expect(!ExpansionPresentation.desaturatesArtwork(enabled: enabled, isOwned: nil))
+        #expect(!ExpansionPresentation.desaturatesArtwork(enabled: enabled, isOwned: true))
+        #expect(ExpansionPresentation.desaturatesArtwork(enabled: enabled, isOwned: false) == enabled)
+    }
+
+    @Test
     func testAlbumCoverAndLastPartialPageDoNotConsumeCards() {
         let binder = ExpansionBinderPagination(count: 30, pockets: 9, skipFirstPage: true)
         #expect((binder.pageCount) == 5)
