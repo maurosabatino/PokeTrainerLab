@@ -73,3 +73,30 @@ future adapter, reconcile explicit card/set/number/variant IDs and material
 references before using any texture; keep gameplay identity, physical printing
 and variant identity separate. Keep existing public sources as independent
 fallbacks and leave missing or conflicting data visible.
+
+## Normal game download follow-up, 2026-12-23
+
+Opening MEG 074 and ASC 105 in the game's deck editor populated both
+full-size cache bundles. Each includes the shared Italian 1024px front and
+all of its digital variant masks in the same bundle:
+
+| Card | Material manifests | Textures | Verified parallel mask |
+|---|---:|---:|---|
+| MEG 074 | 2 | 3 | `ph` = reverse |
+| ASC 105 | 3 | 4 | `ph` = Fighting Energy; `ph2` = Dusk Ball |
+
+The ASC motif was verified visually in both extracted 512px masks, not inferred
+from the suffix. This is a useful candidate for a generic material mapping
+workflow; do not assume every set or card uses the same suffix mapping.
+
+The installed game's serialized GameVersion asset declares the CDN origin
+`https://cdn.studio-prod.pokemon.com/`. The managed asset manifest code
+uses the platform-specific `osxplayer_contentpath` configuration key,
+a dated directory, and a manifest name. The cached manifest lists dated
+directories but does not contain the remote content path. No exact bundle
+URL was found in the accessible asset catalogue or asset-related log URLs.
+The origin is therefore confirmed, but an independently retrievable URL
+is not. Do not construct speculative requests, replay account tokens,
+intercept encrypted account traffic, or treat a blocked response as a
+public asset. Continue using the local-only import route unless a public
+URL can be validated.
