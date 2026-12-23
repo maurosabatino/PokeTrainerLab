@@ -75,6 +75,66 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertEqual(search.value as? String, "MCD24")
     }
 
+    func testRepeatedLargeExpansionDetailNavigation() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "sv08.5", query: "PRE")
+        let first = app.descendants(matching: .any)["expansion.card.sv08.5-001_it-IT"].firstMatch
+        for iteration in 0..<5 {
+            XCTAssertTrue(first.waitForExistence(timeout: 20), "Grid cycle \(iteration)")
+            first.tap()
+            XCTAssertTrue(app.navigationBars["Exeggcute"].waitForExistence(timeout: 20), "Detail cycle \(iteration)")
+            app.buttons["cardLens.sheet"].tap()
+            XCTAssertTrue(app.buttons["cardLens.tab.play"].waitForExistence(timeout: 10))
+            app.buttons["cardLens.tab.collection"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["cardLens.content.collection"].firstMatch.waitForExistence(timeout: 10))
+            app.buttons["cardLens.tab.market"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["cardLens.content.market"].firstMatch.waitForExistence(timeout: 10))
+            app.buttons["cardLens.closeSheet"].tap()
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(first.waitForExistence(timeout: 15))
+        }
+    }
+
+    func testDeltaDominionMagmortarSearchAndReturn() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "me06", query: "DLR")
+        let filter = app.searchFields.firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: 15))
+        filter.tap()
+        filter.typeText("107")
+        let magmortar = app.descendants(matching: .any)["expansion.card.me06-107_it-IT"].firstMatch
+        XCTAssertTrue(magmortar.waitForExistence(timeout: 20))
+        for _ in 0..<3 {
+            magmortar.tap()
+            XCTAssertTrue(app.navigationBars["Magmortar"].waitForExistence(timeout: 20))
+            XCTAssertTrue(app.buttons["cardLens.artwork"].waitForExistence(timeout: 10))
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(magmortar.waitForExistence(timeout: 15))
+            XCTAssertEqual(filter.value as? String, "107")
+        }
+    }
+
+    private func openInternationalSet(_ app: XCUIApplication, code: String, query: String) {
+        let expansions = app.tabBars.buttons["Espansioni"]
+        XCTAssertTrue(expansions.waitForExistence(timeout: 45))
+        expansions.tap()
+        let international = app.buttons["Internazionale"]
+        if international.exists && !international.isSelected { international.tap() }
+        let search = app.textFields["expansions.catalog.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap()
+        search.typeText(query)
+        let set = app.buttons["expansions.set.\(code).it-IT"]
+        XCTAssertTrue(set.waitForExistence(timeout: 20))
+        set.tap()
+    }
+
     func testStructuralAuditWithFullCatalogProducesExport() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
