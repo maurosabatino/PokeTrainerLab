@@ -11,6 +11,7 @@ import PokeTrainerLabDesignSystem
 struct SettingsDependencies {
     let deckRepository: DeckRepository
     let cardRepository: CardRepository
+    let cardSetRepository: CardSetRepository
     let cardOwnershipRepository: CardOwnershipRepository
     let userProfileRepository: any UserProfileRepository
     let appearance: AppAppearance

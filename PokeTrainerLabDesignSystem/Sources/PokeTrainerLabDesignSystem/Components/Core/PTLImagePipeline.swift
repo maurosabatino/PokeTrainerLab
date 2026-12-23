@@ -567,6 +567,13 @@ public enum PTLImageDownload {
     }
 
     public static func data(session: URLSession, url: URL) async throws -> Data {
+        let result = try await inspect(session: session, url: url)
+        guard (200..<300).contains(result.statusCode) else { throw PTLImagePipelineError.invalidResponse }
+        return result.data
+    }
+
+    /// Diagnostic-only response inspection; avoids reading error-page bodies.
+    public static func inspect(session: URLSession, url: URL) async throws -> (statusCode: Int, data: Data) {
         guard Self.isAllowedImageURL(url) else {
             throw PTLImagePipelineError.invalidResponse
         }
@@ -574,10 +581,8 @@ public enum PTLImageDownload {
         request.timeoutInterval = 15
         let delegate = PTLImageRedirectDelegate()
         let (bytes, response) = try await session.bytes(for: request, delegate: delegate)
-        if let http = response as? HTTPURLResponse,
-           !(200 ..< 300).contains(http.statusCode) {
-            throw PTLImagePipelineError.invalidResponse
-        }
+        guard let http = response as? HTTPURLResponse else { throw PTLImagePipelineError.invalidResponse }
+        if !(200..<300).contains(http.statusCode) { return (http.statusCode, Data()) }
         if response.expectedContentLength > Int64(PTLImageDecoder.maximumDownloadBytes) {
             throw PTLImagePipelineError.responseTooLarge
         }
@@ -596,7 +601,7 @@ public enum PTLImageDownload {
             }
         }
         data.append(contentsOf: chunk)
-        return data
+        return (http.statusCode, data)
     }
 
     static func isAllowedImageURL(_ url: URL) -> Bool {

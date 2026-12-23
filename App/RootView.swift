@@ -411,6 +411,7 @@ struct RootView: View {
             dependencies: SettingsDependencies(
                 deckRepository: dependencyContainer.deckRepository,
                 cardRepository: dependencyContainer.cardRepository,
+                cardSetRepository: dependencyContainer.cardSetRepository,
                 cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
                 userProfileRepository: dependencyContainer.userProfileRepository,
                 appearance: dependencyContainer.appearance,

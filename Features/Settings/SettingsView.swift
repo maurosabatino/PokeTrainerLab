@@ -8,6 +8,7 @@ struct SettingsView: View {
     private let offlineDownloads: OfflineDownloadManager?
     private let deckRepository: DeckRepository
     private let cardRepository: CardRepository
+    private let cardSetRepository: CardSetRepository
     private let cardOwnershipRepository: CardOwnershipRepository
     private let userProfileRepository: any UserProfileRepository
     private let appearance: AppAppearance
@@ -45,6 +46,7 @@ struct SettingsView: View {
         self.offlineDownloads = offlineDownloads
         deckRepository = dependencies.deckRepository
         cardRepository = dependencies.cardRepository
+        cardSetRepository = dependencies.cardSetRepository
         cardOwnershipRepository = dependencies.cardOwnershipRepository
         userProfileRepository = dependencies.userProfileRepository
         appearance = dependencies.appearance
@@ -146,6 +148,12 @@ struct SettingsView: View {
                 HelpSection()
 
                 LegalSection()
+
+                NavigationLink(L10n.Settings.Audit.title) {
+                    CatalogAuditView(service: CatalogAuditService(cards: cardRepository, sets: cardSetRepository,
+                                                                 ownership: cardOwnershipRepository))
+                }
+                .accessibilityIdentifier("settings.catalogAudit")
 
                 CatalogHealthSection(
                     cardRepository: cardRepository,
