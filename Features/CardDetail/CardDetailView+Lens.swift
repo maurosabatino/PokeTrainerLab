@@ -28,6 +28,25 @@ extension CardDetailView {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 lensArtwork(card: card)
+                if browsePager.entries.count > 1, let browseIndex {
+                    HStack {
+                        Button { browse(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                            .disabled(!canBrowse(-1))
+                            .accessibilityLabel(L10n.CardDetail.previousCard)
+                            .accessibilityIdentifier("cardLens.previousCard")
+                        Spacer()
+                        Text(verbatim: "\(browseIndex + 1) / \(browsePager.entries.count)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                            .accessibilityIdentifier("cardLens.pageCounter")
+                        Spacer()
+                        Button { browse(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                            .disabled(!canBrowse(1))
+                            .accessibilityLabel(L10n.CardDetail.nextCard)
+                            .accessibilityIdentifier("cardLens.nextCard")
+                    }
+                    .buttonStyle(.plain)
+                }
                 lensIdentity(card: card)
                 if viewModel.lensPrintings.count > 1 { printingRail(card: card) }
                 ownershipError
@@ -74,6 +93,11 @@ extension CardDetailView {
         .accessibilityLabel(L10n.CardDetail.openFullscreen)
         .accessibilityHint(L10n.CardDetail.fullscreenHint)
         .accessibilityIdentifier("cardLens.artwork")
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+            let translation = value.translation
+            guard abs(translation.width) >= 48, abs(translation.width) > abs(translation.height) * 1.5 else { return }
+            browse(translation.width < 0 ? 1 : -1)
+        })
     }
 
     private func lensIdentity(card: PokemonCard, compact: Bool = false) -> some View {

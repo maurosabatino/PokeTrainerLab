@@ -157,6 +157,7 @@ struct ExpansionView: View {
                     cardID: selection.slot.representativeCard.id,
                     cardLanguage: selection.slot.representativeCard.language,
                     variants: selection.slot.variants,
+                    browseCards: selection.browseCards,
                     cardRepository: cardRepository,
                     cardOwnershipRepository: cardOwnershipRepository,
                     deckRepository: deckRepository,
@@ -180,7 +181,9 @@ struct ExpansionView: View {
     /// presentations. Leave the query in place so Back keeps the same results.
     private func openCard(_ slot: CardCollectionSlot) {
         guard selectedCard == nil, queuedCard == nil else { return }
-        let selection = ExpansionCardSelection(slot: slot)
+        let selection = ExpansionCardSelection(
+            slot: slot, browseCards: viewModel.filteredSlots.map { CardSummary(card: $0.representativeCard) }
+        )
         if isCardSearchFocused || isCardSearchKeyboardVisible {
             queuedCard = selection
             isCardSearchFocused = false
@@ -488,6 +491,7 @@ struct ExpansionView: View {
 
 private struct ExpansionCardSelection: Identifiable, Hashable {
     let slot: CardCollectionSlot
+    let browseCards: [CardSummary]
     var id: CollectionSlotIdentity { slot.identity }
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.slot.representativeCard.identity.variantID == rhs.slot.representativeCard.identity.variantID

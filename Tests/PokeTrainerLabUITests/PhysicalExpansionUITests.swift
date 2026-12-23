@@ -27,6 +27,18 @@ final class PhysicalExpansionUITests: XCTestCase {
         first.tap()
         XCTAssertTrue(app.navigationBars["Charizard"].waitForExistence(timeout: 20))
         let detail = XCTAttachment(screenshot: app.screenshot()); detail.name = "MCD24 native detail"; detail.lifetime = .keepAlways; add(detail)
+        let counter = app.staticTexts["cardLens.pageCounter"]
+        XCTAssertTrue(counter.waitForExistence(timeout: 10))
+        XCTAssertEqual(counter.label, "1 / 15")
+        let artwork = app.buttons["cardLens.artwork"]
+        XCTAssertTrue(artwork.waitForExistence(timeout: 10))
+        artwork.swipeLeft()
+        let nextPage = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "2 / 15"), object: counter)
+        XCTAssertEqual(XCTWaiter.wait(for: [nextPage], timeout: 20), .completed)
+        app.buttons["cardLens.previousCard"].tap()
+        let firstPage = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "1 / 15"), object: counter)
+        XCTAssertEqual(XCTWaiter.wait(for: [firstPage], timeout: 20), .completed)
+        XCTAssertTrue(app.navigationBars["Charizard"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         app.navigationBars.buttons.firstMatch.tap()

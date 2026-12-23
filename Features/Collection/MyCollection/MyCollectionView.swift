@@ -324,6 +324,7 @@ struct MyCollectionView: View {
         CardDetailView(
             cardID: route.id,
             cardLanguage: route.language,
+            browseCards: viewModel.visibleItems.map { $0.representative.summary },
             cardRepository: cardRepository,
             cardOwnershipRepository: cardOwnershipRepository,
             deckRepository: deckRepository,

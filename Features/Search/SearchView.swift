@@ -418,7 +418,8 @@ struct SearchView: View {
 
     private func cardDetail(_ card: PokemonCard) -> some View {
         CardDetailView(
-            cardID: card.id, cardLanguage: card.language, cardRepository: cardRepository,
+            cardID: card.id, cardLanguage: card.language,
+            browseCards: viewModel.results.map { CardSummary(card: $0) }, cardRepository: cardRepository,
             cardOwnershipRepository: cardOwnershipRepository, deckRepository: deckRepository, logger: logger
         )
     }

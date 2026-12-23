@@ -70,9 +70,10 @@ struct CardDetailFullscreenSheet: View {
             .navigationTitle(card.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
+            .toolbarColorScheme(.dark, for: .navigationBar)
         }
         .presentationBackground(PTLColors.fullscreenBackground)
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)
         .task { startMotionTracking() }
         .onDisappear { stopMotionTracking() }
         .onChange(of: reduceMotion) { _, isReduced in
@@ -331,10 +332,6 @@ struct CardDetailFullscreenSheet: View {
                 isDragging = false
                 if transform.isZoomed {
                     transform.applyPan(translation: value.translation, cardSize: cardSize)
-                    return
-                }
-                let delta = CardFullscreenSelection.swipeDelta(translation: value.translation)
-                if delta != 0, stepVariant(by: delta) {
                     return
                 }
                 // Tilt springs back; motion recalibrates from here.

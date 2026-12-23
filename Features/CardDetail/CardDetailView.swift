@@ -11,6 +11,10 @@ struct CardDetailView: View {
     @Environment(\.banListRepository) private var banListRepository
     @Environment(\.deepCollectionRepository) var deepCollectionRepository
     @State var viewModel: CardDetailViewModel
+    @State var browsePager: CardBrowsePager
+    @State var browseIndex: Int?
+    @State var browseTask: Task<Void, Never>?
+    @State var isBrowsing = false
     @State var isFullscreenPresented = false
     @State var isSheetFullscreenPresented = false
     @State var lensRequest: CardLensSection?
@@ -29,6 +33,7 @@ struct CardDetailView: View {
         cardID: PokemonCard.ID,
         cardLanguage: CardLanguage,
         variants: [PokemonCard] = [],
+        browseCards: [CardSummary] = [],
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
@@ -38,6 +43,9 @@ struct CardDetailView: View {
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.logger = logger
+        let pager = CardBrowsePager(cards: browseCards, selectedID: cardID, language: cardLanguage)
+        _browsePager = State(initialValue: pager)
+        _browseIndex = State(initialValue: pager.initialIndex)
         _viewModel = State(
             initialValue: CardDetailViewModel(
                 cardID: cardID,
@@ -96,6 +104,7 @@ struct CardDetailView: View {
                 Task { await loadCardTraderQuote() }
             }
         }
+        .onDisappear { browseTask?.cancel() }
         .fullScreenCover(isPresented: $isFullscreenPresented) { fullscreenArtwork }
         .sheet(item: $lensRequest, onDismiss: { activeSection = nil }, content: { initial in
             if let card = viewModel.card {
@@ -108,6 +117,35 @@ struct CardDetailView: View {
         .sheet(item: $comparisonRequest, onDismiss: { comparisonSelection = nil }, content: { initial in
             comparisonSheet(initial: initial.printing)
         })
+    }
+
+    func canBrowse(_ delta: Int) -> Bool {
+        guard !isBrowsing, let browseIndex else { return false }
+        return browsePager.adjacent(to: browseIndex, delta: delta) != nil
+    }
+
+    func browse(_ delta: Int) {
+        guard canBrowse(delta), let browseIndex,
+              let next = browsePager.adjacent(to: browseIndex, delta: delta) else { return }
+        let entry = browsePager.entries[next]
+        isBrowsing = true
+        browseTask = Task { @MainActor in
+            defer { isBrowsing = false; browseTask = nil }
+            let candidate = CardDetailViewModel(
+                cardID: entry.id, cardLanguage: entry.language,
+                cardRepository: cardRepository, cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository, logger: logger
+            )
+            candidate.configure(deepRepository: deepCollectionRepository)
+            await candidate.load(loadSupplementary: false)
+            guard !Task.isCancelled, candidate.card != nil else { return }
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                viewModel = candidate
+                self.browseIndex = next
+            }
+        }
     }
 
     var decksContent: some View {

@@ -89,6 +89,8 @@ extension L10n {
 
         static let fullscreenZoomIn = String(localized: "card_detail.fullscreen.zoom_in")
         static let fullscreenZoomOut = String(localized: "card_detail.fullscreen.zoom_out")
+        static let nextCard = String(localized: "card_detail.browse.next_card")
+        static let previousCard = String(localized: "card_detail.browse.previous_card")
         static let fullscreenNextVariant = String(localized: "card_detail.fullscreen.next_variant")
         static let fullscreenPreviousVariant = String(localized: "card_detail.fullscreen.previous_variant")
         static let fullscreenVariants = String(localized: "card_detail.fullscreen.variants")

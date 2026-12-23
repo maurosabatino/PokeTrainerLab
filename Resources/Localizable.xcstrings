@@ -1,6 +1,40 @@
 {
   "sourceLanguage" : "it",
   "strings" : {
+  "card_detail.browse.next_card": {
+    "extractionState": "manual",
+    "localizations": {
+      "it": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Carta successiva"
+        }
+      },
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Next card"
+        }
+      }
+    }
+  },
+  "card_detail.browse.previous_card": {
+    "extractionState": "manual",
+    "localizations": {
+      "it": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Carta precedente"
+        }
+      },
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Previous card"
+        }
+      }
+    }
+  },
     "catalog.audit.title" : {
       "extractionState" : "manual",
       "localizations" : {
