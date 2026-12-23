@@ -91,6 +91,27 @@ final class MainViewModelsCoverageTests: XCTestCase {
         XCTAssertFalse(model.isLoading)
     }
 
+    private final class ExpansionPreferencesSpy: ExpansionViewPreferencesStore {
+        var value = ExpansionViewPreferences(displayMode: .master, sortMode: .name)
+        private(set) var writes = 0
+        func load() -> ExpansionViewPreferences { value }
+        func save(_ preferences: ExpansionViewPreferences) { writes += 1; value = preferences }
+    }
+
+    func testExpansionInitializationRestoresPreferencesWithoutWriting() {
+        let preferences = ExpansionPreferencesSpy()
+        let set = CardSet(id: "fixture", code: "fixture", name: "Fixture", abbreviation: "FX",
+                          language: .english, recordsCount: 0, seriesID: "fx", sortOrder: 0)
+        let model = ExpansionViewModel(set: set, cardRepository: CardStub(stored: []), preferencesStore: preferences)
+        XCTAssertEqual(model.displayMode, .master)
+        XCTAssertEqual(model.sortMode, .name)
+        XCTAssertEqual(preferences.writes, 0)
+        model.displayMode = .master
+        XCTAssertEqual(preferences.writes, 0)
+        model.displayMode = .regular
+        XCTAssertEqual(preferences.writes, 1)
+    }
+
     func testExpansionLatestFilterWinsAndBinderKeepsEveryPocket() async {
         let weedle = pokemon(id: "sv01-013", name: "Weedle", dexID: 13)
         let kakuna = pokemon(id: "sv01-014", name: "Kakuna", dexID: 14)

@@ -64,8 +64,14 @@ final class ExpansionViewModel {
     }
     private(set) var isCardImageOptedIn: Bool
 
+    // @Observable setters may execute during initialization once stored
+    // dependencies are initialized. Reading saved preferences must not write
+    // UserDefaults or invalidate SwiftUI while constructing a destination.
+    @ObservationIgnored private var preferencesReady = false
+
     var displayMode: CollectionDisplayMode = .regular {
         didSet {
+            guard preferencesReady, displayMode != oldValue else { return }
             persistPreferences()
             applyFilters()
         }
@@ -73,6 +79,7 @@ final class ExpansionViewModel {
 
     var sortMode: ExpansionSortMode = .collectorNumber {
         didSet {
+            guard preferencesReady, sortMode != oldValue else { return }
             persistPreferences()
             applyFilters()
         }
@@ -195,6 +202,7 @@ final class ExpansionViewModel {
         let preferences = preferencesStore?.load() ?? .default
         displayMode = preferences.displayMode
         sortMode = preferences.sortMode
+        preferencesReady = true
     }
 
     func configure(
@@ -595,11 +603,9 @@ final class ExpansionViewModel {
     }
 
     private func persistPreferences() {
-        preferencesStore?.save(
-            ExpansionViewPreferences(
-                displayMode: displayMode,
-                sortMode: sortMode
-            )
-        )
+        guard preferencesReady, let preferencesStore else { return }
+        let updated = ExpansionViewPreferences(displayMode: displayMode, sortMode: sortMode)
+        guard preferencesStore.load() != updated else { return }
+        preferencesStore.save(updated)
     }
 }

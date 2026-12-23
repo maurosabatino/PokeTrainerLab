@@ -33,6 +33,9 @@ final class ExpansionViewPrefsStore: ExpansionViewPreferencesStore {
     }
 
     func save(_ preferences: ExpansionViewPreferences) {
+        // A no-op preference write still posts a UserDefaults change and can
+        // invalidate unrelated @AppStorage consumers during navigation.
+        guard load() != preferences else { return }
         do {
             let data = try encoder.encode(preferences)
             userDefaults.set(data, forKey: Constants.key)
