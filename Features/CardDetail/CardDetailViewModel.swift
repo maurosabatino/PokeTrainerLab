@@ -22,6 +22,12 @@ final class CardDetailViewModel {
     private(set) var card: PokemonCard?
     private(set) var variants: [PokemonCard] = []
     private(set) var lensPrintings: [PokemonCard] = []
+    private(set) var printingGroups: [CardPrintingGroup] = []
+    private var selectedVariantByPrinting: [CardPrintingIdentity: String] = [:]
+    var selectedPrintingGroup: CardPrintingGroup? {
+        guard let card else { return nil }
+        return printingGroups.first { $0.id == CardPrintingIdentity(card: card) }
+    }
     private var pricingRequest: UUID?
     private var cardTraderRequest: UUID?
     /// Language the ownership steppers edit. One selector for the
@@ -107,10 +113,14 @@ final class CardDetailViewModel {
             }
             try Task.checkCancellation()
             lensPrintings = printings
+            printingGroups = CardPrintingGroup.grouped(printings)
+            selectedVariantByPrinting.removeAll()
             let initial = printings.first { $0.identity.variantID == loadedCard.identity.variantID }
                 ?? printings.first { Self.legacyAliasIDs(for: $0).contains(loadedCard.identity.variantID) }
                 ?? loadedCard
-            variants = printings.filter { samePrintingNumber($0, initial) }
+            let printingID = CardPrintingIdentity(card: initial)
+            variants = printingGroups.first { $0.id == printingID }?.variants ?? [initial]
+            selectedVariantByPrinting[printingID] = initial.identity.variantID
             card = initial
             if loadSupplementary {
                 await loadSelectedSupplementary()
@@ -122,6 +132,8 @@ final class CardDetailViewModel {
             card = nil
             variants = []
             lensPrintings = []
+            printingGroups = []
+            selectedVariantByPrinting.removeAll()
             ownershipsByVariantID = [:]
             deckUsages = []
             priceHistory = []
@@ -401,7 +413,9 @@ final class CardDetailViewModel {
     }
 
     func variantTitle(for variant: PokemonCard) -> String {
-        CardPrintingPresentation.railTitle(for: variant, among: lensPrintings)
+        let identity = CardPrintingIdentity(card: variant)
+        let group = printingGroups.first { $0.id == identity }
+        return CardPrintingPresentation.railTitle(for: variant, among: group?.variants ?? [variant])
     }
 
     /// Sibling printings from the catalog when the caller did not pass
@@ -552,6 +566,15 @@ final class CardDetailViewModel {
 }
 
 extension CardDetailViewModel {
+    /// Switch the numbered printing, restoring the last selected finish
+    /// when revisiting it. Ownership remains scoped to the exact variant.
+    func selectReprint(_ group: CardPrintingGroup) {
+        guard let current = printingGroups.first(where: { $0.id == group.id }) else { return }
+        let preferred = selectedVariantByPrinting[current.id]
+        let variant = current.variants.first { $0.identity.variantID == preferred } ?? current.representativeCard
+        selectPrinting(variant)
+    }
+
     func selectPrinting(_ printing: PokemonCard) {
         guard printing.identity.variantID != card?.identity.variantID,
               lensPrintings.contains(where: { $0.identity.variantID == printing.identity.variantID }) else { return }
@@ -565,7 +588,9 @@ extension CardDetailViewModel {
         isLoadingCardTrader = false
         priceHistory = []
         deckUsages = []
-        variants = lensPrintings.filter { samePrintingNumber($0, printing) }
+        let printingID = CardPrintingIdentity(card: printing)
+        variants = printingGroups.first { $0.id == printingID }?.variants ?? [printing]
+        selectedVariantByPrinting[printingID] = printing.identity.variantID
         card = printing
     }
 
@@ -574,10 +599,6 @@ extension CardDetailViewModel {
         await loadDeckUsages(for: card)
         guard !Task.isCancelled, self.card?.identity.variantID == card.identity.variantID else { return }
         await loadPriceHistory()
-    }
-
-    private func samePrintingNumber(_ lhs: PokemonCard, _ rhs: PokemonCard) -> Bool {
-        lhs.setCode == rhs.setCode && lhs.collectorNumber.numerator == rhs.collectorNumber.numerator
     }
 
     private func relatedPrintings(of card: PokemonCard) async -> [PokemonCard] {

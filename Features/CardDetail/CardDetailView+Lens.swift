@@ -56,7 +56,8 @@ extension CardDetailView {
                     .buttonStyle(.plain)
                 }
                 lensIdentity(card: card)
-                if viewModel.lensPrintings.count > 1 { printingRail(card: card) }
+                if viewModel.printingGroups.count > 1 { reprintRail(card: card) }
+                if viewModel.variants.count > 1 { variantRail(card: card) }
                 ownershipError
             }
             .padding(.horizontal, PTLSpacing.md)
@@ -159,89 +160,21 @@ extension CardDetailView {
         .accessibilityIdentifier("cardLens.identity")
     }
 
-    private func printingRail(card: PokemonCard) -> some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            ViewThatFits(in: .horizontal) {
-                HStack { printingRailTitle; Spacer(); comparisonButton(card: card) }
-                VStack(alignment: .leading) { printingRailTitle; comparisonButton(card: card) }
-            }
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: PTLSpacing.md) {
-                    ForEach(viewModel.lensPrintings, id: \.identity.variantID) { printing in
-                        lensPrintingButton(printing, isSelected: printing.identity.variantID == card.identity.variantID)
-                    }
-                }
-                .padding(2)
-            }
-            .scrollIndicators(.hidden)
-        }
-    }
-
-    private var printingRailTitle: some View {
-        Text(L10n.CardDetail.printings)
-            .font(.headline)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func comparisonButton(card: PokemonCard) -> some View {
-        Button {
-            guard let alternate = viewModel.lensPrintings.first(where: {
-                $0.identity.variantID != card.identity.variantID
-            }) else { return }
-            comparisonSelection = nil
-            comparisonRequest = CardComparisonRequest(printing: alternate)
-        } label: {
-            Label(L10n.CardDetail.lensCompare, systemImage: "rectangle.split.2x1")
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(appTheme.palette.accentText)
-        .accessibilityIdentifier("cardLens.compare")
-    }
-
-    private func lensPrintingButton(_ printing: PokemonCard, isSelected: Bool) -> some View {
-        Button {
-            viewModel.selectPrinting(printing)
-        } label: {
-            VStack(spacing: PTLSpacing.xs) {
-                CardThumbnailImageView(card: printing, bucket: .rowThumbnail)
-                    .frame(width: 52, height: 72)
-                    .padding(3)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 9)
-                            .strokeBorder(isSelected ? appTheme.palette.accent : .clear, lineWidth: 2)
-                    }
-                Text(verbatim: CardPrintingPresentation.identifier(for: printing, short: true))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(isSelected ? appTheme.palette.accentText : appTheme.palette.textSecondary)
-                if let subtitle = CardPrintingPresentation.railSubtitle(for: printing, among: viewModel.lensPrintings) {
-                    Text(subtitle)
-                        .font(.caption2)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                        .frame(maxWidth: 90)
-                        .lineLimit(2)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(CardPrintingPresentation.railTitle(for: printing, among: viewModel.lensPrintings))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("cardLens.printing.\(printing.identity.variantID)")
-    }
-
     private func lensActions(card: PokemonCard) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: PTLSpacing.xs))
-            : AnyLayout(HStackLayout(spacing: PTLSpacing.md))
-        return layout { lensActionButtons(card: card) }
-        .buttonBorderShape(.capsule)
+            : AnyLayout(HStackLayout(spacing: PTLSpacing.sm))
+        // Floating controls use native Liquid Glass rather than filling
+        // the entire bottom width with opaque, custom pill backgrounds.
+        return GlassEffectContainer(spacing: PTLSpacing.sm) {
+            layout { lensActionButtons(card: card) }
+                .buttonBorderShape(.capsule)
+                .controlSize(.regular)
+        }
         .padding(.horizontal, PTLSpacing.md)
-        .padding(.vertical, PTLSpacing.sm)
+        .padding(.vertical, PTLSpacing.xs)
         .frame(maxWidth: 700)
         .frame(maxWidth: .infinity)
-        .background(appTheme.palette.surface)
-        .overlay(alignment: .top) { Divider() }
     }
 
     @ViewBuilder
@@ -259,19 +192,25 @@ extension CardDetailView {
             } icon: {
                 Image(systemName: "square.stack")
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, PTLSpacing.xs)
+            .frame(minHeight: 34)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.glass)
+        .frame(minHeight: 44)
         .accessibilityIdentifier("cardLens.copies")
 
         Button {
             presentLens(.play)
         } label: {
             Label(L10n.CardDetail.lensSheet, systemImage: "info.circle")
-                .foregroundStyle(appTheme.palette.onAccent)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, PTLSpacing.xs)
+                .frame(minHeight: 34)
         }
-        .buttonStyle(.borderedProminent)
+        .ptlProminentButtonStyle()
+        .tint(appTheme.palette.accent)
+        .frame(minHeight: 44)
         .accessibilityIdentifier("cardLens.sheet")
     }
 
@@ -286,11 +225,13 @@ extension CardDetailView {
         if let card = viewModel.card {
             CardDetailFullscreenSheet(
                 card: card,
-                options: viewModel.lensPrintings.map { variant in
-                    CardFullscreenVariantOption(
-                        card: variant,
-                        title: CardPrintingPresentation.railTitle(for: variant, among: viewModel.lensPrintings)
-                    )
+                options: viewModel.printingGroups.flatMap { group in
+                    group.variants.map { variant in
+                        CardFullscreenVariantOption(
+                            card: variant,
+                            title: CardPrintingPresentation.railTitle(for: variant, among: group.variants)
+                        )
+                    }
                 },
                 onSelection: viewModel.selectPrinting
             )
@@ -421,7 +362,7 @@ extension CardDetailView {
             ownershipError
             if viewModel.variants.count > 1 {
                 Divider()
-                sectionHeading(L10n.CardDetail.printings, icon: "square.stack.3d.up")
+                sectionHeading(L10n.CardDetail.fullscreenVariants, icon: "square.stack.3d.up")
                 variantsContent
             }
         }

@@ -12,6 +12,7 @@ import PokeTrainerLabDesignSystem
 struct CardDetailFullscreenSheet: View {
     @Environment(\.appTheme) private var appTheme
     private let options: [CardFullscreenVariantOption]
+    private let printingIndex: CardFullscreenPrintingIndex
     private let onSelection: ((PokemonCard) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
@@ -19,6 +20,7 @@ struct CardDetailFullscreenSheet: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var turn: Double = 0
     @State private var selection: CardFullscreenSelection
+    @State private var lastSelectionByPrinting: [CardPrintingIdentity: Int] = [:]
     @State private var transform = CardFullscreenTransform()
     @State private var gravityBaseline: CardGravityVector?
     @State private var isDragging = false
@@ -35,17 +37,24 @@ struct CardDetailFullscreenSheet: View {
         options: [CardFullscreenVariantOption],
         onSelection: ((PokemonCard) -> Void)? = nil
     ) {
-        self.onSelection = onSelection
-        self.options = options.isEmpty
+        let resolved = options.isEmpty
             ? [CardFullscreenVariantOption(card: card, title: card.name)]
             : options
-        let initial = self.options.firstIndex { $0.card.id == card.id } ?? 0
+        let index = CardFullscreenPrintingIndex(options: resolved)
+        let initial = resolved.firstIndex { $0.card.id == card.id } ?? 0
+        self.onSelection = onSelection
+        self.options = resolved
+        printingIndex = index
+        _lastSelectionByPrinting = State(initialValue: [index.identity(at: initial): initial])
         _selection = State(
-            initialValue: CardFullscreenSelection(count: self.options.count, initialIndex: initial)
+            initialValue: CardFullscreenSelection(count: resolved.count, initialIndex: initial)
         )
     }
 
     private var option: CardFullscreenVariantOption { options[selection.index] }
+    private var currentPrintingID: CardPrintingIdentity { printingIndex.identity(at: selection.index) }
+    private var variantIndices: [Int] { printingIndex.variantIndices(at: selection.index) }
+    private var hasOtherVariants: Bool { variantIndices.count > 1 }
 
     private var metalQuality: CardMetalShineQuality {
         if reduceMotion { return .legacy }
@@ -114,14 +123,34 @@ struct CardDetailFullscreenSheet: View {
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                ForEach(Array(options.enumerated()), id: \.element.id) { index, candidate in
-                    Button {
-                        selectVariant(at: index)
-                    } label: {
-                        if index == selection.index {
-                            Label(candidate.title, systemImage: "checkmark")
-                        } else {
-                            Text(verbatim: candidate.title)
+                if printingIndex.groups.count > 1 {
+                    Section(L10n.CardDetail.reprints) {
+                        ForEach(printingIndex.groups) { group in
+                            Button {
+                                selectReprint(group)
+                            } label: {
+                                let title = CardPrintingPresentation.identifier(for: group.representativeCard, short: true)
+                                if group.id == currentPrintingID {
+                                    Label(title, systemImage: "checkmark")
+                                } else {
+                                    Text(verbatim: title)
+                                }
+                            }
+                            .accessibilityIdentifier("cardFullscreen.reprint.\(group.representativeCard.identity.variantID)")
+                        }
+                    }
+                }
+                Section(L10n.CardDetail.fullscreenVariants) {
+                    ForEach(variantIndices, id: \.self) { index in
+                        let candidate = options[index]
+                        Button {
+                            selectVariant(at: index)
+                        } label: {
+                            if index == selection.index {
+                                Label(candidate.title, systemImage: "checkmark")
+                            } else {
+                                Text(verbatim: candidate.title)
+                            }
                         }
                     }
                 }
@@ -136,7 +165,7 @@ struct CardDetailFullscreenSheet: View {
     // MARK: - Viewer
 
     private func viewer(containerSize: CGSize) -> some View {
-        let chromeHeight: CGFloat = selection.canStep ? 132 : 84
+        let chromeHeight: CGFloat = hasOtherVariants ? 132 : 84
         let stageSize = CGSize(
             width: max(0, containerSize.width - PTLSpacing.lg * 2),
             height: max(0, containerSize.height - chromeHeight)
@@ -245,8 +274,8 @@ struct CardDetailFullscreenSheet: View {
                 Text(verbatim: option.title)
                     .font(.headline)
                     .foregroundStyle(PTLColors.overlayText)
-                if selection.canStep {
-                    Text(verbatim: "\(selection.index + 1) / \(selection.count)")
+                if hasOtherVariants, let currentVariantIndex = variantIndices.firstIndex(of: selection.index) {
+                    Text(verbatim: "\(currentVariantIndex + 1) / \(variantIndices.count)")
                         .font(.subheadline)
                         .foregroundStyle(PTLColors.overlayText.opacity(0.75))
                 }
@@ -270,12 +299,16 @@ struct CardDetailFullscreenSheet: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            if selection.canStep {
+            if hasOtherVariants {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: PTLSpacing.xs) {
-                        ForEach(Array(options.enumerated()), id: \.element.id) { index, candidate in
-                            variantChip(candidate, index: index)
+                    GlassEffectContainer(spacing: PTLSpacing.xs) {
+                        HStack(spacing: PTLSpacing.xs) {
+                            ForEach(variantIndices, id: \.self) { index in
+                                variantChip(options[index], index: index)
+                            }
                         }
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.regular)
                     }
                     .padding(.horizontal, PTLSpacing.md)
                 }
@@ -284,24 +317,29 @@ struct CardDetailFullscreenSheet: View {
         .padding(.vertical, PTLSpacing.sm)
     }
 
+    @ViewBuilder
     private func variantChip(_ candidate: CardFullscreenVariantOption, index: Int) -> some View {
         let isSelected = index == selection.index
-        return Button {
+        let shortTitle = CardPrintingPresentation.finishLabel(for: candidate.card) ?? candidate.title
+        let button = Button {
             selectVariant(at: index)
         } label: {
-            Text(verbatim: candidate.title)
+            Text(verbatim: shortTitle)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? appTheme.palette.onAccent : PTLColors.overlayText)
-                .padding(.horizontal, PTLSpacing.md)
-                .frame(minHeight: 44)
-                .background(isSelected ? appTheme.palette.accent : PTLColors.overlayScrim, in: Capsule())
-                .overlay {
-                    Capsule().stroke(PTLColors.badgeStroke, lineWidth: isSelected ? 0 : 1)
-                }
+                .padding(.horizontal, PTLSpacing.xxs)
+                .frame(minHeight: 32)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: candidate.title))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+
+        if isSelected {
+            button.ptlProminentButtonStyle()
+                .tint(appTheme.palette.accent)
+                .frame(minHeight: 44)
+        } else {
+            button.buttonStyle(.glass)
+                .frame(minHeight: 44)
+        }
     }
 
     // MARK: - Gestures
@@ -358,10 +396,15 @@ struct CardDetailFullscreenSheet: View {
 
     @discardableResult
     private func stepVariant(by delta: Int) -> Bool {
-        var next = selection
-        guard next.step(by: delta) else { return false }
-        applySelection(next)
+        guard let next = printingIndex.nextVariantIndex(after: selection.index, by: delta) else { return false }
+        selectVariant(at: next)
         return true
+    }
+
+    private func selectReprint(_ group: CardPrintingGroup) {
+        guard group.id != currentPrintingID,
+              let index = printingIndex.index(for: group.id, preferred: lastSelectionByPrinting[group.id]) else { return }
+        selectVariant(at: index)
     }
 
     private func selectVariant(at index: Int) {
@@ -376,6 +419,7 @@ struct CardDetailFullscreenSheet: View {
         withAnimation(nil) { turn = 0 }
         withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85)) {
             selection = next
+            lastSelectionByPrinting[printingIndex.identity(at: next.index)] = next.index
             transform.reset()
         }
         onSelection?(options[next.index].card)

@@ -139,6 +139,51 @@ final class CardBrowsingViewModelTests {
     }
 
     @Test
+    func test_fullscreenIndexStepsOnlyWithinSelectedPrinting() {
+        let first = LensCardRepository.printing(138)
+        let other = LensCardRepository.printing(141)
+        let reverse = LensCardRepository.printing(138, finish: "reverse")
+        let index = CardFullscreenPrintingIndex(options: [first, other, reverse].map {
+            CardFullscreenVariantOption(card: $0, title: $0.id)
+        })
+        #expect(index.groups.count == 2)
+        #expect(index.variantIndices(at: 0) == [0, 2])
+        #expect(index.nextVariantIndex(after: 0, by: 1) == 2)
+        #expect(index.nextVariantIndex(after: 2, by: 1) == 0)
+        #expect(index.nextVariantIndex(after: 1, by: 1) == nil)
+        #expect(index.index(for: index.identity(at: 0), preferred: 2) == 2)
+        #expect(index.index(for: index.identity(at: 0), preferred: 1) == 0)
+    }
+
+    @Test
+    func test_reprintSwitchRestoresItsVariantAndKeepsOwnershipScoped() async throws {
+        let first = LensCardRepository.printing(138)
+        let reverse = LensCardRepository.printing(138, finish: "reverse")
+        let second = LensCardRepository.printing(141)
+        let model = CardDetailViewModel(
+            cardID: first.id, cardLanguage: .appDefault,
+            cardRepository: LensCardRepository(printings: [first, reverse, second]),
+            cardOwnershipRepository: RecordingOwnershipRepository(rows: [
+                CardOwnership(variantID: first.identity.variantID, copiesByLanguage: [CardLanguage.appDefault.identifier: 1]),
+                CardOwnership(variantID: reverse.identity.variantID, copiesByLanguage: [CardLanguage.appDefault.identifier: 3])
+            ])
+        )
+        await model.load()
+        #expect(model.printingGroups.count == 2)
+        #expect(Set(model.variants.map(\.id)) == [first.id, reverse.id])
+        model.selectPrinting(reverse)
+        let otherGroup = try #require(model.printingGroups.first { $0.representativeCard.id == second.id })
+        model.selectReprint(otherGroup)
+        #expect(model.variants.map(\.id) == [second.id])
+        let firstGroup = try #require(model.printingGroups.first { $0.representativeCard.id == first.id })
+        model.selectReprint(firstGroup)
+        #expect(model.card?.id == reverse.id)
+        #expect(model.copiesCount(for: first) == 1)
+        #expect(model.copiesCount(for: reverse) == 3)
+        #expect(model.copiesCount(for: second) == 0)
+    }
+
+    @Test
     func test_lensSwitchKeepsCopiesScopedAndIgnoresLateQuote() async {
         let first = LensCardRepository.printing(138)
         let second = LensCardRepository.printing(141)
@@ -152,12 +197,17 @@ final class CardBrowsingViewModelTests {
         )
         await model.load()
         #expect((model.lensPrintings.map(\.id)) == [first.id, second.id])
+        #expect(model.printingGroups.count == 2)
+        #expect(model.selectedPrintingGroup?.representativeCard.id == first.id)
         let provider = LensPricingProvider()
         let oldLoad = Task { await model.loadPricing(using: provider) }
         await provider.waitForFirstRefresh()
 
-        model.selectPrinting(second)
+        if let group = model.printingGroups.last {
+            model.selectReprint(group)
+        }
         #expect((model.card?.id) == (second.id))
+        #expect(model.selectedPrintingGroup?.representativeCard.id == second.id)
         #expect((model.variants.map(\.id)) == [second.id])
         #expect((model.pricing) == nil)
         #expect((model.copiesCount(for: second, language: .appDefault)) == 0)
@@ -266,8 +316,8 @@ private struct OfflinePricingProvider: CardPricingProvider {
 private struct LensCardRepository: CardRepository {
     let printings: [PokemonCard]
 
-    static func printing(_ number: Int) -> PokemonCard {
-        let id = "me06-\(number)_\(CardLanguage.appDefault.identifier)"
+    static func printing(_ number: Int, finish: String? = nil) -> PokemonCard {
+        let id = "me06-\(number)_\(CardLanguage.appDefault.identifier)" + (finish.map { "__" + $0 } ?? "")
         return PokemonCard(
             id: id,
             identity: CardIdentity(
@@ -278,6 +328,7 @@ private struct LensCardRepository: CardRepository {
             collectorNumber: CollectorNumber(
                 full: "\(number)/103", numerator: String(number), denominator: "103", numeric: number
             ),
+            foil: finish.map { CardFoil(type: $0) },
             sourceMetadata: CardSourceMetadata(provider: .tcgDex), images: CardImages(front: nil)
         )
     }

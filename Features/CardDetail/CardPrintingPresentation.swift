@@ -118,7 +118,8 @@ enum CardPrintingPresentation {
     /// Rarity is the first qualifier when comparing different set numbers.
     /// Use finish as a qualifier only where physical records share a slot.
     static func railSubtitle(for card: PokemonCard, among printings: [PokemonCard]) -> String? {
-        let siblings = printings.filter { identifier(for: $0) == identifier(for: card) }
+        let identity = CardPrintingIdentity(card: card)
+        let siblings = printings.filter { CardPrintingIdentity(card: $0) == identity }
         guard siblings.contains(where: { $0.identity.variantID != card.identity.variantID }) else {
             return rarityLabel(for: card)
         }
@@ -178,6 +179,18 @@ enum CardPrintingPresentation {
             return "Poké Ball"
         case "foil-masterball":
             return "Master Ball"
+        case "foil-duskball":
+            return "Dusk Ball"
+        case "foil-quickball":
+            return "Quick Ball"
+        case "foil-loveball":
+            return "Love Ball"
+        case "foil-friendball":
+            return "Friend Ball"
+        case "foil-team-rocket":
+            return "Team Rocket"
+        case "foil-energy":
+            return String(localized: "card_type_energy")
         case "foil-rainbow":
             return String(localized: "printing.presentation.finish.rainbow")
         case "foil-gold":

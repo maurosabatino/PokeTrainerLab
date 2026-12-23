@@ -110,6 +110,7 @@ extension L10n {
         static let lensSheet = String(localized: "card_detail.lens.sheet")
 
         static let printings = String(localized: "card_detail.layout.printings")
+        static let reprints = String(localized: "card_detail.layout.reprints")
         static let rules = String(localized: "card_detail.layout.rules")
         static let ownedCopies = String(localized: "card_detail.layout.ownedCopies")
         static let statistics = String(localized: "card_detail.layout.statistics")

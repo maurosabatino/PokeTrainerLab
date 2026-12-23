@@ -101,3 +101,38 @@ trusted signatures, or runtime activation of a partially updated catalogue.
   M6a open/back (22.856 s), Pocket C2 index → grid → Oddish detail → back →
   search 132 (24.965 s), both passed. Screenshots confirmed actual logos,
   unchanged card artwork and counts.
+
+### Reprint and finish browsing
+
+Card detail now projects the existing catalogue into three explicit levels:
+
+- Gameplay identity (the existing archetype / reprint equivalence).
+- Numbered printing (`CardPrintingIdentity`: language, set, collector number,
+  deck-limit identity and card type). An unnumbered record does not merge
+  with another record based only on its name.
+- Collectible variant (`CardIdentity.variantID`: an original physical
+  catalogue record, including its foil, stamp or other finish).
+
+`CardPrintingGroup.grouped` preserves the input edition order and chooses a
+deterministic ordinary representative (regular, then ordinary holo, then
+the base record). It never creates or deletes a physical variant. The detail
+rail displays one thumbnail per reprint, and the variant rail displays only
+the selected printing's variants. The viewer remembers the last variant
+selected in a printing, while purchases, ownership and price lookups remain
+attached to the exact physical variant. Fullscreen offers grouped reprint
+and variant selectors; its counter and accessibility stepping stay within
+the current numbered printing. The comparison picker is grouped by edition.
+
+For example, the Italian Lunatone gameplay family contains MEG 074,
+ASC 105 and MEP 004. Each retains its physical variant records, including
+existing archive aliases; grouping does not silently merge or delete those.
+Only the selected printing's lazy variant rail opts into the verified TCG
+Live material previews, at thumbnail size, while catalogue grids and
+reprint rails retain their existing lightweight artwork path. There is no
+schema migration, ownership rewrite, asset bulk download, or new external
+dependency.
+
+The detail's compact collection/sheet controls and fullscreen variant chips
+use SwiftUI's native `glass` / `glassProminent` button styles, grouped in
+`GlassEffectContainer`. Labels use intrinsic widths rather than equal-width
+opaque bars, while the control area remains at least 44 points high.

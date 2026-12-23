@@ -240,6 +240,84 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(artwork.waitForExistence(timeout: 10))
     }
 
+    func testLunatoneSeparatesReprintsFromPhysicalVariants() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "me01", query: "MEG")
+        let filter = app.searchFields.firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: 15))
+        filter.tap()
+        filter.typeText("Lunatone")
+        let card = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "expansion.card.me01-074_it-IT")
+        ).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        XCTAssertTrue(app.navigationBars["Lunatone"].waitForExistence(timeout: 20))
+        let meg = app.buttons["cardLens.reprint.me01-074_it-IT"]
+        let asc = app.buttons["cardLens.reprint.me02.5-105_it-IT"]
+        let mep = app.buttons["cardLens.reprint.mep-004_it-IT"]
+        XCTAssertTrue(meg.waitForExistence(timeout: 15))
+        XCTAssertTrue(asc.exists)
+        XCTAssertTrue(mep.exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "cardLens.reprint.")).count, 3)
+        let viewer = app.scrollViews["cardLens.viewer"]
+        let actions = app.buttons["cardLens.copies"]
+        // XCTest may report a lazy cell as hittable even when the fixed
+        // bottom actions cover it. Scroll above the actual safe-area inset.
+        for _ in 0..<3 where asc.frame.maxY > actions.frame.minY {
+            viewer.swipeUp()
+        }
+        XCTAssertLessThan(asc.frame.maxY, actions.frame.minY)
+        asc.tap()
+        XCTAssertFalse(app.buttons["cardLens.closeSheet"].exists)
+        let identity = app.staticTexts["cardLens.identity"].firstMatch
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", "ASC"), object: identity)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 15), .completed)
+        let current = app.buttons["cardLens.printing.me02.5-105_it-IT"]
+        if !current.exists || current.frame.maxY > actions.frame.minY { viewer.swipeUp() }
+        XCTAssertTrue(current.waitForExistence(timeout: 15))
+        let duskBall = app.buttons["cardLens.printing.me02.5-105_it-IT__reverse+foil-duskball"]
+        if !duskBall.exists {
+            app.scrollViews["cardLens.variants"].swipeLeft()
+        }
+        XCTAssertTrue(duskBall.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["cardLens.printing.me01-074_it-IT__reverse"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Lunatone - tre ristampe, varianti ASC"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        // Fullscreen variant picker must not mix a different printing's
+        // physical finishes into the current group.
+        let artwork = app.buttons["cardLens.artwork"]
+        for _ in 0..<3 where artwork.frame.minY < 120 || !artwork.isHittable {
+            viewer.swipeDown()
+        }
+        XCTAssertTrue(artwork.waitForExistence(timeout: 10))
+        artwork.tap()
+        let stock = app.descendants(matching: .any)["cardFullscreen.stock"].firstMatch
+        XCTAssertTrue(stock.waitForExistence(timeout: 15))
+        XCTAssertTrue(stock.label.contains("ASC"))
+        app.buttons["Varianti"].tap()
+        let megMenu = app.buttons.matching(NSPredicate(format: "label == %@", "MEG · 074")).firstMatch
+        XCTAssertTrue(megMenu.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "ASC · 105 ·")).count, 4)
+        megMenu.tap()
+        let switched = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", "MEG"), object: stock)
+        XCTAssertEqual(XCTWaiter.wait(for: [switched], timeout: 15), .completed)
+        app.buttons["Varianti"].tap()
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "ASC · 105 ·")).firstMatch.exists)
+        let ascMenu = app.buttons.matching(NSPredicate(format: "label == %@", "ASC · 105")).firstMatch
+        XCTAssertTrue(ascMenu.exists)
+        ascMenu.tap()
+        let reopened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", "ASC"), object: stock)
+        XCTAssertEqual(XCTWaiter.wait(for: [reopened], timeout: 15), .completed)
+        app.buttons["xmark"].tap()
+    }
+
     func testDeltaDominionMagmortarSearchAndReturn() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

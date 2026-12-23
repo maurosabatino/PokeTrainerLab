@@ -40,6 +40,17 @@ final class CardPrintingPresentationTests {
     }
 
     @Test
+    func testNamedParallelFinishesHaveDistinctLabels() {
+        let ball = printing(number: "105", set: "me02.5", rarity: "Rare",
+                            foil: "reverse+foil-duskball", suffix: "__reverse+foil-duskball")
+        let energy = printing(number: "105", set: "me02.5", rarity: "Rare",
+                              foil: "reverse+foil-energy", suffix: "__reverse+foil-energy")
+        let choices = [ball, energy]
+        #expect(CardPrintingPresentation.railSubtitle(for: ball, among: choices)?.contains("Dusk Ball") == true)
+        #expect(CardPrintingPresentation.railSubtitle(for: energy, among: choices)?.contains(String(localized: "card_type_energy")) == true)
+    }
+
+    @Test
     func testUnknownRawFinishStaysOutOfLabelsAndAmbiguousAliasesStayDistinct() {
         let standard = printing(number: "008", rarity: "Unknown", foil: "supplier-legacy-unknown")
         let first = printing(number: "008", rarity: "Unknown", foil: "normal+stamp-private-sample", suffix: "__a")

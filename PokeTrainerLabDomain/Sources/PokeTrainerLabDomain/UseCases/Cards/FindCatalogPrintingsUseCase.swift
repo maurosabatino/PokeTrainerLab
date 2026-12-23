@@ -35,10 +35,7 @@ public struct FindCatalogPrintingsUseCase: Sendable {
     public static func isSamePhysicalPrinting(_ candidate: PokemonCard, _ card: PokemonCard) -> Bool {
         guard candidate.language == card.language, candidate.cardType == card.cardType else { return false }
         if candidate.id == card.id { return true }
-        return candidate.setCode == card.setCode
-            && !card.collectorNumber.numerator.isEmpty
-            && candidate.collectorNumber.numerator == card.collectorNumber.numerator
-            && candidate.identity.deckLimitID == card.identity.deckLimitID
+        return CardPrintingIdentity(card: candidate) == CardPrintingIdentity(card: card)
     }
 
     private func basicEnergyPrintings(for card: PokemonCard, in repository: any CardRepository) async throws -> [PokemonCard] {

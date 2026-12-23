@@ -23,9 +23,17 @@ extension CardDetailView {
                             get: { comparisonSelection ?? initial },
                             set: { comparisonSelection = $0 }
                         )) {
-                            ForEach(viewModel.lensPrintings.filter { $0.identity.variantID != current.identity.variantID },
-                                    id: \.identity.variantID) { printing in
-                                Text(printingLabel(printing)).tag(printing)
+                            ForEach(viewModel.printingGroups) { group in
+                                let alternatives = group.variants.filter { $0.identity.variantID != current.identity.variantID }
+                                if !alternatives.isEmpty {
+                                    Section {
+                                        ForEach(alternatives, id: \.identity.variantID) { printing in
+                                            Text(printingLabel(printing)).tag(printing)
+                                        }
+                                    } header: {
+                                        Text(verbatim: CardPrintingPresentation.identifier(for: group.representativeCard, short: true))
+                                    }
+                                }
                             }
                         }
                         .pickerStyle(.menu)
@@ -79,7 +87,8 @@ extension CardDetailView {
                 .ptlShadow(.card)
             Text(verbatim: CardPrintingPresentation.identifier(for: card))
                 .font(.headline.monospacedDigit())
-            if let subtitle = CardPrintingPresentation.railSubtitle(for: card, among: viewModel.lensPrintings) {
+            let group = viewModel.printingGroups.first { $0.id == CardPrintingIdentity(card: card) }
+            if let subtitle = CardPrintingPresentation.railSubtitle(for: card, among: group?.variants ?? [card]) {
                 Text(subtitle)
                     .font(.footnote)
                     .foregroundStyle(appTheme.palette.textSecondary)
@@ -91,7 +100,7 @@ extension CardDetailView {
     }
 
     private func printingLabel(_ card: PokemonCard) -> String {
-        CardPrintingPresentation.railTitle(for: card, among: viewModel.lensPrintings)
+        viewModel.variantTitle(for: card)
     }
 
 }

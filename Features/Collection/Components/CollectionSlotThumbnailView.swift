@@ -131,20 +131,22 @@ struct CardThumbnailImageView: View {
     @Environment(\.appTheme) private var appTheme
     private let card: CardSummary
     private let bucket: PTLImageDisplayBucket
+    private let showsVerifiedFinish: Bool
 
-    init(card: PokemonCard, bucket: PTLImageDisplayBucket = .thumbnail) {
-        self.init(card: CardSummary(card: card), bucket: bucket)
+    init(card: PokemonCard, bucket: PTLImageDisplayBucket = .thumbnail, showsVerifiedFinish: Bool = false) {
+        self.init(card: CardSummary(card: card), bucket: bucket, showsVerifiedFinish: showsVerifiedFinish)
     }
 
-    init(card: CardSummary, bucket: PTLImageDisplayBucket = .thumbnail) {
+    init(card: CardSummary, bucket: PTLImageDisplayBucket = .thumbnail, showsVerifiedFinish: Bool = false) {
         self.card = card
         self.bucket = bucket
+        self.showsVerifiedFinish = showsVerifiedFinish
     }
 
     var body: some View {
         Group {
-            if bucket == .detail || bucket == .fullscreen || card.foil?.ballPattern != nil {
-                VerifiedCardFinishFront(card: card, bucket: bucket) { image, images in
+            if showsVerifiedFinish || bucket == .detail || bucket == .fullscreen || card.foil?.ballPattern != nil {
+                VerifiedCardFinishFront(card: card, bucket: bucket, preferLive: showsVerifiedFinish) { image, images in
                     image.resizable().scaledToFit()
                         .overlay { StaticCardFinishPreview(images: images, bucket: bucket) }
                         .compositingGroup()
@@ -196,6 +198,7 @@ struct CardThumbnailImageView: View {
 struct VerifiedCardFinishFront<Content: View, Fallback: View>: View {
     let card: CardSummary
     let bucket: PTLImageDisplayBucket
+    var preferLive = false
     @ViewBuilder let content: (Image, CardImages) -> Content
     @ViewBuilder let fallback: () -> Fallback
 
@@ -207,7 +210,7 @@ struct VerifiedCardFinishFront<Content: View, Fallback: View>: View {
         let malie: CardImages?
     }
 
-    private var useLive: Bool { bucket == .detail || bucket == .fullscreen }
+    private var useLive: Bool { preferLive || bucket == .detail || bucket == .fullscreen }
 
     var body: some View {
         Group {
