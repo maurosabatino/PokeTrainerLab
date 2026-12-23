@@ -208,6 +208,7 @@ struct CardPricingRecord: Codable, FetchableRecord, PersistableRecord {
     var refreshedAt: String?
     var entriesJSON: String
     var cardmarketProductIDsJSON: String?
+    var cardTraderBlueprintIDsJSON: String?
 
     enum CodingKeys: String, CodingKey {
         case variantID = "variant_id"
@@ -216,5 +217,6 @@ struct CardPricingRecord: Codable, FetchableRecord, PersistableRecord {
         case refreshedAt = "refreshed_at"
         case entriesJSON = "entries_json"
         case cardmarketProductIDsJSON = "cardmarket_product_ids_json"
+        case cardTraderBlueprintIDsJSON = "cardtrader_blueprint_ids_json"
     }
 }

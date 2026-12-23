@@ -67018,37 +67018,37 @@
           "de" : {
             "stringUnit" : {
               "state" : "translated",
-              "value" : "Wähle die Marktplätze pro Katalog: Ein deaktivierter Marktplatz verschwindet aus den Kartenpreisen. Mindestzustand und Sprachen filtern das CardTrader-Angebot im Detail (erste gewählte Sprache); die Suchlinks der Marktplätze unterstützen keine verifizierten URL-Filter, daher werden keine Parameter angehängt. Der CardTrader-API-Zugriff bleibt die separate Option unten."
+              "value" : "Wähle die Marktplätze pro Katalog: Ein deaktivierter Marktplatz verschwindet aus den Kartenpreisen. Mindestzustand und Sprachen filtern das CardTrader-Angebot im Detail (erste gewählte Sprache); die Suchlinks der Marktplätze unterstützen keine verifizierten URL-Filter, daher werden keine Parameter angehängt. Der CardTrader-API-Zugriff bleibt die separate Option unten. Exakte Cardmarket-Produktlinks übergeben die Sprach- und Zustandsfilter; Suchlinks bleiben ungefiltert."
             }
           },
           "en" : {
             "stringUnit" : {
               "state" : "translated",
-              "value" : "Choose marketplaces per catalog: a disabled one disappears from card prices. Minimum condition and languages filter the CardTrader quote in card detail (first selected language); marketplace search links support no verified URL filters, so no parameters are appended. CardTrader API access stays the separate option below."
+              "value" : "Choose marketplaces per catalog: a disabled one disappears from card prices. Minimum condition and languages filter the CardTrader quote in card detail (first selected language); marketplace search links support no verified URL filters, so no parameters are appended. CardTrader API access stays the separate option below. Exact Cardmarket product links request language and condition filters; search links remain unfiltered."
             }
           },
           "es" : {
             "stringUnit" : {
               "state" : "translated",
-              "value" : "Elige los mercados por catálogo: uno desactivado desaparece de los precios de la carta. El estado mínimo y los idiomas filtran la cotización de CardTrader en el detalle (primer idioma seleccionado); los enlaces de búsqueda no admiten filtros URL verificados, así que no se añaden parámetros. El acceso API a CardTrader sigue siendo la opción separada de abajo."
+              "value" : "Elige los mercados por catálogo: uno desactivado desaparece de los precios de la carta. El estado mínimo y los idiomas filtran la cotización de CardTrader en el detalle (primer idioma seleccionado); los enlaces de búsqueda no admiten filtros URL verificados, así que no se añaden parámetros. El acceso API a CardTrader sigue siendo la opción separada de abajo. Los enlaces a productos exactos de Cardmarket solicitan filtros de idioma y estado; los enlaces de búsqueda no los incluyen."
             }
           },
           "fr" : {
             "stringUnit" : {
               "state" : "translated",
-              "value" : "Choisis les places de marché par catalogue : une place désactivée disparaît des prix de la carte. L'état minimum et les langues filtrent le prix CardTrader dans le détail (première langue sélectionnée) ; les liens de recherche n'acceptent aucun filtre URL vérifié, donc aucun paramètre n'est ajouté. L'accès API CardTrader reste l'option séparée ci-dessous."
+              "value" : "Choisis les places de marché par catalogue : une place désactivée disparaît des prix de la carte. L'état minimum et les langues filtrent le prix CardTrader dans le détail (première langue sélectionnée) ; les liens de recherche n'acceptent aucun filtre URL vérifié, donc aucun paramètre n'est ajouté. L'accès API CardTrader reste l'option séparée ci-dessous. Les liens vers un produit Cardmarket exact demandent les filtres de langue et d’état ; les liens de recherche restent sans filtre."
             }
           },
           "it" : {
             "stringUnit" : {
               "state" : "translated",
-              "value" : "Scegli i marketplace per catalogo: quello disattivato sparisce dai prezzi della carta. Condizione minima e lingue filtrano la quote CardTrader nel dettaglio (prima lingua selezionata); i link di ricerca dei marketplace non supportano filtri verificati nell'URL, quindi non vengono aggiunti parametri. L'accesso API CardTrader resta l'opzione separata qui sotto."
+              "value" : "Scegli i marketplace per catalogo: quello disattivato sparisce dai prezzi della carta. Condizione minima e lingue filtrano la quote CardTrader nel dettaglio (prima lingua selezionata); i link di ricerca dei marketplace non supportano filtri verificati nell'URL, quindi non vengono aggiunti parametri. L'accesso API CardTrader resta l'opzione separata qui sotto. I link a prodotti esatti Cardmarket richiedono i filtri di lingua e condizione; i link di ricerca rimangono senza filtri."
             }
           },
           "pt" : {
             "stringUnit" : {
               "state" : "translated",
-              "value" : "Escolhe os mercados por catálogo: um desativado desaparece dos preços da carta. O estado mínimo e os idiomas filtram a cotação CardTrader no detalhe (primeiro idioma selecionado); as ligações de pesquisa não suportam filtros URL verificados, por isso não são acrescentados parâmetros. O acesso API ao CardTrader continua a ser a opção separada abaixo."
+              "value" : "Escolhe os mercados por catálogo: um desativado desaparece dos preços da carta. O estado mínimo e os idiomas filtram a cotação CardTrader no detalhe (primeiro idioma selecionado); as ligações de pesquisa não suportam filtros URL verificados, por isso não são acrescentados parâmetros. O acesso API ao CardTrader continua a ser a opção separada abaixo. As ligações a produtos exatos do Cardmarket pedem filtros de idioma e estado; as ligações de pesquisa permanecem sem filtros."
             }
           }
         }

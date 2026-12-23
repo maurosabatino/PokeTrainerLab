@@ -7,7 +7,7 @@ extension AppDatabase {
     /// list to decide whether opening the database will migrate it, and a
     /// test asserts the two never drift apart: adding a `registerMigration`
     /// without extending this list fails that test.
-    static let migrationIdentifiers = ["v1", "v2", "v3", "v4", "v5", "v6", "v7"]
+    static let migrationIdentifiers = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"]
 
     /// Versioned migrator. Every schema change adds a new `registerMigration("vN")`
     /// block; existing blocks are NEVER edited because once a migration is shipped
@@ -217,6 +217,12 @@ extension AppDatabase {
         migrator.registerMigration("v7") { db in
             try MalieReprintIndex.backfill(in: db)
             try db.create(index: "pokemon_card_reprint_family", on: "pokemon_card", columns: ["archetype_id", "language"])
+        }
+
+        migrator.registerMigration("v8") { db in
+            try db.alter(table: "card_pricing") { table in
+                table.add(column: "cardtrader_blueprint_ids_json", .text)
+            }
         }
 
         return migrator

@@ -1,0 +1,63 @@
+{
+  "category": "Pokemon",
+  "id": "M6a-131",
+  "localId": "131",
+  "name": "ゲンガーex",
+  "pricing": {
+    "cardmarket": {
+      "avg": 17.51,
+      "avg-holo": null,
+      "avg1": 18.25,
+      "avg1-holo": null,
+      "avg30": 17.15,
+      "avg30-holo": null,
+      "avg7": 17.56,
+      "avg7-holo": null,
+      "idProduct": 908309,
+      "low": 14.9,
+      "low-holo": null,
+      "trend": 17.46,
+      "trend-holo": 0,
+      "unit": "EUR",
+      "updated": "2026-12-23T10:32:27.626Z"
+    },
+    "tcgplayer": null
+  },
+  "variants": {
+    "firstEdition": false,
+    "holo": true,
+    "normal": false,
+    "reverse": false,
+    "wPromo": false
+  },
+  "variants_detailed": [
+    {
+      "pricing": {
+        "cardmarket": {
+          "avg": 17.51,
+          "avg-holo": null,
+          "avg1": 18.25,
+          "avg1-holo": null,
+          "avg30": 17.15,
+          "avg30-holo": null,
+          "avg7": 17.56,
+          "avg7-holo": null,
+          "idProduct": 908309,
+          "low": 14.9,
+          "low-holo": null,
+          "trend": 17.46,
+          "trend-holo": 0,
+          "unit": "EUR",
+          "updated": "2026-12-23T10:32:27.626Z"
+        },
+        "tcgplayer": null
+      },
+      "size": "standard",
+      "thirdParty": {
+        "cardmarket": 908309
+      },
+      "type": "holo",
+      "variantId": "jr7oetx1mqug9"
+    }
+  ]
+}

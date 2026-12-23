@@ -228,7 +228,8 @@ enum RecordMappers {
             sourceProvider: pricing.sourceProvider.rawValue,
             refreshedAt: pricing.refreshedAt,
             entriesJSON: encodeJSON(pricing.entries) ?? "[]",
-            cardmarketProductIDsJSON: encodeJSON(pricing.cardmarketProductIDsByPrinting)
+            cardmarketProductIDsJSON: encodeJSON(pricing.cardmarketProductIDsByPrinting),
+            cardTraderBlueprintIDsJSON: encodeJSON(pricing.cardTraderBlueprintIDsByPrinting)
         )
     }
 
@@ -240,6 +241,9 @@ enum RecordMappers {
             refreshedAt: record.refreshedAt,
             entries: decodeJSON([CardPriceEntry].self, from: record.entriesJSON) ?? [],
             cardmarketProductIDsByPrinting: record.cardmarketProductIDsJSON.map {
+                decodeJSON([String: Int].self, from: $0) ?? [:]
+            },
+            cardTraderBlueprintIDsByPrinting: record.cardTraderBlueprintIDsJSON.map {
                 decodeJSON([String: Int].self, from: $0) ?? [:]
             }
         )

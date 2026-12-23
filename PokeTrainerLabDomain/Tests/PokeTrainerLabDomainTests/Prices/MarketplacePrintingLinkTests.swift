@@ -80,4 +80,45 @@ final class MarketplacePrintingLinkTests: XCTestCase {
             XCTAssertEqual(link.kind, .search)
         }
     }
+
+    func testJapanesePrintingUsesExactProviderBlueprintWithoutTokenOrNameMatching() throws {
+        let id = "M6-001_ja-JP"
+        let pokemon = TestCardFactory.make(.init(id: id, name: "ヘラクロス", setCode: "M6",
+                                                 collectorNumberNumerator: "001", language: .japanese))
+        let prices = CardPricing(variantID: id, language: .japanese, sourceProvider: .tcgDex,
+                                 entries: [], cardmarketProductIDsByPrinting: [id: 899786],
+                                 cardTraderBlueprintIDsByPrinting: [id: 403029])
+        let link = try XCTUnwrap(MarketplacePrintingLink(marketplace: .cardTrader, card: pokemon,
+                                                        pricing: prices, cardTraderMapping: nil))
+        XCTAssertEqual(link.url.path, "/en-EU/cards/403029")
+        XCTAssertEqual(link.kind, .exactProduct)
+        let sibling = TestCardFactory.make(.init(id: id + "__reverse", name: "ヘラクロス", setCode: "M6",
+                                                 collectorNumberNumerator: "001", language: .japanese))
+        let absent = try XCTUnwrap(MarketplacePrintingLink(marketplace: .cardTrader, card: sibling,
+                                                          pricing: prices, cardTraderMapping: nil))
+        XCTAssertEqual(absent.kind, .search)
+        let confirmed = CardTraderMapping(variantID: id, blueprintID: 999, source: .userConfirmed, confirmedAt: .distantPast)
+        let override = try XCTUnwrap(MarketplacePrintingLink(marketplace: .cardTrader, card: pokemon,
+                                                            pricing: prices, cardTraderMapping: confirmed))
+        XCTAssertEqual(override.url.path, "/en-EU/cards/999")
+        let cm = try XCTUnwrap(MarketplacePrintingLink(marketplace: .cardmarket, card: pokemon,
+                                                      pricing: prices, cardTraderMapping: nil, preferences: .default))
+        let query = URLComponents(url: cm.url, resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(query?.first { $0.name == "language" }?.value, "7")
+        XCTAssertEqual(query?.first { $0.name == "minCondition" }?.value, "2")
+    }
+
+    func testOnlyExactCardmarketLinkRequestsOfferFilters() throws {
+        let preferences = MarketplacePreferences(minimumCondition: .mintOnly, languageCodes: ["it", "en"])
+        let link = try XCTUnwrap(MarketplacePrintingLink(marketplace: .cardmarket, card: card(),
+                                                        pricing: pricing(), cardTraderMapping: nil, preferences: preferences))
+        let query = URLComponents(url: link.url, resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(query?.first { $0.name == "language" }?.value, "5,1")
+        XCTAssertEqual(query?.first { $0.name == "minCondition" }?.value, "1")
+        let search = try XCTUnwrap(MarketplacePrintingLink(marketplace: .cardmarket, card: card(),
+                                                          pricing: nil, cardTraderMapping: nil, preferences: preferences))
+        XCTAssertEqual(search.kind, .search)
+        XCTAssertNil(URLComponents(url: search.url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "language" })
+    }
+
 }

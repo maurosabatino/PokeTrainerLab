@@ -1,0 +1,65 @@
+{
+  "category": "Pokemon",
+  "id": "M5-001",
+  "localId": "001",
+  "name": "トロピウス",
+  "pricing": {
+    "cardmarket": {
+      "avg": 0.02,
+      "avg-holo": null,
+      "avg1": 0.02,
+      "avg1-holo": null,
+      "avg30": 0.02,
+      "avg30-holo": null,
+      "avg7": 0.02,
+      "avg7-holo": null,
+      "idProduct": 888185,
+      "low": 0.02,
+      "low-holo": null,
+      "trend": 0.02,
+      "trend-holo": 0,
+      "unit": "EUR",
+      "updated": "2026-12-23T10:32:27.638Z"
+    },
+    "tcgplayer": null
+  },
+  "variants": {
+    "firstEdition": false,
+    "holo": false,
+    "normal": true,
+    "reverse": false,
+    "wPromo": false
+  },
+  "variants_detailed": [
+    {
+      "pricing": {
+        "cardmarket": {
+          "avg": 0.02,
+          "avg-holo": null,
+          "avg1": 0.02,
+          "avg1-holo": null,
+          "avg30": 0.02,
+          "avg30-holo": null,
+          "avg7": 0.02,
+          "avg7-holo": null,
+          "idProduct": 888185,
+          "low": 0.02,
+          "low-holo": null,
+          "trend": 0.02,
+          "trend-holo": 0,
+          "unit": "EUR",
+          "updated": "2026-12-23T10:32:27.638Z"
+        },
+        "tcgplayer": null
+      },
+      "size": "standard",
+      "thirdParty": {
+        "cardmarket": 888185,
+        "cardtrader": 391089,
+        "tcgplayer": 695052
+      },
+      "type": "normal",
+      "variantId": "endfynwn4n10gzq"
+    }
+  ]
+}

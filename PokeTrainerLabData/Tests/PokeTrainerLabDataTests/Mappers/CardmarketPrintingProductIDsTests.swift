@@ -94,4 +94,47 @@ final class CardmarketPrintingProductIDsTests: XCTestCase {
         XCTAssertNotNil(legacy)
         XCTAssertNil(legacy?.cardmarketProductIDsByPrinting)
     }
+
+    func testJapaneseVerifiedProductIdentifiersFromProvider() throws {
+        let examples: [(String, Int, Int?)] = [("M6a-131", 908309, nil), ("M6-001", 899786, 403029), ("M5-001", 888185, 391089)]
+        for (remoteID, marketID, blueprintID) in examples {
+            let data = try FixtureLoader.data("tcgdex_card_\(remoteID)_ja")
+            let detail = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: data)
+            let price = try XCTUnwrap(TCGDexMapper.mapPricing(englishDetail: detail, language: .japanese))
+            let id = remoteID + "_ja-JP"
+            XCTAssertEqual(price.cardmarketProductIDsByPrinting?[id], marketID)
+            XCTAssertEqual(price.cardTraderBlueprintIDsByPrinting?[id], blueprintID)
+        }
+    }
+
+    func testCardTraderConflictingNormalizedRowsNeverGuess() throws {
+        let rows = """
+        [{"type":"normal","thirdParty":{"cardtrader":100}},
+         {"type":"normal","size":"standard","thirdParty":{"cardtrader":200}},
+         {"type":"reverse","thirdParty":{"cardtrader":300}}]
+        """
+        XCTAssertEqual(try pricing(rows).cardTraderBlueprintIDsByPrinting, ["me01-001_it-IT__reverse": 300])
+        XCTAssertNil(try pricing(nil).cardTraderBlueprintIDsByPrinting)
+    }
+
+    func testV8PreservesOldSnapshotAndPersistsBlueprintMap() async throws {
+        let queue = try DatabaseQueue()
+        try AppDatabase.migrator.migrate(queue, upTo: "v7")
+        try await queue.write { db in
+            try db.execute(sql: """
+                INSERT INTO card_pricing (variant_id, language, source_provider, entries_json, cardmarket_product_ids_json)
+                VALUES ('legacy_it-IT', 'it-IT', 'tcgDex', '[]', '{}')
+                """)
+        }
+        let db = try AppDatabase(dbWriter: queue)
+        let value = try pricing("[{\"type\":\"normal\",\"thirdParty\":{\"cardtrader\":12345}}]")
+        try await db.cardPricingRepository.save([value])
+        let reopened = try AppDatabase(dbWriter: queue)
+        let current = try await reopened.cardPricingRepository.pricing(for: value.variantID)
+        let legacy = try await reopened.cardPricingRepository.pricing(for: "legacy_it-IT")
+        XCTAssertEqual(current?.cardTraderBlueprintIDsByPrinting, [value.variantID: 12345])
+        XCTAssertEqual(legacy?.cardmarketProductIDsByPrinting, [:])
+        XCTAssertNil(legacy?.cardTraderBlueprintIDsByPrinting)
+    }
+
 }

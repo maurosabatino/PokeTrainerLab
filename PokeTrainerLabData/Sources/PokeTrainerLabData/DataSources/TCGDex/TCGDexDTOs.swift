@@ -177,6 +177,7 @@ struct TCGDexVariantDetailDTO: Decodable {
 
 struct TCGDexVariantThirdPartyDTO: Decodable {
     let cardmarket: Int?
+    let cardtrader: Int?
 }
 
 struct TCGDexSetRefDTO: Decodable {

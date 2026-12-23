@@ -116,8 +116,8 @@ public enum MarketplaceMinimumCondition: String, Sendable, Hashable, Codable, Ca
 /// app links to expose no verified condition/language URL
 /// parameters, so none are appended to those URLs — inventing
 /// parameters that silently do nothing would be worse than saying
-/// so. Exact product links identify the printing only; they do not
-/// apply offer-language or condition preferences.
+/// so. Exact Cardmarket product links request the selected language and
+/// minimum condition; the marketplace controls the final redirect and filters.
 ///
 /// The watchlist consults these preferences per catalog too: a
 /// disabled marketplace is not fetched, evaluated, notified or

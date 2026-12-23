@@ -352,7 +352,7 @@ struct CardMarketHeroView<WatchContent: View>: View {
             selection.enabledMarketplaces.compactMap {
                 MarketplacePrintingLink(
                     marketplace: $0, card: currentCard, pricing: pricing,
-                    cardTraderMapping: cardTraderMapping
+                    cardTraderMapping: cardTraderMapping, preferences: marketplacePreferences
                 )
             }
         } ?? []

@@ -190,6 +190,7 @@ enum TCGDexMapper {
         /// Detailed row carried a stamp or a foil pattern.
         let hasStampOrFoil: Bool
         var cardmarketIDs: Set<Int> = []
+        var cardTraderIDs: Set<Int> = []
 
         var slug: String { ([type] + suffixParts).joined(separator: "+") }
         var foil: CardFoil? { TCGDexMapper.foil(type: type, slug: slug) }
@@ -205,10 +206,23 @@ enum TCGDexMapper {
     static func cardmarketProductIDsByPrinting(
         _ detail: TCGDexCardDetailDTO, baseVariantID: String
     ) -> [String: Int]? {
+        exactProductIDsByPrinting(detail, baseVariantID: baseVariantID, ids: \.cardmarketIDs)
+    }
+
+    static func cardTraderBlueprintIDsByPrinting(
+        _ detail: TCGDexCardDetailDTO, baseVariantID: String
+    ) -> [String: Int]? {
+        exactProductIDsByPrinting(detail, baseVariantID: baseVariantID, ids: \.cardTraderIDs)
+    }
+
+    private static func exactProductIDsByPrinting(
+        _ detail: TCGDexCardDetailDTO, baseVariantID: String, ids: KeyPath<VariantDescriptor, Set<Int>>
+    ) -> [String: Int]? {
         guard detail.variantsDetailed != nil else { return nil }
         var result: [String: Int] = [:]
         for (index, descriptor) in variantDescriptors(detail).enumerated() {
-            if descriptor.cardmarketIDs.count == 1, let id = descriptor.cardmarketIDs.first, id > 0 {
+            let candidates = descriptor[keyPath: ids]
+            if candidates.count == 1, let id = candidates.first, id > 0 {
                 result[descriptor.variantID(base: baseVariantID, offset: index)] = id
             }
         }
@@ -220,6 +234,7 @@ enum TCGDexMapper {
     ) {
         if let position = positions[descriptor.slug] {
             descriptors[position].cardmarketIDs.formUnion(descriptor.cardmarketIDs)
+            descriptors[position].cardTraderIDs.formUnion(descriptor.cardTraderIDs)
         } else {
             positions[descriptor.slug] = descriptors.count
             descriptors.append(descriptor)
@@ -255,7 +270,8 @@ enum TCGDexMapper {
                 type: type,
                 suffixParts: suffixParts,
                 hasStampOrFoil: !stamps.isEmpty || entry.foil?.nonEmpty != nil,
-                cardmarketIDs: entry.cardmarketIDSources
+                cardmarketIDs: entry.cardmarketIDSources,
+                cardTraderIDs: Set([entry.thirdParty?.cardtrader].compactMap { $0 })
             ))
         }
         let flags = detail.variants
