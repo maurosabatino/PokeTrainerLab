@@ -280,6 +280,7 @@ struct RootView: View {
         CollectionView(
             cardRepository: dependencyContainer.cardRepository,
             cardSetRepository: dependencyContainer.cardSetRepository,
+            pocketRepository: BundledPocketCatalogRepository(),
             cardOwnershipRepository: dependencyContainer.cardOwnershipRepository,
             deckRepository: dependencyContainer.deckRepository,
             preloadExpansionMetadataUseCase: dependencyContainer.makePreloadExpansionMetadataUseCase(),

@@ -10,7 +10,10 @@ struct CollectionView: View {
     @PTLStoredLayout("collectionSets") private var layout
     @State private var viewModel: CollectionViewModel
     @FocusState private var catalogSearchFocused: Bool
-    @State private var expansionPath: [CardSet] = []
+    @State private var expansionPath: [ExpansionCatalogRoute] = []
+    @State private var pocketCatalog: PocketCatalog?
+    @State private var pocketError = false
+    private let pocketRepository: (any PocketCatalogRepository)?
     @State private var queuedExpansion: CardSet?
     @State private var isScannerPresented = false
     @State private var isDeepCollectionPresented = false
@@ -30,6 +33,7 @@ struct CollectionView: View {
     init(
         cardRepository: CardRepository,
         cardSetRepository: CardSetRepository,
+        pocketRepository: (any PocketCatalogRepository)? = nil,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
         preloadExpansionMetadataUseCase: PreloadExpansionMetadataUseCase? = nil,
@@ -42,6 +46,7 @@ struct CollectionView: View {
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
+        self.pocketRepository = pocketRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.expansionViewPreferencesStore = expansionViewPreferencesStore
@@ -71,8 +76,10 @@ struct CollectionView: View {
             }
             .navigationTitle(L10n.Common.Tab.expansions)
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: CardSet.self) { set in
-                ExpansionView(
+            .navigationDestination(for: ExpansionCatalogRoute.self) { route in
+                switch route {
+                case let .physical(set):
+                    ExpansionView(
                     set: set,
                     cardRepository: cardRepository,
                     cardOwnershipRepository: cardOwnershipRepository,
@@ -81,7 +88,17 @@ struct CollectionView: View {
                     preferencesStore: expansionViewPreferencesStore,
                     logger: logger,
                     offlineDownloads: offlineDownloads
-                )
+                    )
+                case let .pocketSet(code):
+                    if let set = pocketCatalog?.sets.first(where: { $0.code == code }) {
+                        PocketSetView(set: set)
+                    }
+                case let .pocketCard(code, number):
+                    if let set = pocketCatalog?.sets.first(where: { $0.code == code }),
+                       let card = set.cards.first(where: { $0.number == number }) {
+                        PocketCardDetailView(set: set, card: card)
+                    }
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
                 openQueuedExpansion()
@@ -183,7 +200,20 @@ struct CollectionView: View {
                 await viewModel.load()
             }
             .task(id: viewModel.catalogScope) {
-                await viewModel.enrichJapaneseIfNeeded()
+                if viewModel.catalogScope == .pocket {
+                    if pocketCatalog == nil, let pocketRepository {
+                        do {
+                            let catalog = try await pocketRepository.catalog()
+                            try Task.checkCancellation()
+                            pocketCatalog = catalog
+                            pocketError = false
+                        } catch is CancellationError {} catch {
+                            pocketError = true
+                        }
+                    }
+                } else {
+                    await viewModel.enrichJapaneseIfNeeded()
+                }
             }
         }
     }
@@ -191,7 +221,7 @@ struct CollectionView: View {
     private func openExpansion(_ set: CardSet) {
         guard expansionPath.isEmpty, queuedExpansion == nil else { return }
         guard catalogSearchFocused else {
-            expansionPath.append(set)
+            expansionPath.append(.physical(set))
             return
         }
         // Don't mount the detail's search field while the catalog's field is
@@ -203,7 +233,7 @@ struct CollectionView: View {
     private func openQueuedExpansion() {
         guard let set = queuedExpansion, !catalogSearchFocused else { return }
         queuedExpansion = nil
-        expansionPath.append(set)
+        expansionPath.append(.physical(set))
     }
 
     /// Avoid overlapping the navigation bar's native search controller
@@ -238,12 +268,14 @@ struct CollectionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PTLSpacing.section) {
                 catalogSearchField
-                if viewModel.hasJapaneseSets {
+                if viewModel.hasJapaneseSets || pocketRepository != nil {
                     Picker(
                         L10n.Collection.Catalog.scopeAccessibility,
                         selection: Bindable(viewModel).catalogScope
                     ) {
-                        ForEach(CollectionCatalogScope.allCases, id: \.self) { scope in
+                        ForEach(CollectionCatalogScope.allCases.filter { scope in
+                            (scope != .japanese || viewModel.hasJapaneseSets) && (scope != .pocket || pocketRepository != nil)
+                        }, id: \.self) { scope in
                             Text(scope.label).tag(scope)
                         }
                     }
@@ -251,6 +283,15 @@ struct CollectionView: View {
                     .accessibilityLabel(L10n.Collection.Catalog.scopeAccessibility)
                 }
 
+                if viewModel.catalogScope == .pocket {
+                    if let pocketCatalog {
+                        PocketCatalogBrowser(catalog: pocketCatalog, search: viewModel.searchText, sortMode: viewModel.sortMode)
+                    } else if pocketError {
+                        Text("Catalogo Pocket non disponibile.")
+                    } else {
+                        ProgressView("Caricamento Pocket")
+                    }
+                } else {
                 CollectionOverviewHeader(
                     viewModel: viewModel,
                     syncCoordinator: backgroundCardSyncCoordinator,
@@ -291,6 +332,7 @@ struct CollectionView: View {
                     setsList.onAppear {
                         PerformanceSignpost.event("Collection.GridAppeared")
                     }
+                }
                 }
             }
             .padding(
@@ -333,13 +375,22 @@ struct CollectionView: View {
         return series.name
     }
 
+    private struct CatalogSection: Identifiable {
+        struct ID: Hashable { let seriesID: String; let language: CardLanguage? }
+        let series: Series
+        let summaries: [CollectionSetSummary]
+        var id: ID { ID(seriesID: series.id, language: summaries.first?.cardSet.language) }
+    }
+
     private var setsList: some View {
         LazyVGrid(
             columns: setsColumns,
             spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md,
             pinnedViews: .sectionHeaders
         ) {
-            ForEach(viewModel.filteredGroupedSummaries, id: \.0.id) { series, summaries in
+            ForEach(viewModel.filteredGroupedSummaries.map { CatalogSection(series: $0.0, summaries: $0.1) }) { group in
+                let series = group.series
+                let summaries = group.summaries
                 Section {
                     ForEach(summaries) { summary in
                         Button { openExpansion(summary.cardSet) } label: {

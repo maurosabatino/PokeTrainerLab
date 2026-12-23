@@ -21,11 +21,13 @@ enum CollectionSortMode: CaseIterable {
 enum CollectionCatalogScope: CaseIterable {
     case international
     case japanese
+    case pocket
 
     var label: String {
         switch self {
         case .international: L10n.Collection.Catalog.international
         case .japanese: L10n.Collection.Catalog.japanese
+        case .pocket: "Pocket"
         }
     }
 
@@ -33,6 +35,7 @@ enum CollectionCatalogScope: CaseIterable {
         switch self {
         case .international: set.language != .japanese
         case .japanese: set.language == .japanese
+        case .pocket: false
         }
     }
 }
