@@ -95,7 +95,8 @@ final class PhysicalExpansionUITests: XCTestCase {
         let grid = XCTAttachment(screenshot: app.screenshot()); grid.name = "MCD24 grid"; grid.lifetime = .keepAlways; add(grid)
         first.tap()
         XCTAssertTrue(app.navigationBars["Charizard"].waitForExistence(timeout: 20))
-        let detail = XCTAttachment(screenshot: app.screenshot()); detail.name = "MCD24 native detail"; detail.lifetime = .keepAlways; add(detail)
+        Thread.sleep(forTimeInterval: 3)
+        let detail = XCTAttachment(screenshot: app.screenshot()); detail.name = "MCD24 artwork-derived native detail"; detail.lifetime = .keepAlways; add(detail)
         let counter = app.staticTexts["cardLens.pageCounter"]
         XCTAssertTrue(counter.waitForExistence(timeout: 10))
         XCTAssertEqual(counter.label, "1 / 15")
@@ -105,6 +106,9 @@ final class PhysicalExpansionUITests: XCTestCase {
         let nextPage = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "2 / 15"), object: counter)
         XCTAssertEqual(XCTWaiter.wait(for: [nextPage], timeout: 20), .completed)
         XCTAssertFalse(app.descendants(matching: .any)["cardFullscreen.stock"].firstMatch.exists, "Paging must not present fullscreen")
+        Thread.sleep(forTimeInterval: 3)
+        let nextDetail = XCTAttachment(screenshot: app.screenshot())
+        nextDetail.name = "MCD24 artwork-derived next card"; nextDetail.lifetime = .keepAlways; add(nextDetail)
         let previous = app.buttons["cardLens.previousCard"]
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: previous)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)

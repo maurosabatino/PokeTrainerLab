@@ -80,10 +80,8 @@ extension CardDetailView {
             .padding(.vertical, PTLSpacing.xs)
             .frame(maxWidth: .infinity)
             .background {
-                RadialGradient(
-                    colors: [appTheme.palette.accentSoft, appTheme.palette.background],
-                    center: .center, startRadius: 12, endRadius: 210
-                )
+                CardArtworkBackdrop(candidates: card.images.frontCandidates, presentation: .detail)
+                    .padding(.horizontal, -PTLSpacing.md)
             }
             .overlay(alignment: .bottomTrailing) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
