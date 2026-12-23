@@ -12,7 +12,8 @@ final class CatalogAuditTests: XCTestCase {
 
     func testStructuralCountsDoNotConfuseFinishRowsWithCollectorPositions() {
         let normal = TestCardFactory.make(.init(id: "first", setCode: "sv01", collectorNumberNumerator: "001"))
-        let reverse = TestCardFactory.make(.init(id: "second", setCode: "sv01", collectorNumberNumerator: "1", foil: CardFoil(type: "reverse")))
+        let reverse = TestCardFactory.make(.init(id: "second", setCode: "sv01", collectorNumberNumerator: "1",
+                                                foil: CardFoil(type: "reverse")))
         let populated = CardSet(id: "sv01", code: "sv01", name: "Fixture", abbreviation: "SVI", language: .english,
                                 recordsCount: 2, totalCount: 2, seriesID: "sv", sortOrder: 0)
         let empty = CardSet(id: "other", code: "other", name: "Other", abbreviation: "O", language: .english,

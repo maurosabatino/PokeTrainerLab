@@ -18,6 +18,7 @@ private actor CatalogArtworkProbe {
         let task = Task<CatalogArtworkStatus, Never> {
             do {
                 try await Task.sleep(for: .milliseconds(300))
+                guard !self.unavailableHosts.contains(host) else { return .inconclusive }
                 let response = try await PTLImageDownload.inspect(session: session, url: url)
                 switch response.statusCode {
                 case 200..<300:
