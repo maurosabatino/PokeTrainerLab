@@ -113,6 +113,10 @@ xcodebuild test -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
 
 ## Development Rules
 
+- Work directly in Mauro's existing repository checkout and the agreed branch. Never create or edit source in temporary folders or ephemeral clones. Generated build/test outputs belong only in the repository's ignored output directories.
+- Every completed development milestone must be committed and pushed to the agreed branch. Verify the local commit, the remote branch SHA and a clean scoped working tree before calling it done. Commit and push verified partial milestones during longer work; do not allow days of unpublished changes to accumulate. Never force-push or include unrelated user changes. If push is blocked or the branch diverges, report the exact blocker rather than claiming completion.
+- All data repairs, generators and migrations must be deterministic and executable without an LLM. Preserve versioned source inputs/provenance, identity checks and automated validation; no hardcoded ad-hoc fixes for individual cards.
+
 - Before editing, inspect the relevant files and nearby patterns. Use `Docs/agents/file-map.yml` when locating behavior.
 - Preserve user changes in the working tree. Do not revert unrelated modifications.
 - Avoid hardcoded data in Views. Views should render state from ViewModels, preview fixtures, or injected mock repositories.
