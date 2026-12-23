@@ -1,6 +1,32 @@
 import XCTest
 
 final class PhysicalExpansionUITests: XCTestCase {
+    func testJapaneseSetBrandingCatalog() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        let expansions = app.tabBars.buttons["Espansioni"]
+        XCTAssertTrue(expansions.waitForExistence(timeout: 45))
+        expansions.tap()
+        let japanese = app.buttons["Giapponese"]
+        XCTAssertTrue(japanese.waitForExistence(timeout: 25))
+        japanese.tap()
+        let anniversary = app.buttons["expansions.set.M6a.ja-JP"]
+        XCTAssertTrue(anniversary.waitForExistence(timeout: 30))
+        // Network artwork is an asynchronous visual surface. Capture its settled
+        // state so the actual logos can be reviewed, not only the row labels.
+        Thread.sleep(forTimeInterval: 4)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Japanese expansion wordmarks"
+        shot.lifetime = .keepAlways
+        add(shot)
+        anniversary.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["expansion.card.M6a-001_ja-JP"].firstMatch.waitForExistence(timeout: 30))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(anniversary.waitForExistence(timeout: 15))
+    }
+
     func testMcDonaldsArtworkOrderAndNativeDetailBack() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -99,6 +99,29 @@ final class RecoveredCatalogArtworkTests {
         #expect((unlimited.front) == nil)
     }
 
+    @Test(arguments: [
+        ("M6a", "a1cedead1e16095bea12f375531cf3cb.avif"),
+        ("M6", "564d12db1ef2cccbfc67f1f38df41dd5.avif"),
+        ("M5", "123e34ad1db8bffdbfe18c8b93971e1c.avif"),
+        ("BW1a", "ccd84b7e3ede9701692b7eb694c30f88.avif"),
+        ("BW1b", "7dc07205bdbb2521b2ad6c8abc2711d2.avif"),
+        ("XY8b", "79e33c1a3d08b4834c1af76c38689a66.avif")
+    ])
+    func testJapaneseSetUsesExactWordmarkBeforeSymbolAndPackaging(code: String, filename: String) throws {
+        let set = CardSet(id: code, code: code, name: code, abbreviation: code,
+                          language: .japanese, recordsCount: 1, seriesID: "M", sortOrder: 0)
+        let restored = RecordMappers.domain(from: RecordMappers.record(from: set))
+        #expect(restored.brandingURLCandidates.first?.host == "img.cardcorpus.com")
+        #expect(restored.brandingURLCandidates.first?.lastPathComponent == filename)
+        #expect(restored.brandingURLCandidates.contains { $0.host == "www.pokemon-card.com" })
+        #expect(RecoveredCatalogArtwork.brandingURLs(set: code, language: .appDefault).isEmpty)
+    }
+
+    @Test
+    func testAmbiguousSourceSetDoesNotInheritTripletBeatBranding() {
+        #expect(RecoveredCatalogArtwork.brandingURLs(set: "CS1a", language: .japanese).isEmpty)
+    }
+
     @Test
     func testBrandingIndexIsExactAndProviderBounded() {
         let urls = RecoveredCatalogArtwork.brandingURLs(set: "me01", language: CardLanguage(identifier: "de-DE"))

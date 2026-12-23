@@ -12,7 +12,7 @@ struct SetBrandingView: View {
 
     var body: some View {
         if cardSet.language == .japanese,
-           cardSet.logoURL == nil, cardSet.officialJapanesePackageURL == nil {
+           cardSet.brandingURLCandidates.isEmpty {
             typographicTile
         } else {
             CachedAsyncImage(urls: cardSet.brandingURLCandidates, bucket: .thumbnail) { phase in

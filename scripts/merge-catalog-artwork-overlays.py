@@ -34,7 +34,11 @@ def merge(paths):
                 merged = result.setdefault(field, {}).setdefault(key, [])
                 for candidate in candidates:
                     url = urlparse(candidate)
-                    if url.scheme != 'https' or url.hostname not in HOSTS or url.username or url.password or url.fragment:
+                    publisher_packaging = (field == 'branding' and parts[0] == 'ja-JP'
+                        and url.hostname == 'www.pokemon-card.com' and not url.query
+                        and url.path.startswith(('/products/', '/assets/images/products/'))
+                        and Path(url.path).suffix.lower() in {'.jpg', '.jpeg', '.png', '.webp'})
+                    if url.scheme != 'https' or (url.hostname not in HOSTS and not publisher_packaging) or url.username or url.password or url.fragment:
                         raise ValueError(f'Unverified or indirect asset URL: {key}')
                     if url.hostname == 'pokeka-chart.com' and not url.path.startswith('/assets/card-images/'):
                         raise ValueError(f'Not a direct Pokeka Chart image: {key}')

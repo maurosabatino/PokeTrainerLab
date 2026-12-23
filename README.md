@@ -18,3 +18,4 @@ Full documentation lives in [`Docs/`](Docs/README.md):
 - [Data Flow](Docs/03%20Architecture/DataFlow.md) — loading strategy, caching, threading
 - [Card Identity](Docs/03%20Architecture/CardIdentity.md) — variantID / functionalCardID / deckLimitID
 - [Design System](Docs/03%20Architecture/DesignSystem.md) — PTL tokens and components
+- [Japanese expansion branding](Docs/architecture/japanese-set-branding.md) — reproducible logo and packaging recovery

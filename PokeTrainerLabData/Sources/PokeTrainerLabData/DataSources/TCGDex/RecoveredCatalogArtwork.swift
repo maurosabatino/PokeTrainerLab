@@ -61,7 +61,17 @@ enum RecoveredCatalogArtwork {
 
     static func brandingURLs(set: String, language: CardLanguage) -> [URL] {
         guard repair?.schemaVersion == 1 else { return [] }
-        return (repair?.branding["\(language.identifier)|\(set.lowercased())"] ?? []).compactMap(asset)
+        return (repair?.branding["\(language.identifier)|\(set.lowercased())"] ?? []).compactMap { raw in
+            if language == .japanese, let url = URL(string: raw),
+               url.scheme == "https", url.host == "www.pokemon-card.com",
+               url.user == nil, url.password == nil, url.fragment == nil, url.query == nil,
+               (url.path.hasPrefix("/products/") || url.path.hasPrefix("/assets/images/products/")),
+               ["jpg", "jpeg", "png", "webp"].contains(url.pathExtension.lowercased()) {
+                // Product art from the official Japanese catalogue, not a card scan.
+                return url
+            }
+            return asset(raw)
+        }
     }
 
     private static func englishURL(set: String, number: String) -> URL? {
