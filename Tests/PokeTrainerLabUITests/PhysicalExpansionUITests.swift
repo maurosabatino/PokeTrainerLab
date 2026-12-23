@@ -191,6 +191,8 @@ final class PhysicalExpansionUITests: XCTestCase {
             option.tap()
             let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", finish), object: stock)
             XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 15), .completed)
+            // Allow the on-demand front and optical maps to settle before the evidence capture.
+            Thread.sleep(forTimeInterval: 3)
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "Prismatic fullscreen \(finish)"
             shot.lifetime = .keepAlways

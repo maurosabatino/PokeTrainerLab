@@ -66,12 +66,14 @@ struct CatalogArchive: Sendable {
         let artwork: Artwork
         let pocket: Pocket
         let printingCorrections: [Artwork.Entry]?
+        let liveArtwork: [Artwork.Entry]?
     }
     let root: URL
     let index: Index
     private let artworkIndex: [String: Artwork.Entry]
     private let pocketIndex: [String: Pocket.Entry]
     private let correctionsIndex: [String: Artwork.Entry]
+    private let liveIndex: [String: Artwork.Entry]
 
     private static let packaged: Result<Self, Error> = Result {
         guard let root = Bundle.module.url(forResource: "Catalog", withExtension: nil) else {
@@ -119,6 +121,15 @@ struct CatalogArchive: Sendable {
             }
         }
         correctionsIndex = corrections
+        var live: [String: Artwork.Entry] = [:]
+        for entry in index.liveArtwork ?? [] {
+            guard entry.file.path == "live-artwork/" + (try Self.setPath(language: entry.language, code: entry.code)),
+                  entry.entryCount > 0, paths.insert(entry.file.path).inserted,
+                  live.updateValue(entry, forKey: Self.key(language: entry.language, code: entry.code)) == nil else {
+                throw CatalogResourceIntegrityError("Duplicate/invalid Live artwork shard")
+            }
+        }
+        liveIndex = live
         var paperKeys = Set<String>()
         for entry in index.paper.sets {
             guard entry.file.path == "paper/" + (try Self.setPath(language: entry.language, code: entry.code)),
@@ -171,6 +182,9 @@ struct CatalogArchive: Sendable {
     func printingCorrectionEntry(language: String, code: String) -> Artwork.Entry? {
         correctionsIndex[Self.key(language: language, code: code)]
     }
+    func liveArtworkEntry(language: String, code: String) -> Artwork.Entry? {
+        liveIndex[Self.key(language: language, code: code)]
+    }
     func pocketSummaries() -> PocketCatalog {
         PocketCatalog(schemaVersion: 1, sets: index.pocket.sets.map { $0.metadata.summary(count: $0.cardCount) })
     }
@@ -185,7 +199,7 @@ struct CatalogArchive: Sendable {
     }
     func validate() throws {
         let files = [index.paper.manifest, index.paper.series] + index.paper.sets.map(\.file)
-            + index.artwork.sets.map(\.file) + index.pocket.sets.map(\.file) + (index.printingCorrections ?? []).map(\.file)
+            + index.artwork.sets.map(\.file) + index.pocket.sets.map(\.file) + (index.printingCorrections ?? []).map(\.file) + (index.liveArtwork ?? []).map(\.file)
         let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])
         var actual = Set<String>()
         while let url = enumerator?.nextObject() as? URL {
@@ -204,6 +218,7 @@ struct CatalogArchive: Sendable {
         for file in files { try Task.checkCancellation(); _ = try data(file) }
         for entry in index.artwork.sets { _ = try CatalogArtworkShard.decode(from: self, entry: entry) }
         for entry in index.printingCorrections ?? [] { _ = try PrintingFinishCorrectionShard.decode(from: self, entry: entry) }
+        for entry in index.liveArtwork ?? [] { _ = try TCGLiveArtworkShard.decode(from: self, entry: entry) }
         for entry in index.pocket.sets { _ = try pocketSet(code: entry.metadata.code) }
     }
 }

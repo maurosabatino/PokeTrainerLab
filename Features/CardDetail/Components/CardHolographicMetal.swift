@@ -78,10 +78,10 @@ struct CardFullscreenArtwork: View {
         ZStack {
             art.modifier(CardSatinLight(pitch: live.tiltXDegrees, yaw: live.tiltYDegrees))
             if let foil = images.foil {
-                foilLayer(url: foil)
+                foilLayer(url: foil, profile: images.opticalProfile)
             }
             if let etch = images.etch {
-                etchLayer(url: etch)
+                etchLayer(url: etch, reverseMask: card.foil?.isReverse == true ? images.foil : nil)
             }
         }
         .compositingGroup()
@@ -97,12 +97,19 @@ struct CardFullscreenArtwork: View {
         }
     }
 
-    private func foilLayer(url: URL) -> some View {
+    private func foilLayer(url: URL, profile: String?) -> some View {
         CachedAsyncImage(url: url, bucket: .fullscreen) { phase in
             if case let .success(image) = phase {
                 let mask = image.resizable().scaledToFit().luminanceToAlpha()
                 if context.quality == .legacy {
                     PTLColors.overlayText.opacity(0.14).mask { mask }
+                } else if let profile {
+                    mask.colorEffect(ShaderLibrary.ptlLiveFoilMask(
+                        .boundingRect,
+                        .float2(Float(context.uniforms.tiltX), Float(context.uniforms.tiltY)),
+                        .float(Float(max(0.40, context.uniforms.intensity))),
+                        .float(Self.opticalMode(profile))
+                    ))
                 } else {
                     mask.colorEffect(ShaderLibrary.ptlSatinFoilMask(
                         .boundingRect,
@@ -119,13 +126,27 @@ struct CardFullscreenArtwork: View {
         .accessibilityHidden(true)
     }
 
-    private func etchLayer(url: URL) -> some View {
+    /// Original Metal approximations of distinct optical families, not
+    /// shader binaries or code extracted from the game.
+    private static func opticalMode(_ profile: String) -> Float {
+        switch profile {
+        case "FlatSilver", "Tinsel": 0
+        case "SvHolo", "SwHolo": 1
+        case "Rainbow", "SvUltra", "SvUltraScodix", "RadiantHolo", "SwSecret", "PikachuFoil": 2
+        case "Cosmos", "Celebrations": 3
+        case "SunPillar", "SunBeam", "AngledPillars": 4
+        default: 1
+        }
+    }
+
+    private func etchLayer(url: URL, reverseMask: URL?) -> some View {
         CachedAsyncImage(url: url, bucket: .fullscreen) { phase in
             if case let .success(image) = phase {
                 image.resizable().scaledToFit().layerEffect(
                     ShaderLibrary.ptlEtchRelief(
                         .float2(Float(context.uniforms.tiltX), Float(context.uniforms.tiltY)),
-                        .float(Float(max(0.35, context.uniforms.intensity)))
+                        .float(Float(max(0.35, context.uniforms.intensity))),
+                        .float(reverseMask == nil ? 0.14 : 0.52)
                     ),
                     maxSampleOffset: CGSize(width: 2, height: 2),
                     isEnabled: context.quality != .legacy
@@ -134,8 +155,21 @@ struct CardFullscreenArtwork: View {
                 Color.clear
             }
         }
+        .mask {
+            if let reverseMask {
+                CachedAsyncImage(url: reverseMask, bucket: .fullscreen) { phase in
+                    if case let .success(image) = phase {
+                        image.resizable().scaledToFit().luminanceToAlpha()
+                    } else {
+                        Color.clear
+                    }
+                }
+            } else {
+                Rectangle()
+            }
+        }
         .blendMode(.softLight)
-        .opacity(context.quality == .legacy ? 0.25 : 0.40)
+        .opacity(context.quality == .legacy ? 0.12 : 0.42)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

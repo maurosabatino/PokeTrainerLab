@@ -4591,6 +4591,268 @@
     ]
   },
   "completeGlobalCatalog": false,
+  "liveArtwork": [
+    {
+      "code": "30th",
+      "entryCount": 139,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/30th.json",
+        "sha256": "50a570fc8ce4b5dd051866370d3ca46600b7564c9c1695bb7e8deeb4adc9cdcc",
+        "size": 69225
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "me01",
+      "entryCount": 186,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/me01.json",
+        "sha256": "4393a99fdee6114f01909c9799d895085a00079310565c7cf9447fb38d20534b",
+        "size": 85703
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "me02.5",
+      "entryCount": 293,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/me02.5.json",
+        "sha256": "2f17c81e93a06880207188b339118cb72534a10003523f453e3c73bb3d597f10",
+        "size": 118303
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "me02",
+      "entryCount": 125,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/me02.json",
+        "sha256": "7ae6703fed305142a90a77e22afdfe45965ea9cd4ac69cbd5d5603f7a788464b",
+        "size": 57619
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "me03",
+      "entryCount": 115,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/me03.json",
+        "sha256": "d1e5c1d861465b98a97d34261e380efa58c38395d2736439a1a3984ea2e1e6b5",
+        "size": 53363
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "me04",
+      "entryCount": 113,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/me04.json",
+        "sha256": "8479d9ed456e5b05d10cba3fd517b7d662e3144922c932ac501a360b018c5d3c",
+        "size": 51761
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "me05",
+      "entryCount": 117,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/me05.json",
+        "sha256": "1d49147fd6238059e27b5fb03a0b631eca5fde841eb97984e18aff078e803496",
+        "size": 53239
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "me06",
+      "entryCount": 137,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/me06.json",
+        "sha256": "f81c18709ac391bec8f963c5304207a446f7b048d74df89d313729ccb56a8bd2",
+        "size": 62956
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "mep",
+      "entryCount": 94,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/mep.json",
+        "sha256": "226d47187908110e9826f44a8f2c45f8dc2a01f10fa8588918cb01e35bfd2cff",
+        "size": 36024
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv01",
+      "entryCount": 256,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv01.json",
+        "sha256": "0016aef14faec9817a9037e5ea1b917b7b75911e040d8f2fec8e89aedc5bfec7",
+        "size": 119472
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv02",
+      "entryCount": 277,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv02.json",
+        "sha256": "c137be821e253b2564b9dde28f132c9beb5c9e4f3624fe198b570dbfa1e0bbc6",
+        "size": 126286
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv03.5",
+      "entryCount": 207,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv03.5.json",
+        "sha256": "30006dfd0ea367e253d0777192e6cbabaaca23a671b0a57923febd29104b3134",
+        "size": 98944
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv03",
+      "entryCount": 229,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv03.json",
+        "sha256": "a43a74a28c1b3003577805584e5abce5a18509a194ffe73b2ca17a846c245c59",
+        "size": 108520
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv04.5",
+      "entryCount": 245,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv04.5.json",
+        "sha256": "6b95f8510751be08cfc8572065cde5562fe51ff811d843a1466d65b4ad87224d",
+        "size": 104352
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv04",
+      "entryCount": 266,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv04.json",
+        "sha256": "b43271cd7eae8871b93ff43e1dfe8bcfb2a850a2953db1f79baee3f0a50686fa",
+        "size": 120448
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv05",
+      "entryCount": 212,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv05.json",
+        "sha256": "63d3fccf02f852bade49b8211dff4fa9b56d328d209e6853f1d6aaaf4a7f96e0",
+        "size": 97802
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv06.5",
+      "entryCount": 97,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv06.5.json",
+        "sha256": "77e2cc1ef6ccadf41cda6930c363bef4d24a28e0f6b2a186648ad06600fe9546",
+        "size": 44373
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv06",
+      "entryCount": 220,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv06.json",
+        "sha256": "3e2f1d30fc58d4d50d8bdbb1382b92890a69cccc3543b69f3b34df918c2a56f1",
+        "size": 101354
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv07",
+      "entryCount": 173,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv07.json",
+        "sha256": "b031dc5bcf2ee59d9efeca301028dc574258a497ef61b334ff19780ac506ae33",
+        "size": 80910
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv08.5",
+      "entryCount": 175,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv08.5.json",
+        "sha256": "45ffc2eccbe5a4232cb93c392998e2793d3263f1f287061c29e3e54108a9183e",
+        "size": 106325
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv08",
+      "entryCount": 246,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv08.json",
+        "sha256": "bd98889bfb117f62b52f80303003258f881f637a6fda682b06e709f55cc8c197",
+        "size": 113416
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv09",
+      "entryCount": 187,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv09.json",
+        "sha256": "d3c60f9275875ebf8a53e438c8661a6041aa2a1395629d31eed00cb44e51d949",
+        "size": 89075
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv10.5b",
+      "entryCount": 172,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv10.5b.json",
+        "sha256": "b1db7fe4cfd30612af604d588e72dec618f6ea6b2dc7bf17a86fed1f11125df3",
+        "size": 77568
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv10.5w",
+      "entryCount": 173,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv10.5w.json",
+        "sha256": "9607c2779f30dd1e9354042c945efb352a8493273e2c9f6fc9ee1a1ada1411a7",
+        "size": 77721
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "sv10",
+      "entryCount": 238,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/sv10.json",
+        "sha256": "242cbdaaac00451a35825ffe7ca5cf62de58e959fbdc0e2de8102be5438d7dc7",
+        "size": 112203
+      },
+      "language": "it-IT"
+    },
+    {
+      "code": "svp",
+      "entryCount": 176,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/svp.json",
+        "sha256": "37bf28d02e68d2f850b68437210e4e49b52efefa086faabcdac29ffa338f3cc1",
+        "size": 67488
+      },
+      "language": "it-IT"
+    }
+  ],
   "paper": {
     "cardCount": 51257,
     "manifest": {
@@ -10612,6 +10874,6 @@
       "language": "ja-JP"
     }
   ],
-  "revision": "422cd675299dd6b225e87363b9bde532f3db969318be246e3ce5b737935eaf55",
+  "revision": "9114dcc30d1a1174f656ec04ea448d572f51ff23b49253a7d13e17007d2d177e",
   "schemaVersion": 1
 }

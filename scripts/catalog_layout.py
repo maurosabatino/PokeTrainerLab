@@ -151,8 +151,17 @@ def build_index(root,provenance,pocket_sources):
             if key!=entry['providerCardID']+'_'+lang+'__reverse' or not entry['providerCardID'].startswith(code+'-') or entry['fromType']!='reverse' or entry['mask']!='reverse' or not entry['toType'].startswith('reverse+foil-') or not entry['providerProducts'] or not entry['publicProducts']:raise ValueError('invalid printing correction')
         corrections.append(dict(language=lang,code=code,entryCount=len(row['entries']),file=descriptor(root,relative)))
     if corrections:result['printingCorrections']=corrections
+    live=[]
+    for path in sorted((root/'live-artwork').rglob('*.json')):
+        row=read(path);lang,code=row['language'],row['setCode'];relative=path.relative_to(root).as_posix()
+        if relative!='live-artwork/'+paper_path(lang,code) or row['schemaVersion']!=1 or not row['entries']:raise ValueError('invalid Live artwork shard')
+        for base,entry in row['entries'].items():
+            if not base.startswith(code+'-') or not entry['variants'] or not re.fullmatch('[a-f0-9]{32}',entry['hash128']):raise ValueError('invalid Live printing')
+            if any(not (v==base+'_'+lang or v.startswith(base+'_'+lang+'__')) for v in entry['variants']):raise ValueError('invalid Live variant')
+        live.append(dict(language=lang,code=code,entryCount=len(row['entries']),file=descriptor(root,relative)))
+    if live:result['liveArtwork']=live
     result['revision']=hashlib.sha256(encode(result)).hexdigest()
-    expected={'index.json',result['paper']['manifest']['path'],series['path'],*(x['file']['path'] for x in paper_sets+artwork+pockets+corrections)}
+    expected={'index.json',result['paper']['manifest']['path'],series['path'],*(x['file']['path'] for x in paper_sets+artwork+pockets+corrections+live)}
     actual={p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     if actual-{'index.json'}!=expected-{'index.json'}:raise ValueError(f'unlisted catalog files: {actual^expected}')
     return result

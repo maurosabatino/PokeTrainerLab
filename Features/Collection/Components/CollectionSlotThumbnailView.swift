@@ -203,29 +203,53 @@ struct VerifiedCardFinishFront<Content: View, Fallback: View>: View {
 
     private struct Resolution {
         let id: String
-        let images: CardImages
+        let live: CardImages?
+        let malie: CardImages?
     }
 
+    private var useLive: Bool { bucket == .detail || bucket == .fullscreen }
+
     var body: some View {
-        if MalieFinishArtwork.isEligible(card) {
-            Group {
-                if let resolved, resolved.id == card.id, let front = resolved.images.front {
+        Group {
+            if let resolved, resolved.id == card.id {
+                if let images = resolved.live, let front = images.front {
                     CachedAsyncImage(url: front, bucket: bucket) { phase in
-                        if case let .success(image) = phase {
-                            content(image, resolved.images)
-                        } else {
+                        switch phase {
+                        case let .success(image):
+                            content(image, images)
+                        case .failure:
+                            malieFallback(resolved.malie)
+                        default:
                             fallback()
                         }
                     }
                     .id(front)
                 } else {
+                    malieFallback(resolved.malie)
+                }
+            } else {
+                fallback()
+            }
+        }
+        .task(id: card.id) {
+            guard useLive || MalieFinishArtwork.isEligible(card) else { return }
+            let live = useLive ? await TCGLiveMaterialArtwork.images(for: card) : nil
+            let malie = await MalieFinishArtwork.images(for: card)
+            guard !Task.isCancelled else { return }
+            resolved = Resolution(id: card.id, live: live, malie: malie)
+        }
+    }
+
+    @ViewBuilder private func malieFallback(_ images: CardImages?) -> some View {
+        if let images, let front = images.front {
+            CachedAsyncImage(url: front, bucket: bucket) { phase in
+                if case let .success(image) = phase {
+                    content(image, images)
+                } else {
                     fallback()
                 }
             }
-            .task(id: card.id) {
-                guard let images = await MalieFinishArtwork.images(for: card), !Task.isCancelled else { return }
-                resolved = Resolution(id: card.id, images: images)
-            }
+            .id(front)
         } else {
             fallback()
         }
@@ -242,7 +266,7 @@ struct StaticCardFinishPreview: View {
             CachedAsyncImage(url: url, bucket: bucket) { phase in
                 if case let .success(image) = phase {
                     if images.etch != nil {
-                        image.resizable().scaledToFit().blendMode(.softLight).opacity(0.35)
+                        image.resizable().scaledToFit().blendMode(.softLight).opacity(images.opticalProfile == nil ? 0.35 : 0.16)
                     } else {
                         LinearGradient(
                             colors: [.clear, PTLColors.overlayText, .clear],

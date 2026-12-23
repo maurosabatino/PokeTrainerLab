@@ -97,6 +97,8 @@ final class BoundedHTTPDownloadTests {
     func testRedirectPolicyHostComparison() throws {
         let policy = BoundedHTTPRedirectPolicy.sameHostHTTPS
         let original = try #require(URL(string: "https://api.example.com/v2"))
+        #expect(BoundedHTTPRedirectPolicy.noRedirectHTTPS.allowsInitial(original))
+        #expect(!BoundedHTTPRedirectPolicy.noRedirectHTTPS.allowsRedirect(from: original, to: original))
         #expect(policy.allowsRedirect(
             from: original, to: try #require(URL(string: "https://api.example.com/other"))
         ))

@@ -1,4 +1,5 @@
 import CryptoKit
+import PokeTrainerLabData
 import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import UIKit
@@ -17,6 +18,7 @@ actor ImagePipeline: PTLImagePipeline {
     let maxDiskBytes: Int64
 
     private let session: URLSession
+    private let liveBundles = TCGLiveBundleService()
     /// Decoded bitmaps keyed by URL + display bucket
     /// (`PTLImageDisplayBucket.cacheKey(for:)`): a thumbnail decode
     /// never serves a detail surface, and a fullscreen decode is never
@@ -195,7 +197,9 @@ actor ImagePipeline: PTLImagePipeline {
             // Streamed, 12 MB per-file cap, HTTPS-only redirects: an
             // oversized/hostile body is aborted mid-download and
             // never reaches disk.
-            let bytes = try await PTLImageDownload.data(session: session, url: url)
+            let bytes = TCGLiveMaterialArtwork.isReference(url)
+                ? try await liveBundles.imageData(for: url)
+                : try await PTLImageDownload.data(session: session, url: url)
             guard PTLImageDecoder.isDecodableImage(bytes) else {
                 throw PTLImagePipelineError.invalidImageData
             }
@@ -301,7 +305,7 @@ actor ImagePipeline: PTLImagePipeline {
         winnerStore.forget(for: candidates)
     }
 
-    func clearCache() throws {
+    func clearCache() async throws {
         for entry in inFlight.values { entry.task.cancel() }
         inFlight.removeAll()
         memoryCache.removeAllObjects()
@@ -316,6 +320,7 @@ actor ImagePipeline: PTLImagePipeline {
             try? FileManager.default.removeItem(at: file)
         }
         diskIndex = nil
+        await liveBundles.clear()
     }
 
     // MARK: - Disk cap (LRU)

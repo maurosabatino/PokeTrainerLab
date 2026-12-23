@@ -69,6 +69,8 @@ python3 -B scripts/export-catalog-snapshot.py --db "$QA_DIR/catalog.sqlite"
 python3 -B scripts/catalog_layout.py --check
 ```
 
+The optional Live artwork section is partitioned per physical set and contains only immutable official CDN references and verified material selectors. See [the TCG Live audit](tcgl-local-audit.md#native-runtime-integration-italian-physical-catalogue).
+
 The generators rehash the index after writing. Only the affected shard bytes
 change; unchanged files are not rewritten. `--import-repair <legacy.json>` is
 available for a separately generated repair overlay, and `--migrate-v1` is the

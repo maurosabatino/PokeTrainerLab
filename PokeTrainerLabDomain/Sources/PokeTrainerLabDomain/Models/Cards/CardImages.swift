@@ -1,6 +1,8 @@
 import Foundation
 
 public struct CardImages: Sendable, Hashable, Codable {
+    /// Verified optical material family from the printing's source, never inferred from rarity.
+    public let opticalProfile: String?
     public let front: URL?
     public let foil: URL?
     public let etch: URL?
@@ -16,7 +18,8 @@ public struct CardImages: Sendable, Hashable, Codable {
         return [front].compactMap { $0 }
     }
 
-    public init(front: URL?, foil: URL? = nil, etch: URL? = nil, artworkLanguage: CardLanguage? = nil, englishFallback: URL? = nil) {
+    public init(front: URL?, foil: URL? = nil, etch: URL? = nil, artworkLanguage: CardLanguage? = nil, englishFallback: URL? = nil, opticalProfile: String? = nil) {
+        self.opticalProfile = opticalProfile
         self.front = front
         self.foil = foil
         self.etch = etch

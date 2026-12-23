@@ -175,7 +175,7 @@ half4 ptlHolographicFoilMask(float2 position, half4 color, float4 bounds, float2
 // the tilt direction so etched lines catch light as the card moves.
 [[ stitchable ]]
 half4 ptlEtchRelief(float2 position, SwiftUI::Layer layer,
-                    float2 tilt, float intensity) {
+                    float2 tilt, float intensity, float materialContrast) {
     half4 center = layer.sample(position);
     if (center.a <= 0.001h) {
         return center;
@@ -186,9 +186,13 @@ half4 ptlEtchRelief(float2 position, SwiftUI::Layer layer,
     float lumY = dot(float3(layer.sample(position + float2(0.0, step)).rgb), float3(0.333));
     float2 gradient = float2(lumX - lumC, lumY - lumC);
     float2 lightDir = normalize(float2(0.6, -0.8) + tilt * 1.4);
-    float shade = clamp(1.0 + dot(gradient, lightDir) * 6.0 * intensity, 0.55, 1.7);
-    float3 rgb = min(float3(center.rgb) * shade, float3(center.a));
-    return half4(half3(rgb), center.a);
+    // A height/normal texture modulates reflected light, it is not an
+    // extra print on the artwork. Neutral grey has no soft-light effect.
+    float relief = clamp(dot(gradient, lightDir) * 1.6 * intensity, -0.36, 0.36);
+    // A restrained fixed component retains the engraved Ball motif at rest.
+    float structure = (lumC - 0.5) * materialContrast;
+    float neutral = clamp(0.5 + relief + structure, 0.0, 1.0) * float(center.a);
+    return half4(half3(neutral), center.a);
 }
 
 // Studio B: a broad fixed light for paper and a separate, tighter reflection
@@ -219,4 +223,36 @@ half4 ptlSatinFoilMask(float2 position, half4 color, float4 bounds, float2 tilt,
     // stays warm-neutral; mask alpha alone determines where it can appear.
     float alpha = min(float(color.a) * intensity * (0.18 + 0.77 * sheen), 1.0);
     return half4(half3(float3(1.0, 0.95, 0.83) * alpha), half(alpha));
+}
+
+// PTL's own light-response model. The exact printing whiteplate supplies
+// the spatial mask; only the reflected light varies with viewing angle.
+// No time uniform, no neighbouring samples and no synthetic card markings.
+[[ stitchable ]]
+half4 ptlLiveFoilMask(float2 position, half4 color, float4 bounds, float2 tilt, float intensity, float mode) {
+    float2 uv = (position - bounds.xy) / max(bounds.zw, float2(1.0));
+    float sweep = dot(uv - 0.5, float2(0.78, 0.63)) - tilt.x * 0.48 + tilt.y * 0.31;
+    float broad = exp(-sweep * sweep * 13.0);
+    float narrow = exp(-sweep * sweep * 95.0);
+    float3 light = float3(1.0, 0.97, 0.92);
+    float strength = 0.08 + 0.30 * broad + 0.11 * narrow;
+    float phase = 7.0 * sweep + 2.4 * tilt.x - 1.7 * tilt.y;
+    float3 spectrum = 0.66 + 0.34 * cos(phase + float3(0.0, 2.0944, 4.1888));
+    if (mode == 1.0) {
+        light = mix(light, spectrum, 0.42);
+        strength = 0.08 + 0.34 * broad;
+    } else if (mode == 2.0) {
+        light = mix(light, spectrum, 0.79);
+        strength = 0.13 + 0.44 * broad + 0.08 * narrow;
+    } else if (mode == 3.0) {
+        light = mix(light, spectrum, 0.28);
+        strength = 0.10 + 0.30 * broad + 0.13 * narrow;
+    } else if (mode == 4.0) {
+        // Directional pillar response to the viewing angle.
+        float column = dot(uv - 0.5, float2(0.98, 0.18)) - tilt.x * 0.56;
+        strength = 0.08 + 0.44 * exp(-column * column * 23.0);
+        light = mix(light, spectrum, 0.48);
+    }
+    float alpha = clamp(float(color.a) * intensity * strength, 0.0, 1.0);
+    return half4(half3(light * alpha), half(alpha));
 }

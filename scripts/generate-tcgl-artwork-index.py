@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Build a reference-only index from audited local tables and official CDN manifests.
+
+No card text, images or proprietary bundles are copied into the archive.
+Exact print + archetype + language + finish are required; ambiguity is omitted.
+"""
+import argparse
+from collections import defaultdict, Counter
+import re
+import runpy
+from pathlib import Path
+import catalog_layout as layout
+
+identity = runpy.run_path(str(Path(__file__).with_name('generate-malie-reprint-index.py')))
+aliases = identity['SET_ALIASES']
+number = identity['number']
+name = identity['canonical_name']
+
+def code_key(code):
+    return re.sub(r'(?<=[a-z-])0+(?=[0-9])', '', code.lower().replace('.', '-'))
+
+def material_for(card, rows):
+    finish = card['foil_type']
+    def matches(suffix, mask, effect=None, rarity=None):
+        return [(s,r) for s,r in rows if s == suffix and r['Foil Mask'] in mask
+                and (effect is None or r['Foil Effect'] == effect)
+                and (rarity is None or any(re.fullmatch(rarity+r'(?:Common|Uncommon|Rare)',token) for token in r['longFormID'].split('_')))]
+    if finish is None:
+        candidates = matches('std', {'None'}, 'NonFoil')
+    elif finish == 'holo':
+        candidates = matches('std', {'Holo','Etched'})
+        candidates = [(s,r) for s,r in candidates if r['Foil Effect'] not in {'NonFoil','Stamped','Cosmos'}]
+    elif card.get('set_code') == '30th' and finish in ('normal+stamp-30th-anniversary','holo+stamp-30th-anniversary'):
+        # The stamp is part of the 30C standard front, not a parallel.
+        # The digital game adds foil to regular physical nonfoils: keep the
+        # physical catalog finish authoritative and never attach that mask.
+        candidates = matches('std', {'None','Holo','Etched'})
+        if finish.startswith('holo'):
+            candidates = [(s,r) for s,r in candidates if r['Foil Mask'] in ('Holo','Etched')]
+    elif card.get('set_code') == 'mep' and finish == 'holo+stamp-set-logo' and '__' not in card['id']:
+        # Standard prerelease promo (not staff). Verified set-logo front
+        # belongs to the standard source promo, not a separate variant.
+        candidates = matches('std', {'Holo'})
+        candidates = [(s,r) for s,r in candidates if 'RareHolo' in r['longFormID'].split('_')]
+    elif finish == 'holo+foil-cosmos':
+        candidates = matches('std', {'Holo'}, 'Cosmos')
+    elif finish == 'reverse':
+        # The second parallel can also be labelled Reverse by the game.
+        # Do not silently use the first when distinct named finishes exist.
+        if any(s == 'ph2' for s,_ in rows): return None
+        candidates = matches('ph', {'Reverse'})
+    elif finish == 'reverse+foil-pokeball':
+        candidates = matches('sph', {'Etched'}, rarity='PokeBall')
+    elif finish == 'reverse+foil-masterball':
+        candidates = matches('mph', {'Etched'}, rarity='MasterBall')
+    else:
+        return None
+    if len(candidates) != 1: return None
+    suffix, row = candidates[0]
+    return dict(material='MaterialManifest' + ('' if suffix == 'std' else '_'+suffix),
+                effect=row['Foil Effect'], foil=row['Foil Mask'] != 'None' and finish != 'normal+stamp-30th-anniversary',
+                etch=row['Foil Mask'] == 'Etched' and finish != 'normal+stamp-30th-anniversary', finish=finish)
+
+def generate(local, cdn, root, crosswalk):
+    rows = defaultdict(list)
+    for record in local['rows']:
+        if record['language'] not in ('it','en'): continue
+        row = record['data']
+        match = re.fullmatch(r'([a-z0-9-]+)_([A-Za-z0-9]+)(?:_(std|ph|ph2|sph|mph))?',row['cardID'])
+        if not match: continue
+        code, num, suffix = match.groups()
+        if number(num) != number(row['EN Card #']): continue
+        rows[(record['language'],code_key(aliases.get(code, code)),number(num))].append((code,suffix or 'std',row))
+    assets = defaultdict(list)
+    for asset, refs in cdn['references'].items():
+        match = re.fullmatch(r'([a-z0-9-]+)_it_([a-z0-9]+)',asset)
+        if match and len(refs)==1:
+            code,num = match.groups()
+            assets[(code,number(num))].append(refs[0])
+    result = {}
+    stats = Counter()
+    for path in sorted((root/'paper/international/it-IT/sets').glob('*.json')):
+        shard = layout.read(path); code=shard['setCode']
+        if not code.startswith(('sv','me','30th')): continue
+        entries={}
+        for card in shard['cards']:
+            base=card['id'].split('_it-IT')[0]
+            key=(code_key(code),number(card['collector_number_numerator']))
+            proof=crosswalk.get(base)
+            archetype=card['archetype_id'] or (proof[1] if proof and proof[0]==card['deck_limit_id'] else None)
+            if not archetype: stats['missing archetype']+=1; continue
+            italian=rows[('it',*key)]
+            candidates=[(source,s,r) for source,s,r in italian if r['archetypeID']==archetype
+                        and name(r['IT Card Name'] or r['LocalizedCardName'])==name(card['name'])]
+            # Local installation may only contain an English card table.
+            # An independently matched Malie crosswalk proves the exact
+            # identity; Italian artwork must still be in the Italian CDN manifest.
+            if not italian and proof == [card['deck_limit_id'],archetype]:
+                candidates=[(source,s,r) for source,s,r in rows[('en',*key)] if r['archetypeID']==archetype]
+            sources={s for s,_,_ in candidates}
+            if len(sources)!=1: stats['identity not unique']+=1; continue
+            source=next(iter(sources)); refs=assets[(source,key[1])]
+            if len(refs)!=1: stats['asset not unique']+=1; continue
+            ref=refs[0]
+            plan=material_for(card,[(s,r) for _,s,r in candidates])
+            if plan is None: stats['finish not proven']+=1; continue
+            entry=entries.setdefault(base,dict(asset=ref['asset'],url=ref['url'],hash128=ref['hash128'],
+                                               deckLimitID=card['deck_limit_id'],archetypeID=archetype,variants={}))
+            entry['variants'][card['id']]=plan
+            stats['mapped']+=1
+        if entries: result[code]=dict(schemaVersion=1,language='it-IT',setCode=code,gameVersion=cdn['gameVersion'],entries=entries)
+    return result,stats
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--local-catalog',type=Path,required=True)
+    parser.add_argument('--cdn-audit',type=Path,required=True)
+    parser.add_argument('--write',action='store_true')
+    args=parser.parse_args()
+    result,stats=generate(layout.read(args.local_catalog),layout.read(args.cdn_audit),layout.CATALOG,
+                         layout.read(layout.DATA/'Resources/malie-reprints-v1.json'))
+    print(dict(stats), 'sets',len(result),'printings',sum(len(r['entries']) for r in result.values()))
+    if args.write:
+        if not result: raise ValueError('Refusing to overwrite with empty index')
+        directory=layout.CATALOG/'live-artwork/international/it-IT/sets'
+        for code,shard in result.items():
+            layout.write(directory/(layout.token(code)+'.json'),layout.encode(shard))
+        for path in directory.glob('*.json'):
+            if path.stem not in result: path.unlink()
+        layout.refresh_index()
+
+if __name__=='__main__': main()

@@ -217,3 +217,90 @@ Munkidori PRE checked 2,624,136 visible pixels with zero channel differences.
 Paths are intentionally not committed. The comparison tool detects differing
 pixels, never resamples, and checks only RGB in the visible area rather than
 assuming the transparent corners are meaningful color data.
+
+## Native runtime integration (Italian physical catalogue)
+
+The app uses its **own Metal shaders** with the publisher's matching artwork,
+whiteplate and etch layers, not Unity or the game's shader binaries. Local
+Player.log identified Unity 6000.3.5f2 with the Metal renderer on Apple M4;
+the game material manifests identify distinct shader families (SvHolo,
+FlatSilver, Rainbow, SvUltra, Cosmos, SunPillar and related effects).
+PTL translates the observed families to its own directional optical response;
+it does not claim pixel-identical rendering of the game.
+
+The immutable per-set `Catalog/live-artwork/international/it-IT/sets/`
+shards contain **only references**, material names, physical identity and
+finish selectors. Their descriptors/size/SHA-256 are in Catalog/index.json.
+Current snapshot: **26 sets, 4,868 printing identities, 7,822 physical
+variant IDs**, approximately 2.2 MB. This is metadata correspondence, not
+an exhaustive successful CDN decode of all 4,868 bundles.
+
+Reproduce the index with the installed game's non-account catalog and the
+public manifest inventory (no LLM or hand-edited per-card mapping):
+
+```sh
+python3 -B scripts/audit-tcgl-local-cache.py --export-catalog \
+  --output-dir build/TCGLLocalAudit/catalog-only
+uv run --no-project --python 3.13 --with UnityPy==1.25.4 \
+  python -B scripts/audit-tcgl-cdn.py
+python3 -B scripts/generate-tcgl-artwork-index.py \
+  --local-catalog build/TCGLLocalAudit/catalog-only/catalog.json \
+  --cdn-audit build/TCGLLocalAudit/cdn-index/audit.json --write
+python3 -B scripts/test-generate-tcgl-artwork-index.py
+python3 -B scripts/catalog_layout.py --check
+swift run --package-path PokeTrainerLabData PokeTrainerDataCLI validate-catalog-resources
+```
+
+The correspondence requires exact set/collector number, canonical archetype,
+unambiguous source/asset and a compatible physical finish. English tables
+can corroborate identity only when the independently validated Malie
+crosswalk agrees; artwork is still from the Italian manifest. In particular:
+
+- PRE Poké Ball and Master Ball use explicitly named long-form rarities,
+  separate `sph`/`mph` material roles, no inference from the card name.
+- MEG Lunatone 074 has standard and reverse; ASC 105 has standard; MEP
+  Lunatone 004 has the standard prerelease logo front, not the staff version.
+- Verified 30C standard fronts contain the anniversary stamp (001, 130,
+  154). Game regulars may have digital holo effects; physical regulars
+  retain **no mask and no etch**. The official 130 and 154 holo records
+  have their actual mask/material. No variant is created by the renderer.
+- Unresolved ASC Energy/Ball parallels with indistinguishable table
+  labels (`ph`/`ph2`), other special stamps, gold/cold-foil modes and
+  classic-set numbering discrepancies remain on the existing fallback.
+  Do not assume a material simply because its suffix comes first.
+
+The Data SPM package contains a bounded UnityFS v8 reader, serialized-file
+v22 type-tree reader, BC1/BC3 decoder and a minimal public-domain LZMA SDK
+decoder (upstream revision and checksums in Sources/PTLLzma/UPSTREAM.md).
+PNG crops align with the verified 733/1024 card UV and 367/512 mask UV.
+Compressed source bundles are fetched anonymously on demand by the existing
+bounded HTTP helper, no redirects, 16 MiB ceiling, exact manifest URL.
+Decoded compressed-texture bundles are coalesced and retained for at most two
+printings/24 MiB. Prepared PNG files share the existing capped disk LRU;
+fronts share a key across finishes, etches/masks retain separate keys.
+Malformed, missing or unsupported data keeps existing artwork. No raw game
+assets are shipped, persisted in the catalogue or committed. No change to
+collection, database schema, deck legality, or grid browsing.
+
+The real pixel oracle is generated independently with UnityPy:
+
+```sh
+uv run --no-project --python 3.13 --with UnityPy==1.25.4 \
+  python -B scripts/verify-tcgl-native-decoder.py \
+  build/TCGLLocalAudit/cdn/{me1_it_074,me2-5_it_105,mebsp_it_004,sv8-5_it_044}.bundle \
+  --out build/TCGLLocalAudit/cdn/oracle.json
+PTL_LIVE_ORACLE="$PWD/build/TCGLLocalAudit/cdn/oracle.json" \
+PTL_LIVE_NETWORK_TEST=1 swift test --package-path PokeTrainerLabData \
+  --filter TCGLiveBundleReaderTests
+```
+
+Sample bundles can be obtained via the CDN audit's repeatable `--bundle`
+option; rename the hash-qualified files in the local build folder to the
+sample names above. 16 texture RGBA digests matched UnityPy on four remote
+bundles; real service tests exercised PRE 044 front, whiteplate and two
+different etches with the native decoder. The UI Release test
+`PhysicalExpansionUITests/testPrismaticFoilVariantsInFullscreen` traverses
+PRE 001 and switches both Ball finishes. Check the original PNGs in the
+simulator's existing ImageCache to distinguish a successful CDN load from
+a fallback. Shader tests on a real iPhone are still necessary for optical
+appearance, battery and touch motion quality.

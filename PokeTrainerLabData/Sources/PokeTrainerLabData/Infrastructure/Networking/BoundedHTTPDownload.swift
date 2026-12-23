@@ -24,12 +24,14 @@ enum BoundedHTTPDownloadError: Error, Equatable, Sendable {
 /// the SSRF policy again.
 enum BoundedHTTPRedirectPolicy: Sendable {
     case sameHostHTTPS
+    /// Immutable references must resolve directly, without redirection.
+    case noRedirectHTTPS
     case decklist
 
     /// Whether the very first request may be made at all.
     func allowsInitial(_ url: URL) -> Bool {
         switch self {
-        case .sameHostHTTPS:
+        case .sameHostHTTPS, .noRedirectHTTPS:
             return Self.isHTTPSHostURL(url)
         case .decklist:
             return (try? DecklistURLPolicy.validate(url)) != nil
@@ -39,6 +41,8 @@ enum BoundedHTTPRedirectPolicy: Sendable {
     /// Whether a redirect from `original` to `target` may be followed.
     func allowsRedirect(from original: URL?, to target: URL) -> Bool {
         switch self {
+        case .noRedirectHTTPS:
+            return false
         case .sameHostHTTPS:
             guard let original,
                   Self.isHTTPSHostURL(original),

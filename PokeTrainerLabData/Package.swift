@@ -16,9 +16,11 @@ let package = Package(
         .package(path: "../PokeTrainerLabDomain")
     ],
     targets: [
+        .target(name: "PTLLzma", path: "Sources/PTLLzma", exclude: ["UPSTREAM.md"], publicHeadersPath: "include"),
         .target(
             name: "PokeTrainerLabData",
             dependencies: [
+                "PTLLzma",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "PokeTrainerLabDomain", package: "PokeTrainerLabDomain")
             ],
