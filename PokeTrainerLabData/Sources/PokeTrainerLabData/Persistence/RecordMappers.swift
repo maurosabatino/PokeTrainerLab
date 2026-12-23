@@ -144,7 +144,7 @@ enum RecordMappers {
                 upstream: record.imageFront.flatMap(URL.init(string:)),
                 provider: CardSourceProvider(rawValue: record.sourceProvider),
                 set: record.setCode, number: record.collectorNumberNumerator,
-                language: CardLanguage(identifier: record.language),
+                language: CardLanguage(identifier: record.language), variantID: record.variantID,
                 foil: record.imageFoil.flatMap(URL.init(string:)),
                 etch: record.imageEtch.flatMap(URL.init(string:))
             ),
@@ -187,7 +187,7 @@ enum RecordMappers {
                 upstream: record.imageFront.flatMap(URL.init(string:)),
                 provider: CardSourceProvider(rawValue: record.sourceProvider),
                 set: record.setCode, number: record.collectorNumberNumerator,
-                language: CardLanguage(identifier: record.language),
+                language: CardLanguage(identifier: record.language), variantID: record.variantID,
                 foil: record.imageFoil.flatMap(URL.init(string:)),
                 etch: record.imageEtch.flatMap(URL.init(string:))
             )

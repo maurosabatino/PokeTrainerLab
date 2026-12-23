@@ -10,6 +10,7 @@ enum RecoveredCatalogArtwork {
         let schemaVersion: Int
         let cards: [String: [String]]
         let branding: [String: [String]]
+        let printings: [String: [String]]?
     }
     private struct English: Decodable {
         let schemaVersion: Int
@@ -27,7 +28,7 @@ enum RecoveredCatalogArtwork {
     private static let allowedHosts: Set<String> = [
         "img.cardcorpus.com", "assets.tcgdex.net", "images.pokemontcg.io",
         "cdn.pokemon-france.com", "www.pokemon.com", "s3.limitlesstcg.com",
-        "limitlesstcg.nyc3.cdn.digitaloceanspaces.com"
+        "limitlesstcg.nyc3.cdn.digitaloceanspaces.com", "pokeka-chart.com", "pcg-search.com"
     ]
 
     private static func load<T: Decodable>(_ resource: String) -> T? {
@@ -40,6 +41,8 @@ enum RecoveredCatalogArtwork {
         guard let url = URL(string: value), url.scheme == "https",
               url.user == nil, url.password == nil, url.fragment == nil,
               let host = url.host, allowedHosts.contains(host.lowercased()) else { return nil }
+        if host == "pokeka-chart.com", !url.path.hasPrefix("/assets/card-images/") { return nil }
+        if host == "pcg-search.com", !url.path.hasPrefix("/img/") { return nil }
         return url
     }
 
@@ -82,11 +85,18 @@ enum RecoveredCatalogArtwork {
 
     static func images(
         upstream: URL?, provider: CardSourceProvider?, set: String, number: String,
-        language: CardLanguage, foil: URL? = nil, etch: URL? = nil
+        language: CardLanguage, variantID: String? = nil, foil: URL? = nil, etch: URL? = nil
     ) -> CardImages {
         let original = VerifiedCatalogArtwork.frontURL(upstream, provider: provider,
             setCode: set, collectorNumber: number, language: language)
         guard provider == .tcgDex else { return CardImages(front: original, foil: foil, etch: etch) }
+        // An edition-specific image is never reused on a sibling finish.
+        if repair?.schemaVersion == 1, let variantID {
+            let key = "\(language.identifier)|\(set.lowercased())|\(normalizedNumber(number))|\(variantID)"
+            if let exact = repair?.printings?[key]?.compactMap(asset).first {
+                return CardImages(front: exact, foil: foil, etch: etch, artworkLanguage: language)
+            }
+        }
         if let exact = localArtwork(set: set, number: number, language: language) {
             return CardImages(front: exact, foil: foil, etch: etch, artworkLanguage: language)
         }

@@ -393,7 +393,7 @@ enum TCGDexMapper {
             images: RecoveredCatalogArtwork.images(
                 upstream: imageBase.flatMap { URL(string: "\($0)/high.webp") },
                 provider: .tcgDex, set: setCode,
-                number: englishDetail.localId ?? "", language: language
+                number: englishDetail.localId ?? "", language: language, variantID: identity.variantID
             ),
             pokemonDetails: mapPokemonDetails(dto: englishDetail, cardType: cardType),
             trainerDetails: mapTrainerDetails(dto: englishDetail, cardType: cardType),
