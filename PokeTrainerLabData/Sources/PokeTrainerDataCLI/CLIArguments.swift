@@ -2,6 +2,7 @@ import Foundation
 import PokeTrainerLabDomain
 
 enum CLICommand: Equatable {
+    case auditReprints(input: String, output: String)
     case validateCatalogResources
     case validateCatalogSnapshot(directory: String?)
     case reset(database: String)
@@ -30,6 +31,9 @@ struct CLIArguments {
         }
         let options = try parseOptions(Array(arguments.dropFirst()))
         switch commandName {
+        case "audit-reprints":
+            guard Set(options.keys) == ["input", "output"] else { throw CLIUsageError("Expected --input and --output.") }
+            return CLIArguments(command: .auditReprints(input: try required("input", in: options), output: try required("output", in: options)))
         case "validate-catalog-snapshot":
             guard options.keys.allSatisfy({ $0 == "directory" }) else { throw CLIUsageError("Unexpected options for validate-catalog-snapshot.") }
             return CLIArguments(command: .validateCatalogSnapshot(directory: options["directory"]))
@@ -54,6 +58,7 @@ struct CLIArguments {
     static func usage() -> String {
         """
         Usage:
+          PokeTrainerDataCLI audit-reprints --input <audit.json> --output <report.json>
           PokeTrainerDataCLI validate-catalog-resources
           PokeTrainerDataCLI validate-catalog-snapshot [--directory <path>]
           PokeTrainerDataCLI reset --database <path>

@@ -21,6 +21,8 @@ enum PokeTrainerDataCLI {
 
     static func run(_ command: CLICommand) async throws -> CLIExitCode {
         switch command {
+        case let .auditReprints(input, output):
+            return try await AuditReprintsCommand().run(inputPath: input, outputPath: output)
         case let .validateCatalogSnapshot(directory):
             let reader = try directory.map { try CatalogSnapshotReader(root: URL(fileURLWithPath: $0)) } ?? CatalogSnapshotReader.bundled()
             let report = try reader.validate()

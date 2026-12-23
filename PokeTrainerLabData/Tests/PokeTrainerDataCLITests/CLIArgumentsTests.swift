@@ -5,6 +5,17 @@ import Testing
 @Suite(.serialized)
 final class CLIArgumentsTests {
     @Test
+    func parseReprintAuditRequiresInputAndOutput() throws {
+        let arguments = try CLIArguments.parse([
+            "PokeTrainerDataCLI", "audit-reprints", "--input", "audit.json", "--output", "result.json"
+        ])
+        #expect(arguments.command == .auditReprints(input: "audit.json", output: "result.json"))
+        #expect(throws: CLIUsageError.self) {
+            try CLIArguments.parse(["PokeTrainerDataCLI", "audit-reprints", "--input", "audit.json"])
+        }
+    }
+
+    @Test
     func test_parseResetWithDatabase() throws {
         let arguments = try CLIArguments.parse([
             "PokeTrainerDataCLI",
