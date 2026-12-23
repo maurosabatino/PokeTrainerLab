@@ -56,6 +56,9 @@ final class PhysicalExpansionUITests: XCTestCase {
         app.buttons["cardLens.sheet"].tap()
         let sheetArtwork = app.buttons["cardLens.sheetArtwork"]
         XCTAssertTrue(sheetArtwork.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["energy.symbol.fire"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["energy.symbol.water"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["energy.symbol.colorless"].firstMatch.exists)
         let before = XCTAttachment(screenshot: app.screenshot())
         before.name = "Sheet before fullscreen"; before.lifetime = .keepAlways; add(before)
         sheetArtwork.tap()

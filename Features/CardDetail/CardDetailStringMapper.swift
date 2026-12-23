@@ -37,29 +37,7 @@ extension EnergyType {
         }
     }
 
-    var energyLetter: String {
-        switch self {
-        case .grass: "E"
-        case .fire: "F"
-        case .water: "A"
-        case .lightning: "T"
-        case .psychic: "P"
-        case .fighting: "L"
-        case .darkness: "B"
-        case .metal: "M"
-        case .dragon: "D"
-        case .colorless: "N"
-        case .unknown: "?"
-        }
-    }
 
-    private var needsDarkLabel: Bool {
-        self == .colorless || self == .lightning || self == .metal
-    }
-
-    var energyLabelColor: Color {
-        needsDarkLabel ? PTLColors.energyLabelDark : PTLColors.overlayText
-    }
 }
 
 // MARK: - CardType
@@ -181,14 +159,23 @@ struct EnergyCircle: View {
     var size: CGFloat = 22
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(type.energyColor)
-
-            Text(type.energyLetter)
-                .font(.system(size: size * 0.48, weight: .black, design: .rounded))
-                .foregroundStyle(type.energyLabelColor)
+        Group {
+            if type == .unknown {
+                Circle()
+                    .fill(type.energyColor)
+                    .overlay {
+                        Text(verbatim: "?")
+                            .font(.system(size: size * 0.48, weight: .black, design: .rounded))
+                            .foregroundStyle(PTLColors.overlayText)
+                    }
+            } else {
+                Image("energy-\(type.rawValue)")
+                    .resizable()
+                    .scaledToFit()
+            }
         }
         .frame(width: size, height: size)
+        .accessibilityLabel(type.italianName)
+        .accessibilityIdentifier("energy.symbol.\(type.rawValue)")
     }
 }
