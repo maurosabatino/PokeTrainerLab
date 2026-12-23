@@ -307,9 +307,7 @@ struct GRDBCardRepository: CardRepository {
                 try RecordMappers.record(from: card).upsert(db)
             }
             if cards.contains(where: {
-                $0.setCode == "30th"
-                    || $0.id == "mep-038_it-IT"
-                    || $0.id.hasPrefix("mep-038_it-IT__dex_")
+                $0.foil != nil || $0.id.contains("__")
             }) {
                 try AnniversaryCatalogAliases.consolidateOwnership(in: db)
             }

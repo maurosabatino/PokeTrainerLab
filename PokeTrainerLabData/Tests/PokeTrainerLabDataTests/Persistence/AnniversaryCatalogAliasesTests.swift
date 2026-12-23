@@ -167,4 +167,32 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         XCTAssertEqual(exact.id, phantom.id)
     }
 
+    func testDescriptorAliasAcrossSetsKeepsDistinctHoloAndArtwork() async throws {
+        let db = try AppDatabase.inMemory()
+        let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
+        let finish = "normal+stamp-collection"
+        let primary = printing(foil: finish, set: "sample")
+        let alias = printing(suffix: "__" + finish, foil: finish, set: "sample")
+        let holo = printing(suffix: "__holo", foil: "holo", set: "sample")
+        let second = printing(number: "002", foil: finish, set: "sample")
+        let distinct = printing(number: "002", suffix: "__" + finish, foil: finish, image: "alternate", set: "sample")
+        try await repo.upsert([alias, holo, second, distinct])
+        try await db.cardOwnershipRepository.saveAll([
+            CardOwnership(variantID: alias.id, copiesByLanguage: [italian.identifier: 2, CardLanguage.english.identifier: 1]),
+            CardOwnership(variantID: holo.id, copiesCount: 1)
+        ])
+        try await repo.upsert([primary])
+        try await repo.upsert([primary])
+        let visible = try await repo.cards(setCode: "sample", language: italian)
+        XCTAssertEqual(Set(visible.map(\.id)), [primary.id, holo.id, second.id, distinct.id])
+        let oldLink = try await repo.cardForBrowsing(id: alias.id, language: italian)
+        XCTAssertEqual(oldLink.id, primary.id)
+        let exact = try await repo.card(id: alias.id, language: italian)
+        XCTAssertEqual(exact.id, alias.id)
+        let ownership = try await db.cardOwnershipRepository.ownerships().dictionaryByVariantID()
+        XCTAssertEqual(ownership[primary.id]?.copiesByLanguage, [italian.identifier: 2, CardLanguage.english.identifier: 1])
+        XCTAssertNil(ownership[alias.id])
+        XCTAssertEqual(ownership[holo.id]?.copiesCount, 1)
+    }
+
 }

@@ -89,13 +89,45 @@ enum AnniversaryCatalogAliases {
         )
         """
 
-    static let isAlias = "((\(anniversaryAlias)) OR (\(charmanderAlias)))"
+    /// Legacy descriptor expansion can clone the same stored printing in any
+    /// set. Require exact identity, finish, masks and gameplay, plus either
+    /// identical artwork or a missing alias front. A distinct print stays visible.
+    private static let descriptorAlias = """
+        instr(pokemon_card.id, '__') > 0
+        AND lower(pokemon_card.source_provider) = 'tcgdex'
+        AND lower(pokemon_card.id) = lower(\(primaryID) || '__' || pokemon_card.foil_type)
+        AND EXISTS (
+            SELECT 1 FROM pokemon_card AS primary_card
+            WHERE primary_card.id = \(primaryID)
+              AND primary_card.language = pokemon_card.language
+              AND primary_card.set_code = pokemon_card.set_code
+              AND lower(primary_card.source_provider) = lower(pokemon_card.source_provider)
+              AND primary_card.collector_number_numerator = pokemon_card.collector_number_numerator
+              AND primary_card.name = pokemon_card.name
+              AND primary_card.card_type = pokemon_card.card_type
+              AND primary_card.functional_card_id = pokemon_card.functional_card_id
+              AND primary_card.deck_limit_id = pokemon_card.deck_limit_id
+              AND primary_card.rarity_designation IS pokemon_card.rarity_designation
+              AND primary_card.illustrator IS pokemon_card.illustrator
+              AND lower(primary_card.foil_type) = lower(pokemon_card.foil_type)
+              AND primary_card.foil_mask IS pokemon_card.foil_mask
+              AND (primary_card.image_front IS pokemon_card.image_front OR pokemon_card.image_front IS NULL)
+              AND primary_card.image_foil IS pokemon_card.image_foil
+              AND primary_card.image_etch IS pokemon_card.image_etch
+              AND primary_card.pokemon_details_json IS pokemon_card.pokemon_details_json
+              AND primary_card.trainer_details_json IS pokemon_card.trainer_details_json
+              AND primary_card.energy_details_json IS pokemon_card.energy_details_json
+              AND primary_card.rule_marks_json IS pokemon_card.rule_marks_json
+              AND primary_card.rules_json IS pokemon_card.rules_json
+        )
+        """
+
+    static let isAlias = "((\(anniversaryAlias)) OR (\(charmanderAlias)) OR (\(descriptorAlias)))"
     static let visibleSQL = "NOT (COALESCE((\(isAlias)), 0))"
     static var visible: SQL { SQL(sql: visibleSQL) }
 
     static func canonicalID(for id: String, language: CardLanguage, in db: Database) throws -> String? {
-        guard id.hasPrefix("30th-") || id.hasPrefix("mep-038_it-IT__dex_"),
-              id.contains("__") else { return nil }
+        guard id.contains("__") else { return nil }
         return try String.fetchOne(
             db, sql: """
                 SELECT \(primaryID) FROM pokemon_card
