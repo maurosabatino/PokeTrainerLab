@@ -231,7 +231,7 @@ it does not claim pixel-identical rendering of the game.
 The immutable per-set `Catalog/live-artwork/international/it-IT/sets/`
 shards contain **only references**, material names, physical identity and
 finish selectors. Their descriptors/size/SHA-256 are in Catalog/index.json.
-Current snapshot: **27 sets, 4,898 printing identities, 7,852 physical
+Current snapshot: **27 sets, 4,898 printing identities, 8,435 physical
 variant IDs**, approximately 2.2 MB. This is metadata correspondence, not
 an exhaustive successful CDN decode of all 4,898 bundles.
 
@@ -243,9 +243,14 @@ python3 -B scripts/audit-tcgl-local-cache.py --export-catalog \
   --output-dir build/TCGLLocalAudit/catalog-only
 uv run --no-project --python 3.13 --with UnityPy==1.25.4 \
   python -B scripts/audit-tcgl-cdn.py
+uv run --no-project --python 3.13 --with UnityPy==1.25.4 \
+  python -B scripts/audit-tcgl-parallel-motifs.py \
+  --cdn-audit build/TCGLLocalAudit/cdn-index/audit.json \
+  --output build/TCGLLocalAudit/asc-parallel/motifs.json
 python3 -B scripts/generate-tcgl-artwork-index.py \
   --local-catalog build/TCGLLocalAudit/catalog-only/catalog.json \
-  --cdn-audit build/TCGLLocalAudit/cdn-index/audit.json --write
+  --cdn-audit build/TCGLLocalAudit/cdn-index/audit.json \
+  --parallel-audit build/TCGLLocalAudit/asc-parallel/motifs.json --write
 python3 -B scripts/test-generate-tcgl-artwork-index.py
 python3 -B scripts/catalog_layout.py --check
 swift run --package-path PokeTrainerLabData PokeTrainerDataCLI validate-catalog-resources
@@ -264,10 +269,28 @@ crosswalk agrees; artwork is still from the Italian manifest. In particular:
   154). Game regulars may have digital holo effects; physical regulars
   retain **no mask and no etch**. The official 130 and 154 holo records
   have their actual mask/material. No variant is created by the renderer.
-- Unresolved ASC Energy/Ball parallels with indistinguishable table
-  labels (`ph`/`ph2`), other special stamps, gold/cold-foil modes and
-  unresolved material families remain on the existing fallback.
-  Do not assume a material simply because its suffix comes first.
+- ASC Energy/Ball variants have identical FlatSilver/Reverse row labels.
+  The reproducible motif audit compares the original whiteplate's centered
+  motif against six verified family templates, ignores black text and its
+  anti-aliased edges, requires sufficient overlap and a margin over all
+  alternative families, and pairs the distinct Energy mask only when the
+  physical archive supplies both named finishes. It verified all 140
+  printings (280 physical named finishes). Mapping is keyed to the exact
+  manifest hash; there are no per-card exceptions. The generic reverse
+  row is not silently assigned a named motif.
+- Black Bolt / White Flare Poké Ball and Master Ball use explicitly named
+  ReverseLaminate masks in the game table and a shared composite texture.
+  When the Italian table omits a parallel, the English row can corroborate
+  it only through the exact independent archetype crosswalk. The actual
+  Italian bundle must also declare the corresponding composite field.
+  The 303 mapped variants use the original TEX_SVPokeBall or
+  TEX_SVMasterBall atlas from the verified publisher shadersbundle.
+  BLK Victini 012 has no Poké Ball material in that bundle; no substitutions.
+  The native reader selects only the two BC7 textures, checks the shared
+  bundle SHA-256, retains 2 MiB of compressed textures, and combines each
+  original motif with the printing's own whiteplate. No texture bytes
+  are stored in the repository or app bundle. Optical response is ours.
+  Other unresolved special stamps and material families retain fallback.
 - The 30th Anniversary Classic Collection has a different physical collector
   order from Live's me5-5c roster. The generator requires a complete, unique
   roster correspondence using normalized names, HP, card category and known
@@ -281,7 +304,7 @@ crosswalk agrees; artwork is still from the Italian manifest. In particular:
   swift test --package-path PokeTrainerLabData --filter TCGLiveBundleReaderTests.
 
 The Data SPM package contains a bounded UnityFS v8 reader, serialized-file
-v22 type-tree reader, BC1/BC3 decoder and a minimal public-domain LZMA SDK
+v22 type-tree reader, BC1/BC3/BC7 decoder (pinned MIT bcdec for BC7) and a minimal public-domain LZMA SDK
 decoder (upstream revision and checksums in Sources/PTLLzma/UPSTREAM.md).
 PNG crops align with the verified 733/1024 card UV and 367/512 mask UV.
 Compressed source bundles are fetched anonymously on demand by the existing

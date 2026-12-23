@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import PokeTrainerLabDomain
 
 struct TCGLiveArtworkShard: Decodable, Sendable {
@@ -8,6 +9,24 @@ struct TCGLiveArtworkShard: Decodable, Sendable {
         let foil: Bool
         let etch: Bool
         let finish: String?
+        let compositeTexture: String?
+    }
+
+    struct SharedComposite: Decodable, Sendable, Equatable {
+        let url: URL
+        let hash128: String
+        let sha256: String
+        static let names: Set<String> = ["TEX_SVPokeBall", "TEX_SVMasterBall"]
+
+        func isValid(version: String) -> Bool {
+            url.scheme == "https" && url.host == "cdn.studio-prod.pokemon.com"
+                && url.user == nil && url.password == nil && url.port == nil
+                && url.query == nil && url.fragment == nil
+                && url.path.hasPrefix("/rainier/Content/StandaloneOSX/\(version)/")
+                && url.lastPathComponent == "shadersbundle"
+                && hash128.range(of: "^[a-f0-9]{32}$", options: .regularExpression) != nil
+                && sha256.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil
+        }
     }
 
     struct Printing: Decodable, Sendable {
@@ -34,12 +53,19 @@ struct TCGLiveArtworkShard: Decodable, Sendable {
     let setCode: String
     let gameVersion: String
     let entries: [String: Printing]
+    let sharedComposite: SharedComposite?
 
     static func decode(from archive: CatalogArchive, entry: CatalogArchive.Artwork.Entry) throws -> Self {
         let shard = try JSONDecoder().decode(Self.self, from: archive.data(entry.file))
         guard shard.schemaVersion == 1, shard.language == entry.language, shard.setCode == entry.code,
-              shard.entries.count == entry.entryCount, shard.entries.allSatisfy({ base, printing in
+              shard.entries.count == entry.entryCount,
+              shard.sharedComposite?.isValid(version: shard.gameVersion) != false,
+              shard.entries.allSatisfy({ base, printing in
                   base.hasPrefix(shard.setCode + "-") && printing.isValid(version: shard.gameVersion)
+                      && printing.variants.values.allSatisfy { plan in
+                          guard let name = plan.compositeTexture else { return true }
+                          return shard.sharedComposite != nil && SharedComposite.names.contains(name) && plan.foil && !plan.etch
+                      }
                       && printing.variants.keys
                       .allSatisfy { $0 == base + "_" + shard.language || $0.hasPrefix(base + "_" + shard.language + "__") }
               }) else { throw TCGLiveBundleError.malformed }
@@ -57,6 +83,7 @@ public enum TCGLiveMaterialArtwork {
         let printing: TCGLiveArtworkShard.Printing
         let plan: TCGLiveArtworkShard.Plan
         let role: Role
+        let sharedComposite: TCGLiveArtworkShard.SharedComposite?
     }
 
     public static func isReference(_ url: URL) -> Bool {
@@ -111,14 +138,14 @@ public enum TCGLiveMaterialArtwork {
         if role == .front, parts[2] == "_shared",
            let first = printing.variants.keys.sorted().first, let plan = printing.variants[first]
         {
-            return .init(printing: printing, plan: plan, role: role)
+            return .init(printing: printing, plan: plan, role: role, sharedComposite: shard.sharedComposite)
         }
         guard role != .front, let plan = printing.variants[parts[2]],
               role != .whiteplate || plan.foil, role != .etch || plan.etch
         else {
             throw TCGLiveBundleError.malformed
         }
-        return .init(printing: printing, plan: plan, role: role)
+        return .init(printing: printing, plan: plan, role: role, sharedComposite: shard.sharedComposite)
     }
 }
 
@@ -135,6 +162,7 @@ public actor TCGLiveBundleService {
     private var pending: [String: Pending] = [:]
     private var recent: [(String, TCGLiveMaterialBundle)] = []
     private let session: URLSession
+    private var sharedTask: (reference: TCGLiveArtworkShard.SharedComposite, task: Task<TCGLiveMaterialBundle, Error>)?
 
     public init() {
         session = BoundedHTTPDownload.ephemeralSession(timeoutForRequest: 10, timeoutForResource: 20)
@@ -146,6 +174,8 @@ public actor TCGLiveBundleService {
         }
         pending.removeAll()
         recent.removeAll()
+        sharedTask?.task.cancel()
+        sharedTask = nil
     }
 
     public func imageData(for url: URL) async throws -> Data {
@@ -153,6 +183,7 @@ public actor TCGLiveBundleService {
         try Task.checkCancellation()
         let bundle = try await load(request.printing)
         let name: String?
+        var composite: TCGLiveTexture?
         if request.role == .front {
             // Validate the shared artwork identity independently of the finish.
             guard bundle.materials.values.contains(where: { $0.front == request.printing.asset }) else {
@@ -166,13 +197,52 @@ public actor TCGLiveBundleService {
                   !request.plan.foil || material.whiteprint != nil,
                   !request.plan.etch || material.etch != nil else { throw TCGLiveBundleError.malformed }
             name = request.role == .whiteplate ? material.whiteprint : material.etch
+            if let pattern = request.plan.compositeTexture, request.role == .whiteplate {
+                guard material.composite == pattern, let reference = request.sharedComposite else {
+                    throw TCGLiveBundleError.malformed
+                }
+                composite = try await sharedPattern(pattern, reference: reference)
+            }
         }
         guard let name, let texture = bundle.textures[name] else { throw TCGLiveBundleError.malformed }
         try Task.checkCancellation()
-        let decode = Task.detached(priority: .utility) { try TCGLiveTextureDecoder.png(texture) }
+        let selectedComposite = composite
+        let decode = Task.detached(priority: .utility) { try TCGLiveTextureDecoder.png(texture, composite: selectedComposite) }
         return try await withTaskCancellationHandler {
             try await decode.value
         } onCancel: { decode.cancel() }
+    }
+
+    /// One shared download for both laminate patterns. Retain only the
+    /// two selected compressed textures, not the shader bundle or its code.
+    private func sharedPattern(_ name: String, reference: TCGLiveArtworkShard.SharedComposite) async throws -> TCGLiveTexture {
+        let task: Task<TCGLiveMaterialBundle, Error>
+        if let sharedTask, sharedTask.reference == reference {
+            task = sharedTask.task
+        } else {
+            sharedTask?.task.cancel()
+            let session = self.session
+            task = Task.detached(priority: .utility) {
+                let (data, response) = try await BoundedHTTPDownload.data(
+                    session: session, request: URLRequest(url: reference.url),
+                    maximumBytes: 16 * 1024 * 1024, redirectPolicy: .noRedirectHTTPS
+                )
+                guard response.statusCode == 200, response.url == reference.url,
+                      SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == reference.sha256 else {
+                    throw TCGLiveBundleError.malformed
+                }
+                return try TCGLiveBundleReader.decode(data, selectedTextures: TCGLiveArtworkShard.SharedComposite.names)
+            }
+            sharedTask = (reference, task)
+        }
+        do {
+            let bundle = try await task.value
+            guard let texture = bundle.textures[name] else { throw TCGLiveBundleError.malformed }
+            return texture
+        } catch {
+            if sharedTask?.reference == reference { sharedTask = nil }
+            throw error
+        }
     }
 
     /// Published manifests expose both the canonical effect and a shader

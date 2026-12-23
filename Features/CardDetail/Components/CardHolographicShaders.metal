@@ -277,6 +277,16 @@ half4 ptlLiveFoilMask(float2 position, half4 color, float4 bounds, float2 tilt, 
         light = mix(float3(1.0, 0.89, 0.64), spectrum, 0.30);
         strength = 0.20 + 0.43 * broad + 0.20 * narrow;
     }
+    if (mode == 6.0) {
+        // Named FlatSilver parallels: preserve the exact mask silhouette,
+        // amplify reflectance differences between paper and the motif.
+        // Ordinary reverse masks and etched cards keep their own response.
+        reflectance = clamp((reflectance - 0.08) / 0.92, 0.0, 1.0);
+        reflectance = min(1.0, 1.35 * pow(reflectance, 3.0));
+        intensity = max(intensity, 0.76);
+        light = float3(0.94, 0.97, 1.0);
+        strength = 0.24 + 0.36 * broad + 0.18 * narrow;
+    }
     float alpha = clamp(reflectance * intensity * strength, 0.0, 1.0);
     return half4(half3(light * alpha), half(alpha));
 }

@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import PTLBC7
 import UniformTypeIdentifiers
 
 /// BC1/BC3 block decoder for the observed Mac bundle texture formats.
@@ -125,7 +126,19 @@ enum TCGLiveTextureDecoder {
     static func rgba(_ texture: TCGLiveTexture) throws -> Data {
         let width = texture.width, height = texture.height
         guard width > 0, height > 0, width <= 2048, height <= 2048,
-              [10, 12].contains(texture.format) else { throw TCGLiveBundleError.unsupported }
+              [10, 12, 25].contains(texture.format) else { throw TCGLiveBundleError.unsupported }
+        if texture.format == 25 {
+            var output = Data(count: width * height * 4)
+            let size = output.count
+            let success = output.withUnsafeMutableBytes { raw in
+                texture.bytes.withUnsafeBytes { source in
+                    ptl_bc7_rgba(source.bindMemory(to: UInt8.self).baseAddress, source.count,
+                                 raw.bindMemory(to: UInt8.self).baseAddress, size, width, height)
+                }
+            }
+            guard success == 1 else { throw TCGLiveBundleError.malformed }
+            return output
+        }
         let hasAlpha = texture.format == 12
         let blockBytes = hasAlpha ? 16 : 8
         let columns = (width + 3) / 4, rows = (height + 3) / 4
@@ -149,8 +162,36 @@ enum TCGLiveTextureDecoder {
     /// The official artwork uses a shared square texture atlas. The verified
     /// Malie crop is 733/1024 of the width, centered at the same normalized UV
     /// coordinates for the front and masks. UI rounds corners independently.
-    static func png(_ texture: TCGLiveTexture) throws -> Data {
-        let pixels = try rgba(texture)
+    static func png(_ texture: TCGLiveTexture, composite: TCGLiveTexture? = nil) throws -> Data {
+        var pixels = try rgba(texture)
+        if let composite {
+            let pattern = try rgba(composite)
+            let w = texture.width, h = texture.height
+            guard composite.width == composite.height, w == h, composite.width >= w,
+                  composite.width % w == 0 else { throw TCGLiveBundleError.unsupported }
+            let scale = composite.width / w
+            // The common texture contains the repeated Ball silhouette in
+            // alpha and top/letter accents in red. Use its exact atlas UVs,
+            // attenuating the physical whiteplate rather than painting text
+            // or illustration; the app's original Metal drives the lighting.
+            pixels.withUnsafeMutableBytes { raw in
+                pattern.withUnsafeBytes { source in
+                    let dest = raw.bindMemory(to: UInt8.self), src = source.bindMemory(to: UInt8.self)
+                    for y in 0 ..< h {
+                        for x in 0 ..< w {
+                            let i = (y * w + x) * 4
+                            let j = ((y * scale + scale / 2) * composite.width + x * scale + scale / 2) * 4
+                            let alpha = Float(src[j + 3]) / 255
+                            let accent = Float(src[j]) / 255
+                            let reflectance = 1 - alpha * (0.50 - 0.30 * accent)
+                            for c in 0 ..< 3 {
+                                dest[i + c] = UInt8(Float(dest[i + c]) * reflectance)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let width = texture.width, height = texture.height
         guard width == height, let provider = CGDataProvider(data: pixels as CFData),
               let space = CGColorSpace(name: CGColorSpace.sRGB),

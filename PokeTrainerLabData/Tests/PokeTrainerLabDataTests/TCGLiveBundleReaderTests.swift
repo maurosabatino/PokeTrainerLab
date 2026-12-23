@@ -160,6 +160,64 @@ struct TCGLiveBundleReaderTests {
         await service.clear()
     }
 
+    @Test func specialParallelMaterialsAndLaminatePatterns() async throws {
+        let cases = [
+            ("me02.5", "099", "decklimit_pokemon_munkidori", "reverse+foil-energy", "reverse+foil-duskball"),
+            ("sv10.5w", "010", "decklimit_pokemon_virizion", "reverse+foil-pokeball", "reverse+foil-masterball"),
+            ("sv10.5b", "010", "decklimit_pokemon_foongus", "reverse+foil-pokeball", "reverse+foil-masterball")
+        ]
+        let service = TCGLiveBundleService()
+        for (code, number, deckID, first, second) in cases {
+            var images: [CardImages] = []
+            for finish in [first, second] {
+                let base = "\(code)-\(number)"
+                let id = base + "_it-IT__" + finish
+                let card = CardSummary(id: id, identity: .init(variantID: id, functionalCardID: base,
+                                                                deckLimitID: deckID, localizedNameKey: base),
+                                       name: base, cardType: .pokemon, language: .italian, setCode: code,
+                                       collectorNumber: .init(full: number, numerator: number, denominator: "", numeric: Int(number)),
+                                       foil: .init(type: finish), sourceProvider: .tcgDex, images: .init(front: nil))
+                let art = try #require(await TCGLiveMaterialArtwork.images(for: card))
+                #expect(art.opticalProfile == "FlatSilver" && art.etch == nil)
+                images.append(art)
+            }
+            #expect(images[0].front == images[1].front && images[0].foil != images[1].foil)
+            if ProcessInfo.processInfo.environment["PTL_LIVE_NETWORK_TEST"] == "1" {
+                let firstPNG = try await service.imageData(for: #require(images[0].foil))
+                let secondPNG = try await service.imageData(for: #require(images[1].foil))
+                #expect(firstPNG != secondPNG, "\(code) must have distinct patterns")
+                for png in [firstPNG, secondPNG] {
+                    let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+                    let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                    #expect(image.width == 367 && image.height == 512)
+                }
+            }
+        }
+        await service.clear()
+    }
+
+    @Test func sharedLaminateBundleDecoder() throws {
+        guard let path = ProcessInfo.processInfo.environment["PTL_LIVE_SHARED_BUNDLE"] else { return }
+        let data = try Data(contentsOf: URL(fileURLWithPath: path))
+        let bundle = try TCGLiveBundleReader.decode(data, selectedTextures: TCGLiveArtworkShard.SharedComposite.names)
+        #expect(bundle.materials.isEmpty)
+        let poke = try #require(bundle.textures["TEX_SVPokeBall"])
+        let master = try #require(bundle.textures["TEX_SVMasterBall"])
+        #expect(poke.format == 25 && master.format == 25)
+        let pokeRGBA = try TCGLiveTextureDecoder.rgba(poke)
+        let masterRGBA = try TCGLiveTextureDecoder.rgba(master)
+        #expect(pokeRGBA.count == 1024 * 1024 * 4)
+        #expect(masterRGBA.count == pokeRGBA.count && masterRGBA != pokeRGBA)
+        // The pinned sample's full RGBA pixels match UnityPy's decoder.
+        if SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined()
+            == "b70268659cb9e72b56e404c41a29bd315556c535a84d3b38d2a188ab8fcee81c" {
+            #expect(SHA256.hash(data: pokeRGBA).map { String(format: "%02x", $0) }.joined()
+                == "68483a9f51f5f508df46cd867587a628a5b62ad0659739482d8d1f6eb7e8e050")
+            #expect(SHA256.hash(data: masterRGBA).map { String(format: "%02x", $0) }.joined()
+                == "708bcb671b5eac902ea7bbde0c49041de061d189978df115bce0016eaaa78022")
+        }
+    }
+
     @Test func realCDNMaterialService() async throws {
         guard ProcessInfo.processInfo.environment["PTL_LIVE_NETWORK_TEST"] == "1" else { return }
         let service = TCGLiveBundleService()

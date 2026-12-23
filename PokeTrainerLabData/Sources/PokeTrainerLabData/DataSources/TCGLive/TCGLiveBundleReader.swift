@@ -93,6 +93,7 @@ struct TCGLiveMaterial: Codable, Hashable, Sendable {
     let whiteprint: String?
     let etch: String?
     let coldFoil: String?
+    let composite: String?
     let effect: String
 }
 
@@ -114,12 +115,12 @@ enum TCGLiveBundleReader {
         let name: String
     }
 
-    static func decode(_ data: Data) throws -> TCGLiveMaterialBundle {
+    static func decode(_ data: Data, selectedTextures: Set<String>? = nil) throws -> TCGLiveMaterialBundle {
         guard data.count <= maximumFile else { throw TCGLiveBundleError.tooLarge }
         let entries = try unpack(data)
         let serialized = entries.filter { !$0.key.hasSuffix(".resS") && !$0.key.hasSuffix(".resource") }
         guard serialized.count == 1, let file = serialized.first else { throw TCGLiveBundleError.unsupported }
-        return try TCGLiveSerializedReader.readObjects(file.value, entries: entries)
+        return try TCGLiveSerializedReader.readObjects(file.value, entries: entries, selectedTextures: selectedTextures)
     }
 
     private static func decompress(_ input: Data, size: Int, flags: Int) throws -> Data {

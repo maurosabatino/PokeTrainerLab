@@ -240,6 +240,48 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(artwork.waitForExistence(timeout: 10))
     }
 
+    func testNamedParallelsASCAndBlackWhite() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        for (code, query, number, finishes) in [
+            ("me02.5", "ASC", "099", ["Dusk Ball", "Energia"]),
+            ("sv10.5b", "BLK", "010", ["Poké Ball", "Master Ball"]),
+            ("sv10.5w", "WHT", "010", ["Poké Ball", "Master Ball"])
+        ] {
+            app.launch()
+            openInternationalSet(app, code: code, query: query)
+            let filter = app.searchFields.firstMatch
+            XCTAssertTrue(filter.waitForExistence(timeout: 15))
+            filter.tap()
+            filter.typeText(number)
+            let card = app.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@", "expansion.card.\(code)-\(number)_it-IT")
+            ).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 20))
+            card.tap()
+            let artwork = app.buttons["cardLens.artwork"]
+            XCTAssertTrue(artwork.waitForExistence(timeout: 20))
+            artwork.tap()
+            let stock = app.descendants(matching: .any)["cardFullscreen.stock"].firstMatch
+            XCTAssertTrue(stock.waitForExistence(timeout: 15))
+            for finish in finishes {
+                app.buttons["Varianti"].tap()
+                let option = app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] %@", finish)).firstMatch
+                XCTAssertTrue(option.waitForExistence(timeout: 10), finish)
+                option.tap()
+                let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", finish), object: stock)
+                XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 15), .completed)
+                Thread.sleep(forTimeInterval: 5)
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "\(query) \(number) \(finish)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+            app.terminate()
+        }
+    }
+
     func testAnniversaryClassicFamilyAndFoil() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

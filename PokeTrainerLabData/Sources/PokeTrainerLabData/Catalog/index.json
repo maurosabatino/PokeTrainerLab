@@ -4627,8 +4627,8 @@
       "entryCount": 293,
       "file": {
         "path": "live-artwork/international/it-IT/sets/me02.5.json",
-        "sha256": "2f17c81e93a06880207188b339118cb72534a10003523f453e3c73bb3d597f10",
-        "size": 118303
+        "sha256": "ed2875b199d0473d18138edc0a52247686e3766b13c71895220beb2cf4db9c61",
+        "size": 162039
       },
       "language": "it-IT"
     },
@@ -4827,8 +4827,8 @@
       "entryCount": 172,
       "file": {
         "path": "live-artwork/international/it-IT/sets/sv10.5b.json",
-        "sha256": "b1db7fe4cfd30612af604d588e72dec618f6ea6b2dc7bf17a86fed1f11125df3",
-        "size": 77568
+        "sha256": "634e446b691d7d590887a90006c00a96f50714f09aabaf54537c1eca0edc859c",
+        "size": 107692
       },
       "language": "it-IT"
     },
@@ -4837,8 +4837,8 @@
       "entryCount": 173,
       "file": {
         "path": "live-artwork/international/it-IT/sets/sv10.5w.json",
-        "sha256": "9607c2779f30dd1e9354042c945efb352a8493273e2c9f6fc9ee1a1ada1411a7",
-        "size": 77721
+        "sha256": "2fe073a441aaf6d2501c94f211bfe2360ef60f1a27676e54de600565c080cde8",
+        "size": 108040
       },
       "language": "it-IT"
     },
@@ -10884,6 +10884,6 @@
       "language": "ja-JP"
     }
   ],
-  "revision": "521967ca749bf5a5523813bd8127014e105c410ef2c66cba57c2cf245b067f35",
+  "revision": "783c5664a2d18d492748e24ebe22b89c61692962768935de3b1624c2d8d06d79",
   "schemaVersion": 1
 }

@@ -266,7 +266,7 @@ enum TCGLiveSerializedReader {
         return values
     }
 
-    static func readObjects(_ file: Data, entries: [String: Data]) throws -> TCGLiveMaterialBundle {
+    static func readObjects(_ file: Data, entries: [String: Data], selectedTextures: Set<String>? = nil) throws -> TCGLiveMaterialBundle {
         var r = LiveBytes(data: file)
         try r.skip(8)
         guard try r.uint32() == 22 else { throw TCGLiveBundleError.unsupported }
@@ -298,7 +298,7 @@ enum TCGLiveSerializedReader {
                   trees.indices.contains(ti), size <= maximumDecoded - totalObjectBytes else { throw TCGLiveBundleError.malformed }
             totalObjectBytes += size
             let tree = trees[ti]
-            guard tree.id == 28 || tree.id == 114 else { continue }
+            guard tree.id == 28 || (tree.id == 114 && selectedTextures == nil) else { continue }
             let start = dataOffset + relative
             let f = try fields(object: file.subdata(in: start ..< start + size), tree: tree)
             func text(_ key: String) -> String? {
@@ -322,12 +322,14 @@ enum TCGLiveSerializedReader {
                     whiteprint: text("_w"),
                     etch: text("_e"),
                     coldFoil: text("_cf"),
+                    composite: text("_cc"),
                     effect: effect
                 )
             } else {
                 guard let name = text("m_Name"), let w = number("m_Width"), let h = number("m_Height"),
                       let format = number("m_TextureFormat"),
                       (1 ... 2048).contains(w), (1 ... 2048).contains(h), textures[name] == nil else { throw TCGLiveBundleError.malformed }
+                if let selectedTextures, !selectedTextures.contains(name) { continue }
                 let bytes: Data
                 if case let .bytes(inline) = f["image data"], !inline.isEmpty {
                     bytes = inline
@@ -344,7 +346,12 @@ enum TCGLiveSerializedReader {
                 textures[name] = .init(width: w, height: h, format: format, bytes: bytes)
             }
         }
-        guard r.offset <= dataOffset, !textures.isEmpty, !materials.isEmpty else { throw TCGLiveBundleError.malformed }
+        guard r.offset <= dataOffset, !textures.isEmpty else { throw TCGLiveBundleError.malformed }
+        if let selectedTextures {
+            guard Set(textures.keys) == selectedTextures else { throw TCGLiveBundleError.malformed }
+            return .init(textures: textures, materials: [:])
+        }
+        guard !materials.isEmpty else { throw TCGLiveBundleError.malformed }
         for material in materials.values {
             guard [material.front, material.whiteprint, material.etch, material.coldFoil].compactMap({ $0 })
                 .allSatisfy({ textures[$0] != nil })

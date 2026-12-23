@@ -23,6 +23,22 @@ class FinishTests(unittest.TestCase):
         for finish in ['reverse','reverse+foil-energy','reverse+foil-duskball']:
             self.assertIsNone(match({'foil_type':finish},rows))
 
+    def test_verified_motifs_are_not_inferred_from_suffix(self):
+        rows=[('ph',row('FlatSilver','Reverse')),('ph2',row('FlatSilver','Reverse'))]
+        proof={'reverse+foil-energy':'MaterialManifest_ph2','reverse+foil-duskball':'MaterialManifest_ph'}
+        self.assertEqual(match({'foil_type':'reverse+foil-energy'},rows,proof)['material'],'MaterialManifest_ph2')
+        self.assertEqual(match({'foil_type':'reverse+foil-duskball'},rows,proof)['material'],'MaterialManifest_ph')
+        self.assertIsNone(match({'foil_type':'reverse'},rows,proof))
+
+    def test_laminated_ball_uses_whiteplate_without_etch(self):
+        rows=[('sph',row('FlatSilver','ReverseLaminatePokeBall','PokeBallRare')),
+              ('mph',row('FlatSilver','ReverseLaminateMasterBall','MasterBallRare'))]
+        for kind,suffix in [('pokeball','sph'),('masterball','mph')]:
+            plan=match({'foil_type':'reverse+foil-'+kind},rows)
+            self.assertEqual(plan['material'],'MaterialManifest_'+suffix)
+            self.assertTrue(plan['foil'])
+            self.assertFalse(plan['etch'])
+
     def test_physical_30th_regular_never_receives_digital_foil(self):
         plan = match({'foil_type':'normal+stamp-30th-anniversary','set_code':'30th'},[('std',row('Rainbow','Holo'))])
         self.assertFalse(plan['foil'])
@@ -53,5 +69,18 @@ class RenumberedRosterTests(unittest.TestCase):
         self.assertEqual(result['subset-020'][1],'17')
         self.assertEqual(match(cards,[source('16',''),source('17','')]),{})
         self.assertEqual(match(cards,rows[:1]),{})
+
+class ParallelMotifTests(unittest.TestCase):
+    def test_mask_proof_accepts_swapped_materials_and_rejects_ambiguity(self):
+        classify = runpy.run_path(str(Path(__file__).with_name('audit-tcgl-parallel-motifs.py')))['classify']
+        poke = (1, 1, 0, 0, 1, 1, 0, 0) * 16
+        dusk = (1, 0, 1, 0, 1, 0, 1, 0) * 16
+        energy = (0, 1, 1, 0, 0, 1, 1, 0) * 16
+        templates = {'pokeball':poke,'duskball':dusk}
+        self.assertEqual(classify({'MaterialManifest_ph':dusk,'MaterialManifest_ph2':energy},templates,'duskball'),
+                         {'reverse+foil-duskball':'MaterialManifest_ph','reverse+foil-energy':'MaterialManifest_ph2'})
+        self.assertIsNone(classify({'ph':dusk,'ph2':poke},templates,'duskball'))
+        self.assertIsNone(classify({'ph':dusk,'ph2':energy},templates,'pokeball'))
+        self.assertIsNone(classify({'ph':dusk,'ph2':(-1,)*128},templates,'duskball'))
 
 if __name__=='__main__': unittest.main()

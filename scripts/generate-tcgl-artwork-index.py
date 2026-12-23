@@ -68,7 +68,7 @@ def match_renumbered_roster(cards, source_rows):
         result[card['id']] = (source,num,suffix,row)
     return result if len(used)==len(source_rows) else {}
 
-def material_for(card, rows):
+def material_for(card, rows, motif_plan=None):
     finish = card['foil_type']
     def matches(suffix, mask, effect=None, rarity=None):
         return [(s,r) for s,r in rows if s == suffix and r['Foil Mask'] in mask
@@ -100,19 +100,28 @@ def material_for(card, rows):
         # Do not silently use the first when distinct named finishes exist.
         if any(s == 'ph2' for s,_ in rows): return None
         candidates = matches('ph', {'Reverse'})
+    elif motif_plan and finish in motif_plan:
+        # A mask audit identifies the actual motif, not the ordinal suffix.
+        material = motif_plan[finish]
+        if material not in ('MaterialManifest_ph', 'MaterialManifest_ph2'): return None
+        candidates = matches(material.rsplit('_',1)[1], {'Reverse'}, 'FlatSilver')
     elif finish == 'reverse+foil-pokeball':
-        candidates = matches('sph', {'Etched'}, rarity='PokeBall')
+        candidates = matches('sph', {'Etched','ReverseLaminatePokeBall'}, rarity='PokeBall')
     elif finish == 'reverse+foil-masterball':
-        candidates = matches('mph', {'Etched'}, rarity='MasterBall')
+        candidates = matches('mph', {'Etched','ReverseLaminateMasterBall'}, rarity='MasterBall')
     else:
         return None
     if len(candidates) != 1: return None
     suffix, row = candidates[0]
-    return dict(material='MaterialManifest' + ('' if suffix == 'std' else '_'+suffix),
+    plan=dict(material='MaterialManifest' + ('' if suffix == 'std' else '_'+suffix),
                 effect=row['Foil Effect'], foil=row['Foil Mask'] != 'None' and finish != 'normal+stamp-30th-anniversary',
                 etch=row['Foil Mask'] == 'Etched' and finish != 'normal+stamp-30th-anniversary', finish=finish)
+    composites={'ReverseLaminatePokeBall':'TEX_SVPokeBall','ReverseLaminateMasterBall':'TEX_SVMasterBall'}
+    if row['Foil Mask'] in composites: plan['compositeTexture']=composites[row['Foil Mask']]
+    return plan
 
-def generate(local, cdn, root, crosswalk):
+def generate(local, cdn, root, crosswalk, motifs=None, shared_composite=None):
+    motifs = motifs or {}
     rows = defaultdict(list)
     for record in local['rows']:
         if record['language'] not in ('it','en'): continue
@@ -162,28 +171,47 @@ def generate(local, cdn, root, crosswalk):
                 # identity; Italian artwork must still be in the Italian CDN manifest.
                 if not italian and proof == [card['deck_limit_id'],archetype]:
                     candidates=[(source,s,r) for source,s,r in rows[('en',*key)] if r['archetypeID']==archetype]
+                # An incomplete local-language table may omit explicitly named
+                # laminate parallels. Only corroborate the missing suffix when
+                # the independent crosswalk proves the exact printing/archetype.
+                if card['foil_type'] in ('reverse+foil-pokeball','reverse+foil-masterball') and proof == [card['deck_limit_id'],archetype]:
+                    suffix = 'sph' if card['foil_type'].endswith('pokeball') else 'mph'
+                    source_names = {s for s,_,_ in candidates}
+                    if not any(s == suffix for _,s,_ in candidates):
+                        candidates += [(source,s,r) for source,s,r in rows[('en',*key)]
+                                       if s == suffix and r['archetypeID'] == archetype
+                                       and r['Foil Mask'] in ('ReverseLaminatePokeBall','ReverseLaminateMasterBall')
+                                       and (not source_names or source in source_names)]
                 sources={s for s,_,_ in candidates}
                 if len(sources)!=1: stats['identity not unique']+=1; continue
                 source=next(iter(sources)); refs=assets[(source,key[1])]
             if len(refs)!=1: stats['asset not unique']+=1; continue
             ref=refs[0]
-            plan=material_for(card,[(s,r) for _,s,r in candidates])
-            if plan is None: stats['finish not proven']+=1; continue
+            evidence=motifs.get(ref['asset'],{})
+            motif_plan=evidence.get('finishes') if evidence.get('hash128')==ref['hash128'] else None
+            plan=material_for(card,[(s,r) for _,s,r in candidates],motif_plan)
+            if plan is None or ('compositeTexture' in plan and not shared_composite):
+                stats['finish not proven']+=1; continue
             entry=entries.setdefault(base,dict(asset=ref['asset'],url=ref['url'],hash128=ref['hash128'],
                                                deckLimitID=card['deck_limit_id'],archetypeID=archetype,variants={}))
             entry['variants'][card['id']]=plan
             stats['mapped']+=1
-        if entries: result[code]=dict(schemaVersion=1,language='it-IT',setCode=code,gameVersion=cdn['gameVersion'],entries=entries)
+        if entries:
+            shard=dict(schemaVersion=1,language='it-IT',setCode=code,gameVersion=cdn['gameVersion'],entries=entries)
+            if any('compositeTexture' in v for e in entries.values() for v in e['variants'].values()):
+                shard['sharedComposite']=shared_composite
+            result[code]=shard
     return result,stats
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local-catalog',type=Path,required=True)
     parser.add_argument('--cdn-audit',type=Path,required=True)
+    parser.add_argument('--parallel-audit',type=Path,required=True,help='Hash-qualified whiteplate motif audit')
     parser.add_argument('--write',action='store_true')
     args=parser.parse_args()
     result,stats=generate(layout.read(args.local_catalog),layout.read(args.cdn_audit),layout.CATALOG,
-                         layout.read(layout.DATA/'Resources/malie-reprints-v1.json'))
+                         layout.read(layout.DATA/'Resources/malie-reprints-v1.json'),layout.read(args.parallel_audit)['entries'],layout.read(args.parallel_audit).get('sharedComposite'))
     print(dict(stats), 'sets',len(result),'printings',sum(len(r['entries']) for r in result.values()))
     if args.write:
         if not result: raise ValueError('Refusing to overwrite with empty index')
