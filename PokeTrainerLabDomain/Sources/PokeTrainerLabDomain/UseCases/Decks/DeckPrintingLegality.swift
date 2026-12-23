@@ -6,19 +6,25 @@ public struct DeckPrintingLegality: Sendable {
     private let bans: FormatBanList
     private let legalPrintings: [CardReprintEquivalence.LookupKey: [PokemonCard]]
     private let resolver: ResolveCardFormatLegalityUseCase
+    private let languagePolicy: DeckLanguagePolicy
 
     public init(
-        format: DeckFormat, bans: FormatBanList = .empty, catalog: [PokemonCard],
-        resolver: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+        format: DeckFormat,
+        bans: FormatBanList = .empty,
+        catalog: [PokemonCard],
+        resolver: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase(),
+        languagePolicy: DeckLanguagePolicy = .europe
     ) {
         self.resolver = resolver
         self.format = format
         self.bans = bans
+        self.languagePolicy = languagePolicy
+        
         if format == .unlimited {
             self.legalPrintings = [:]
         } else {
             var index: [CardReprintEquivalence.LookupKey: [PokemonCard]] = [:]
-            for card in catalog where card.language.isInternationalDeckLanguage && card.energyDetails?.kind != .basic && card.cardType != .unknown
+            for card in catalog where languagePolicy.allows(card.language) && card.energyDetails?.kind != .basic && card.cardType != .unknown
                 && resolver.execute(card: card, format: format, banList: bans) {
                 for key in CardReprintEquivalence.lookupKeys(for: card) {
                     index[key, default: []].append(card)
@@ -29,7 +35,7 @@ public struct DeckPrintingLegality: Sendable {
     }
 
     public func resolve(_ card: PokemonCard) -> CardFormatLegality {
-        guard card.language.isInternationalDeckLanguage else { return .illegal }
+        guard languagePolicy.allows(card.language) else { return .illegal }
         let direct = resolver.resolve(card: card, format: format, banList: bans)
         guard direct != .legal, !bans.contains(card: card),
               CardReprintEquivalence.lookupKeys(for: card).contains(where: { key in

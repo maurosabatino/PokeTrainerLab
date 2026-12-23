@@ -71,4 +71,27 @@ final class InternationalDeckCatalogTests {
             }
         }
     }
+
+    @Test
+    func testCustomPolicyChangesPrintingLegality() {
+        // Arrange: crea le due carte e la policy
+        // Act: inizializza DeckPrintingLegality
+        // Assert: verifica il risultato delle due carte
+        let western = TestCardFactory.make(.init(id: "west", name: "Dreepy"))
+        let japanese = TestCardFactory.make(.init(id: "jp", name: "Dreepy", language: .japanese))
+        let languagePolicy = DeckLanguagePolicy(
+            allowedLanguageCodes: ["ja"]
+        )
+        for format in [DeckFormat.standard, .expanded, .unlimited] {
+            let legality = DeckPrintingLegality(
+                format: format,
+                catalog: [western, japanese],
+                languagePolicy: languagePolicy
+            )
+
+            #expect(legality.isLegal(japanese))
+            #expect(legality.resolve(western) == .illegal)
+        }
+
+    }
 }
