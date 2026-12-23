@@ -111,3 +111,109 @@ likewise has four material manifests and six textures (standard non-foil
 needs no whiteprint). A per-printing bundle cache can therefore deduplicate
 shared fronts and identical layers by content hash, without merging physical
 variant IDs or guessing from rarity.
+
+## Public CDN verified (later follow-up, 2026-12-23)
+
+The earlier negative result above was resolved without traffic interception,
+account tokens, or guessing bundle URLs. The installed client's
+GameSettingsEndpointSettings method defines the public configuration path using
+the installed app version. For version 1.45.1, the anonymous GET to
+[GameSettings.json](https://cdn.studio-prod.pokemon.com/rainier/GameSettings/1.45.1/GameSettings.json)
+returned HTTP 200. Its `osxplayer_contentpath` field identifies the versioned
+Mac asset directory. Use the actual installed version, not a hardcoded latest
+version. The dated directory list is the local, non-account
+`asset-bundle-manifest_0.0.json` configuration document. The client composes
+`{contentpath}{date}/manifest_{locale}_{date}`, and each manifest's asset
+entry contains the name, folder, Hash128, CRC and dependencies.
+
+```sh
+python3 -B scripts/test-audit-tcgl-cdn.py
+uv run --offline --no-project --python 3.13 --with UnityPy==1.25.4 \
+  python -B scripts/audit-tcgl-cdn.py
+```
+
+The Python environment must already have been provisioned for `--offline`.
+The script obtains the official settings, reads the installed game's list of
+dates, downloads only the named manifest bundles (cacheable, refreshable
+with `--refresh-manifests`), and writes the local reference inventory to
+`build/TCGLLocalAudit/cdn-index/audit.json`. It keeps all hash versions
+rather than inventing a winner when the published manifest references
+disagree. It stops on access denial/rate limit; a missing locale manifest
+is recorded explicitly. There is no bulk card-image download. An optional
+bounded list of `--bundle` names downloads precisely those published
+card assets and compares them against installed cache versions.
+
+```sh
+uv run --offline --no-project --python 3.13 --with UnityPy==1.25.4 \
+  python -B scripts/audit-tcgl-cdn.py --date 10101_0000 \
+  --bundle me1_it_074 --bundle me2-5_it_105 \
+  --bundle mebsp_it_004 --bundle sv8-5_it_044
+```
+
+The base Italian manifest alone enumerates 15,633 full card bundle names
+in 106 set codes. All **17/17** published Italian manifests were retrieved;
+the complete local reference inventory identifies **16,001** full card
+bundle names in 110 set codes, plus 15,999 thumbnails. No competing
+Hash128 versions of these card asset names were observed in that snapshot.
+These counts cover digital card assets, not proof of completeness for
+every physical edition, distribution, or language.
+
+The sample entries in the baseline manifest match the local Unity cache
+version hashes. All four remote bundle URLs returned HTTP 200 anonymously.
+Although the remote UnityFS container bytes differ from the locally cached
+containers, their decoded texture pixels and material-role records coincide
+exactly:
+
+| Bundle | Remote bytes | Cached bytes | Textures | Materials |
+|---|---:|---:|---:|---:|
+| `me1_it_074` | 253,921 | 459,870 | 3 | 2 |
+| `me2-5_it_105` | 262,619 | 478,281 | 4 | 3 |
+| `mebsp_it_004` | 250,147 | 451,691 | 2 | 1 |
+| `sv8-5_it_044` | 768,198 | 1,517,906 | 7 | 4 |
+
+For example, the verified direct URL is
+[Italian Lunatone ASC 105](https://cdn.studio-prod.pokemon.com/rainier/Content/StandaloneOSX/1.45.1/10101_0000/me2-5_it_105).
+It serves a UnityFS bundle, not a card PNG. A future adapter can use
+exact identity and material manifests, download one compact bundle per
+printing, deduplicate identical texture layers by hash, and crop/prepare
+them lazily into a bounded disk cache. No third-party artwork belongs
+in the compiled app bundle or source repository.
+
+### Comparison with Malie
+
+Five already-cached Malie images for Munkidori PRE 044 were compared with
+the extracted Italian Live originals: front, two Ball whiteprints and
+two etches. After a centered crop, RGB channels of every visible pixel
+(including partially transparent edges) were identical. Malie adds rounded
+transparent corners, without changing color or reducing vertical resolution:
+
+| Resource | Original Live | Prepared Malie |
+|---|---|---|
+| Front and each etch | 1024 × 1024 | 733 × 1024 |
+| Whiteprint | 512 × 512 | 367 × 512 |
+
+The two prefabricated Ball masks also share identical decoded pixels, but their
+etches differ. Thus the main benefit of the official CDN is direct availability,
+per-printing bundled variants, compact transfer and fewer source dependencies,
+not inherently better resolution. Our Malie registry already contains four
+Munkidori PRE finishes and MEG Lunatone standard/reverse, but only ASC
+Lunatone's standard holo. The latter is a registry-coverage gap, not proof
+that Malie's upstream data lacks those masks: Malie's CDN returned HTTP 403
+during the current comparison, so no additional Malie requests were attempted.
+Do not conflate digital material coverage with every physical variant.
+
+The offline comparison is reproducible with:
+
+```sh
+uv run --offline --no-project --python 3.13 --with Pillow==12.2.0 \
+  python -B scripts/compare-tcgl-malie-assets.py --self-check
+uv run --offline --no-project --python 3.13 --with Pillow==12.2.0 \
+  python -B scripts/compare-tcgl-malie-assets.py --mapping build/TCGLLocalAudit/malie-comparison/pairs.json
+```
+
+The optional local mapping file lists pairs of existing paths
+(`live`, `malie`, optional `label` and `offset`); the five-pair run on
+Munkidori PRE checked 2,624,136 visible pixels with zero channel differences.
+Paths are intentionally not committed. The comparison tool detects differing
+pixels, never resamples, and checks only RGB in the visible area rather than
+assuming the transparent corners are meaningful color data.
