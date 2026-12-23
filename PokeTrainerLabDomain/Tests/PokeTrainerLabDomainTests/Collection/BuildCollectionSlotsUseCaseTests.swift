@@ -35,6 +35,16 @@ final class BuildCollectionSlotsUseCaseTests: XCTestCase {
         XCTAssertEqual(slots.map(\.representativeCard.id), ["v1", "v2"])
     }
 
+    func testNaturalCollectorOrderingWithMissingNumericMetadata() {
+        let input = ["TG10", "10", "2", "TG2", "001", "SP"]
+        let cards = input.map { number in TestCardFactory.make(.init(
+            id: number, name: number, setCode: "example", collectorNumberFull: number,
+            collectorNumberNumerator: number, collectorNumberNumeric: nil
+        )) }
+        XCTAssertEqual(useCase.execute(cards: cards).map(\.representativeCard.collectorNumber.numerator),
+            ["001", "2", "10", "SP", "TG2", "TG10"])
+    }
+
     func test_emptyInput_returnsEmptyArray() {
         XCTAssertEqual(useCase.execute(cards: []).count, 0)
     }

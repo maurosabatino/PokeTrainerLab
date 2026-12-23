@@ -28,7 +28,11 @@ public struct BuildCollectionSlotsUseCase: Sendable {
                 )
             }
             .sorted { lhs, rhs in
-                sortKey(for: lhs.representativeCard) < sortKey(for: rhs.representativeCard)
+                let a = lhs.representativeCard, b = rhs.representativeCard
+                if a.setCode != b.setCode { return a.setCode < b.setCode }
+                if a.collectorNumber.precedes(b.collectorNumber) { return true }
+                if b.collectorNumber.precedes(a.collectorNumber) { return false }
+                return (a.name, a.identity.variantID) < (b.name, b.identity.variantID)
             }
     }
 
@@ -36,17 +40,9 @@ public struct BuildCollectionSlotsUseCase: Sendable {
 
     private func sortVariants(_ variants: [PokemonCard]) -> [PokemonCard] {
         variants.sorted { lhs, rhs in
-            (lhs.foil?.sortPriority ?? 0) < (rhs.foil?.sortPriority ?? 0)
+            let a = lhs.foil?.sortPriority ?? 0, b = rhs.foil?.sortPriority ?? 0
+            return a == b ? lhs.identity.variantID < rhs.identity.variantID : a < b
         }
     }
 
-    private func sortKey(for card: PokemonCard) -> String {
-        [
-            card.setCode,
-            String(format: "%05d", card.collectorNumber.numeric ?? Int.max),
-            card.collectorNumber.full,
-            card.name
-        ]
-        .joined(separator: "_")
-    }
 }

@@ -32,13 +32,13 @@ final class MarketplacePreferencesTests: XCTestCase {
             preferences.selection(for: .international).isCardTraderEnabled
         )
         XCTAssertTrue(
-            preferences.selection(for: .japanese).isCardTraderEnabled
+            preferences.selection(for: MarketplaceCatalog.japanese).isCardTraderEnabled
         )
         XCTAssertFalse(
-            preferences.selection(for: .japanese).isCardmarketEnabled
+            preferences.selection(for: MarketplaceCatalog.japanese).isCardmarketEnabled
         )
         XCTAssertEqual(
-            preferences.selection(for: .japanese).enabledMarketplaces,
+            preferences.selection(for: MarketplaceCatalog.japanese).enabledMarketplaces,
             [.cardTrader]
         )
     }
@@ -93,7 +93,7 @@ final class MarketplacePreferencesTests: XCTestCase {
             decoded.selection(for: .international).isCardmarketEnabled
         )
         // Japanese catalog was not in the legacy value: defaults on.
-        XCTAssertTrue(decoded.selection(for: .japanese).hasAnyEnabled)
+        XCTAssertTrue(decoded.selection(for: MarketplaceCatalog.japanese).hasAnyEnabled)
         XCTAssertEqual(decoded.linkOpening, .browser)
     }
 

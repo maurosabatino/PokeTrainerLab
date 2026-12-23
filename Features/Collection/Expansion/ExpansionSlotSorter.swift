@@ -8,7 +8,7 @@ enum ExpansionSlotSorter {
         switch mode {
         case .collectorNumber:
             slots.sorted { lhs, rhs in
-                collectorSortValue(lhs) < collectorSortValue(rhs)
+                precedes(lhs, rhs)
             }
 
         case .name:
@@ -21,7 +21,7 @@ enum ExpansionSlotSorter {
         case .cardType:
             slots.sorted { lhs, rhs in
                 if lhs.representativeCard.cardType == rhs.representativeCard.cardType {
-                    return collectorSortValue(lhs) < collectorSortValue(rhs)
+                    return precedes(lhs, rhs)
                 }
 
                 return lhs.representativeCard.cardType.sortPriority < rhs.representativeCard.cardType.sortPriority
@@ -29,8 +29,11 @@ enum ExpansionSlotSorter {
         }
     }
 
-    private static func collectorSortValue(_ slot: CardCollectionSlot) -> Int {
-        slot.representativeCard.collectorNumber.numeric ?? Int.max
+    private static func precedes(_ lhs: CardCollectionSlot, _ rhs: CardCollectionSlot) -> Bool {
+        let a = lhs.representativeCard.collectorNumber, b = rhs.representativeCard.collectorNumber
+        if a.precedes(b) { return true }
+        if b.precedes(a) { return false }
+        return lhs.id < rhs.id
     }
 }
 
