@@ -97,10 +97,12 @@ actor ImagePipeline: PTLImagePipeline {
             remember(image, for: url, bucket: bucket)
             return image
         }
+        try Task.checkCancellation()
         let data = try await downloadBytes(for: source.url, file: file, priority: priority)
         guard let image = await Self.decode(
             data, maxPixelSize: bucket.maxPixelSize, priority: priority, region: source.region
         ) else {
+            try Task.checkCancellation()
             // Header-valid bytes that do not decode would poison the
             // disk cache: drop the file so the next attempt retries
             // the download instead of failing on the same bytes.
@@ -389,15 +391,13 @@ actor ImagePipeline: PTLImagePipeline {
         priority: PTLImagePriority,
         region: PTLPublishedArtworkRegion?
     ) async -> UIImage? {
-        await Task.detached(priority: priority.taskPriority) {
-            // Size-check from metadata before reading: a poisoned
-            // cache file must not be loaded whole into memory.
+        let data = await Task.detached(priority: priority.taskPriority) { () -> Data? in
             guard let size = fileSize(of: file),
-                  size <= Int64(PTLImageDecoder.maximumDownloadBytes),
-                  let data = try? Data(contentsOf: file)
-            else { return nil }
-            return PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize, region: region)
+                  size <= Int64(PTLImageDecoder.maximumDownloadBytes) else { return nil }
+            return try? Data(contentsOf: file)
         }.value
+        guard let data, !Task.isCancelled else { return nil }
+        return await PTLImageDecoder.decode(data, maxPixelSize: maxPixelSize, region: region)
     }
 
     /// Decode of freshly downloaded bytes, off this actor like the
@@ -408,9 +408,7 @@ actor ImagePipeline: PTLImagePipeline {
         priority: PTLImagePriority,
         region: PTLPublishedArtworkRegion?
     ) async -> UIImage? {
-        await Task.detached(priority: priority.taskPriority) {
-            PTLImageDecoder.decodedImage(data, maxPixelSize: maxPixelSize, region: region)
-        }.value
+        await PTLImageDecoder.decode(data, maxPixelSize: maxPixelSize, region: region)
     }
 
     private nonisolated static func fileSize(of file: URL) -> Int64? {

@@ -7,6 +7,21 @@ final class PTLImagePipelineTests: XCTestCase {
         try XCTUnwrap(URL(string: "https://example.com/\(path)"))
     }
 
+    // Generated with ffmpeg -f lavfi -i color=c=red:s=64x88:d=0.1
+    // -frames:v 1 -c:v libsvtav1 -pix_fmt yuv420p red.avif
+    func test_concurrentAVIFDecodesComplete() async throws {
+        let data = try XCTUnwrap(Data(base64Encoded: "AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAmAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAABAAAAAWAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAubWRhdAoLAgAABVW/rjV8wCAyFxAAnQEEECCAgAAEAJXR4n6sTwStpHIE"))
+        let successes = await withTaskGroup(of: Bool.self) { group in
+            for _ in 0..<24 {
+                group.addTask { await PTLImageDecoder.decode(data, maxPixelSize: 64) != nil }
+            }
+            var successes = 0
+            for await ok in group { if ok { successes += 1 } }
+            return successes
+        }
+        XCTAssertEqual(successes, 24)
+    }
+
     // MARK: - Request
 
     func test_requestDeduplicatesCandidatesKeepingFirstSeenOrder() throws {

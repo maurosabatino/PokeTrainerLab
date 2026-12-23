@@ -221,7 +221,7 @@ struct CardDetailFullscreenSheet: View {
                 if isShowingBack {
                     Image(.cardBackInternational).resizable().scaledToFit()
                 } else {
-                    CachedAsyncImage(url: card.images.front, bucket: .rowThumbnail) { phase in
+                    CachedAsyncImage(urls: card.images.frontCandidates, bucket: .rowThumbnail) { phase in
                         if case let .success(image) = phase {
                             image.resizable().scaledToFit()
                         } else {

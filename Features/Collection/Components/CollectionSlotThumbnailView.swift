@@ -161,15 +161,15 @@ struct CardThumbnailImageView: View {
 
     @ViewBuilder
     private var plainArtwork: some View {
-        if let front = card.images.front {
-            CachedAsyncImage(url: front, bucket: bucket) { phase in
+        if !card.images.frontCandidates.isEmpty {
+            CachedAsyncImage(urls: card.images.frontCandidates, bucket: bucket) { phase in
                 if case let .success(image) = phase {
                     image.resizable().scaledToFit()
                 } else {
                     placeholder
                 }
             }
-            .id(front)
+            .id(card.images.frontCandidates)
         } else {
             placeholder
         }

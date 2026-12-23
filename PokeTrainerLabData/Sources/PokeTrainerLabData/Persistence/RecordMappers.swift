@@ -63,7 +63,10 @@ enum RecordMappers {
             logoURL: record.logoURL,
             symbolURL: record.symbolURL,
             seriesID: record.seriesID,
-            sortOrder: record.sortOrder
+            sortOrder: record.sortOrder,
+            verifiedBrandingURLs: RecoveredCatalogArtwork.brandingURLs(
+                set: record.code, language: CardLanguage(identifier: record.language)
+            )
         )
     }
 
@@ -137,13 +140,11 @@ enum RecordMappers {
             sourceMetadata: CardSourceMetadata(
                 provider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex
             ),
-            images: CardImages(
-                front: VerifiedCatalogArtwork.frontURL(
-                    record.imageFront.flatMap(URL.init(string:)),
-                    provider: CardSourceProvider(rawValue: record.sourceProvider),
-                    setCode: record.setCode, collectorNumber: record.collectorNumberNumerator,
-                    language: CardLanguage(identifier: record.language)
-                ),
+            images: RecoveredCatalogArtwork.images(
+                upstream: record.imageFront.flatMap(URL.init(string:)),
+                provider: CardSourceProvider(rawValue: record.sourceProvider),
+                set: record.setCode, number: record.collectorNumberNumerator,
+                language: CardLanguage(identifier: record.language),
                 foil: record.imageFoil.flatMap(URL.init(string:)),
                 etch: record.imageEtch.flatMap(URL.init(string:))
             ),
@@ -182,13 +183,11 @@ enum RecordMappers {
             foil: record.foilType.map { CardFoil(type: $0, mask: record.foilMask) },
             illustrator: record.illustrator,
             sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
-            images: CardImages(
-                front: VerifiedCatalogArtwork.frontURL(
-                    record.imageFront.flatMap(URL.init(string:)),
-                    provider: CardSourceProvider(rawValue: record.sourceProvider),
-                    setCode: record.setCode, collectorNumber: record.collectorNumberNumerator,
-                    language: CardLanguage(identifier: record.language)
-                ),
+            images: RecoveredCatalogArtwork.images(
+                upstream: record.imageFront.flatMap(URL.init(string:)),
+                provider: CardSourceProvider(rawValue: record.sourceProvider),
+                set: record.setCode, number: record.collectorNumberNumerator,
+                language: CardLanguage(identifier: record.language),
                 foil: record.imageFoil.flatMap(URL.init(string:)),
                 etch: record.imageEtch.flatMap(URL.init(string:))
             )

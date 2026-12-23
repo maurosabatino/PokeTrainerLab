@@ -87,6 +87,11 @@ extension CardDetailView {
                 .font(.subheadline)
                 .foregroundStyle(appTheme.palette.textSecondary)
             if !compact {
+                if let language = card.images.artworkLanguage, language != card.language {
+                    Text(verbatim: "Immagine \(language.shortCode)")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                }
                 let rarity = CardPrintingPresentation.rarityLabel(for: card)
                 let finish = CardPrintingPresentation.finishLabel(for: card)
                 if let rarity {

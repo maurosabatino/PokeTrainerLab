@@ -19,6 +19,7 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
     public let symbolURL: String?
     public let seriesID: String
     public let sortOrder: Int
+    public let verifiedBrandingURLs: [URL]?
 
     public init(
         id: String,
@@ -36,7 +37,8 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
         logoURL: String? = nil,
         symbolURL: String? = nil,
         seriesID: String,
-        sortOrder: Int
+        sortOrder: Int,
+        verifiedBrandingURLs: [URL]? = nil
     ) {
         self.id = id
         self.code = code
@@ -54,6 +56,7 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
         self.symbolURL = symbolURL
         self.seriesID = seriesID
         self.sortOrder = sortOrder
+        self.verifiedBrandingURLs = verifiedBrandingURLs
     }
 
     /// Cards the set is expected to contain upstream. `totalCount`
@@ -118,6 +121,11 @@ public struct CardSet: Sendable, Hashable, Identifiable, Codable {
     /// URLs they provided. Failures are not cached by the image
     /// layer, so a candidate hooks up the day the asset appears.
     public var brandingURLCandidates: [URL] {
+        var seen = Set<URL>()
+        return ((verifiedBrandingURLs ?? []) + derivedBrandingURLCandidates).filter { seen.insert($0).inserted }
+    }
+
+    private var derivedBrandingURLCandidates: [URL] {
         let stored = [logoURL, symbolURL].compactMap { $0 }
         let package = [officialJapanesePackageURL?.absoluteString].compactMap { $0 }
         let parsed = stored.compactMap(Self.parseTCGDexAsset)

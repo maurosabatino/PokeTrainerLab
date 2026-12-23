@@ -170,7 +170,9 @@ public enum PTLImagePrefetchWindow {
         after anchor: Int,
         lookahead: Int = lookahead
     ) -> [URL] {
-        urls(in: candidates, after: anchor, lookahead: lookahead, getURL: { $0 })
+        let anchorURL = candidates.indices.contains(anchor) ? candidates[anchor] : nil
+        return urls(in: candidates, after: anchor, lookahead: lookahead, getURL: { $0 })
+            .filter { $0 != anchorURL }
     }
 
     /// Resolve artwork only for the slice that the user is approaching.
@@ -427,6 +429,51 @@ public enum PTLImageDecoder {
     /// Ceiling for a decoded thumbnail edge, whatever the caller asks.
     public static let maximumDecodedPixelSize = 2_048
 
+    // ImageIO decodes synchronously and may block in VideoToolbox for AVIF.
+    // Never consume Swift's cooperative executor with those blocking calls.
+    // ISO BMFF containers (including AVIF/HEIF) have their own serial lane.
+    private static let ordinaryDecodeQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "PTL.image.decode"
+        queue.maxConcurrentOperationCount = 2
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
+    private static let containerDecodeQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "PTL.image.decode.container"
+        queue.maxConcurrentOperationCount = 1
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
+
+    private final class DecodeCancellation: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = false
+        func cancel() { lock.withLock { value = true } }
+        var isCancelled: Bool { lock.withLock { value } }
+    }
+
+    public static func decode(
+        _ data: Data, maxPixelSize: Int, region: PTLPublishedArtworkRegion? = nil
+    ) async -> UIImage? {
+        guard !Task.isCancelled, data.count <= maximumDownloadBytes else { return nil }
+        let box = DecodeCancellation()
+        let isContainer = data.count >= 8 && data.dropFirst(4).prefix(4).elementsEqual([102, 116, 121, 112])
+        let queue = isContainer ? containerDecodeQueue : ordinaryDecodeQueue
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                queue.addOperation {
+                    guard !box.isCancelled else { continuation.resume(returning: nil); return }
+                    let image = autoreleasepool {
+                        decodedImage(data, maxPixelSize: maxPixelSize, region: region)
+                    }
+                    continuation.resume(returning: box.isCancelled ? nil : image)
+                }
+            }
+        } onCancel: { box.cancel() }
+    }
+
     public static func decodedImage(
         _ data: Data, maxPixelSize: Int, region: PTLPublishedArtworkRegion? = nil
     ) -> UIImage? {
@@ -604,9 +651,7 @@ public actor PTLTransientImagePipeline: PTLImagePipeline {
     ) async throws -> UIImage {
         let source = PTLPublishedArtworkRegion.source(for: url)
         let data = try await PTLImageDownload.data(session: session, url: source.url)
-        let decoded = await Task.detached(priority: priority.taskPriority) {
-            PTLImageDecoder.decodedImage(data, maxPixelSize: bucket.maxPixelSize, region: source.region)
-        }.value
+        let decoded = await PTLImageDecoder.decode(data, maxPixelSize: bucket.maxPixelSize, region: source.region)
         try Task.checkCancellation()
         guard let decoded else {
             throw PTLImagePipelineError.invalidImageData

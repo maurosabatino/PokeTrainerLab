@@ -88,7 +88,7 @@ struct CardFullscreenArtwork: View {
     }
 
     private var plainFront: some View {
-        CachedAsyncImage(url: card.images.front, bucket: .fullscreen) { phase in
+        CachedAsyncImage(urls: card.images.frontCandidates, bucket: .fullscreen) { phase in
             if case let .success(image) = phase {
                 image.resizable().scaledToFit()
             } else {
