@@ -1,13 +1,14 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
 /// Lightweight catalog projection + batch restore/iCloud writes
 /// (performance audit 2026-12-19): summaries must match the full
 /// cards field-for-field on the projected columns, and batch saves
 /// must land in exactly the state sequential saves would leave.
-final class BatchAndSummaryRepositoryTests: XCTestCase {
+@Suite(.serialized)
+final class BatchAndSummaryRepositoryTests {
     private let english = CardLanguage.english
     private let italian = CardLanguage(identifier: "it-IT")
     private let when = Date(timeIntervalSince1970: 1_700_000_000)
@@ -47,60 +48,60 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
 
     // MARK: - Card summaries
 
+    @Test
     func test_cardSummaries_matchFullCardsOnProjectedFields() async throws {
         let database = try AppDatabase.inMemory()
-        let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let repo = try #require(database.cardRepository as? GRDBCardRepository)
         let englishCard = makeCard(id: "sv10-001_en-US", name: "Bulbasaur", language: english)
         let italianCard = makeCard(id: "sv10-001_it-IT", name: "Bulbasaur IT", language: italian)
         try await repo.upsert([englishCard, italianCard])
 
         let summaries = try await repo.cardSummaries()
-        XCTAssertEqual(
-            summaries.sorted { $0.id < $1.id },
-            [englishCard, italianCard].map(CardSummary.init(card:)).sorted { $0.id < $1.id }
-        )
+        #expect((summaries.sorted { $0.id < $1.id }) == ([englishCard, italianCard].map(CardSummary.init(card:)).sorted { $0.id < $1.id }))
 
         let italianOnly = try await repo.cardSummaries(language: italian)
-        XCTAssertEqual(italianOnly.map(\.id), [italianCard.id])
+        #expect((italianOnly.map(\.id)) == [italianCard.id])
 
         let italianSet = CardSet(
             id: "sv10_it-IT", code: italianCard.setCode, name: "Test", abbreviation: "TST",
             language: italian, recordsCount: 1, resourcePath: "", hash: "", seriesID: "sv", sortOrder: 0
         )
         let setSummaries = try await repo.cardSummaries(set: italianSet)
-        XCTAssertEqual(setSummaries, [CardSummary(card: italianCard)])
+        #expect(setSummaries == [CardSummary(card: italianCard)])
 
         let targeted = try await repo.cardSummaries(
             variantIDs: [italianCard.id, "missing_en-US"]
         )
-        XCTAssertEqual(targeted.map(\.id), [italianCard.id])
+        #expect((targeted.map(\.id)) == [italianCard.id])
 
         let empty = try await repo.cardSummaries(variantIDs: [])
-        XCTAssertTrue(empty.isEmpty)
+        #expect(empty.isEmpty)
 
         let languages = try await repo.catalogLanguages()
-        XCTAssertEqual(Set(languages), [english, italian])
+        #expect(Set(languages) == [english, italian])
     }
 
+    @Test
     func test_targetedCardReadsKeepReprintsAndLanguageBoundaries() async throws {
         let database = try AppDatabase.inMemory()
-        let repo = try XCTUnwrap(database.cardRepository as? GRDBCardRepository)
+        let repo = try #require(database.cardRepository as? GRDBCardRepository)
         let englishCard = makeCard(id: "sv10-001_en-US", name: "Bulbasaur", language: english)
         let italianCard = makeCard(id: "sv10-001_it-IT", name: "Bulbasaur IT", language: italian)
         let otherCard = makeCard(id: "sv10-002_en-US", name: "Ivysaur", language: english)
         try await repo.upsert([englishCard, italianCard, otherCard])
 
         let italianResults = try await repo.cards(language: italian)
-        XCTAssertEqual(italianResults.map(\.id), [italianCard.id])
+        #expect((italianResults.map(\.id)) == [italianCard.id])
 
         let results = try await repo.cards(
             variantIDs: [englishCard.id],
             deckLimitIDs: [englishCard.identity.deckLimitID, italianCard.identity.deckLimitID],
             functionalCardIDs: [englishCard.identity.functionalCardID]
         )
-        XCTAssertEqual(results.map(\.id).sorted(), [englishCard.id, italianCard.id].sorted())
+        #expect((results.map(\.id).sorted()) == ([englishCard.id, italianCard.id].sorted()))
     }
 
+    @Test
     func test_pricingBatchOnlyReturnsRequestedRowsAcrossChunks() async throws {
         let database = try AppDatabase.inMemory()
         let repo = database.cardPricingRepository
@@ -110,12 +111,13 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         try await repo.save(priceRows)
         let requested = Array(priceRows.dropLast().map(\.variantID))
         let actual = try await repo.pricing(variantIDs: requested + [requested[0], "missing"])
-        XCTAssertEqual(actual.count, requested.count)
-        XCTAssertEqual(Set(actual.map(\.variantID)), Set(requested))
+        #expect((actual.count) == (requested.count))
+        #expect(Set(actual.map(\.variantID)) == Set(requested))
         let empty = try await repo.pricing(variantIDs: [])
-        XCTAssertTrue(empty.isEmpty)
+        #expect(empty.isEmpty)
     }
 
+    @Test
     func test_ownershipSaveAllAndDeleteBatch_roundTrip() async throws {
         let database = try AppDatabase.inMemory()
         let repo = database.cardOwnershipRepository
@@ -126,23 +128,21 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
             CardOwnership(variantID: "a", copiesCount: 3, updatedAt: when)
         ])
         var stored = try await repo.ownerships()
-        XCTAssertEqual(
-            Dictionary(uniqueKeysWithValues: stored.map { ($0.variantID, $0.copiesCount) }),
-            ["a": 3, "b": 2]
-        )
+        #expect(Dictionary(uniqueKeysWithValues: stored.map { ($0.variantID, $0.copiesCount) }) == ["a": 3, "b": 2])
 
         let targeted = try await repo.ownerships(for: ["b", "missing"])
-        XCTAssertEqual(targeted.map(\.variantID), ["b"])
+        #expect((targeted.map(\.variantID)) == ["b"])
         let empty = try await repo.ownerships(for: [])
-        XCTAssertTrue(empty.isEmpty)
+        #expect(empty.isEmpty)
 
         try await repo.deleteOwnerships(for: ["a", "missing"])
         stored = try await repo.ownerships()
-        XCTAssertEqual(stored.map(\.variantID), ["b"])
+        #expect((stored.map(\.variantID)) == ["b"])
     }
 
     // MARK: - File deck batch
 
+    @Test
     func test_deckSaveAll_matchesSequentialSavesAndNotesValidateAtomically() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -156,32 +156,33 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
 
         // Name-sorted, duplicate ID resolved to the last version.
         let decks = try await repository.decks()
-        XCTAssertEqual(decks.map(\.name), ["Beta", "Zulu"])
+        #expect((decks.map(\.name)) == ["Beta", "Zulu"])
 
         let note = DeckNote(deckID: alpha.id, body: "Setup", updatedAt: when)
         let orphan = DeckNote(deckID: UUID(), body: "Orphan", updatedAt: when)
         do {
             try await repository.saveAll([note, orphan])
-            XCTFail("A note for a missing deck must fail the batch")
+            Issue.record(Comment(rawValue: "A note for a missing deck must fail the batch"))
         } catch FileDeckRepositoryError.deckNotFound {
             // Expected: nothing from the batch was applied.
         }
         let appliedNote = try await repository.note(for: alpha.id)
-        XCTAssertNil(appliedNote)
+        #expect(appliedNote == nil)
 
         try await repository.saveAll([note])
         let batchNotes = try await repository.notes(for: [beta.id, alpha.id, UUID()])
-        XCTAssertEqual(batchNotes, [note])
+        #expect(batchNotes == [note])
         let storedNote = try await repository.note(for: alpha.id)
-        XCTAssertEqual(storedNote, note)
+        #expect(storedNote == note)
 
         try await repository.deleteAll(ids: [alpha.id, UUID()])
         let remaining = try await repository.decks()
-        XCTAssertEqual(remaining.map(\.id), [beta.id])
+        #expect((remaining.map(\.id)) == [beta.id])
         let deletedNote = try await repository.note(for: alpha.id)
-        XCTAssertNil(deletedNote)
+        #expect(deletedNote == nil)
     }
 
+    @Test
     func test_envelopeCache_externalRewriteIsNotServedStale() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -191,20 +192,18 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
 
         try await first.save(Deck(name: "From first"))
         let seenBySecond = try await second.decks()
-        XCTAssertEqual(seenBySecond.map(\.name), ["From first"])
+        #expect((seenBySecond.map(\.name)) == ["From first"])
 
         // Second instance rewrites the archive (different size):
         // first must not serve its cached envelope.
         try await second.save(Deck(name: "A much longer deck name from second"))
         let seenByFirst = try await first.decks()
-        XCTAssertEqual(
-            Set(seenByFirst.map(\.name)),
-            ["From first", "A much longer deck name from second"]
-        )
+        #expect(Set(seenByFirst.map(\.name)) == ["From first", "A much longer deck name from second"])
     }
 
     // MARK: - File match batch
 
+    @Test
     func test_matchEntryVariantBatch_matchesSequentialSemantics() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -218,7 +217,7 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         )
         try await repository.saveAll([match, edited])
         let matches = try await repository.matches()
-        XCTAssertEqual(matches, [edited])
+        #expect(matches == [edited])
 
         // Entry replacement by (deck, archetype) inside one batch:
         // the later entry wins even under a different ID.
@@ -231,7 +230,7 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         )
         try await repository.saveAll([firstEntry, secondEntry])
         let entries = try await repository.entries(deckID: deckID)
-        XCTAssertEqual(entries, [secondEntry])
+        #expect(entries == [secondEntry])
 
         // Variant current demotion: last current in batch order wins.
         let entriesFixture = [DeckVariantEntry(deckLimitID: "a", quantity: 4)]
@@ -243,8 +242,8 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         )
         try await repository.saveAll([current, challenger])
         var variants = try await repository.allVariants()
-        XCTAssertEqual(variants.first { $0.id == current.id }?.isCurrent, false)
-        XCTAssertEqual(variants.first { $0.id == challenger.id }?.isCurrent, true)
+        #expect((variants.first { $0.id == current.id }?.isCurrent) == false)
+        #expect((variants.first { $0.id == challenger.id }?.isCurrent) == true)
 
         // Superseded current: saving a current variant then a
         // non-current version of the same ID leaves no current,
@@ -255,13 +254,14 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         )
         try await repository.saveAll([challenger, superseding])
         variants = try await repository.allVariants()
-        XCTAssertTrue(variants.allSatisfy { !$0.isCurrent })
+        #expect(variants.allSatisfy { !$0.isCurrent })
 
         try await repository.deleteVariants(ids: [current.id, challenger.id])
         variants = try await repository.allVariants()
-        XCTAssertTrue(variants.isEmpty)
+        #expect(variants.isEmpty)
     }
 
+    @Test
     func test_mergeCompetitionBackup_remapsSameListVariantAndReplacesAssessments() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -296,10 +296,10 @@ final class BatchAndSummaryRepositoryTests: XCTestCase {
         ))
 
         let variants = try await repository.allVariants()
-        XCTAssertEqual(variants.map(\.id), [storedVariant.id])
+        #expect((variants.map(\.id)) == [storedVariant.id])
         let matches = try await repository.matches()
-        XCTAssertEqual(matches.first?.deckVariantID, storedVariant.id)
+        #expect((matches.first?.deckVariantID) == (storedVariant.id))
         let entries = try await repository.entries(deckID: deckID)
-        XCTAssertEqual(entries, [importedEntry])
+        #expect(entries == [importedEntry])
     }
 }

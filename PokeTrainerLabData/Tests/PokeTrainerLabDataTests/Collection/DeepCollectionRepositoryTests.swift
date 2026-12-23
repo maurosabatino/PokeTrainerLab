@@ -1,8 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabData
 import PokeTrainerLabDomain
 
-final class DeepCollectionRepositoryTests: XCTestCase {
+@Suite(.serialized)
+final class DeepCollectionRepositoryTests {
     private func makeRepository() throws -> (FileDeepCollectionRepository, URL) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -10,14 +12,16 @@ final class DeepCollectionRepositoryTests: XCTestCase {
         return (FileDeepCollectionRepository(fileURL: url), url)
     }
 
+    @Test
     func test_missingArchiveReadsAsEmptyUnassignedLibrary() async throws {
         let (repository, _) = try makeRepository()
         let locations = try await repository.locations()
         let ledger = try await repository.ledgerEntries()
-        XCTAssertTrue(locations.isEmpty)
-        XCTAssertTrue(ledger.isEmpty)
+        #expect(locations.isEmpty)
+        #expect(ledger.isEmpty)
     }
 
+    @Test
     func test_roundTripAndAppendOnlyLedger() async throws {
         let (repository, url) = try makeRepository()
         let location = StorageLocation(name: "Binder A", kind: .binder)
@@ -40,20 +44,21 @@ final class DeepCollectionRepositoryTests: XCTestCase {
         let locations = try await reopened.locations()
         let placements = try await reopened.placements()
         let ledger = try await reopened.ledgerEntries()
-        XCTAssertEqual(locations.map(\.name), ["Binder A"])
-        XCTAssertEqual(placements.first?.quantity, 2)
-        XCTAssertEqual(ledger.count, 1)
+        #expect((locations.map(\.name)) == ["Binder A"])
+        #expect((placements.first?.quantity) == 2)
+        #expect((ledger.count) == 1)
 
         do {
             try await reopened.appendLedger([
                 LedgerEntry(id: entry.id, variantID: "v1", kind: .sale, quantity: 2)
             ])
-            XCTFail("append-only rewrite must throw")
+            Issue.record(Comment(rawValue: "append-only rewrite must throw"))
         } catch let error as DeepCollectionError {
-            XCTAssertEqual(error, .appendOnlyConflict(entryID: entry.id))
+            #expect(error == .appendOnlyConflict(entryID: entry.id))
         }
     }
 
+    @Test
     func test_batchPlacementReplacementClearsRequestedRowsAndKeepsUnrelatedRows() async throws {
         let (repository, url) = try makeRepository()
         let location = StorageLocation(name: "Binder", kind: .binder)
@@ -67,9 +72,10 @@ final class DeepCollectionRepositoryTests: XCTestCase {
 
         let reopened = FileDeepCollectionRepository(fileURL: url)
         let stored = try await reopened.placements()
-        XCTAssertEqual(Set(stored), [kept, added])
+        #expect(Set(stored) == [kept, added])
     }
 
+    @Test
     func test_sweepSessionResumesAndBackupMerges() async throws {
         let (repository, url) = try makeRepository()
         let session = SweepScanSession(items: [
@@ -79,13 +85,13 @@ final class DeepCollectionRepositoryTests: XCTestCase {
 
         let reopened = FileDeepCollectionRepository(fileURL: url)
         let sessions = try await reopened.sweepSessions()
-        XCTAssertEqual(sessions.first?.id, session.id)
-        XCTAssertEqual(sessions.first?.items.first?.isDuplicate, true)
+        #expect((sessions.first?.id) == (session.id))
+        #expect((sessions.first?.items.first?.isDuplicate) == true)
 
         let backup = try await reopened.deepCollectionBackup()
         let (other, _) = try makeRepository()
         try await other.mergeDeepCollectionBackup(backup)
         let mergedSessions = try await other.sweepSessions()
-        XCTAssertEqual(mergedSessions.count, 1)
+        #expect((mergedSessions.count) == 1)
     }
 }

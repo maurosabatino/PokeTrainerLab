@@ -1,8 +1,10 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
-final class LimitlessTournamentRepositoryTests: XCTestCase {
+@Suite(.serialized)
+final class LimitlessTournamentRepositoryTests {
+    @Test
     func testPublicAPIMapsStandingsAndPreservesCollectorNumbers() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [LimitlessFixtureProtocol.self]
@@ -10,17 +12,18 @@ final class LimitlessTournamentRepositoryTests: XCTestCase {
         defer { session.invalidateAndCancel() }
         let repository = LimitlessTournamentRepository(session: session)
         let page = try await repository.tournaments(format: .standard, page: 1)
-        XCTAssertFalse(page.hasMore)
-        let event = try XCTUnwrap(page.events.first)
-        XCTAssertEqual(event.players, 3)
+        #expect(!(page.hasMore))
+        let event = try #require(page.events.first)
+        #expect((event.players) == 3)
         let standings = try await repository.standings(tournamentID: event.id)
-        XCTAssertEqual(standings.map(\.placing), [1, 2, nil])
-        XCTAssertEqual(standings[0].decklist.map(\.collectorNumber), ["001", "086"])
-        XCTAssertEqual(standings[0].decklist.map(\.section), [.pokemon, .energy])
-        XCTAssertEqual(standings[0].record?.wins, 4)
-        XCTAssertTrue(standings[1].decklist.isEmpty)
+        #expect((standings.map(\.placing)) == [1, 2, nil])
+        #expect((standings[0].decklist.map(\.collectorNumber)) == ["001", "086"])
+        #expect((standings[0].decklist.map(\.section)) == [.pokemon, .energy])
+        #expect((standings[0].record?.wins) == 4)
+        #expect(standings[1].decklist.isEmpty)
     }
 
+    @Test
     func testExpandedAndGLCQueriesFilterMismatchedFormats() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [LimitlessFixtureProtocol.self]
@@ -28,15 +31,16 @@ final class LimitlessTournamentRepositoryTests: XCTestCase {
         defer { session.invalidateAndCancel() }
         let repository = LimitlessTournamentRepository(session: session)
         let expanded = try await repository.tournaments(format: .expanded, page: 1)
-        XCTAssertEqual(expanded.events.map(\.name), ["Expanded event"])
-        XCTAssertEqual(expanded.events.first?.format, .expanded)
+        #expect((expanded.events.map(\.name)) == ["Expanded event"])
+        #expect((expanded.events.first?.format) == .expanded)
         let glc = try await repository.tournaments(format: .gymLeaderChallenge, page: 1)
-        XCTAssertEqual(glc.events.map(\.format), [.gymLeaderChallenge])
+        #expect((glc.events.map(\.format)) == [.gymLeaderChallenge])
         // Cached per format: the Standard page is a different entry.
         let standard = try await repository.tournaments(format: .standard, page: 1)
-        XCTAssertEqual(standard.events.first?.format, .standard)
+        #expect((standard.events.first?.format) == .standard)
     }
 
+    @Test
     func testRateLimitStopsAdditionalRequestsUntilRetryWindow() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [LimitlessFixtureProtocol.self]
@@ -46,7 +50,7 @@ final class LimitlessTournamentRepositoryTests: XCTestCase {
         for page in [3, 1] {
             do {
                 _ = try await repository.tournaments(format: .standard, page: page)
-                XCTFail("Expected the rate limit to apply")
+                Issue.record(Comment(rawValue: "Expected the rate limit to apply"))
             } catch LimitlessTournamentRepository.APIError.rateLimited {
                 continue
             }

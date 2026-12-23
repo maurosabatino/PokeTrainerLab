@@ -1,10 +1,11 @@
 import CloudKit
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
-final class UserDataSyncEngineTests: XCTestCase {
+@Suite(.serialized)
+final class UserDataSyncEngineTests {
     private let fixedNow = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func makeEngine(
@@ -26,30 +27,33 @@ final class UserDataSyncEngineTests: XCTestCase {
         )
     }
 
+    @Test
     func test_syncIsOffByDefault_andProviderUntouched() async {
         let provider = FakeSyncProvider()
         let engine = makeEngine(
             provider: provider, decks: FakeDeckRepository(), ownership: FakeOwnershipRepository()
         )
         let status = await engine.syncNow()
-        XCTAssertEqual(status, .off)
+        #expect(status == .off)
         let pulls = await provider.pullCount
         let pushes = await provider.pushCount
-        XCTAssertEqual(pulls, 0)
-        XCTAssertEqual(pushes, 0)
+        #expect(pulls == 0)
+        #expect(pushes == 0)
     }
 
+    @Test
     func test_enableWhenUnavailable_staysOffWithReason() async {
         let provider = FakeSyncProvider(availability: .unavailable(reason: .noAccount))
         let engine = makeEngine(
             provider: provider, decks: FakeDeckRepository(), ownership: FakeOwnershipRepository()
         )
         let status = await engine.setEnabled(true)
-        XCTAssertEqual(status, .unavailable(reason: .noAccount))
+        #expect(status == .unavailable(reason: .noAccount))
         let pushes = await provider.pushCount
-        XCTAssertEqual(pushes, 0)
+        #expect(pushes == 0)
     }
 
+    @Test
     func test_enablePushesLocalRecords_secondSyncPushesNothing() async throws {
         let provider = FakeSyncProvider()
         let deck = Deck(name: "Charizard")
@@ -63,23 +67,21 @@ final class UserDataSyncEngineTests: XCTestCase {
         let engine = makeEngine(provider: provider, decks: decks, ownership: ownership)
 
         let status = await engine.setEnabled(true)
-        XCTAssertEqual(status, .idle(lastSyncAt: fixedNow))
+        #expect(status == .idle(lastSyncAt: fixedNow))
         var remote = await provider.records
-        XCTAssertEqual(Set(remote.map(\.kind)), [.deck, .ownership, .profile])
+        #expect(Set(remote.map(\.kind)) == [.deck, .ownership, .profile])
         // Unknown-age deck is stamped at first sync, ownership keeps its own.
-        XCTAssertEqual(remote.first { $0.kind == .deck }?.updatedAt, fixedNow)
-        XCTAssertEqual(
-            remote.first { $0.kind == .ownership }?.updatedAt,
-            Date(timeIntervalSince1970: 1_700_000_000)
-        )
+        #expect((remote.first { $0.kind == .deck }?.updatedAt) == fixedNow)
+        #expect((remote.first { $0.kind == .ownership }?.updatedAt) == Date(timeIntervalSince1970: 1_700_000_000))
 
         _ = await engine.syncNow()
         remote = await provider.records
         let pushedBatches = await provider.pushedBatches
-        XCTAssertEqual(pushedBatches.count, 1, "unchanged records must not be re-pushed")
-        XCTAssertEqual(remote.count, 3)
+        #expect((pushedBatches.count) == 1, Comment(rawValue: "unchanged records must not be re-pushed"))
+        #expect((remote.count) == 3)
     }
 
+    @Test
     func test_remoteNewerOwnershipWins_unknownAgeDeckLoses() async throws {
         let deckID = UUID()
         let remoteDeck = Deck(id: deckID, name: "Remote name")
@@ -101,12 +103,13 @@ final class UserDataSyncEngineTests: XCTestCase {
         _ = await engine.setEnabled(true)
 
         let appliedDecks = try await decks.decks()
-        XCTAssertEqual(appliedDecks.first?.name, "Remote name")
+        #expect((appliedDecks.first?.name) == "Remote name")
         let appliedOwnership = try await ownership.ownership(for: "sv10-001_en-US")
-        XCTAssertEqual(appliedOwnership?.copiesCount, 4)
-        XCTAssertEqual(appliedOwnership?.updatedAt, Date(timeIntervalSince1970: 1_700_000_000))
+        #expect((appliedOwnership?.copiesCount) == 4)
+        #expect((appliedOwnership?.updatedAt) == Date(timeIntervalSince1970: 1_700_000_000))
     }
 
+    @Test
     func test_localDeletionPropagatesAsTombstone() async throws {
         let provider = FakeSyncProvider()
         let deck = Deck(name: "To delete")
@@ -119,28 +122,30 @@ final class UserDataSyncEngineTests: XCTestCase {
 
         let remote = await provider.records
         let tombstone = remote.first { $0.kind == .deck }
-        XCTAssertEqual(tombstone?.isTombstone, true)
-        XCTAssertEqual(tombstone?.deletedAt, fixedNow)
+        #expect((tombstone?.isTombstone) == true)
+        #expect((tombstone?.deletedAt) == fixedNow)
     }
 
+    @Test
     func test_envelopeMapperRoundTrip_andCloudKitRecordMapping() throws {
         let ownership = CardOwnership(variantID: "sv10-001_it-IT", copiesCount: 2)
         let stamp = Date(timeIntervalSince1970: 1_700_000_000)
         let envelope = try SyncEnvelopeMapper.envelope(ownership: ownership, updatedAt: stamp)
         let decoded = try SyncEnvelopeMapper.ownership(from: envelope)
-        XCTAssertEqual(decoded.variantID, ownership.variantID)
-        XCTAssertEqual(decoded.copiesCount, 2)
-        XCTAssertEqual(decoded.updatedAt, stamp)
+        #expect((decoded.variantID) == (ownership.variantID))
+        #expect((decoded.copiesCount) == 2)
+        #expect((decoded.updatedAt) == stamp)
 
         let zoneID = CKRecordZone.ID(zoneName: CloudKitUserDataSyncProvider.zoneName)
         let record = CloudKitUserDataSyncProvider.record(from: envelope, zoneID: zoneID)
-        XCTAssertEqual(CloudKitUserDataSyncProvider.envelope(from: record), envelope)
+        #expect((CloudKitUserDataSyncProvider.envelope(from: record)) == envelope)
         // Record names must stay in CloudKit's safe charset.
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
-        XCTAssertTrue(record.recordID.recordName.unicodeScalars.allSatisfy { allowed.contains($0) })
+        #expect(record.recordID.recordName.unicodeScalars.allSatisfy { allowed.contains($0) })
     }
     // MARK: - Unavailable kinds
 
+    @Test
     func test_unavailableDeckKind_preservesStateAndRemote_noTombstone() async throws {
         let remoteDeck = Deck(name: "Cloud deck")
         let deckEntry = UserDataSyncState.Entry(
@@ -163,20 +168,18 @@ final class UserDataSyncEngineTests: XCTestCase {
         let engine = makeEngine(provider: provider, decks: nil, ownership: ownership, stateStore: store)
 
         let status = await engine.setEnabled(true)
-        XCTAssertEqual(status, .idle(lastSyncAt: fixedNow))
+        #expect(status == .idle(lastSyncAt: fixedNow))
         let remote = await provider.records
         let deckRecord = remote.first { $0.kind == .deck }
-        XCTAssertEqual(deckRecord?.isTombstone, false, "unavailable kind must not tombstone the cloud copy")
-        XCTAssertTrue(remote.contains { $0.kind == .ownership })
-        XCTAssertEqual(
-            store.load().entries["deck:\(remoteDeck.id.uuidString)"], deckEntry,
-            "unavailable kind state entry must be preserved verbatim"
-        )
+        #expect((deckRecord?.isTombstone) == false, Comment(rawValue: "unavailable kind must not tombstone the cloud copy"))
+        #expect(remote.contains { $0.kind == .ownership })
+        #expect((store.load().entries["deck:\(remoteDeck.id.uuidString)"]) == deckEntry, Comment(rawValue: "unavailable kind state entry must be preserved verbatim"))
         let pushedBatches = await provider.pushedBatches
         let pushed = pushedBatches.flatMap { $0 }
-        XCTAssertFalse(pushed.contains { $0.kind == .deck })
+        #expect(!(pushed.contains { $0.kind == .deck }))
     }
 
+    @Test
     func test_unavailableMatchKind_preservesStateAndRemote() async throws {
         let match = MatchRecord(
             deckID: UUID(), opponentArchetype: DeckArchetype(name: "Dragapult"),
@@ -197,17 +200,18 @@ final class UserDataSyncEngineTests: XCTestCase {
         )
 
         let status = await engine.setEnabled(true)
-        XCTAssertEqual(status, .idle(lastSyncAt: fixedNow))
+        #expect(status == .idle(lastSyncAt: fixedNow))
         let remote = await provider.records
-        XCTAssertEqual(remote.first { $0.kind == .match }?.isTombstone, false)
-        XCTAssertEqual(store.load().entries["match:\(match.id.uuidString)"], matchEntry)
+        #expect((remote.first { $0.kind == .match }?.isTombstone) == false)
+        #expect((store.load().entries["match:\(match.id.uuidString)"]) == matchEntry)
         let pushedBatches = await provider.pushedBatches
         let pushed = pushedBatches.flatMap { $0 }
-        XCTAssertFalse(pushed.contains { $0.kind == .match })
+        #expect(!(pushed.contains { $0.kind == .match }))
     }
 
     // MARK: - Envelope validation
 
+    @Test
     func test_invalidRemoteRecord_isolatedNotAppliedNotPushedOver() async throws {
         let deckID = UUID()
         let payloadDeck = Deck(id: deckID, name: "Payload deck")
@@ -231,15 +235,16 @@ final class UserDataSyncEngineTests: XCTestCase {
         let engine = makeEngine(provider: provider, decks: decks, ownership: ownership)
 
         let status = await engine.setEnabled(true)
-        XCTAssertEqual(status, .idle(lastSyncAt: fixedNow), "one invalid record must not block the sync")
+        #expect(status == .idle(lastSyncAt: fixedNow), Comment(rawValue: "one invalid record must not block the sync"))
         let appliedOwnership = try await ownership.ownership(for: "sv10-001_en-US")
-        XCTAssertEqual(appliedOwnership?.copiesCount, 4)
+        #expect((appliedOwnership?.copiesCount) == 4)
         let localDecks = try await decks.decks()
-        XCTAssertEqual(localDecks.first?.name, "Local deck")
+        #expect((localDecks.first?.name) == "Local deck")
         let remote = await provider.records
-        XCTAssertTrue(remote.contains(invalidDeck), "invalid record must be left untouched in the cloud")
+        #expect(remote.contains(invalidDeck), Comment(rawValue: "invalid record must be left untouched in the cloud"))
     }
 
+    @Test
     func test_invalidQuantity_isolated_otherRecordsStillSync() async throws {
         let remoteDeck = Deck(name: "Remote deck")
         let provider = FakeSyncProvider(initial: [
@@ -257,13 +262,14 @@ final class UserDataSyncEngineTests: XCTestCase {
         let engine = makeEngine(provider: provider, decks: decks, ownership: ownership)
 
         let status = await engine.setEnabled(true)
-        XCTAssertEqual(status, .idle(lastSyncAt: fixedNow))
+        #expect(status == .idle(lastSyncAt: fixedNow))
         let appliedDecks = try await decks.decks()
-        XCTAssertEqual(appliedDecks.map(\.name), ["Remote deck"])
+        #expect((appliedDecks.map(\.name)) == ["Remote deck"])
         let appliedOwnership = try await ownership.ownership(for: "sv10-001_en-US")
-        XCTAssertNil(appliedOwnership, "out-of-bounds quantity must not be applied")
+        #expect(appliedOwnership == nil, Comment(rawValue: "out-of-bounds quantity must not be applied"))
     }
 
+    @Test
     func test_futureTimestamp_clampedToNow() async throws {
         let future = fixedNow.addingTimeInterval(10 * 365 * 24 * 3600)
         let provider = FakeSyncProvider(initial: [
@@ -284,16 +290,14 @@ final class UserDataSyncEngineTests: XCTestCase {
 
         _ = await engine.setEnabled(true)
         let applied = try await ownership.ownership(for: "sv10-001_en-US")
-        XCTAssertEqual(applied?.copiesCount, 4)
-        XCTAssertEqual(applied?.updatedAt, fixedNow, "future stamp must clamp to now")
-        XCTAssertEqual(store.load().entries["ownership:sv10-001_en-US"]?.updatedAt, fixedNow)
+        #expect((applied?.copiesCount) == 4)
+        #expect((applied?.updatedAt) == fixedNow, Comment(rawValue: "future stamp must clamp to now"))
+        #expect((store.load().entries["ownership:sv10-001_en-US"]?.updatedAt) == fixedNow)
         let remote = await provider.records
-        XCTAssertEqual(
-            remote.first { $0.kind == .ownership }?.updatedAt, fixedNow,
-            "clamped envelope is pushed back so the cloud copy heals"
-        )
+        #expect((remote.first { $0.kind == .ownership }?.updatedAt) == fixedNow, Comment(rawValue: "clamped envelope is pushed back so the cloud copy heals"))
     }
 
+    @Test
     func test_orphanNote_skipped_othersSync_noTombstoneLater() async throws {
         let missingDeckID = UUID()
         let note = DeckNote(
@@ -315,20 +319,21 @@ final class UserDataSyncEngineTests: XCTestCase {
         )
 
         let status = await engine.setEnabled(true)
-        XCTAssertEqual(status, .idle(lastSyncAt: fixedNow), "orphan note must not fail the sync")
+        #expect(status == .idle(lastSyncAt: fixedNow), Comment(rawValue: "orphan note must not fail the sync"))
         let appliedOwnership = try await ownership.ownership(for: "sv10-001_en-US")
-        XCTAssertEqual(appliedOwnership?.copiesCount, 3)
+        #expect((appliedOwnership?.copiesCount) == 3)
         let appliedNotes = await notes.allNotes()
-        XCTAssertTrue(appliedNotes.isEmpty)
+        #expect(appliedNotes.isEmpty)
 
         // Second sync: the orphan is skipped again, never tombstoned.
         _ = await engine.syncNow()
         let remote = await provider.records
-        XCTAssertEqual(remote.first { $0.kind == .deckNote }?.isTombstone, false)
+        #expect((remote.first { $0.kind == .deckNote }?.isTombstone) == false)
     }
 
     // MARK: - Opt-out during sync
 
+    @Test
     func test_optOutDuringPull_abortsBeforePush() async throws {
         let provider = FakeSyncProvider()
         let gate = AsyncGate()
@@ -341,16 +346,17 @@ final class UserDataSyncEngineTests: XCTestCase {
         let enabling = Task { await engine.setEnabled(true) }
         await gate.waitUntilEntered()
         let offStatus = await engine.setEnabled(false)
-        XCTAssertEqual(offStatus, .off)
+        #expect(offStatus == .off)
         await gate.open()
         let enableStatus = await enabling.value
-        XCTAssertEqual(enableStatus, .off)
+        #expect(enableStatus == .off)
         let pushes = await provider.pushCount
-        XCTAssertEqual(pushes, 0, "opt-out during pull must abort before any push")
+        #expect(pushes == 0, Comment(rawValue: "opt-out during pull must abort before any push"))
         let status = await engine.status()
-        XCTAssertEqual(status, .off)
+        #expect(status == .off)
     }
 
+    @Test
     func test_optOutDuringPush_stateNotAdvanced() async throws {
         let provider = FakeSyncProvider()
         let gate = AsyncGate()
@@ -366,16 +372,17 @@ final class UserDataSyncEngineTests: XCTestCase {
         _ = await engine.setEnabled(false)
         await gate.open()
         let enableStatus = await enabling.value
-        XCTAssertEqual(enableStatus, .off)
+        #expect(enableStatus == .off)
         // The push already in flight landed, but state must not claim
         // a completed sync under an opt-out.
-        XCTAssertFalse(store.load().isEnabled)
-        XCTAssertNil(store.load().lastSyncAt)
-        XCTAssertTrue(store.load().entries.isEmpty)
+        #expect(!(store.load().isEnabled))
+        #expect((store.load().lastSyncAt) == nil)
+        #expect(store.load().entries.isEmpty)
     }
 
     // MARK: - State save failures
 
+    @Test
     func test_stateSaveFailureDuringSync_propagatedAsFailed_thenRecovers() async {
         let provider = FakeSyncProvider()
         // Save #1 persists the opt-in, save #2 is the post-sync state.
@@ -387,14 +394,16 @@ final class UserDataSyncEngineTests: XCTestCase {
 
         let status = await engine.setEnabled(true)
         guard case .failed = status else {
-            return XCTFail("state save failure must surface as failed, got \(status)")
+            Issue.record(Comment(rawValue: "state save failure must surface as failed, got \(status)"))
+            return
         }
         let retryStatus = await engine.syncNow()
-        XCTAssertEqual(retryStatus, .idle(lastSyncAt: fixedNow))
+        #expect(retryStatus == .idle(lastSyncAt: fixedNow))
         let pushedBatches = await provider.pushedBatches
-        XCTAssertEqual(pushedBatches.count, 1, "retry must not re-push what already landed")
+        #expect((pushedBatches.count) == 1, Comment(rawValue: "retry must not re-push what already landed"))
     }
 
+    @Test
     func test_optInSaveFailure_providerUntouched() async {
         let provider = FakeSyncProvider()
         let store = InMemorySyncStateStore(failingSaveNumbers: [1])
@@ -405,14 +414,16 @@ final class UserDataSyncEngineTests: XCTestCase {
 
         let status = await engine.setEnabled(true)
         guard case .failed = status else {
-            return XCTFail("opt-in save failure must surface as failed, got \(status)")
+            Issue.record(Comment(rawValue: "opt-in save failure must surface as failed, got \(status)"))
+            return
         }
         let pulls = await provider.pullCount
-        XCTAssertEqual(pulls, 0)
+        #expect(pulls == 0)
     }
 
     // MARK: - Repository failure / suspect kinds
 
+    @Test
     func test_repositoryFailure_abortsMarksSuspect_nextSyncRepopulatesNoTombstone() async throws {
         let remoteDeck = Deck(name: "Cloud deck")
         let store = InMemorySyncStateStore(initial: UserDataSyncState(entries: [
@@ -434,27 +445,28 @@ final class UserDataSyncEngineTests: XCTestCase {
 
         let failedStatus = await engine.setEnabled(true)
         guard case .failed = failedStatus else {
-            return XCTFail("repository failure must abort the sync, got \(failedStatus)")
+            Issue.record(Comment(rawValue: "repository failure must abort the sync, got \(failedStatus)"))
+            return
         }
-        XCTAssertTrue(store.load().suspectKinds?.contains(.deck) ?? false)
+        #expect(store.load().suspectKinds?.contains(.deck) ?? false)
         var pushes = await provider.pushCount
-        XCTAssertEqual(pushes, 0)
+        #expect(pushes == 0)
 
         // Archive recovered to empty: the suspect kind must not
         // tombstone the cloud deck; instead the cloud copy
         // repopulates the local archive and the suspect mark clears.
         let status = await engine.syncNow()
-        XCTAssertEqual(status, .idle(lastSyncAt: fixedNow))
+        #expect(status == .idle(lastSyncAt: fixedNow))
         let localDecks = try await decks.decks()
-        XCTAssertEqual(localDecks.map(\.name), ["Cloud deck"])
+        #expect((localDecks.map(\.name)) == ["Cloud deck"])
         let remote = await provider.records
-        XCTAssertEqual(remote.first { $0.kind == .deck }?.isTombstone, false)
+        #expect((remote.first { $0.kind == .deck }?.isTombstone) == false)
         let pushedBatches = await provider.pushedBatches
         let pushed = pushedBatches.flatMap { $0 }
-        XCTAssertFalse(pushed.contains { $0.kind == .deck && $0.isTombstone })
-        XCTAssertFalse(store.load().suspectKinds?.contains(.deck) ?? false)
+        #expect(!(pushed.contains { $0.kind == .deck && $0.isTombstone }))
+        #expect(!(store.load().suspectKinds?.contains(.deck) ?? false))
         pushes = await provider.pushCount
-        XCTAssertGreaterThanOrEqual(pushes, 0)
+        #expect(pushes >= 0)
     }
 
 }

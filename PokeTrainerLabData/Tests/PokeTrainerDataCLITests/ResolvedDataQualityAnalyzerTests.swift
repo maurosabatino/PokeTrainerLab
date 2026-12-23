@@ -1,8 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 import PokeTrainerLabDomain
 @testable import PokeTrainerDataCLI
 
-final class ResolvedDataQualityAnalyzerTests: XCTestCase {
+@Suite(.serialized)
+final class ResolvedDataQualityAnalyzerTests {
+    @Test
     func test_analyzeComparesRawAndResolvedRulesBySet() {
         let rawCards = [
             rawCard(id: "bw7-001_it-IT", language: "it-IT", setCode: "bw7", collectorNumber: "001/153", rulesJSON: "[]"),
@@ -27,31 +30,29 @@ final class ResolvedDataQualityAnalyzerTests: XCTestCase {
             resolvedCards: resolvedCards
         ))
 
-        XCTAssertEqual(report.rawPrimaryCardsCount, 3)
-        XCTAssertEqual(report.fallbackCardsCount, 2)
-        XCTAssertEqual(report.rawMissingRules, 3)
-        XCTAssertEqual(report.resolvedMissingRules, 2)
-        XCTAssertEqual(report.rulesRecoveredByFallback, 1)
-        XCTAssertEqual(report.unresolvedMissingRules, 2)
-        XCTAssertEqual(
-            report.sets,
-            [
-                ResolvedSetQualityRow(
-                    setCode: "bw7",
-                    rawMissingRules: 2,
-                    recoveredByFallback: 1,
-                    stillMissingAfterResolve: 1
-                ),
-                ResolvedSetQualityRow(
-                    setCode: "sv10",
-                    rawMissingRules: 1,
-                    recoveredByFallback: 0,
-                    stillMissingAfterResolve: 1
-                )
-            ]
-        )
+        #expect((report.rawPrimaryCardsCount) == 3)
+        #expect((report.fallbackCardsCount) == 2)
+        #expect((report.rawMissingRules) == 3)
+        #expect((report.resolvedMissingRules) == 2)
+        #expect((report.rulesRecoveredByFallback) == 1)
+        #expect((report.unresolvedMissingRules) == 2)
+        #expect((report.sets) == [
+            ResolvedSetQualityRow(
+                setCode: "bw7",
+                rawMissingRules: 2,
+                recoveredByFallback: 1,
+                stillMissingAfterResolve: 1
+            ),
+            ResolvedSetQualityRow(
+                setCode: "sv10",
+                rawMissingRules: 1,
+                recoveredByFallback: 0,
+                stillMissingAfterResolve: 1
+            )
+        ])
     }
 
+    @Test
     func test_renderIncludesResolvedMetricsAndSetTable() {
         let report = ResolvedDataQualityReport(
             databasePath: "db.sqlite",
@@ -76,10 +77,10 @@ final class ResolvedDataQualityAnalyzerTests: XCTestCase {
 
         let markdown = MarkdownResolvedReportRenderer().render(report)
 
-        XCTAssertTrue(markdown.contains("# Resolved Data Quality Report"))
-        XCTAssertTrue(markdown.contains("* raw primary cards count: 10"))
-        XCTAssertTrue(markdown.contains("* rules recovered by fallback: 3"))
-        XCTAssertTrue(markdown.contains("| bw7 | 4 | 3 | 1 |"))
+        #expect(markdown.contains("# Resolved Data Quality Report"))
+        #expect(markdown.contains("* raw primary cards count: 10"))
+        #expect(markdown.contains("* rules recovered by fallback: 3"))
+        #expect(markdown.contains("| bw7 | 4 | 3 | 1 |"))
     }
 
     private func rawCard(

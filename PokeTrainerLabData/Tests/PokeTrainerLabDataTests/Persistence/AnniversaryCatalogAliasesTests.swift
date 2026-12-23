@@ -1,9 +1,11 @@
 import GRDB
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabData
 
-final class AnniversaryCatalogAliasesTests: XCTestCase {
+@Suite(.serialized)
+final class AnniversaryCatalogAliasesTests {
     private let italian = CardLanguage.appDefault
 
     private func printing(
@@ -50,31 +52,33 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         ]
     }
 
+    @Test
     func testBrowseHidesOnlyVerifiedAliasesAndSavedIDsStillResolve() async throws {
         let db = try AppDatabase.inMemory()
-        let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
+        let repo = try #require(db.cardRepository as? GRDBCardRepository)
         let cards = fixture()
         try await repo.upsert(cards)
         let all = try await repo.cards()
-        XCTAssertEqual(Set(all.map(\.id)), Set(cards.enumerated().filter { !(1...2).contains($0.offset) }.map { $0.element.id }))
+        #expect(Set(all.map(\.id)) == Set(cards.enumerated().filter { !(1...2).contains($0.offset) }.map { $0.element.id }))
         let shouldShow = Set([cards[0].id, cards[3].id, cards[4].id, cards[5].id, cards[6].id])
         let scoped = try await repo.cards(setCode: "30th", language: italian)
-        XCTAssertEqual(Set(scoped.map(\.id)), shouldShow)
+        #expect(Set(scoped.map(\.id)) == shouldShow)
         let summaries = try await repo.cardSummaries(language: italian)
-        XCTAssertEqual(Set(summaries.filter { $0.setCode == "30th" }.map(\.id)), shouldShow)
+        #expect(Set(summaries.filter { $0.setCode == "30th" }.map(\.id)) == shouldShow)
         let searched = try await repo.cards(matchingName: "Exeggcute", language: italian)
-        XCTAssertFalse(searched.contains { $0.id == cards[1].id || $0.id == cards[2].id })
+        #expect(!(searched.contains { $0.id == cards[1].id || $0.id == cards[2].id }))
         let byKey = try await repo.cards(variantIDs: [], deckLimitIDs: ["exeggcute"], functionalCardIDs: [])
-        XCTAssertFalse(byKey.contains { $0.id == cards[1].id || $0.id == cards[2].id })
+        #expect(!(byKey.contains { $0.id == cards[1].id || $0.id == cards[2].id }))
         let saved = try await repo.card(id: cards[1].id, language: italian)
-        XCTAssertEqual(saved.id, cards[1].id)
+        #expect((saved.id) == (cards[1].id))
         let savedBatch = try await repo.cards(variantIDs: [cards[2].id], deckLimitIDs: [], functionalCardIDs: [])
-        XCTAssertEqual(savedBatch.map(\.id), [cards[2].id])
+        #expect((savedBatch.map(\.id)) == [cards[2].id])
     }
 
+    @Test
     func testExistingLocalCopiesAreConsolidatedPerLanguageAndNotAddedTwice() async throws {
         let db = try AppDatabase.inMemory()
-        let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
+        let repo = try #require(db.cardRepository as? GRDBCardRepository)
         let cards = fixture()
         try await repo.upsert(cards)
         try await db.cardOwnershipRepository.saveAll([
@@ -86,16 +90,17 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         for _ in 0..<2 {
             let reopened = try AppDatabase(dbWriter: db.dbWriter)
             let owned = try await reopened.cardOwnershipRepository.ownerships().dictionaryByVariantID()
-            XCTAssertEqual(owned[cards[0].id]?.copiesByLanguage, [italian.identifier: 3, CardLanguage.english.identifier: 4])
-            XCTAssertNil(owned[cards[1].id])
-            XCTAssertNil(owned[cards[2].id])
-            XCTAssertEqual(owned[cards[3].id]?.copiesCount, 1)
+            #expect((owned[cards[0].id]?.copiesByLanguage) == [italian.identifier: 3, CardLanguage.english.identifier: 4])
+            #expect(owned[cards[1].id] == nil)
+            #expect(owned[cards[2].id] == nil)
+            #expect((owned[cards[3].id]?.copiesCount) == 1)
         }
     }
 
+    @Test
     func testNinetalesArtworkLocaleRefreshFoldsOnlyLegacyHoloAndKeepsCopies() async throws {
         let db = try AppDatabase.inMemory()
-        let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
+        let repo = try #require(db.cardRepository as? GRDBCardRepository)
         let itFront = URL(string: "https://assets.tcgdex.net/it/me/30th/010/high.webp")
         let enFront = URL(string: "https://assets.tcgdex.net/en/me/30th/010/high.webp")
         let primary = printing(number: "010", foil: "normal+stamp-30th-anniversary", front: itFront)
@@ -113,31 +118,32 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         try await repo.upsert([primary])
         try await repo.upsert([primary])
         let printings = try await FindCatalogPrintingsUseCase().execute(for: primary, in: repo)
-        XCTAssertEqual(Set(printings.map(\.id)), [primary.id, event.id])
+        #expect(Set(printings.map(\.id)) == [primary.id, event.id])
         let openedFromAnOldLink = try await repo.cardForBrowsing(id: phantom.id, language: italian)
-        XCTAssertEqual(openedFromAnOldLink.id, primary.id)
+        #expect((openedFromAnOldLink.id) == (primary.id))
         let exactSavedReference = try await repo.card(id: phantom.id, language: italian)
-        XCTAssertEqual(exactSavedReference.id, phantom.id)
+        #expect((exactSavedReference.id) == (phantom.id))
         let eventFromBrowsing = try await repo.cardForBrowsing(id: event.id, language: italian)
-        XCTAssertEqual(eventFromBrowsing.id, event.id)
+        #expect((eventFromBrowsing.id) == (event.id))
         let owned = try await db.cardOwnershipRepository.ownerships().dictionaryByVariantID()
-        XCTAssertEqual(owned[primary.id]?.copiesByLanguage, [italian.identifier: 2, CardLanguage.english.identifier: 3])
-        XCTAssertNil(owned[phantom.id])
-        XCTAssertEqual(owned[event.id]?.copiesCount, 1)
-        XCTAssertEqual(owned[english.id]?.copiesCount, 4)
+        #expect((owned[primary.id]?.copiesByLanguage) == [italian.identifier: 2, CardLanguage.english.identifier: 3])
+        #expect(owned[phantom.id] == nil)
+        #expect((owned[event.id]?.copiesCount) == 1)
+        #expect((owned[english.id]?.copiesCount) == 4)
     }
 
+    @Test
     func testInstalledCatalogHoloEncodingMergesCopiesAndKeepsMoltres130() async throws {
         let db = try AppDatabase.inMemory()
-        let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
+        let repo = try #require(db.cardRepository as? GRDBCardRepository)
         let regularArt = URL(string: "https://assets.tcgdex.net/it/me/30th/011/high.webp")
         let alternateArt = URL(string: "https://assets.tcgdex.net/it/me/30th/130/high.webp")
         // The abbreviated fixture has no rules. Use the same verified
         // family evidence that the actual catalog mapper provides.
-        let regularFamily = try XCTUnwrap(MalieReprintIndex.archetypeID(
+        let regularFamily = try #require(MalieReprintIndex.archetypeID(
             baseID: "30th-011", deckLimitID: "decklimit_pokemon_moltres", language: italian
         ))
-        let alternateFamily = try XCTUnwrap(MalieReprintIndex.archetypeID(
+        let alternateFamily = try #require(MalieReprintIndex.archetypeID(
             baseID: "30th-130", deckLimitID: "decklimit_pokemon_moltres", language: italian
         ))
         let regular = printing(number: "011", foil: "normal+stamp-30th-anniversary", front: regularArt, archetypeID: regularFamily)
@@ -154,22 +160,23 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         for _ in 0..<2 {
             let reopened = try AppDatabase(dbWriter: db.dbWriter)
             let saved = try await reopened.cardOwnershipRepository.ownerships().dictionaryByVariantID()
-            XCTAssertEqual(saved[regular.id]?.copiesByLanguage, [italian.identifier: 3, CardLanguage.english.identifier: 1])
-            XCTAssertNil(saved[phantom.id])
-            XCTAssertEqual(saved[alternate.id]?.copiesByLanguage, [italian.identifier: 4])
+            #expect((saved[regular.id]?.copiesByLanguage) == [italian.identifier: 3, CardLanguage.english.identifier: 1])
+            #expect(saved[phantom.id] == nil)
+            #expect((saved[alternate.id]?.copiesByLanguage) == [italian.identifier: 4])
         }
 
         let printings = try await FindCatalogPrintingsUseCase().execute(for: regular, in: repo)
-        XCTAssertEqual(Set(printings.map(\.id)), [regular.id, alternate.id, distinctArt.id])
+        #expect(Set(printings.map(\.id)) == [regular.id, alternate.id, distinctArt.id])
         let oldLink = try await repo.cardForBrowsing(id: phantom.id, language: italian)
-        XCTAssertEqual(oldLink.id, regular.id)
+        #expect((oldLink.id) == (regular.id))
         let exact = try await repo.card(id: phantom.id, language: italian)
-        XCTAssertEqual(exact.id, phantom.id)
+        #expect((exact.id) == (phantom.id))
     }
 
+    @Test
     func testDescriptorAliasAcrossSetsKeepsDistinctHoloAndArtwork() async throws {
         let db = try AppDatabase.inMemory()
-        let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
+        let repo = try #require(db.cardRepository as? GRDBCardRepository)
         let finish = "normal+stamp-collection"
         let primary = printing(foil: finish, set: "sample", illustrator: "Artist")
         let alias = printing(suffix: "__" + finish, foil: finish, set: "sample")
@@ -186,15 +193,15 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         try await repo.upsert([primary])
         try await repo.upsert([primary])
         let visible = try await repo.cards(setCode: "sample", language: italian)
-        XCTAssertEqual(Set(visible.map(\.id)), [primary.id, holo.id, second.id, distinct.id, third.id, distinctIllustrator.id])
+        #expect(Set(visible.map(\.id)) == [primary.id, holo.id, second.id, distinct.id, third.id, distinctIllustrator.id])
         let oldLink = try await repo.cardForBrowsing(id: alias.id, language: italian)
-        XCTAssertEqual(oldLink.id, primary.id)
+        #expect((oldLink.id) == (primary.id))
         let exact = try await repo.card(id: alias.id, language: italian)
-        XCTAssertEqual(exact.id, alias.id)
+        #expect((exact.id) == (alias.id))
         let ownership = try await db.cardOwnershipRepository.ownerships().dictionaryByVariantID()
-        XCTAssertEqual(ownership[primary.id]?.copiesByLanguage, [italian.identifier: 2, CardLanguage.english.identifier: 1])
-        XCTAssertNil(ownership[alias.id])
-        XCTAssertEqual(ownership[holo.id]?.copiesCount, 1)
+        #expect((ownership[primary.id]?.copiesByLanguage) == [italian.identifier: 2, CardLanguage.english.identifier: 1])
+        #expect(ownership[alias.id] == nil)
+        #expect((ownership[holo.id]?.copiesCount) == 1)
     }
 
 }

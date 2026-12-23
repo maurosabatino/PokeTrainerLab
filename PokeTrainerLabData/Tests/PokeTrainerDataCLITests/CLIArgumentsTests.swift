@@ -1,7 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerDataCLI
 
-final class CLIArgumentsTests: XCTestCase {
+@Suite(.serialized)
+final class CLIArgumentsTests {
+    @Test
     func test_parseResetWithDatabase() throws {
         let arguments = try CLIArguments.parse([
             "PokeTrainerDataCLI",
@@ -10,9 +13,10 @@ final class CLIArgumentsTests: XCTestCase {
             "../Data/poketrainerlab.sqlite"
         ])
 
-        XCTAssertEqual(arguments.command, .reset(database: "../Data/poketrainerlab.sqlite"))
+        #expect((arguments.command) == .reset(database: "../Data/poketrainerlab.sqlite"))
     }
 
+    @Test
     func test_parseSetLanguageAndOutput() throws {
         let arguments = try CLIArguments.parse([
             "PokeTrainerDataCLI",
@@ -27,17 +31,15 @@ final class CLIArgumentsTests: XCTestCase {
             "../DataReports/sv10.md"
         ])
 
-        XCTAssertEqual(
-            arguments.command,
-            .reportSet(
-                database: "../Data/poketrainerlab.sqlite",
-                set: "sv10",
-                language: .init(identifier: "it-IT"),
-                output: "../DataReports/sv10.md"
-            )
-        )
+        #expect((arguments.command) == .reportSet(
+            database: "../Data/poketrainerlab.sqlite",
+            set: "sv10",
+            language: .init(identifier: "it-IT"),
+            output: "../DataReports/sv10.md"
+        ))
     }
 
+    @Test
     func test_parseSyncCatalogWithDatabaseAndLanguage() throws {
         let arguments = try CLIArguments.parse([
             "PokeTrainerDataCLI",
@@ -48,12 +50,10 @@ final class CLIArgumentsTests: XCTestCase {
             "it-IT"
         ])
 
-        XCTAssertEqual(
-            arguments.command,
-            .syncCatalog(database: "../Data/poketrainerlab.sqlite", language: .init(identifier: "it-IT"))
-        )
+        #expect((arguments.command) == .syncCatalog(database: "../Data/poketrainerlab.sqlite", language: .init(identifier: "it-IT")))
     }
 
+    @Test
     func test_parseCompareLanguage() throws {
         let arguments = try CLIArguments.parse([
             "PokeTrainerDataCLI",
@@ -68,17 +68,15 @@ final class CLIArgumentsTests: XCTestCase {
             "en-US"
         ])
 
-        XCTAssertEqual(
-            arguments.command,
-            .compareLanguage(
-                database: "../Data/poketrainerlab.sqlite",
-                set: "bw7",
-                primary: .init(identifier: "it-IT"),
-                fallback: .init(identifier: "en-US")
-            )
-        )
+        #expect((arguments.command) == .compareLanguage(
+            database: "../Data/poketrainerlab.sqlite",
+            set: "bw7",
+            primary: .init(identifier: "it-IT"),
+            fallback: .init(identifier: "en-US")
+        ))
     }
 
+    @Test
     func test_parseReportResolved() throws {
         let arguments = try CLIArguments.parse([
             "PokeTrainerDataCLI",
@@ -93,14 +91,11 @@ final class CLIArgumentsTests: XCTestCase {
             "../DataReports/resolved-data-quality.md"
         ])
 
-        XCTAssertEqual(
-            arguments.command,
-            .reportResolved(
-                database: "../Data/poketrainerlab.sqlite",
-                language: .init(identifier: "it-IT"),
-                fallback: .init(identifier: "en-US"),
-                output: "../DataReports/resolved-data-quality.md"
-            )
-        )
+        #expect((arguments.command) == .reportResolved(
+            database: "../Data/poketrainerlab.sqlite",
+            language: .init(identifier: "it-IT"),
+            fallback: .init(identifier: "en-US"),
+            output: "../DataReports/resolved-data-quality.md"
+        ))
     }
 }

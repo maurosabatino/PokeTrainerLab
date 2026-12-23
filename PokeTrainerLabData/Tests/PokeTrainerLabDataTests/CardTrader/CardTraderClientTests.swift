@@ -1,6 +1,6 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
 /// Scripted transport: queued (status, body, headers) responses, and a
@@ -75,7 +75,8 @@ private final class MemoryQuoteCache: CardTraderQuoteCaching, @unchecked Sendabl
     func removeAllQuotes() { stored = [:] }
 }
 
-final class CardTraderClientTests: XCTestCase {
+@Suite(.serialized)
+final class CardTraderClientTests {
     private let token = "test-jwt-token"
     private var request: CardTraderQuoteRequest {
         CardTraderQuoteRequest(
@@ -96,41 +97,42 @@ final class CardTraderClientTests: XCTestCase {
         return (client, transport, clock, sleeper)
     }
 
+    @Test
     func testValidateTokenSendsBearerHeaderAndNeverPutsTokenInURL() async throws {
         let (client, transport, _, _) = makeClient(stubs: [
             .init(status: 200, body: #"{"username":"mauro"}"#)
         ])
         let info = try await client.validateToken(token)
-        XCTAssertEqual(info.username, "mauro")
-        let sent = try XCTUnwrap(transport.requests.first)
-        XCTAssertEqual(
-            sent.value(forHTTPHeaderField: "Authorization"), "Bearer \(token)"
-        )
-        XCTAssertFalse(sent.url?.absoluteString.contains(token) ?? true)
-        XCTAssertEqual(sent.url?.path, "/api/v2/info")
+        #expect((info.username) == "mauro")
+        let sent = try #require(transport.requests.first)
+        #expect((sent.value(forHTTPHeaderField: "Authorization")) == "Bearer \(token)")
+        #expect(!(sent.url?.absoluteString.contains(token) ?? true))
+        #expect((sent.url?.path) == "/api/v2/info")
     }
 
+    @Test
     func testUnauthorizedAndForbiddenAreDistinctHonestErrors() async {
         let (client401, _, _, _) = makeClient(stubs: [.init(status: 401, body: "{}")])
         do {
             _ = try await client401.validateToken(token)
-            XCTFail("expected unauthorized")
+            Issue.record(Comment(rawValue: "expected unauthorized"))
         } catch let error as CardTraderError {
-            XCTAssertEqual(error, .unauthorized)
+            #expect(error == .unauthorized)
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
         let (client403, _, _, _) = makeClient(stubs: [.init(status: 403, body: "{}")])
         do {
             _ = try await client403.validateToken(token)
-            XCTFail("expected forbidden")
+            Issue.record(Comment(rawValue: "expected forbidden"))
         } catch let error as CardTraderError {
-            XCTAssertEqual(error, .forbidden)
+            #expect(error == .forbidden)
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
     }
 
+    @Test
     func testMarketplaceKeyedPayloadDecodesAndZeroMinimumWins() async throws {
         let body = """
         {"406815":[
@@ -146,13 +148,14 @@ final class CardTraderClientTests: XCTestCase {
         """
         let (client, transport, _, _) = makeClient(stubs: [.init(status: 200, body: body)])
         let quote = try await client.quote(request, token: token)
-        XCTAssertEqual(quote.minimumZeroPriceEUR, 49.63)
-        XCTAssertEqual(quote.zeroOffers.first?.sellerUsername, "zero-seller")
-        let sent = try XCTUnwrap(transport.requests.first)
-        XCTAssertTrue(sent.url?.absoluteString.contains("blueprint_id=406815") ?? false)
-        XCTAssertTrue(sent.url?.absoluteString.contains("language=it") ?? false)
+        #expect((quote.minimumZeroPriceEUR) == 49.63)
+        #expect((quote.zeroOffers.first?.sellerUsername) == "zero-seller")
+        let sent = try #require(transport.requests.first)
+        #expect(sent.url?.absoluteString.contains("blueprint_id=406815") ?? false)
+        #expect(sent.url?.absoluteString.contains("language=it") ?? false)
     }
 
+    @Test
     func testMarketplaceFlatArrayPayloadDecodes() async throws {
         let body = """
         [{"price":{"cents":1000,"currency":"EUR"},"quantity":1,
@@ -161,19 +164,21 @@ final class CardTraderClientTests: XCTestCase {
         """
         let (client, _, _, _) = makeClient(stubs: [.init(status: 200, body: body)])
         let quote = try await client.quote(request, token: token)
-        XCTAssertEqual(quote.minimumZeroPriceEUR, 10.0)
+        #expect((quote.minimumZeroPriceEUR) == 10.0)
     }
 
+    @Test
     func testRateLimitBacksOffThenSucceeds() async throws {
         let (client, transport, _, sleeper) = makeClient(stubs: [
             .init(status: 429, body: "{}", headers: ["Retry-After": "1"]),
             .init(status: 200, body: #"{"username":"mauro"}"#)
         ])
         _ = try await client.validateToken(token)
-        XCTAssertEqual(transport.requests.count, 2)
-        XCTAssertTrue(sleeper.sleeps.contains(1))
+        #expect((transport.requests.count) == 2)
+        #expect(sleeper.sleeps.contains(1))
     }
 
+    @Test
     func testRateLimitGivesUpAfterBoundedRetries() async {
         let stub = FakeTransport.Stub(
             status: 429, body: "{}", headers: ["Retry-After": "1"]
@@ -181,30 +186,32 @@ final class CardTraderClientTests: XCTestCase {
         let (client, transport, _, _) = makeClient(stubs: [stub, stub, stub, stub])
         do {
             _ = try await client.validateToken(token)
-            XCTFail("expected rateLimited")
+            Issue.record(Comment(rawValue: "expected rateLimited"))
         } catch let error as CardTraderError {
-            XCTAssertEqual(error, .rateLimited(retryAfterSeconds: 1))
+            #expect(error == .rateLimited(retryAfterSeconds: 1))
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
-        XCTAssertEqual(transport.requests.count, 3)
+        #expect((transport.requests.count) == 3)
     }
 
+    @Test
     func testLongRetryAfterIsReportedNotWaitedOut() async {
         let (client, transport, _, _) = makeClient(stubs: [
             .init(status: 429, body: "{}", headers: ["Retry-After": "120"])
         ])
         do {
             _ = try await client.validateToken(token)
-            XCTFail("expected rateLimited")
+            Issue.record(Comment(rawValue: "expected rateLimited"))
         } catch let error as CardTraderError {
-            XCTAssertEqual(error, .rateLimited(retryAfterSeconds: 120))
+            #expect(error == .rateLimited(retryAfterSeconds: 120))
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
-        XCTAssertEqual(transport.requests.count, 1)
+        #expect((transport.requests.count) == 1)
     }
 
+    @Test
     func testQuoteCacheServesWithinTTLAndRefetchesAfter() async throws {
         let cache = MemoryQuoteCache()
         let body = """
@@ -217,17 +224,18 @@ final class CardTraderClientTests: XCTestCase {
             cache: cache
         )
         let first = try await client.quote(request, token: token)
-        XCTAssertFalse(first.isFromDeviceCache)
+        #expect(!(first.isFromDeviceCache))
         let second = try await client.quote(request, token: token)
-        XCTAssertTrue(second.isFromDeviceCache)
-        XCTAssertEqual(transport.requests.count, 1)
+        #expect(second.isFromDeviceCache)
+        #expect((transport.requests.count) == 1)
 
         clock.advance(CardTraderClient.quoteCacheTTL + 1)
         let third = try await client.quote(request, token: token)
-        XCTAssertFalse(third.isFromDeviceCache)
-        XCTAssertEqual(transport.requests.count, 2)
+        #expect(!(third.isFromDeviceCache))
+        #expect((transport.requests.count) == 2)
     }
 
+    @Test
     func testMarketplaceRequestsAreThrottled() async throws {
         let body = "[]"
         let (client, _, _, sleeper) = makeClient(stubs: [
@@ -238,11 +246,10 @@ final class CardTraderClientTests: XCTestCase {
             blueprintID: 1, languageCode: "it", condition: .any, forceRefresh: true
         )
         _ = try await client.quote(other, token: token)
-        XCTAssertTrue(
-            sleeper.sleeps.contains { $0 >= CardTraderClient.marketplaceMinimumInterval - 0.001 }
-        )
+        #expect(sleeper.sleeps.contains { $0 >= CardTraderClient.marketplaceMinimumInterval - 0.001 })
     }
 
+    @Test
     func testExpansionsAndBlueprintsDecode() async throws {
         let (client, _, _, _) = makeClient(stubs: [
             .init(
@@ -255,28 +262,30 @@ final class CardTraderClientTests: XCTestCase {
             )
         ])
         let expansions = try await client.expansions(token: token)
-        XCTAssertEqual(expansions.first?.code, "MEW")
+        #expect((expansions.first?.code) == "MEW")
         let blueprints = try await client.blueprints(expansionID: 7, token: token)
-        XCTAssertEqual(blueprints.first?.collectorNumber, "154")
+        #expect((blueprints.first?.collectorNumber) == "154")
     }
 
+    @Test
     func testEmptyTokenNeverSendsARequest() async {
         let (client, transport, _, _) = makeClient(stubs: [])
         do {
             _ = try await client.validateToken("  ")
-            XCTFail("expected notConfigured")
+            Issue.record(Comment(rawValue: "expected notConfigured"))
         } catch let error as CardTraderError {
-            XCTAssertEqual(error, .notConfigured)
+            #expect(error == .notConfigured)
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
-        XCTAssertTrue(transport.requests.isEmpty)
+        #expect(transport.requests.isEmpty)
     }
 
     /// Reserve-before-sleep: with a sleeper that actually suspends,
     /// concurrent calls must queue behind each other's reserved slots
     /// (waits 0.06 then 0.12 from a fixed clock), not all compute the
     /// same 0.06 wait from the same last-request stamp and bunch.
+    @Test
     func testConcurrentThrottleReservesSlotsBeforeSleeping() async throws {
         let transport = FakeTransport(stubs: [
             .init(status: 200, body: "{\"username\":\"a\"}"),
@@ -295,11 +304,11 @@ final class CardTraderClientTests: XCTestCase {
             }
             try await group.waitForAll()
         }
-        XCTAssertEqual(transport.requests.count, 3)
+        #expect((transport.requests.count) == 3)
         let sleeps = sleeper.sleeps.sorted()
-        XCTAssertEqual(sleeps.count, 2)
-        XCTAssertEqual(sleeps[0], CardTraderClient.minimumInterval, accuracy: 0.001)
-        XCTAssertEqual(sleeps[1], CardTraderClient.minimumInterval * 2, accuracy: 0.001)
+        #expect((sleeps.count) == 2)
+        #expect(isApproximatelyEqual(sleeps[0], CardTraderClient.minimumInterval, accuracy: 0.001))
+        #expect(isApproximatelyEqual(sleeps[1], CardTraderClient.minimumInterval * 2, accuracy: 0.001))
     }
 }
 

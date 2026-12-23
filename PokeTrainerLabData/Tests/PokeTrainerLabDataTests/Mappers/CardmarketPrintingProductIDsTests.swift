@@ -1,9 +1,11 @@
 import GRDB
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabData
 
-final class CardmarketPrintingProductIDsTests: XCTestCase {
+@Suite(.serialized)
+final class CardmarketPrintingProductIDsTests {
     private let language = CardLanguage.appDefault
 
     private func detail(_ variants: String?) throws -> TCGDexCardDetailDTO {
@@ -18,9 +20,10 @@ final class CardmarketPrintingProductIDsTests: XCTestCase {
 
     private func pricing(_ variants: String?) throws -> CardPricing {
         let detail = try detail(variants)
-        return try XCTUnwrap(TCGDexMapper.mapPricing(englishDetail: detail, language: language))
+        return try #require(TCGDexMapper.mapPricing(englishDetail: detail, language: language))
     }
 
+    @Test
     func testBulbasaurMapsSharedRegularAndReverseSeparatelyFromStampedVariant() throws {
         let rows = """
         [
@@ -30,8 +33,8 @@ final class CardmarketPrintingProductIDsTests: XCTestCase {
           {"type":"reverse","size":"standard","pricing":{"cardmarket":{"idProduct":851072}}}
         ]
         """
-        let ids = try XCTUnwrap(pricing(rows).cardmarketProductIDsByPrinting)
-        XCTAssertEqual(ids, [
+        let ids = try #require(pricing(rows).cardmarketProductIDsByPrinting)
+        #expect(ids == [
             "me01-001_it-IT": 851072,
             "me01-001_it-IT__reverse": 851072,
             "me01-001_it-IT__reverse+stamp-30th-pokeday": 871308
@@ -41,9 +44,10 @@ final class CardmarketPrintingProductIDsTests: XCTestCase {
             englishDetail: dto, localizedDetail: dto,
             language: language, fallbackSetCode: "me01", fallbackSetAbbreviation: "MEG"
         )
-        XCTAssertEqual(Set(ids.keys), Set(catalog.map(\.identity.variantID)))
+        #expect(Set(ids.keys) == Set(catalog.map(\.identity.variantID)))
     }
 
+    @Test
     func testConflictingFieldsAndDuplicateNormalizedRowsDoNotGuess() throws {
         let rows = """
         [
@@ -53,30 +57,32 @@ final class CardmarketPrintingProductIDsTests: XCTestCase {
           {"type":"holo","thirdParty":{"cardmarket":0}}
         ]
         """
-        XCTAssertEqual(try pricing(rows).cardmarketProductIDsByPrinting, [:])
-        XCTAssertEqual(try pricing("[]").cardmarketProductIDsByPrinting, [:])
-        XCTAssertNil(try pricing(nil).cardmarketProductIDsByPrinting)
+        #expect((try pricing(rows).cardmarketProductIDsByPrinting) == [:])
+        #expect((try pricing("[]").cardmarketProductIDsByPrinting) == [:])
+        #expect((try pricing(nil).cardmarketProductIDsByPrinting) == nil)
     }
 
+    @Test
     func testPriceLessDetailStillRetainsVerifiedProductID() throws {
         let detail = """
         {"id":"30th-154","localId":"154","name":"Gengar ex",
          "variants_detailed":[{"type":"holo","stamp":["30th-anniversary"],"thirdParty":{"cardmarket":908355}}]}
         """
         let dto = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: Data(detail.utf8))
-        let mapped = try XCTUnwrap(TCGDexMapper.mapPricing(englishDetail: dto, language: language))
-        XCTAssertEqual(mapped.cardmarketProductIDsByPrinting, ["30th-154_it-IT": 908355])
-        XCTAssertTrue(mapped.entries.isEmpty)
+        let mapped = try #require(TCGDexMapper.mapPricing(englishDetail: dto, language: language))
+        #expect((mapped.cardmarketProductIDsByPrinting) == ["30th-154_it-IT": 908355])
+        #expect(mapped.entries.isEmpty)
     }
 
+    @Test
     func testV5UpgradePreservesOldPricesAndRoundTripsNilEmptyAndPopulatedMaps() async throws {
         let queue = try DatabaseQueue()
         try AppDatabase.migrator.migrate(queue, upTo: "v5")
         try await queue.write { db in
             try db.execute(sql: """
-                INSERT INTO card_pricing (variant_id, language, source_provider, entries_json)
-                VALUES ('legacy_it-IT', 'it-IT', 'tcgDex', '[]')
-                """)
+            INSERT INTO card_pricing (variant_id, language, source_provider, entries_json)
+            VALUES ('legacy_it-IT', 'it-IT', 'tcgDex', '[]')
+            """)
         }
         let db = try AppDatabase(dbWriter: queue)
         let populated = try pricing("[{\"type\":\"normal\",\"thirdParty\":{\"cardmarket\":851072}}]")
@@ -89,42 +95,45 @@ final class CardmarketPrintingProductIDsTests: XCTestCase {
         let actual = try await reopened.cardPricingRepository.pricing(for: populated.variantID)
         let known = try await reopened.cardPricingRepository.pricing(for: empty.variantID)
         let legacy = try await reopened.cardPricingRepository.pricing(for: "legacy_it-IT")
-        XCTAssertEqual(actual, populated)
-        XCTAssertEqual(known, empty)
-        XCTAssertNotNil(legacy)
-        XCTAssertNil(legacy?.cardmarketProductIDsByPrinting)
+        #expect(actual == populated)
+        #expect(known == empty)
+        #expect(legacy != nil)
+        #expect((legacy?.cardmarketProductIDsByPrinting) == nil)
     }
 
+    @Test
     func testJapaneseVerifiedProductIdentifiersFromProvider() throws {
         let examples: [(String, Int, Int?)] = [("M6a-131", 908309, nil), ("M6-001", 899786, 403029), ("M5-001", 888185, 391089)]
         for (remoteID, marketID, blueprintID) in examples {
             let data = try FixtureLoader.data("tcgdex_card_\(remoteID)_ja")
             let detail = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: data)
-            let price = try XCTUnwrap(TCGDexMapper.mapPricing(englishDetail: detail, language: .japanese))
+            let price = try #require(TCGDexMapper.mapPricing(englishDetail: detail, language: .japanese))
             let id = remoteID + "_ja-JP"
-            XCTAssertEqual(price.cardmarketProductIDsByPrinting?[id], marketID)
-            XCTAssertEqual(price.cardTraderBlueprintIDsByPrinting?[id], blueprintID)
+            #expect((price.cardmarketProductIDsByPrinting?[id]) == marketID)
+            #expect((price.cardTraderBlueprintIDsByPrinting?[id]) == blueprintID)
         }
     }
 
+    @Test
     func testCardTraderConflictingNormalizedRowsNeverGuess() throws {
         let rows = """
         [{"type":"normal","thirdParty":{"cardtrader":100}},
          {"type":"normal","size":"standard","thirdParty":{"cardtrader":200}},
          {"type":"reverse","thirdParty":{"cardtrader":300}}]
         """
-        XCTAssertEqual(try pricing(rows).cardTraderBlueprintIDsByPrinting, ["me01-001_it-IT__reverse": 300])
-        XCTAssertNil(try pricing(nil).cardTraderBlueprintIDsByPrinting)
+        #expect((try pricing(rows).cardTraderBlueprintIDsByPrinting) == ["me01-001_it-IT__reverse": 300])
+        #expect((try pricing(nil).cardTraderBlueprintIDsByPrinting) == nil)
     }
 
+    @Test
     func testV8PreservesOldSnapshotAndPersistsBlueprintMap() async throws {
         let queue = try DatabaseQueue()
         try AppDatabase.migrator.migrate(queue, upTo: "v7")
         try await queue.write { db in
             try db.execute(sql: """
-                INSERT INTO card_pricing (variant_id, language, source_provider, entries_json, cardmarket_product_ids_json)
-                VALUES ('legacy_it-IT', 'it-IT', 'tcgDex', '[]', '{}')
-                """)
+            INSERT INTO card_pricing (variant_id, language, source_provider, entries_json, cardmarket_product_ids_json)
+            VALUES ('legacy_it-IT', 'it-IT', 'tcgDex', '[]', '{}')
+            """)
         }
         let db = try AppDatabase(dbWriter: queue)
         let value = try pricing("[{\"type\":\"normal\",\"thirdParty\":{\"cardtrader\":12345}}]")
@@ -132,9 +141,9 @@ final class CardmarketPrintingProductIDsTests: XCTestCase {
         let reopened = try AppDatabase(dbWriter: queue)
         let current = try await reopened.cardPricingRepository.pricing(for: value.variantID)
         let legacy = try await reopened.cardPricingRepository.pricing(for: "legacy_it-IT")
-        XCTAssertEqual(current?.cardTraderBlueprintIDsByPrinting, [value.variantID: 12345])
-        XCTAssertEqual(legacy?.cardmarketProductIDsByPrinting, [:])
-        XCTAssertNil(legacy?.cardTraderBlueprintIDsByPrinting)
+        #expect((current?.cardTraderBlueprintIDsByPrinting) == [value.variantID: 12345])
+        #expect((legacy?.cardmarketProductIDsByPrinting) == [:])
+        #expect((legacy?.cardTraderBlueprintIDsByPrinting) == nil)
     }
 
 }

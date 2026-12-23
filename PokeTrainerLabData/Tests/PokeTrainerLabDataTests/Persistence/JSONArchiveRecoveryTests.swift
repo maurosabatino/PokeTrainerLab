@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
 /// Corruption recovery for the two user-data JSON archives (decks,
@@ -9,12 +9,21 @@ import XCTest
 /// under test: never a silent empty archive, never a permanently
 /// bricked one, corrupt bytes quarantined rather than deleted, and a
 /// future-version file left exactly as found.
-final class JSONArchiveRecoveryTests: XCTestCase {
+@Suite(.serialized)
+final class JSONArchiveRecoveryTests {
+    private var cleanupDirectories: [URL] = []
+
+    deinit {
+        for directory in cleanupDirectories {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
     private func makeDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ptl-archive-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        cleanupDirectories.append(directory)
         return directory
     }
 
@@ -26,27 +35,29 @@ final class JSONArchiveRecoveryTests: XCTestCase {
 
     // MARK: - Decks archive
 
+    @Test
     func test_decks_corruptPrimary_recoversFromBackupAndQuarantines() async throws {
         let directory = try makeDirectory()
         let file = directory.appendingPathComponent("decks.json")
         let repository = FileDeckRepository(fileURL: file)
         let deck = Deck(name: "Gardevoir ex")
         try await repository.save(deck)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path + ".bak"))
+        #expect(FileManager.default.fileExists(atPath: file.path + ".bak"))
 
         try Data("{\"version\":1,\"decks\":[".utf8).write(to: file)
 
         let reopened = FileDeckRepository(fileURL: file)
         let decks = try await reopened.decks()
-        XCTAssertEqual(decks.map(\.id), [deck.id])
-        XCTAssertEqual(try quarantineFiles(in: directory).count, 1)
+        #expect((decks.map(\.id)) == [deck.id])
+        #expect((try quarantineFiles(in: directory).count) == 1)
         // Primary was restored from the backup: a second load is normal
         // and does not quarantine anything else.
         let again = try await reopened.decks()
-        XCTAssertEqual(again.map(\.id), [deck.id])
-        XCTAssertEqual(try quarantineFiles(in: directory).count, 1)
+        #expect((again.map(\.id)) == [deck.id])
+        #expect((try quarantineFiles(in: directory).count) == 1)
     }
 
+    @Test
     func test_decks_corruptPrimaryAndBackup_throwsOnceThenStartsEmpty() async throws {
         let directory = try makeDirectory()
         let file = directory.appendingPathComponent("decks.json")
@@ -57,22 +68,23 @@ final class JSONArchiveRecoveryTests: XCTestCase {
 
         do {
             _ = try await repository.decks()
-            XCTFail("corrupt primary and backup must not read as an empty archive")
+            Issue.record(Comment(rawValue: "corrupt primary and backup must not read as an empty archive"))
         } catch JSONArchiveError.unrecoverableArchive(let quarantined) {
-            XCTAssertEqual(quarantined.count, 2)
+            #expect((quarantined.count) == 2)
         }
-        XCTAssertEqual(try quarantineFiles(in: directory).count, 2)
+        #expect((try quarantineFiles(in: directory).count) == 2)
 
         // Loud once, not bricked forever: the next load starts empty and
         // saving works again, with the corrupt bytes still quarantined.
         let decks = try await repository.decks()
-        XCTAssertTrue(decks.isEmpty)
+        #expect(decks.isEmpty)
         try await repository.save(Deck(name: "Fresh"))
         let saved = try await repository.decks()
-        XCTAssertEqual(saved.map(\.name), ["Fresh"])
-        XCTAssertEqual(try quarantineFiles(in: directory).count, 2)
+        #expect((saved.map(\.name)) == ["Fresh"])
+        #expect((try quarantineFiles(in: directory).count) == 2)
     }
 
+    @Test
     func test_decks_missingPrimary_recoversFromBackup() async throws {
         let directory = try makeDirectory()
         let file = directory.appendingPathComponent("decks.json")
@@ -82,10 +94,11 @@ final class JSONArchiveRecoveryTests: XCTestCase {
         try FileManager.default.removeItem(at: file)
 
         let decks = try await repository.decks()
-        XCTAssertEqual(decks.map(\.id), [deck.id])
-        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        #expect((decks.map(\.id)) == [deck.id])
+        #expect(FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test
     func test_decks_futureVersion_leftUntouched() async throws {
         let directory = try makeDirectory()
         let file = directory.appendingPathComponent("decks.json")
@@ -95,18 +108,19 @@ final class JSONArchiveRecoveryTests: XCTestCase {
 
         do {
             _ = try await repository.decks()
-            XCTFail("future version must throw")
+            Issue.record(Comment(rawValue: "future version must throw"))
         } catch FileDeckRepositoryError.unsupportedVersion(let version) {
-            XCTAssertEqual(version, 99)
+            #expect(version == 99)
         }
         // Not quarantined, not overwritten, no backup invented.
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), future)
-        XCTAssertTrue(try quarantineFiles(in: directory).isEmpty)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path + ".bak"))
+        #expect((try String(contentsOf: file, encoding: .utf8)) == future)
+        #expect(try quarantineFiles(in: directory).isEmpty)
+        #expect(!(FileManager.default.fileExists(atPath: file.path + ".bak")))
     }
 
     // MARK: - Competition archive
 
+    @Test
     func test_competition_corruptPrimary_recoversMatchesFromBackup() async throws {
         let directory = try makeDirectory()
         let file = directory.appendingPathComponent("competition.json")
@@ -122,10 +136,11 @@ final class JSONArchiveRecoveryTests: XCTestCase {
 
         let reopened = FileMatchRepository(fileURL: file)
         let matches = try await reopened.matches()
-        XCTAssertEqual(matches.map(\.id), [match.id])
-        XCTAssertEqual(try quarantineFiles(in: directory).count, 1)
+        #expect((matches.map(\.id)) == [match.id])
+        #expect((try quarantineFiles(in: directory).count) == 1)
     }
 
+    @Test
     func test_competition_truncatedToZeroBytes_recoversFromBackup() async throws {
         let directory = try makeDirectory()
         let file = directory.appendingPathComponent("competition.json")
@@ -140,17 +155,18 @@ final class JSONArchiveRecoveryTests: XCTestCase {
         try Data().write(to: file)
 
         let matches = try await repository.matches()
-        XCTAssertEqual(matches.map(\.id), [match.id])
+        #expect((matches.map(\.id)) == [match.id])
     }
 
     // MARK: - Pre-migration database backup
 
+    @Test
     func test_preMigrationBackup_takenOnlyWhenMigrationPending() throws {
         let directory = try makeDirectory()
         let databaseURL = directory.appendingPathComponent("poketrainerlab.sqlite")
 
         // Fresh install: nothing to protect.
-        XCTAssertNil(try DatabasePreMigrationBackup.backUpIfMigrationPending(databaseURL: databaseURL))
+        #expect((try DatabasePreMigrationBackup.backUpIfMigrationPending(databaseURL: databaseURL)) == nil)
 
         // Schema v1 database: v2/v3 pending, backup must be taken and
         // must itself open as a valid v1 database.
@@ -164,21 +180,20 @@ final class JSONArchiveRecoveryTests: XCTestCase {
                 )
             }
         }
-        let backup = try XCTUnwrap(
-            DatabasePreMigrationBackup.backUpIfMigrationPending(databaseURL: databaseURL)
-        )
-        XCTAssertTrue(backup.lastPathComponent.hasPrefix("pre-migration-v1-to-v3-"))
+        let backup = try #require(try DatabasePreMigrationBackup.backUpIfMigrationPending(databaseURL: databaseURL))
+        #expect(backup.lastPathComponent.hasPrefix("pre-migration-v1-to-v3-"))
         let backupQueue = try DatabaseQueue(path: backup.path)
         let copies = try backupQueue.read { db in
             try Int.fetchOne(db, sql: "SELECT copies_count FROM card_ownership WHERE variant_id = 'sv10-001_en-US'")
         }
-        XCTAssertEqual(copies, 3)
+        #expect(copies == 3)
 
         // After migrating to current, no further backup is taken.
         _ = try AppDatabase.onDisk(at: databaseURL)
-        XCTAssertNil(try DatabasePreMigrationBackup.backUpIfMigrationPending(databaseURL: databaseURL))
+        #expect((try DatabasePreMigrationBackup.backUpIfMigrationPending(databaseURL: databaseURL)) == nil)
     }
 
+    @Test
     func test_preMigrationBackup_rotationKeepsNewestThree() throws {
         let directory = try makeDirectory()
         let databaseURL = directory.appendingPathComponent("poketrainerlab.sqlite")
@@ -195,6 +210,6 @@ final class JSONArchiveRecoveryTests: XCTestCase {
         let backups = try FileManager.default.contentsOfDirectory(
             atPath: directory.appendingPathComponent("Backups").path
         )
-        XCTAssertEqual(backups.count, DatabasePreMigrationBackup.maxRetainedBackups)
+        #expect((backups.count) == (DatabasePreMigrationBackup.maxRetainedBackups))
     }
 }

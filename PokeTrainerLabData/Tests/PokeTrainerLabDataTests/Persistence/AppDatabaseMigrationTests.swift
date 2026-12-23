@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
 /// Migration safety net: a database created at schema v1 and populated with
@@ -9,7 +9,9 @@ import XCTest
 /// `AppDatabase`, which runs the full migrator. When a future v2 migration
 /// is added, this test automatically exercises the real v1 -> v2 upgrade:
 /// keep seeding at v1, never at the latest schema.
-final class AppDatabaseMigrationTests: XCTestCase {
+@Suite(.serialized)
+final class AppDatabaseMigrationTests {
+    @Test
     func test_reopeningPopulatedV1Database_preservesOwnershipAndCatalog() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ptl-migration-\(UUID().uuidString)", isDirectory: true)
@@ -71,43 +73,43 @@ final class AppDatabaseMigrationTests: XCTestCase {
         let database = try AppDatabase.onDisk(at: databaseURL)
 
         let ownership = try await database.cardOwnershipRepository.ownership(for: "sv10-001_en-US")
-        XCTAssertEqual(ownership?.copiesCount, 3)
+        #expect((ownership?.copiesCount) == 3)
         let italianOwnership = try await database.cardOwnershipRepository.ownership(for: "sv10-001_it-IT")
-        XCTAssertEqual(italianOwnership?.copiesCount, 1)
+        #expect((italianOwnership?.copiesCount) == 1)
         let allOwnerships = try await database.cardOwnershipRepository.ownerships()
-        XCTAssertEqual(allOwnerships.count, 2)
+        #expect((allOwnerships.count) == 2)
 
         let card = try await database.cardRepository.card(id: "sv10-001_en-US", language: .english)
-        XCTAssertEqual(card.name, "Bulbasaur")
-        XCTAssertEqual(card.language, .english)
+        #expect((card.name) == "Bulbasaur")
+        #expect((card.language) == .english)
 
         let sets = try await database.cardSetRepository.sets(language: .english)
-        XCTAssertEqual(sets.map(\.code), ["sv10"])
+        #expect((sets.map(\.code)) == ["sv10"])
 
         let pricing = try await database.cardPricingRepository.pricing(for: "sv10-001_en-US")
-        XCTAssertNotNil(pricing)
+        #expect(pricing != nil)
 
         let applied = try await database.dbWriter.read { db in
             try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY rowid")
         }
-        XCTAssertTrue(applied.contains("v1"), "v1 must remain recorded as applied, got \(applied)")
-        XCTAssertTrue(applied.contains("v2"), "v2 must run on a v1 database, got \(applied)")
-        XCTAssertTrue(applied.contains("v3"), "v3 must run on a v1 database, got \(applied)")
+        #expect(applied.contains("v1"), Comment(rawValue: "v1 must remain recorded as applied, got \(applied)"))
+        #expect(applied.contains("v2"), Comment(rawValue: "v2 must run on a v1 database, got \(applied)"))
+        #expect(applied.contains("v3"), Comment(rawValue: "v3 must run on a v1 database, got \(applied)"))
         // The pre-migration backup decides from this list; it must match
         // what the migrator actually applies, in order.
-        XCTAssertEqual(applied, AppDatabase.migrationIdentifiers)
+        #expect(applied == (AppDatabase.migrationIdentifiers))
 
         // Schema v2 backfill: migrated rows have unknown age (epoch), so
         // they lose sync conflicts against any real edit.
-        XCTAssertEqual(ownership?.updatedAt, Date(timeIntervalSince1970: 0))
-        XCTAssertEqual(italianOwnership?.updatedAt, Date(timeIntervalSince1970: 0))
+        #expect((ownership?.updatedAt) == Date(timeIntervalSince1970: 0))
+        #expect((italianOwnership?.updatedAt) == Date(timeIntervalSince1970: 0))
         let indexes = try await database.dbWriter.read { db in
             try String.fetchAll(
                 db,
                 sql: "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'card_ownership'"
             )
         }
-        XCTAssertTrue(indexes.contains("card_ownership_updated_at"), "got \(indexes)")
+        #expect(indexes.contains("card_ownership_updated_at"), Comment(rawValue: "got \(indexes)"))
 
         // Schema v3: performance indexes only, data untouched (asserted
         // above). Every index the repositories rely on must exist.
@@ -118,10 +120,11 @@ final class AppDatabaseMigrationTests: XCTestCase {
             "card_set_abbreviation_language", "card_set_language_sort",
             "pokemon_card_deck_limit_language", "pokemon_card_set_lang_number"
         ] {
-            XCTAssertTrue(allIndexes.contains(expected), "missing \(expected) in \(allIndexes)")
+            #expect(allIndexes.contains(expected), Comment(rawValue: "missing \(expected) in \(allIndexes)"))
         }
     }
 
+    @Test
     func test_ownershipSave_stampsUpdatedAt_andPreservesExplicitTimestamp() async throws {
         let database = try AppDatabase.inMemory()
         let before = Date()
@@ -129,10 +132,10 @@ final class AppDatabaseMigrationTests: XCTestCase {
             CardOwnership(variantID: "sv10-001_en-US", copiesCount: 2)
         )
         let stamped = try await database.cardOwnershipRepository.ownership(for: "sv10-001_en-US")
-        let timestamp = try XCTUnwrap(stamped?.updatedAt)
+        let timestamp = try #require(stamped?.updatedAt)
         // GRDB serializes dates with millisecond precision.
-        XCTAssertGreaterThanOrEqual(timestamp, before.addingTimeInterval(-0.001))
-        XCTAssertLessThanOrEqual(timestamp, Date().addingTimeInterval(0.001))
+        #expect(timestamp >= (before.addingTimeInterval(-0.001)))
+        #expect(timestamp <= (Date().addingTimeInterval(0.001)))
 
         // Sync applies pass the remote timestamp through: it must not be
         // restamped to now, or applied records would look freshly edited.
@@ -141,7 +144,7 @@ final class AppDatabaseMigrationTests: XCTestCase {
             CardOwnership(variantID: "sv10-001_en-US", copiesCount: 5, updatedAt: remoteStamp)
         )
         let applied = try await database.cardOwnershipRepository.ownership(for: "sv10-001_en-US")
-        XCTAssertEqual(applied?.copiesCount, 5)
-        XCTAssertEqual(applied?.updatedAt?.timeIntervalSince1970 ?? 0, remoteStamp.timeIntervalSince1970, accuracy: 1)
+        #expect((applied?.copiesCount) == 5)
+        #expect(isApproximatelyEqual(applied?.updatedAt?.timeIntervalSince1970 ?? 0, remoteStamp.timeIntervalSince1970, accuracy: 1))
     }
 }

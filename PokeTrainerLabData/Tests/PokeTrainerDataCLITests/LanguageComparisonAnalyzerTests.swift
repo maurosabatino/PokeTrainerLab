@@ -1,7 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerDataCLI
 
-final class LanguageComparisonAnalyzerTests: XCTestCase {
+@Suite(.serialized)
+final class LanguageComparisonAnalyzerTests {
+    @Test
     func test_analyzeClassifiesFallbackAvailability() {
         let snapshot = DataQualitySnapshot(
             series: [],
@@ -23,14 +26,14 @@ final class LanguageComparisonAnalyzerTests: XCTestCase {
             fallbackLanguage: "en-US"
         )
 
-        XCTAssertEqual(report.primaryCardsCount, 3)
-        XCTAssertEqual(report.fallbackCardsCount, 2)
-        XCTAssertEqual(report.missingRulesPrimary, 3)
-        XCTAssertEqual(report.missingRulesFallback, 1)
-        XCTAssertEqual(report.fallbackAvailableCount, 1)
-        XCTAssertEqual(report.fallbackUnavailableCount, 1)
-        XCTAssertEqual(report.providerGapAllLanguagesCount, 1)
-        XCTAssertEqual(report.samples.map(\.classification), [
+        #expect((report.primaryCardsCount) == 3)
+        #expect((report.fallbackCardsCount) == 2)
+        #expect((report.missingRulesPrimary) == 3)
+        #expect((report.missingRulesFallback) == 1)
+        #expect((report.fallbackAvailableCount) == 1)
+        #expect((report.fallbackUnavailableCount) == 1)
+        #expect((report.providerGapAllLanguagesCount) == 1)
+        #expect((report.samples.map(\.classification)) == [
             "fallback_rules_available",
             "provider_gap_all_languages",
             "missing_rules_no_fallback"

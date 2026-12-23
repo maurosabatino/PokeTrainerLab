@@ -1,6 +1,6 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
 /// Corruption recovery for `AppDatabase.onDisk(at:)`: a provably
@@ -8,15 +8,25 @@ import XCTest
 /// recreated instead of crashing launch, and the recovery is
 /// reported so sync can treat ownership as unavailable. A readable
 /// database is never quarantined.
-final class AppDatabaseRecoveryTests: XCTestCase {
+@Suite(.serialized)
+final class AppDatabaseRecoveryTests {
+    private var cleanupDirectories: [URL] = []
+
+    deinit {
+        for directory in cleanupDirectories {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
     private func makeDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ptl-db-recovery-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        cleanupDirectories.append(directory)
         return directory
     }
 
+    @Test
     func test_onDisk_corruptFile_quarantinedAndRecreated() async throws {
         let directory = try makeDirectory()
         let databaseURL = directory.appendingPathComponent("poketrainerlab.sqlite")
@@ -26,26 +36,28 @@ final class AppDatabaseRecoveryTests: XCTestCase {
         let database = try AppDatabase.onDisk(at: databaseURL)
 
         guard case .databaseQuarantined(let files) = database.recovery else {
-            return XCTFail("expected databaseQuarantined recovery, got \(String(describing: database.recovery))")
+            Issue.record(Comment(rawValue: "expected databaseQuarantined recovery, got \(String(describing: database.recovery))"))
+            return
         }
-        XCTAssertEqual(files.count, 1)
-        let quarantined = try XCTUnwrap(files.first)
-        XCTAssertEqual(quarantined.deletingLastPathComponent().lastPathComponent, "Quarantine")
-        XCTAssertEqual(try Data(contentsOf: quarantined), garbage, "corrupt bytes are preserved, not deleted")
+        #expect((files.count) == 1)
+        let quarantined = try #require(files.first)
+        #expect((quarantined.deletingLastPathComponent().lastPathComponent) == "Quarantine")
+        #expect((try Data(contentsOf: quarantined)) == garbage, Comment(rawValue: "corrupt bytes are preserved, not deleted"))
 
         // The recreated database is usable and empty.
         let ownerships = try await database.cardOwnershipRepository.ownerships()
-        XCTAssertTrue(ownerships.isEmpty)
+        #expect(ownerships.isEmpty)
 
         // A second open is a normal open with no further quarantine.
         let reopened = try AppDatabase.onDisk(at: databaseURL)
-        XCTAssertNil(reopened.recovery)
+        #expect((reopened.recovery) == nil)
         let quarantineContents = try FileManager.default.contentsOfDirectory(
             atPath: directory.appendingPathComponent("Quarantine").path
         )
-        XCTAssertEqual(quarantineContents.count, 1)
+        #expect((quarantineContents.count) == 1)
     }
 
+    @Test
     func test_onDisk_createsParentDirectory() async throws {
         let directory = try makeDirectory()
         let databaseURL = directory
@@ -53,30 +65,29 @@ final class AppDatabaseRecoveryTests: XCTestCase {
             .appendingPathComponent("poketrainerlab.sqlite")
 
         let database = try AppDatabase.onDisk(at: databaseURL)
-        XCTAssertNil(database.recovery)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: databaseURL.path))
+        #expect((database.recovery) == nil)
+        #expect(FileManager.default.fileExists(atPath: databaseURL.path))
     }
 
+    @Test
     func test_onDisk_healthyDatabase_noRecovery_ownershipPreserved() async throws {
         let directory = try makeDirectory()
         let databaseURL = directory.appendingPathComponent("poketrainerlab.sqlite")
 
         do {
             let database = try AppDatabase.onDisk(at: databaseURL)
-            XCTAssertNil(database.recovery)
+            #expect((database.recovery) == nil)
             try await database.cardOwnershipRepository.save(
                 CardOwnership(variantID: "sv10-001_en-US", copiesCount: 3)
             )
         }
 
         let reopened = try AppDatabase.onDisk(at: databaseURL)
-        XCTAssertNil(reopened.recovery)
+        #expect((reopened.recovery) == nil)
         let ownership = try await reopened.cardOwnershipRepository.ownership(for: "sv10-001_en-US")
-        XCTAssertEqual(ownership?.copiesCount, 3)
-        XCTAssertFalse(
-            FileManager.default.fileExists(
-                atPath: directory.appendingPathComponent("Quarantine").path
-            )
-        )
+        #expect((ownership?.copiesCount) == 3)
+        #expect(!(FileManager.default.fileExists(
+            atPath: directory.appendingPathComponent("Quarantine").path
+        )))
     }
 }

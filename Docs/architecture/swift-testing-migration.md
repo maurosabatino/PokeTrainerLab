@@ -33,3 +33,9 @@ These existing failures are retained and should be investigated independently; t
 ## DesignSystem verification
 
 All 48 Swift Testing cases passed in a Release build on the iPhone 17 Pro QA simulator (iOS 27.2). The nested optional unwrapping was split into two `#require` calls to preserve both checks. ASEF: 12/12 passed on macOS.
+
+## Data and CLI verification
+
+All 253 existing test functions preserved and executed: 235 Data and 18 CLI. CLI passed all 18; Data had 13 failing tests and 17 recorded issues. The ten affected suites were rerun with their exact original XCTest source: 102 tests executed, same 17 failures (including both 60-second URLProtocol redirect timeouts). No new failure was introduced by conversion. In particular these failures include repository projections/identity, collection import idempotence/rollback, pre-migration backup filename, catalog sync, mapper foil/artwork, and sync timestamp clamping. The migrated Data suite excluding the already-verified BoundedHTTPDownloadTests was rerun after formatting: same 15 issues.
+
+Lifecycle migration uses `init`/`deinit` for isolated test fixtures and explicit cleanup for temporary database directories; URLProtocol fixtures remain serialized. Domain, Data, CLI, DesignSystem and ASEF all compile with their native test entry points.

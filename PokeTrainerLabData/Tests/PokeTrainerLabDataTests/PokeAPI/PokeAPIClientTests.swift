@@ -1,6 +1,6 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
 /// Scripted transport keyed by URL path: no live network, and every
@@ -161,7 +161,8 @@ private enum Fixture {
     }
 }
 
-final class PokeAPIClientTests: XCTestCase {
+@Suite(.serialized)
+final class PokeAPIClientTests {
     private let start = Date(timeIntervalSince1970: 1_700_000_000)
 
     private func makeClient(
@@ -175,54 +176,44 @@ final class PokeAPIClientTests: XCTestCase {
         return (client, clock, sleeper)
     }
 
+    @Test
     func test_enrichment_decodesSpeciesChainAndVarieties() async throws {
         let transport = FakeTransport(stubsByPath: Fixture.stubs())
         let (client, _, _) = makeClient(transport: transport)
 
         let enrichment = try await client.enrichment(dexID: 6)
 
-        XCTAssertEqual(enrichment.dexID, 6)
-        XCTAssertEqual(enrichment.slug, "charizard")
-        XCTAssertEqual(enrichment.localizedName(languageCode: "fr")?.text, "Dracaufeu")
-        XCTAssertEqual(enrichment.genus(languageCode: "it")?.text, "Pokémon Fiamma")
-        XCTAssertEqual(enrichment.generation, 1)
-        XCTAssertEqual(enrichment.types, ["fire", "flying"])
+        #expect((enrichment.dexID) == 6)
+        #expect((enrichment.slug) == "charizard")
+        #expect((enrichment.localizedName(languageCode: "fr")?.text) == "Dracaufeu")
+        #expect((enrichment.genus(languageCode: "it")?.text) == "Pokémon Fiamma")
+        #expect((enrichment.generation) == 1)
+        #expect((enrichment.types) == ["fire", "flying"])
         // Latest English entry wins; Italian form feed becomes a space.
-        XCTAssertEqual(enrichment.flavorText(languageCode: "en")?.text, "Latest entry.")
-        XCTAssertEqual(enrichment.flavorText(languageCode: "it")?.text, "Sputa fuoco da vero.")
-        XCTAssertEqual(enrichment.varieties.map(\.slug), ["charizard", "charizard-mega-x", "charizard-mega-y"])
-        XCTAssertEqual(enrichment.varieties[1].types, ["fire", "dragon"])
+        #expect((enrichment.flavorText(languageCode: "en")?.text) == "Latest entry.")
+        #expect((enrichment.flavorText(languageCode: "it")?.text) == "Sputa fuoco da vero.")
+        #expect((enrichment.varieties.map(\.slug)) == ["charizard", "charizard-mega-x", "charizard-mega-y"])
+        #expect((enrichment.varieties[1].types) == ["fire", "dragon"])
         // Artwork/height/weight/base stats from pokemon/{id}.
-        XCTAssertEqual(enrichment.primaryType, "fire")
-        XCTAssertEqual(
-            enrichment.artwork.officialArtworkURL?.absoluteString,
-            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/6.png"
-        )
-        XCTAssertEqual(
-            enrichment.artwork.frontSpriteURL?.absoluteString,
-            "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png"
-        )
-        XCTAssertEqual(enrichment.heightMeters, 1.7)
-        XCTAssertEqual(enrichment.weightKilograms, 90.5)
-        XCTAssertEqual(
-            enrichment.baseStats.map(\.slug),
-            ["hp", "attack", "defense", "special-attack", "special-defense", "speed"]
-        )
-        XCTAssertEqual(enrichment.baseStats.map(\.value), [78, 84, 78, 109, 85, 100])
-        XCTAssertEqual(enrichment.baseStatTotal, 534)
-        XCTAssertEqual(enrichment.varieties[1].displayLabel(speciesSlug: "charizard"), "Mega X")
-        XCTAssertEqual(
-            enrichment.evolutionChain?.stages.map { $0.map(\.dexID) },
-            [[4], [5], [6]]
-        )
+        #expect((enrichment.primaryType) == "fire")
+        #expect((enrichment.artwork.officialArtworkURL?.absoluteString) == "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/6.png")
+        #expect((enrichment.artwork.frontSpriteURL?.absoluteString) == "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png")
+        #expect((enrichment.heightMeters) == 1.7)
+        #expect((enrichment.weightKilograms) == 90.5)
+        #expect((enrichment.baseStats.map(\.slug)) == ["hp", "attack", "defense", "special-attack", "special-defense", "speed"])
+        #expect((enrichment.baseStats.map(\.value)) == [78, 84, 78, 109, 85, 100])
+        #expect((enrichment.baseStatTotal) == 534)
+        #expect((enrichment.varieties[1].displayLabel(speciesSlug: "charizard")) == "Mega X")
+        #expect((enrichment.evolutionChain?.stages.map { $0.map(\.dexID) }) == [[4], [5], [6]])
         // One species + one chain + three varieties, all identified.
-        XCTAssertEqual(transport.requests.count, 5)
+        #expect((transport.requests.count) == 5)
         for request in transport.requests {
-            XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), PokeAPIClient.userAgent)
-            XCTAssertEqual(request.url?.host, "pokeapi.co")
+            #expect((request.value(forHTTPHeaderField: "User-Agent")) == (PokeAPIClient.userAgent))
+            #expect((request.url?.host) == "pokeapi.co")
         }
     }
 
+    @Test
     func test_enrichment_secondCallServedFromCacheWithoutNetwork() async throws {
         let transport = FakeTransport(stubsByPath: Fixture.stubs())
         let (client, _, _) = makeClient(transport: transport)
@@ -231,10 +222,11 @@ final class PokeAPIClientTests: XCTestCase {
         let requestCount = transport.requests.count
         let second = try await client.enrichment(dexID: 6)
 
-        XCTAssertEqual(second.slug, "charizard")
-        XCTAssertEqual(transport.requests.count, requestCount)
+        #expect((second.slug) == "charizard")
+        #expect((transport.requests.count) == requestCount)
     }
 
+    @Test
     func test_enrichment_staleCacheServedWhenOffline() async throws {
         let cache = InMemoryPokeAPIResponseCache()
         let clock = FakeClock(start)
@@ -248,23 +240,25 @@ final class PokeAPIClientTests: XCTestCase {
         let offline = FakeTransport(stubsByPath: [:])
         let (offlineClient, _, _) = makeClient(transport: offline, cache: cache, clock: clock)
         let enrichment = try await offlineClient.enrichment(dexID: 6)
-        XCTAssertEqual(enrichment.slug, "charizard")
-        XCTAssertEqual(enrichment.evolutionChain?.stages.count, 3)
+        #expect((enrichment.slug) == "charizard")
+        #expect((enrichment.evolutionChain?.stages.count) == 3)
     }
 
+    @Test
     func test_enrichment_offlineWithoutCacheThrowsNetworkOrServer() async {
         let transport = FakeTransport(stubsByPath: [:])
         let (client, _, _) = makeClient(transport: transport)
         do {
             _ = try await client.enrichment(dexID: 6)
-            XCTFail("expected throw")
+            Issue.record(Comment(rawValue: "expected throw"))
         } catch let error as PokedexEnrichmentError {
-            XCTAssertEqual(error, .server(statusCode: 500))
+            #expect(error == .server(statusCode: 500))
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
     }
 
+    @Test
     func test_enrichment_unknownDexIDThrowsNotFound() async {
         let transport = FakeTransport(stubsByPath: [
             "/api/v2/pokemon-species/99999": [FakeTransport.Stub(status: 404, body: "Not Found")]
@@ -272,28 +266,30 @@ final class PokeAPIClientTests: XCTestCase {
         let (client, _, _) = makeClient(transport: transport)
         do {
             _ = try await client.enrichment(dexID: 99999)
-            XCTFail("expected throw")
+            Issue.record(Comment(rawValue: "expected throw"))
         } catch let error as PokedexEnrichmentError {
-            XCTAssertEqual(error, .notFound)
+            #expect(error == .notFound)
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
     }
 
+    @Test
     func test_enrichment_invalidDexIDThrowsWithoutNetwork() async {
         let transport = FakeTransport(stubsByPath: [:])
         let (client, _, _) = makeClient(transport: transport)
         do {
             _ = try await client.enrichment(dexID: 0)
-            XCTFail("expected throw")
+            Issue.record(Comment(rawValue: "expected throw"))
         } catch let error as PokedexEnrichmentError {
-            XCTAssertEqual(error, .invalidDexID)
+            #expect(error == .invalidDexID)
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
-        XCTAssertTrue(transport.requests.isEmpty)
+        #expect(transport.requests.isEmpty)
     }
 
+    @Test
     func test_enrichment_requestsAreSpacedByThrottle() async throws {
         let transport = FakeTransport(stubsByPath: Fixture.stubs())
         let (client, _, sleeper) = makeClient(transport: transport)
@@ -301,12 +297,13 @@ final class PokeAPIClientTests: XCTestCase {
         _ = try await client.enrichment(dexID: 6)
 
         // 5 requests: first immediate, the other four spaced.
-        XCTAssertEqual(sleeper.sleeps.count, 4)
+        #expect((sleeper.sleeps.count) == 4)
         for sleep in sleeper.sleeps {
-            XCTAssertEqual(sleep, PokeAPIClient.minimumRequestInterval, accuracy: 0.001)
+            #expect(isApproximatelyEqual(sleep, PokeAPIClient.minimumRequestInterval, accuracy: 0.001))
         }
     }
 
+    @Test
     func test_enrichment_rateLimitedRetriesAfterRetryAfter() async throws {
         var stubs = Fixture.stubs()
         stubs["/api/v2/pokemon-species/6"] = [
@@ -318,10 +315,11 @@ final class PokeAPIClientTests: XCTestCase {
 
         let enrichment = try await client.enrichment(dexID: 6)
 
-        XCTAssertEqual(enrichment.slug, "charizard")
-        XCTAssertTrue(sleeper.sleeps.contains(2))
+        #expect((enrichment.slug) == "charizard")
+        #expect(sleeper.sleeps.contains(2))
     }
 
+    @Test
     func test_enrichment_chainFailureStillReturnsSpeciesData() async throws {
         var stubs = Fixture.stubs()
         stubs["/api/v2/evolution-chain/2"] = [FakeTransport.Stub(status: 500, body: "{}")]
@@ -330,11 +328,12 @@ final class PokeAPIClientTests: XCTestCase {
 
         let enrichment = try await client.enrichment(dexID: 6)
 
-        XCTAssertEqual(enrichment.slug, "charizard")
-        XCTAssertNil(enrichment.evolutionChain)
-        XCTAssertEqual(enrichment.types, ["fire", "flying"])
+        #expect((enrichment.slug) == "charizard")
+        #expect((enrichment.evolutionChain) == nil)
+        #expect((enrichment.types) == ["fire", "flying"])
     }
 
+    @Test
     func test_enrichment_nullArtworkAndDuplicateStatsDegradeHonestly() async throws {
         var stubs = Fixture.stubs()
         // Official artwork null, sprite over plain http (rejected),
@@ -357,17 +356,15 @@ final class PokeAPIClientTests: XCTestCase {
         let enrichment = try await client.enrichment(dexID: 6)
 
         // Declared artwork is empty; display falls back to derived URLs.
-        XCTAssertEqual(enrichment.defaultVariety?.artwork?.isEmpty, true)
-        XCTAssertEqual(
-            enrichment.artwork.officialArtworkURL,
-            PokedexArtworkURLs.officialArtwork(pokemonID: 6)
-        )
-        XCTAssertNil(enrichment.heightMeters)
-        XCTAssertNil(enrichment.weightKilograms)
-        XCTAssertEqual(enrichment.baseStats.map(\.slug), ["hp", "speed"])
-        XCTAssertEqual(enrichment.baseStatTotal, 178)
+        #expect((enrichment.defaultVariety?.artwork?.isEmpty) == true)
+        #expect((enrichment.artwork.officialArtworkURL) == (PokedexArtworkURLs.officialArtwork(pokemonID: 6)))
+        #expect((enrichment.heightMeters) == nil)
+        #expect((enrichment.weightKilograms) == nil)
+        #expect((enrichment.baseStats.map(\.slug)) == ["hp", "speed"])
+        #expect((enrichment.baseStatTotal) == 178)
     }
 
+    @Test
     func test_fileCache_roundTripsAndRejectsPathEscapingKeys() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("pokeapi-cache-tests-\(UUID().uuidString)", isDirectory: true)
@@ -376,10 +373,10 @@ final class PokeAPIClientTests: XCTestCase {
         let response = PokeAPICachedResponse(fetchedAt: start, data: Data("{}".utf8))
 
         cache.store(response, forKey: "pokemon-species-6")
-        XCTAssertEqual(cache.cachedResponse(forKey: "pokemon-species-6")?.data, response.data)
+        #expect((cache.cachedResponse(forKey: "pokemon-species-6")?.data) == (response.data))
 
         cache.store(response, forKey: "../escape")
-        XCTAssertNil(cache.cachedResponse(forKey: "../escape"))
-        XCTAssertNil(cache.cachedResponse(forKey: "pokemon-species-25"))
+        #expect((cache.cachedResponse(forKey: "../escape")) == nil)
+        #expect((cache.cachedResponse(forKey: "pokemon-species-25")) == nil)
     }
 }

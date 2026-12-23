@@ -1,10 +1,13 @@
-import XCTest
+import Foundation
+import Testing
 import PokeTrainerLabDomain
 @testable import PokeTrainerLabData
 
-final class CardMergeStrategyTests: XCTestCase {
+@Suite(.serialized)
+final class CardMergeStrategyTests {
     private let strategy = LocalizedFallbackCardMergeStrategy()
 
+    @Test
     func test_merge_primaryWithoutRulesUsesFallbackRules() {
         let fallbackRules: [CardRuleBlock] = [
             .attack(CardAttack(name: "Fallback Attack", text: "Fallback text"))
@@ -14,9 +17,10 @@ final class CardMergeStrategyTests: XCTestCase {
 
         let merged = strategy.merge(primary: primary, fallback: fallback)
 
-        XCTAssertEqual(merged.rules, fallbackRules)
+        #expect((merged.rules) == fallbackRules)
     }
 
+    @Test
     func test_merge_primaryWithRulesKeepsPrimaryRules() {
         let primaryRules: [CardRuleBlock] = [
             .attack(CardAttack(name: "Attacco Primario", text: "Testo IT"))
@@ -29,9 +33,10 @@ final class CardMergeStrategyTests: XCTestCase {
 
         let merged = strategy.merge(primary: primary, fallback: fallback)
 
-        XCTAssertEqual(merged.rules, primaryRules)
+        #expect((merged.rules) == primaryRules)
     }
 
+    @Test
     func test_merge_nilFallbackReturnsPrimary() {
         let primary = makeCard(CardFixture(
             language: .init(identifier: "it-IT"),
@@ -40,9 +45,10 @@ final class CardMergeStrategyTests: XCTestCase {
 
         let merged = strategy.merge(primary: primary, fallback: nil)
 
-        XCTAssertEqual(merged, primary)
+        #expect(merged == primary)
     }
 
+    @Test
     func test_merge_primaryNilDetailsUsesFallbackDetails() {
         let fallbackPokemonDetails = PokemonDetails(stage: "Basic", hp: 70, types: [.grass], retreatCost: 1)
         let fallbackTrainerDetails = TrainerDetails(subtype: .item, rawSubtype: "Item")
@@ -62,11 +68,12 @@ final class CardMergeStrategyTests: XCTestCase {
 
         let merged = strategy.merge(primary: primary, fallback: fallback)
 
-        XCTAssertEqual(merged.pokemonDetails, fallbackPokemonDetails)
-        XCTAssertEqual(merged.trainerDetails, fallbackTrainerDetails)
-        XCTAssertEqual(merged.energyDetails, fallbackEnergyDetails)
+        #expect((merged.pokemonDetails) == fallbackPokemonDetails)
+        #expect((merged.trainerDetails) == fallbackTrainerDetails)
+        #expect((merged.energyDetails) == fallbackEnergyDetails)
     }
 
+    @Test
     func test_merge_preservesPrimaryIdentityNameLanguageAndCollectorNumber() {
         let primary = makeCard(CardFixture(
             language: .init(identifier: "it-IT"),
@@ -83,17 +90,18 @@ final class CardMergeStrategyTests: XCTestCase {
 
         let merged = strategy.merge(primary: primary, fallback: fallback)
 
-        XCTAssertEqual(merged.id, primary.id)
-        XCTAssertEqual(merged.identity, primary.identity)
-        XCTAssertEqual(merged.name, primary.name)
-        XCTAssertEqual(merged.language, primary.language)
-        XCTAssertEqual(merged.setCode, primary.setCode)
-        XCTAssertEqual(merged.setAbbreviation, primary.setAbbreviation)
-        XCTAssertEqual(merged.collectorNumber, primary.collectorNumber)
-        XCTAssertEqual(merged.rarity, primary.rarity)
-        XCTAssertEqual(merged.images, primary.images)
+        #expect((merged.id) == (primary.id))
+        #expect((merged.identity) == (primary.identity))
+        #expect((merged.name) == (primary.name))
+        #expect((merged.language) == (primary.language))
+        #expect((merged.setCode) == (primary.setCode))
+        #expect((merged.setAbbreviation) == (primary.setAbbreviation))
+        #expect((merged.collectorNumber) == (primary.collectorNumber))
+        #expect((merged.rarity) == (primary.rarity))
+        #expect((merged.images) == (primary.images))
     }
 
+    @Test
     func test_merge_fillsDexIDsFromFallbackWhenPrimaryLacksThem() {
         let primary = makeCard(CardFixture(
             language: .init(identifier: "it-IT"),
@@ -106,10 +114,11 @@ final class CardMergeStrategyTests: XCTestCase {
 
         let merged = strategy.merge(primary: primary, fallback: fallback)
 
-        XCTAssertEqual(merged.pokemonDetails?.dexIDs, [25])
-        XCTAssertEqual(merged.pokemonDetails?.hp, 60)
+        #expect((merged.pokemonDetails?.dexIDs) == [25])
+        #expect((merged.pokemonDetails?.hp) == 60)
     }
 
+    @Test
     func test_noMergeStrategyReturnsPrimary() {
         let primary = makeCard(CardFixture(language: .init(identifier: "it-IT"), rules: []))
         let fallback = makeCard(CardFixture(
@@ -119,7 +128,7 @@ final class CardMergeStrategyTests: XCTestCase {
 
         let merged = NoCardMergeStrategy().merge(primary: primary, fallback: fallback)
 
-        XCTAssertEqual(merged, primary)
+        #expect(merged == primary)
     }
 
     private struct CardFixture {

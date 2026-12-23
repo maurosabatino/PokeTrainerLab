@@ -1,7 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerDataCLI
 
-final class DataQualityValidatorTests: XCTestCase {
+@Suite(.serialized)
+final class DataQualityValidatorTests {
+    @Test
     func test_variantIDEmptyIsBlockingError() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [card(variantID: "")]),
@@ -9,9 +12,10 @@ final class DataQualityValidatorTests: XCTestCase {
             scope: .database
         )
 
-        XCTAssertTrue(report.issues.contains { $0.severity == .error && $0.code == "card_missing_variant_id" })
+        #expect(report.issues.contains { $0.severity == .error && $0.code == "card_missing_variant_id" })
     }
 
+    @Test
     func test_duplicateVariantIDIsBlockingError() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [
@@ -22,9 +26,10 @@ final class DataQualityValidatorTests: XCTestCase {
             scope: .database
         )
 
-        XCTAssertTrue(report.issues.contains { $0.severity == .error && $0.code == "duplicate_variant_id" })
+        #expect(report.issues.contains { $0.severity == .error && $0.code == "duplicate_variant_id" })
     }
 
+    @Test
     func test_unknownCardTypeIsWarning() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [card(cardType: "UNKNOWN")]),
@@ -32,9 +37,10 @@ final class DataQualityValidatorTests: XCTestCase {
             scope: .database
         )
 
-        XCTAssertTrue(report.issues.contains { $0.severity == .warning && $0.code == "card_type_unknown" })
+        #expect(report.issues.contains { $0.severity == .warning && $0.code == "card_type_unknown" })
     }
 
+    @Test
     func test_persistedCardTypesAreCountedAndCheckedForMissingDetails() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [
@@ -47,15 +53,16 @@ final class DataQualityValidatorTests: XCTestCase {
             scope: .database
         )
 
-        XCTAssertEqual(report.summary.pokemonCount, 1)
-        XCTAssertEqual(report.summary.trainerCount, 1)
-        XCTAssertEqual(report.summary.energyCount, 1)
-        XCTAssertEqual(report.summary.unknownTypeCount, 1)
-        XCTAssertTrue(report.issues.contains { $0.code == "card_type_unknown" })
-        XCTAssertTrue(report.issues.contains { $0.code == "trainer_missing_details" })
-        XCTAssertTrue(report.issues.contains { $0.code == "energy_missing_details" })
+        #expect((report.summary.pokemonCount) == 1)
+        #expect((report.summary.trainerCount) == 1)
+        #expect((report.summary.energyCount) == 1)
+        #expect((report.summary.unknownTypeCount) == 1)
+        #expect(report.issues.contains { $0.code == "card_type_unknown" })
+        #expect(report.issues.contains { $0.code == "trainer_missing_details" })
+        #expect(report.issues.contains { $0.code == "energy_missing_details" })
     }
 
+    @Test
     func test_exitCodeFailsWhenBlockingErrorsExist() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [card(variantID: "")]),
@@ -63,9 +70,10 @@ final class DataQualityValidatorTests: XCTestCase {
             scope: .database
         )
 
-        XCTAssertEqual(DataQualityValidator().exitCode(for: report), .validationFailed)
+        #expect((DataQualityValidator().exitCode(for: report)) == .validationFailed)
     }
 
+    @Test
     func test_missingLocalizedRulesWithEnglishRulesUsesFallbackAvailableCode() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [
@@ -76,10 +84,11 @@ final class DataQualityValidatorTests: XCTestCase {
             scope: .database
         )
 
-        XCTAssertTrue(report.issues.contains { $0.code == "fallback_rules_available" })
-        XCTAssertFalse(report.issues.contains { $0.code == "card_missing_rule_blocks" && $0.entityID == "sv10-001_it-IT" })
+        #expect(report.issues.contains { $0.code == "fallback_rules_available" })
+        #expect(!(report.issues.contains { $0.code == "card_missing_rule_blocks" && $0.entityID == "sv10-001_it-IT" }))
     }
 
+    @Test
     func test_missingLocalizedRulesWithoutEnglishCardUsesNoFallbackCode() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [card(rulesJSON: "[]")]),
@@ -87,9 +96,10 @@ final class DataQualityValidatorTests: XCTestCase {
             scope: .database
         )
 
-        XCTAssertTrue(report.issues.contains { $0.code == "missing_rules_no_fallback" })
+        #expect(report.issues.contains { $0.code == "missing_rules_no_fallback" })
     }
 
+    @Test
     func test_missingLocalizedRulesWithEmptyEnglishRulesUsesProviderGapCode() {
         let report = DataQualityValidator().validate(
             snapshot: snapshot(cards: [
@@ -100,7 +110,7 @@ final class DataQualityValidatorTests: XCTestCase {
             scope: .database
         )
 
-        XCTAssertTrue(report.issues.contains { $0.code == "provider_gap_all_languages" })
+        #expect(report.issues.contains { $0.code == "provider_gap_all_languages" })
     }
 
     private func snapshot(cards: [CardDiagnosticRow]) -> DataQualitySnapshot {

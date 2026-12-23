@@ -1,8 +1,11 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabData
 
-final class TCGDexCardPricingProviderTests: XCTestCase {
+@Suite(.serialized)
+final class TCGDexCardPricingProviderTests {
+    @Test
     func test_refreshFetchesOnlyEnglishCardAndPersistsLocalizedSnapshot() async throws {
         let database = try AppDatabase.inMemory()
         let client = try PricingHTTPStub(data: FixtureLoader.data("tcgdex_card_sv01-001_en"))
@@ -10,16 +13,17 @@ final class TCGDexCardPricingProviderTests: XCTestCase {
         let italian = CardLanguage(identifier: "it-IT")
         let snapshot = try await provider.refreshPricing(cardID: "sv01-001", language: italian)
         let cached = try await provider.cachedPricing(cardID: "sv01-001", language: italian)
-        XCTAssertEqual(snapshot, cached)
-        XCTAssertEqual(snapshot?.variantID, "sv01-001_it-IT")
+        #expect(snapshot == cached)
+        #expect((snapshot?.variantID) == "sv01-001_it-IT")
         let requests = await client.requests
-        XCTAssertEqual(requests.map(\.path), ["/v2/en/cards/sv01-001"])
-        let standard = try XCTUnwrap(snapshot?.entries.first { $0.market == .cardmarket && $0.variant == nil })
-        XCTAssertEqual(standard.average1, 0.06)
-        XCTAssertEqual(standard.average7, 0.04)
-        XCTAssertEqual(standard.average30, 3.48)
+        #expect((requests.map(\.path)) == ["/v2/en/cards/sv01-001"])
+        let standard = try #require(snapshot?.entries.first { $0.market == .cardmarket && $0.variant == nil })
+        #expect((standard.average1) == 0.06)
+        #expect((standard.average7) == 0.04)
+        #expect((standard.average30) == 3.48)
     }
 
+    @Test
     func test_cachedBatchMapsLocalizedSnapshotsToWatchedVariantsWithoutNetwork() async throws {
         let database = try AppDatabase.inMemory()
         let client = PricingHTTPStub(data: Data())
@@ -37,10 +41,11 @@ final class TCGDexCardPricingProviderTests: XCTestCase {
         )
         let result = try await provider.cachedPricing(for: [watch, otherLanguage])
         let requests = await client.requests
-        XCTAssertEqual(result, [watch.variantID: price])
-        XCTAssertTrue(requests.isEmpty)
+        #expect(result == [watch.variantID: price])
+        #expect(requests.isEmpty)
     }
 
+    @Test
     func test_failedRefreshPreservesCachedPrices() async throws {
         let database = try AppDatabase.inMemory()
         let old = CardPricing(
@@ -53,13 +58,14 @@ final class TCGDexCardPricingProviderTests: XCTestCase {
         )
         do {
             _ = try await provider.refreshPricing(cardID: "sv01-001", language: .english)
-            XCTFail("Malformed data must throw")
+            Issue.record(Comment(rawValue: "Malformed data must throw"))
         } catch {
             let cached = try await provider.cachedPricing(cardID: "sv01-001", language: .english)
-            XCTAssertEqual(cached, old)
+            #expect(cached == old)
         }
     }
 
+    @Test
     func test_absentPricingIsNotConvertedToZero() async throws {
         let database = try AppDatabase.inMemory()
         let provider = TCGDexCardPricingProvider(
@@ -67,14 +73,15 @@ final class TCGDexCardPricingProviderTests: XCTestCase {
             httpClient: PricingHTTPStub(data: Data(#"{"id":"base1-4"}"#.utf8))
         )
         let snapshot = try await provider.refreshPricing(cardID: "base1-4", language: .english)
-        XCTAssertNil(snapshot)
+        #expect(snapshot == nil)
     }
 
+    @Test
     func test_legacySnapshotWithoutRollingAveragesRemainsDecodable() throws {
         let json = #"{"market":"cardmarket","currencyCode":"EUR","low":0.02}"#
         let entry = try JSONDecoder().decode(CardPriceEntry.self, from: Data(json.utf8))
-        XCTAssertEqual(entry.low, 0.02)
-        XCTAssertNil(entry.average7)
+        #expect((entry.low) == 0.02)
+        #expect((entry.average7) == nil)
     }
 }
 

@@ -1,23 +1,22 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
 /// Streaming cap + redirect policy + ephemeral session shape, against a
 /// stubbed `URLSession` (no live network).
-final class BoundedHTTPDownloadTests: XCTestCase {
+@Suite(.serialized)
+final class BoundedHTTPDownloadTests {
     private var session: URLSession!
 
-    override func setUp() {
-        super.setUp()
+    init() {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [BoundedFixtureProtocol.self]
         session = URLSession(configuration: config)
         BoundedFixtureProtocol.reset()
     }
 
-    override func tearDown() {
+    deinit {
         session.invalidateAndCancel()
-        super.tearDown()
     }
 
     private func download(
@@ -26,108 +25,116 @@ final class BoundedHTTPDownloadTests: XCTestCase {
     ) async throws -> (Data, HTTPURLResponse) {
         try await BoundedHTTPDownload.data(
             session: session,
-            request: URLRequest(url: XCTUnwrap(URL(string: string))),
+            request: URLRequest(url: #require(URL(string: string))),
             maximumBytes: maximumBytes,
             redirectPolicy: policy
         )
     }
 
+    @Test
     func testBodyOverCapIsAbortedWhileStreaming() async {
         do {
             _ = try await download("https://api.example.com/big", maximumBytes: 1_024)
-            XCTFail("expected responseTooLarge")
+            Issue.record(Comment(rawValue: "expected responseTooLarge"))
         } catch let error as BoundedHTTPDownloadError {
-            XCTAssertEqual(error, .responseTooLarge(limitBytes: 1_024))
+            #expect(error == .responseTooLarge(limitBytes: 1_024))
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
     }
 
+    @Test
     func testBodyUnderCapIsReturnedWhole() async throws {
         let (data, response) = try await download("https://api.example.com/ok")
-        XCTAssertEqual(String(decoding: data, as: UTF8.self), "ok")
-        XCTAssertEqual(response.statusCode, 200)
+        #expect(String(decoding: data, as: UTF8.self) == "ok")
+        #expect((response.statusCode) == 200)
     }
 
     /// The credential-leak case: a 3xx to another host must not be
     /// followed (custom headers would be replayed there). The 302
     /// itself surfaces and the other host is never requested.
+    @Test
     func testCrossHostRedirectIsNotFollowed() async throws {
         let (_, response) = try await download(
             "https://api.example.com/redirect-cross"
         )
-        XCTAssertEqual(response.statusCode, 302)
-        XCTAssertEqual(BoundedFixtureProtocol.requestedHosts, ["api.example.com"])
+        #expect((response.statusCode) == 302)
+        #expect((BoundedFixtureProtocol.requestedHosts) == ["api.example.com"])
     }
 
+    @Test
     func testSameHostHTTPSRedirectIsFollowed() async throws {
         let (data, response) = try await download(
             "https://api.example.com/redirect-same"
         )
-        XCTAssertEqual(response.statusCode, 200)
-        XCTAssertEqual(String(decoding: data, as: UTF8.self), "ok")
+        #expect((response.statusCode) == 200)
+        #expect(String(decoding: data, as: UTF8.self) == "ok")
     }
 
+    @Test
     func testDowngradeRedirectIsNotFollowed() async throws {
         let (_, response) = try await download(
             "https://api.example.com/redirect-downgrade"
         )
-        XCTAssertEqual(response.statusCode, 302)
-        XCTAssertEqual(BoundedFixtureProtocol.requestedHosts, ["api.example.com"])
+        #expect((response.statusCode) == 302)
+        #expect((BoundedFixtureProtocol.requestedHosts) == ["api.example.com"])
     }
 
+    @Test
     func testNonHTTPSInitialURLIsRejectedBeforeAnyRequest() async {
         do {
             _ = try await download("http://api.example.com/ok")
-            XCTFail("expected redirectRejected")
+            Issue.record(Comment(rawValue: "expected redirectRejected"))
         } catch let error as BoundedHTTPDownloadError {
-            XCTAssertEqual(error, .redirectRejected)
+            #expect(error == .redirectRejected)
         } catch {
-            XCTFail("unexpected error \(error)")
+            Issue.record(Comment(rawValue: "unexpected error \(error)"))
         }
-        XCTAssertTrue(BoundedFixtureProtocol.requestedHosts.isEmpty)
+        #expect(BoundedFixtureProtocol.requestedHosts.isEmpty)
     }
 
+    @Test
     func testRedirectPolicyHostComparison() throws {
         let policy = BoundedHTTPRedirectPolicy.sameHostHTTPS
-        let original = try XCTUnwrap(URL(string: "https://api.example.com/v2"))
-        XCTAssertTrue(policy.allowsRedirect(
-            from: original, to: try XCTUnwrap(URL(string: "https://api.example.com/other"))
+        let original = try #require(URL(string: "https://api.example.com/v2"))
+        #expect(policy.allowsRedirect(
+            from: original, to: try #require(URL(string: "https://api.example.com/other"))
         ))
         // Case and one trailing root dot are the same host.
-        XCTAssertTrue(policy.allowsRedirect(
-            from: original, to: try XCTUnwrap(URL(string: "https://API.example.com./other"))
+        #expect(policy.allowsRedirect(
+            from: original, to: try #require(URL(string: "https://API.example.com./other"))
         ))
-        XCTAssertFalse(policy.allowsRedirect(
-            from: original, to: try XCTUnwrap(URL(string: "https://evil.example.com/other"))
-        ))
-        XCTAssertFalse(policy.allowsRedirect(
-            from: original, to: try XCTUnwrap(URL(string: "https://api.example.com.evil.com/"))
-        ))
-        XCTAssertFalse(policy.allowsRedirect(
-            from: original, to: try XCTUnwrap(URL(string: "http://api.example.com/other"))
-        ))
-        XCTAssertFalse(policy.allowsRedirect(
+        #expect(!(policy.allowsRedirect(
+            from: original, to: try #require(URL(string: "https://evil.example.com/other"))
+        )))
+        #expect(!(policy.allowsRedirect(
+            from: original, to: try #require(URL(string: "https://api.example.com.evil.com/"))
+        )))
+        #expect(!(policy.allowsRedirect(
+            from: original, to: try #require(URL(string: "http://api.example.com/other"))
+        )))
+        #expect(!(policy.allowsRedirect(
             from: original,
-            to: try XCTUnwrap(URL(string: "https://user:pass@api.example.com/other"))
-        ))
-        XCTAssertFalse(policy.allowsRedirect(
-            from: original, to: try XCTUnwrap(URL(string: "https://api.example.com:8443/other"))
-        ))
+            to: try #require(URL(string: "https://user:pass@api.example.com/other"))
+        )))
+        #expect(!(policy.allowsRedirect(
+            from: original, to: try #require(URL(string: "https://api.example.com:8443/other"))
+        )))
     }
 
+    @Test
     func testEphemeralSessionHasBothTimeoutsAndNoCookieOrCacheStorage() {
         let session = BoundedHTTPDownload.ephemeralSession(
             timeoutForRequest: 11, timeoutForResource: 22
         )
         defer { session.invalidateAndCancel() }
         let config = session.configuration
-        XCTAssertEqual(config.timeoutIntervalForRequest, 11)
-        XCTAssertEqual(config.timeoutIntervalForResource, 22)
-        XCTAssertNil(config.httpCookieStorage)
-        XCTAssertFalse(config.httpShouldSetCookies)
-        XCTAssertNil(config.urlCache)
-        XCTAssertFalse(config.waitsForConnectivity)
+        #expect((config.timeoutIntervalForRequest) == 11)
+        #expect((config.timeoutIntervalForResource) == 22)
+        #expect((config.httpCookieStorage) == nil)
+        #expect(!(config.httpShouldSetCookies))
+        #expect((config.urlCache) == nil)
+        #expect(!(config.waitsForConnectivity))
     }
 }
 
