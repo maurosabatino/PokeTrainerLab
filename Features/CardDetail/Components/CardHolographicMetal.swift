@@ -102,7 +102,10 @@ struct CardFullscreenArtwork: View {
             if case let .success(image) = phase {
                 let mask = image.resizable().scaledToFit().luminanceToAlpha()
                 if context.quality == .legacy {
-                    PTLColors.overlayText.opacity(0.14).mask { mask }
+                    // Reduced motion still needs a recognizable real finish.
+                    // Do not change the legacy response of the etched Ball profiles.
+                    let standardLive = ["FlatSilver", "SvHolo", "SwHolo"].contains(profile ?? "")
+                    PTLColors.overlayText.opacity(standardLive ? 0.38 : 0.14).mask { mask }
                 } else if let profile {
                     mask.colorEffect(ShaderLibrary.ptlLiveFoilMask(
                         .boundingRect,

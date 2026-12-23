@@ -304,3 +304,13 @@ PRE 001 and switches both Ball finishes. Check the original PNGs in the
 simulator's existing ImageCache to distinguish a successful CDN load from
 a fallback. Shader tests on a real iPhone are still necessary for optical
 appearance, battery and touch motion quality.
+
+### Standard foil visibility
+The physical iPhone test confirmed that PRE 044 Munkidori's four exact
+whiteplate files (Holo, Reverse, Poké Ball, Master Ball) were already in
+the image cache. Holo and Reverse lacked sufficient visible reflection,
+rather than missing data. FlatSilver now uses a stronger neutral response
+and SvHolo/SwHolo use directional spectral bands within the verified
+whiteplate. The existing Rainbow response and Ball etch layers remain
+unchanged. Standard foil preview and reduced-motion rendering also retain
+a visible material response without animation. No catalog mapping changed.

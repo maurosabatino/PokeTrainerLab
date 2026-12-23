@@ -47,7 +47,7 @@ struct TCGLiveBundleReaderTests {
     }
 
     private func card(finish: String, language: CardLanguage = .italian, archetype: String = "0x4610268d") -> CardSummary {
-        let id = "sv08.5-044_it-IT__" + finish
+        let id = finish == "reverse" ? "sv08.5-044_it-IT" : "sv08.5-044_it-IT__" + finish
         return CardSummary(
             id: id,
             identity: .init(
@@ -74,6 +74,13 @@ struct TCGLiveBundleReaderTests {
         #expect(poke.opticalProfile == "Rainbow")
         #expect(master.etch != poke.etch)
         #expect(master.front == poke.front)
+        let reverse = try #require(await TCGLiveMaterialArtwork.images(for: card(finish: "reverse")))
+        let holo = try #require(await TCGLiveMaterialArtwork.images(for: card(finish: "holo")))
+        #expect(reverse.opticalProfile == "FlatSilver" && reverse.etch == nil)
+        #expect(holo.opticalProfile == "SvHolo" && holo.etch == nil)
+        #expect(reverse.front == poke.front && holo.front == poke.front)
+        #expect(try TCGLiveMaterialArtwork.request(#require(reverse.foil)).plan.material == "MaterialManifest_ph")
+        #expect(try TCGLiveMaterialArtwork.request(#require(holo.foil)).plan.material == "MaterialManifest")
         let request = try TCGLiveMaterialArtwork.request(#require(poke.etch))
         #expect(request.plan.material == "MaterialManifest_sph")
         #expect(request.printing.asset == "sv8-5_it_044")
@@ -119,6 +126,16 @@ struct TCGLiveBundleReaderTests {
         async let masterTask = service.imageData(for: masterEtch)
         let (frontPNG, whitePNG, pokePNG, masterPNG) = try await (frontTask, whiteTask, pokeTask, masterTask)
         #expect(pokePNG != masterPNG)
+        let reverse = try #require(await TCGLiveMaterialArtwork.images(for: card(finish: "reverse")))
+        let holo = try #require(await TCGLiveMaterialArtwork.images(for: card(finish: "holo")))
+        let reversePNG = try await service.imageData(for: #require(reverse.foil))
+        let holoPNG = try await service.imageData(for: #require(holo.foil))
+        #expect(reversePNG != holoPNG && reversePNG != whitePNG && holoPNG != whitePNG)
+        for png in [reversePNG, holoPNG] {
+            let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+            let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            #expect(image.width == 367 && image.height == 512)
+        }
         for (png, width, height) in [(frontPNG, 733, 1024), (whitePNG, 367, 512), (pokePNG, 733, 1024), (masterPNG, 733, 1024)] {
             let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
             let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))

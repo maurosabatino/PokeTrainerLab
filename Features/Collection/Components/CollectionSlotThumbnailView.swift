@@ -268,12 +268,17 @@ struct StaticCardFinishPreview: View {
                     if images.etch != nil {
                         image.resizable().scaledToFit().blendMode(.softLight).opacity(images.opticalProfile == nil ? 0.35 : 0.16)
                     } else {
+                        // Non-etched standard foils rely on the actual
+                        // whiteplate for their visible pattern at rest.
+                        let standardLive = ["FlatSilver", "SvHolo", "SwHolo"].contains(images.opticalProfile ?? "")
                         LinearGradient(
-                            colors: [.clear, PTLColors.overlayText, .clear],
+                            colors: [PTLColors.overlayText.opacity(standardLive ? 0.2 : 0),
+                                     PTLColors.overlayText,
+                                     PTLColors.overlayText.opacity(standardLive ? 0.2 : 0)],
                             startPoint: .bottomLeading, endPoint: .topTrailing
                         )
                         .mask { image.resizable().scaledToFit().luminanceToAlpha() }
-                        .blendMode(.screen).opacity(0.29)
+                        .blendMode(.screen).opacity(standardLive ? 0.48 : 0.29)
                     }
                 } else {
                     Color.clear

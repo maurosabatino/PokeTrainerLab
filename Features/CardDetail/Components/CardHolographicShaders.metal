@@ -238,9 +238,25 @@ half4 ptlLiveFoilMask(float2 position, half4 color, float4 bounds, float2 tilt, 
     float strength = 0.08 + 0.30 * broad + 0.11 * narrow;
     float phase = 7.0 * sweep + 2.4 * tilt.x - 1.7 * tilt.y;
     float3 spectrum = 0.66 + 0.34 * cos(phase + float3(0.0, 2.0944, 4.1888));
-    if (mode == 1.0) {
-        light = mix(light, spectrum, 0.42);
-        strength = 0.08 + 0.34 * broad;
+    float reflectance = float(color.a);
+    // FlatSilver and standard holo have no etch to make the finish visible
+    // at rest. The whiteplate itself contains the real printed pattern.
+    // Suppress its dark stock floor and give it a material-specific light
+    // budget instead of the legacy procedural shine's low resting opacity.
+    if (mode == 0.0) {
+        reflectance = clamp((reflectance - 0.08) / 0.92, 0.0, 1.0);
+        intensity = max(intensity, 0.76);
+        light = float3(0.94, 0.97, 1.0);
+        strength = 0.24 + 0.34 * broad + 0.18 * narrow;
+    } else if (mode == 1.0) {
+        reflectance = clamp((reflectance - 0.08) / 0.92, 0.0, 1.0);
+        intensity = max(intensity, 0.72);
+        // Directional diffraction with broad vertical colour bands.
+        // Artwork coverage still comes exclusively from the whiteplate.
+        float diffraction = uv.x * 8.5 + tilt.x * 3.2 - tilt.y * 1.5;
+        float3 rainbow = 0.52 + 0.48 * cos(diffraction + float3(0.0, 2.0944, 4.1888));
+        light = mix(float3(1.0), rainbow, 0.72);
+        strength = 0.22 + 0.43 * broad + 0.12 * narrow;
     } else if (mode == 2.0) {
         light = mix(light, spectrum, 0.79);
         strength = 0.13 + 0.44 * broad + 0.08 * narrow;
@@ -253,6 +269,6 @@ half4 ptlLiveFoilMask(float2 position, half4 color, float4 bounds, float2 tilt, 
         strength = 0.08 + 0.44 * exp(-column * column * 23.0);
         light = mix(light, spectrum, 0.48);
     }
-    float alpha = clamp(float(color.a) * intensity * strength, 0.0, 1.0);
+    float alpha = clamp(reflectance * intensity * strength, 0.0, 1.0);
     return half4(half3(light * alpha), half(alpha));
 }
