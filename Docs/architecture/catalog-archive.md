@@ -136,3 +136,7 @@ The detail's compact collection/sheet controls and fullscreen variant chips
 use SwiftUI's native `glass` / `glassProminent` button styles, grouped in
 `GlassEffectContainer`. Labels use intrinsic widths rather than equal-width
 opaque bars, while the control area remains at least 44 points high.
+
+### Anniversary expansion sections
+
+The International 30th Anniversary and Classic Collection remain independently numbered physical catalog sets. The expansion catalog groups them into one entry when both sections exist for the same language and series. The detail selector navigates between physical sections; collection ownership, binder slots, price IDs and individual printing identities remain unchanged. No database migration or destructive rebuild is required.

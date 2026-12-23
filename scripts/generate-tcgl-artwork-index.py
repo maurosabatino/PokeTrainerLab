@@ -19,6 +19,55 @@ name = identity['canonical_name']
 def code_key(code):
     return re.sub(r'(?<=[a-z-])0+(?=[0-9])', '', code.lower().replace('.', '-'))
 
+def compact_name(value):
+    """Punctuation differences are not different localized card names."""
+    return ''.join(ch for ch in name(value) if ch.isalnum())
+
+def rule_name(value):
+    # Old cards use Poké-Power/Body, the game prefixes the same move.
+    return compact_name(re.sub(r'^\[[^]]+\]\s*', '', value or ''))
+
+def match_renumbered_roster(cards, source_rows):
+    """Fail closed unless every numbered card has exactly one source slot.
+
+    Some publishers number a classic subset in a different order. Match
+    localized identity, HP/type and every available attack/ability name;
+    older source tables may contain extra abilities. A blank upper LEGEND
+    half cannot match its lower half with attacks. Require a complete
+    bijection rather than choosing an arbitrary match or applying offsets.
+    """
+    if not cards or len(cards) != len(source_rows):
+        return {}
+    result = {}
+    used = set()
+    for card in cards:
+        details = card['pokemon_details_json'] or {}
+        hp = details.get('hp') or 0
+        expected = {rule_name(value['_0']['name'])
+                    for block in (card['rules_json'] or [])
+                    for kind,value in block.items() if kind in ('attack','ability')}
+        expected.discard('')
+        candidates = []
+        for source,num,suffix,row in source_rows:
+            if suffix != 'std' or row['Foil Effect'] != 'ClassicFoil' or row['Foil Mask'] != 'Etched':
+                continue
+            if compact_name(row['IT Card Name'] or row['LocalizedCardName']) != compact_name(card['name']):
+                continue
+            if (row['HP'] or 0) != hp or (card['card_type'] == 'trainer') != (not row['EN Type']):
+                continue
+            observed = {rule_name(row.get('IT Attack Name'+slot)) for slot in ('',' 2',' 3',' 4')}
+            observed.discard('')
+            if (expected and not expected.issubset(observed)) or (not expected and observed):
+                continue
+            if not row.get('archetypeID'): continue
+            candidates.append((source,num,suffix,row))
+        if len(candidates)!=1: return {}
+        source,num,suffix,row = candidates[0]
+        if (source,num) in used: return {}
+        used.add((source,num))
+        result[card['id']] = (source,num,suffix,row)
+    return result if len(used)==len(source_rows) else {}
+
 def material_for(card, rows):
     finish = card['foil_type']
     def matches(suffix, mask, effect=None, rarity=None):
@@ -30,6 +79,8 @@ def material_for(card, rows):
     elif finish == 'holo':
         candidates = matches('std', {'Holo','Etched'})
         candidates = [(s,r) for s,r in candidates if r['Foil Effect'] not in {'NonFoil','Stamped','Cosmos'}]
+    elif card.get('set_code') == '30th-c' and finish == 'holo+stamp-30th-anniversary':
+        candidates = matches('std', {'Etched'}, 'ClassicFoil')
     elif card.get('set_code') == '30th' and finish in ('normal+stamp-30th-anniversary','holo+stamp-30th-anniversary'):
         # The stamp is part of the 30C standard front, not a parallel.
         # The digital game adds foil to regular physical nonfoils: keep the
@@ -83,23 +134,37 @@ def generate(local, cdn, root, crosswalk):
         shard = layout.read(path); code=shard['setCode']
         if not code.startswith(('sv','me','30th')): continue
         entries={}
+        # Same official classic subset, but the game assigns different slot
+        # numbers from TCGdex. The entire roster is matched independently.
+        classic = match_renumbered_roster(shard['cards'], [
+            (source,num,suffix,row) for (lang,_,num), candidates in rows.items() if lang=='it'
+            for source,suffix,row in candidates if source=='me5-5c'
+        ]) if code=='30th-c' else {}
         for card in shard['cards']:
             base=card['id'].split('_it-IT')[0]
             key=(code_key(code),number(card['collector_number_numerator']))
-            proof=crosswalk.get(base)
-            archetype=card['archetype_id'] or (proof[1] if proof and proof[0]==card['deck_limit_id'] else None)
-            if not archetype: stats['missing archetype']+=1; continue
-            italian=rows[('it',*key)]
-            candidates=[(source,s,r) for source,s,r in italian if r['archetypeID']==archetype
-                        and name(r['IT Card Name'] or r['LocalizedCardName'])==name(card['name'])]
-            # Local installation may only contain an English card table.
-            # An independently matched Malie crosswalk proves the exact
-            # identity; Italian artwork must still be in the Italian CDN manifest.
-            if not italian and proof == [card['deck_limit_id'],archetype]:
-                candidates=[(source,s,r) for source,s,r in rows[('en',*key)] if r['archetypeID']==archetype]
-            sources={s for s,_,_ in candidates}
-            if len(sources)!=1: stats['identity not unique']+=1; continue
-            source=next(iter(sources)); refs=assets[(source,key[1])]
+            if code=='30th-c':
+                match=classic.get(card['id'])
+                if not match: stats['renumbered identity not proven']+=1; continue
+                source,source_number,suffix,row=match
+                archetype=row['archetypeID']
+                candidates=[(source,suffix,row)]
+                refs=assets[(source,source_number)]
+            else:
+                proof=crosswalk.get(base)
+                archetype=card['archetype_id'] or (proof[1] if proof and proof[0]==card['deck_limit_id'] else None)
+                if not archetype: stats['missing archetype']+=1; continue
+                italian=rows[('it',*key)]
+                candidates=[(source,s,r) for source,s,r in italian if r['archetypeID']==archetype
+                            and name(r['IT Card Name'] or r['LocalizedCardName'])==name(card['name'])]
+                # Local installation may only contain an English card table.
+                # An independently matched Malie crosswalk proves the exact
+                # identity; Italian artwork must still be in the Italian CDN manifest.
+                if not italian and proof == [card['deck_limit_id'],archetype]:
+                    candidates=[(source,s,r) for source,s,r in rows[('en',*key)] if r['archetypeID']==archetype]
+                sources={s for s,_,_ in candidates}
+                if len(sources)!=1: stats['identity not unique']+=1; continue
+                source=next(iter(sources)); refs=assets[(source,key[1])]
             if len(refs)!=1: stats['asset not unique']+=1; continue
             ref=refs[0]
             plan=material_for(card,[(s,r) for _,s,r in candidates])

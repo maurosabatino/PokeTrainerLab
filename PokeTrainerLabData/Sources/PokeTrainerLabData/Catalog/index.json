@@ -4593,6 +4593,16 @@
   "completeGlobalCatalog": false,
   "liveArtwork": [
     {
+      "code": "30th-c",
+      "entryCount": 30,
+      "file": {
+        "path": "live-artwork/international/it-IT/sets/30th-c.json",
+        "sha256": "ce133786c2dca4ac9dce1c0687847983e50bc9424db9131abeee3c018405a183",
+        "size": 12558
+      },
+      "language": "it-IT"
+    },
+    {
       "code": "30th",
       "entryCount": 139,
       "file": {
@@ -10874,6 +10884,6 @@
       "language": "ja-JP"
     }
   ],
-  "revision": "9114dcc30d1a1174f656ec04ea448d572f51ff23b49253a7d13e17007d2d177e",
+  "revision": "521967ca749bf5a5523813bd8127014e105c410ef2c66cba57c2cf245b067f35",
   "schemaVersion": 1
 }

@@ -23,6 +23,7 @@ struct ExpansionView: View {
     @State private var watchlistThresholdText = ""
 
     private let cardRepository: CardRepository
+    private let familyTitle: String?
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
     private let preferencesStore: ExpansionViewPreferencesStore?
@@ -36,9 +37,11 @@ struct ExpansionView: View {
         syncOrchestrator: (any CardSyncService)? = nil,
         preferencesStore: ExpansionViewPreferencesStore? = nil,
         logger: AppLogger? = nil,
-        offlineDownloads: OfflineDownloadManager? = nil
+        offlineDownloads: OfflineDownloadManager? = nil,
+        familyTitle: String? = nil
     ) {
         self.cardRepository = cardRepository
+        self.familyTitle = familyTitle
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.preferencesStore = preferencesStore
@@ -64,7 +67,7 @@ struct ExpansionView: View {
 
     var body: some View {
         content
-            .navigationTitle(viewModel.set.name)
+            .navigationTitle(familyTitle ?? viewModel.set.name)
             .navigationBarTitleDisplayMode(.inline)
             // Selection mode owns horizontal swipes (drag-select like
             // Apple Photos): hiding the back button also disables the

@@ -54,7 +54,7 @@ public struct FilterCardSetsUseCase: Sendable {
     /// Capped query over a pre-built index. Returns `nil` when the
     /// calling task is cancelled mid-scan, so a superseded keystroke
     /// never publishes partial results.
-    public func execute(index: Index, query: String, limit: Int) -> Output? {
+    public func execute(index: Index, query: String, limit: Int, groupFamilies: Bool = false) -> Output? {
         let normalizedQuery = query.normalizedForSearch
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedQuery.isEmpty else { return Output(sets: [], totalCount: 0) }
@@ -69,7 +69,14 @@ public struct FilterCardSetsUseCase: Sendable {
                 || entry.foldedCode.contains(normalizedQuery)
             else { continue }
             totalCount += 1
-            if matched.count < cap { matched.append(entry.set) }
+            if groupFamilies || matched.count < cap { matched.append(entry.set) }
+        }
+        if groupFamilies {
+            // This index contains only expansion records, not card rows.
+            // Collapse before applying the cap so both count and results
+            // describe the same logical expansion catalogue.
+            let groups = ExpansionSectionFamily.collapse(matched)
+            return Output(sets: Array(groups.prefix(cap)), totalCount: groups.count)
         }
         return Output(sets: matched, totalCount: totalCount)
     }

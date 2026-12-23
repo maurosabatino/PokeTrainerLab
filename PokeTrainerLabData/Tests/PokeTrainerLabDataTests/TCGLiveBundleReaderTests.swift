@@ -113,6 +113,53 @@ struct TCGLiveBundleReaderTests {
         #expect(lunatone.variants["mep-004_it-IT__holo+stamp-set-logo+stamp-staff"] == nil)
     }
 
+    @Test func renumberedClassicRosterUsesExactMaterial() throws {
+        let archive = try CatalogArchive.bundled()
+        let entry = try #require(archive.liveArtworkEntry(language: "it-IT", code: "30th-c"))
+        let classic = try TCGLiveArtworkShard.decode(from: archive, entry: entry)
+        #expect(classic.entries.count == 30)
+        #expect(Set(classic.entries.values.map(\.asset)).count == 30)
+        #expect(classic.entries["30th-c-001"]?.asset == "me5-5c_it_002")
+        #expect(classic.entries["30th-c-014"]?.asset == "me5-5c_it_001")
+        #expect(classic.entries["30th-c-019"]?.asset == "me5-5c_it_016")
+        #expect(classic.entries["30th-c-020"]?.asset == "me5-5c_it_017")
+        #expect(classic.entries.values.allSatisfy {
+            $0.variants.values.allSatisfy { $0.effect == "ClassicFoil" && $0.foil && $0.etch }
+        })
+    }
+
+    /// Opt-in full audit: prove each Classic printing's three textures can
+    /// be retrieved and decoded using the same service as the app.
+    @Test func realClassicRosterMaterialService() async throws {
+        guard ProcessInfo.processInfo.environment["PTL_LIVE_CLASSIC_TEST"] == "1" else { return }
+        let archive = try CatalogArchive.bundled()
+        let entry = try #require(archive.liveArtworkEntry(language: "it-IT", code: "30th-c"))
+        let classic = try TCGLiveArtworkShard.decode(from: archive, entry: entry)
+        let service = TCGLiveBundleService()
+        for (base, printing) in classic.entries.sorted(by: { $0.key < $1.key }) {
+            let id = try #require(printing.variants.keys.first)
+            let plan = try #require(printing.variants[id])
+            let summary = CardSummary(
+                id: id, identity: .init(variantID: id, functionalCardID: base,
+                                         deckLimitID: printing.deckLimitID, localizedNameKey: base),
+                name: base, cardType: .pokemon, language: .italian, setCode: "30th-c",
+                collectorNumber: .init(full: base, numerator: String(base.suffix(3)), denominator: "", numeric: nil),
+                foil: .init(type: try #require(plan.finish)), sourceProvider: .tcgDex, images: .init(front: nil)
+            )
+            let images = try #require(await TCGLiveMaterialArtwork.images(for: summary))
+            async let front = service.imageData(for: #require(images.front))
+            async let mask = service.imageData(for: #require(images.foil))
+            async let etch = service.imageData(for: #require(images.etch))
+            let files = try await [(front, 733, 1024), (mask, 367, 512), (etch, 733, 1024)]
+            for (png, width, height) in files {
+                let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+                let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                #expect(image.width == width && image.height == height, "\(base)")
+            }
+        }
+        await service.clear()
+    }
+
     @Test func realCDNMaterialService() async throws {
         guard ProcessInfo.processInfo.environment["PTL_LIVE_NETWORK_TEST"] == "1" else { return }
         let service = TCGLiveBundleService()

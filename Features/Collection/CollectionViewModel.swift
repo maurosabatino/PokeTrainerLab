@@ -279,11 +279,16 @@ final class CollectionViewModel {
         let interval = PerformanceSignpost.begin("Collection.PublishSummaries")
         defer { PerformanceSignpost.end("Collection.PublishSummaries", interval) }
         groupedSummaries = sortedSeriesWithSets.map { series, sets in
-            (series, sets.map { set in
+            (series, CollectionSetSummary.groupedForCatalog(sets.map { set in
                 CollectionSetSummary(cardSet: set, metadata: metadataBySetID[set.id], ownershipSummary: ownershipBySetID[set.id])
-            })
+            }))
         }
         applyFilters()
+    }
+
+    func sections(for set: CardSet) -> [CardSet] {
+        groupedSummaries.lazy.flatMap(\.1)
+            .first { $0.sectionSets.contains(where: { $0.id == set.id }) }?.sectionSets ?? [set]
     }
 
     private func applyFilters() {
@@ -297,7 +302,7 @@ final class CollectionViewModel {
                 if query.isEmpty {
                     return catalogScope.includes(summary.cardSet)
                 }
-                return (searchTextBySetID[summary.cardSet.id] ?? "").contains(query)
+                return summary.sectionSets.contains { (searchTextBySetID[$0.id] ?? "").contains(query) }
             }
             return filtered.isEmpty ? nil : (series, filtered)
         }

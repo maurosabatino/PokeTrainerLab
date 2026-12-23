@@ -269,7 +269,7 @@ final class SearchViewModel {
             ) else { return nil }
             guard let expansions = FilterCardSetsUseCase().execute(
                 index: cardSetIndex, query: criteria.text,
-                limit: SearchViewModel.expansionResultsLimit
+                limit: SearchViewModel.expansionResultsLimit, groupFamilies: true
             ) else { return nil }
             let global = GlobalSearchUseCase().execute(
                 index: globalIndex, query: criteria.text,

@@ -31,6 +31,10 @@ extension L10n {
         }
 
         enum Catalog {
+            static let expansionSection = String(localized: "collection.catalog.expansion_section")
+            static let mainSection = String(localized: "collection.catalog.main_section")
+            static let classicSection = String(localized: "collection.catalog.classic_section")
+
             static let international = String(localized: "collection.catalog.international")
             static let japanese = String(localized: "collection.catalog.japanese")
             static let scopeAccessibility = String(localized: "collection.catalog.scope_accessibility")

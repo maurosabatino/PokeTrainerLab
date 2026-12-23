@@ -231,9 +231,9 @@ it does not claim pixel-identical rendering of the game.
 The immutable per-set `Catalog/live-artwork/international/it-IT/sets/`
 shards contain **only references**, material names, physical identity and
 finish selectors. Their descriptors/size/SHA-256 are in Catalog/index.json.
-Current snapshot: **26 sets, 4,868 printing identities, 7,822 physical
+Current snapshot: **27 sets, 4,898 printing identities, 7,852 physical
 variant IDs**, approximately 2.2 MB. This is metadata correspondence, not
-an exhaustive successful CDN decode of all 4,868 bundles.
+an exhaustive successful CDN decode of all 4,898 bundles.
 
 Reproduce the index with the installed game's non-account catalog and the
 public manifest inventory (no LLM or hand-edited per-card mapping):
@@ -266,8 +266,19 @@ crosswalk agrees; artwork is still from the Italian manifest. In particular:
   have their actual mask/material. No variant is created by the renderer.
 - Unresolved ASC Energy/Ball parallels with indistinguishable table
   labels (`ph`/`ph2`), other special stamps, gold/cold-foil modes and
-  classic-set numbering discrepancies remain on the existing fallback.
+  unresolved material families remain on the existing fallback.
   Do not assume a material simply because its suffix comes first.
+- The 30th Anniversary Classic Collection has a different physical collector
+  order from Live's me5-5c roster. The generator requires a complete, unique
+  roster correspondence using normalized names, HP, card category and known
+  attack/ability names, including both halves of LEGEND cards. All 30 Italian
+  identities resolve to the original ClassicFoil / Etched material; no
+  per-card exceptions or collector-number guesses. The physical ID and finish
+  remain unchanged. The opt-in realClassicRosterMaterialService test fetched
+  and decoded 30 fronts, 30 whiteplates and 30 etch textures (90/90 roles).
+  Reproduce with PTL_LIVE_CLASSIC_TEST=1 and PTL_LIVE_NETWORK_TEST=1,
+  PTL_LIVE_ORACLE pointing at the generated CDN oracle, then
+  swift test --package-path PokeTrainerLabData --filter TCGLiveBundleReaderTests.
 
 The Data SPM package contains a bounded UnityFS v8 reader, serialized-file
 v22 type-tree reader, BC1/BC3 decoder and a minimal public-domain LZMA SDK

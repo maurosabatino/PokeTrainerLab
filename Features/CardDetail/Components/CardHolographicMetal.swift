@@ -81,7 +81,7 @@ struct CardFullscreenArtwork: View {
                 foilLayer(url: foil, profile: images.opticalProfile)
             }
             if let etch = images.etch {
-                etchLayer(url: etch, reverseMask: card.foil?.isReverse == true ? images.foil : nil)
+                etchLayer(url: etch, reverseMask: card.foil?.isReverse == true ? images.foil : nil, profile: images.opticalProfile)
             }
         }
         .compositingGroup()
@@ -138,18 +138,19 @@ struct CardFullscreenArtwork: View {
         case "Rainbow", "SvUltra", "SvUltraScodix", "RadiantHolo", "SwSecret", "PikachuFoil": 2
         case "Cosmos", "Celebrations": 3
         case "SunPillar", "SunBeam", "AngledPillars": 4
+        case "ClassicFoil": 5
         default: 1
         }
     }
 
-    private func etchLayer(url: URL, reverseMask: URL?) -> some View {
+    private func etchLayer(url: URL, reverseMask: URL?, profile: String?) -> some View {
         CachedAsyncImage(url: url, bucket: .fullscreen) { phase in
             if case let .success(image) = phase {
                 image.resizable().scaledToFit().layerEffect(
                     ShaderLibrary.ptlEtchRelief(
                         .float2(Float(context.uniforms.tiltX), Float(context.uniforms.tiltY)),
                         .float(Float(max(0.35, context.uniforms.intensity))),
-                        .float(reverseMask == nil ? 0.14 : 0.52)
+                        .float(reverseMask != nil ? 0.52 : profile == "ClassicFoil" ? 0.30 : 0.14)
                     ),
                     maxSampleOffset: CGSize(width: 2, height: 2),
                     isEnabled: context.quality != .legacy

@@ -269,6 +269,14 @@ half4 ptlLiveFoilMask(float2 position, half4 color, float4 bounds, float2 tilt, 
         strength = 0.08 + 0.44 * exp(-column * column * 23.0);
         light = mix(light, spectrum, 0.48);
     }
+    if (mode == 5.0) {
+        // Classic collection: the verified gold stock and engraved art
+        // supply the pattern; only the warm metallic light changes.
+        reflectance = clamp((reflectance - 0.08) / 0.92, 0.0, 1.0);
+        intensity = max(intensity, 0.66);
+        light = mix(float3(1.0, 0.89, 0.64), spectrum, 0.30);
+        strength = 0.20 + 0.43 * broad + 0.20 * narrow;
+    }
     float alpha = clamp(reflectance * intensity * strength, 0.0, 1.0);
     return half4(half3(light * alpha), half(alpha));
 }

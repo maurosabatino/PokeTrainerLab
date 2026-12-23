@@ -79,8 +79,9 @@ struct CollectionView: View {
             .navigationDestination(for: ExpansionCatalogRoute.self) { route in
                 switch route {
                 case let .physical(set):
-                    ExpansionView(
+                    ExpansionFamilyView(
                     set: set,
+                    knownSections: viewModel.sections(for: set),
                     cardRepository: cardRepository,
                     cardOwnershipRepository: cardOwnershipRepository,
                     deckRepository: deckRepository,

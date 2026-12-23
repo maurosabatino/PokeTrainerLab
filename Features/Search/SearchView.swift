@@ -12,6 +12,7 @@ struct SearchView: View {
     @State private var ownedCopiesByVariantID: [String: Int] = [:]
 
     private let cardRepository: CardRepository
+    private let cardSetRepository: (any CardSetRepository)?
     private let cardOwnershipRepository: CardOwnershipRepository?
     private let deckRepository: DeckRepository?
     private let personalEventRepository: PersonalEventRepository?
@@ -46,6 +47,7 @@ struct SearchView: View {
             )
         )
         self.cardRepository = cardRepository
+        self.cardSetRepository = cardSetRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.personalEventRepository = personalEventRepository
@@ -279,8 +281,9 @@ struct SearchView: View {
                 HStack(spacing: PTLSpacing.sm) {
                     ForEach(viewModel.expansionResults) { set in
                         NavigationLink {
-                            ExpansionView(
+                            ExpansionFamilyView(
                                 set: set,
+                                cardSetRepository: cardSetRepository,
                                 cardRepository: cardRepository,
                                 cardOwnershipRepository: cardOwnershipRepository,
                                 deckRepository: deckRepository,

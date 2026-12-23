@@ -35,4 +35,23 @@ class FinishTests(unittest.TestCase):
         self.assertIsNone(match({'foil_type':None},rows))
         self.assertIsNone(match({'foil_type':'holo'},rows*2))
 
+class RenumberedRosterTests(unittest.TestCase):
+    def test_bijective_match_distinguishes_legend_halves_and_rejects_ambiguity(self):
+        def target(id, rules):
+            return {'id':id,'name':'Darkrai & Cresselia LEGGENDA','card_type':'pokemon',
+                    'pokemon_details_json':{'hp':150},'rules_json':rules}
+        def source(number, attack):
+            return ('me5-5c',number,'std',{'IT Card Name':'Darkrai & Cresselia LEGGENDA',
+                    'LocalizedCardName':'Darkrai & Cresselia LEGGENDA','HP':150,'EN Type':'PD',
+                    'Foil Effect':'ClassicFoil','Foil Mask':'Etched','archetypeID':'hash-'+number,
+                    'IT Attack Name':attack})
+        cards=[target('subset-019',[]),target('subset-020',[{'attack':{'_0':{'name':'Crisi Perduta'}}}])]
+        rows=[source('17','Crisi Perduta'),source('16','')]
+        match=module['match_renumbered_roster']
+        result=match(cards,rows)
+        self.assertEqual(result['subset-019'][1],'16')
+        self.assertEqual(result['subset-020'][1],'17')
+        self.assertEqual(match(cards,[source('16',''),source('17','')]),{})
+        self.assertEqual(match(cards,rows[:1]),{})
+
 if __name__=='__main__': unittest.main()

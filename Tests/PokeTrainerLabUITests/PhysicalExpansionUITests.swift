@@ -240,6 +240,36 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(artwork.waitForExistence(timeout: 10))
     }
 
+    func testAnniversaryClassicFamilyAndFoil() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "30th", query: "30C")
+        let classic = app.buttons["Collezione Classica"].firstMatch
+        XCTAssertTrue(classic.waitForExistence(timeout: 20))
+        classic.tap()
+        let filter = app.searchFields.firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: 15))
+        filter.tap()
+        filter.typeText("014")
+        let card = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "expansion.card.30th-c-014_it-IT")
+        ).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        let artwork = app.buttons["cardLens.artwork"]
+        XCTAssertTrue(artwork.waitForExistence(timeout: 20))
+        artwork.tap()
+        let stock = app.descendants(matching: .any)["cardFullscreen.stock"].firstMatch
+        XCTAssertTrue(stock.waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 5)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Anniversary Classic Pikachu"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testLunatoneSeparatesReprintsFromPhysicalVariants() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

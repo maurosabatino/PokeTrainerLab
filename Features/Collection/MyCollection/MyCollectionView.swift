@@ -27,6 +27,7 @@ struct MyCollectionView: View {
     }
 
     private let cardRepository: CardRepository
+    private let cardSetRepository: (any CardSetRepository)?
     private let cardOwnershipRepository: CardOwnershipRepository
     private let deckRepository: DeckRepository?
     private let logger: AppLogger?
@@ -41,6 +42,7 @@ struct MyCollectionView: View {
         logger: AppLogger? = nil
     ) {
         self.cardRepository = cardRepository
+        self.cardSetRepository = cardSetRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
         self.logger = logger
@@ -179,8 +181,9 @@ struct MyCollectionView: View {
                             nearComplete: viewModel.nearComplete,
                             cardDestination: { detail(for: CardRoute($0.summary)) },
                             setDestination: { set in
-                                ExpansionView(
+                                ExpansionFamilyView(
                                     set: set,
+                                    cardSetRepository: cardSetRepository,
                                     cardRepository: cardRepository,
                                     cardOwnershipRepository: cardOwnershipRepository,
                                     deckRepository: deckRepository,
