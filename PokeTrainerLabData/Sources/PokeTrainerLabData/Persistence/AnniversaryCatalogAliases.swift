@@ -108,7 +108,7 @@ enum AnniversaryCatalogAliases {
               AND primary_card.functional_card_id = pokemon_card.functional_card_id
               AND primary_card.deck_limit_id = pokemon_card.deck_limit_id
               AND primary_card.rarity_designation IS pokemon_card.rarity_designation
-              AND primary_card.illustrator IS pokemon_card.illustrator
+              AND (primary_card.illustrator IS pokemon_card.illustrator OR pokemon_card.illustrator IS NULL)
               AND lower(primary_card.foil_type) = lower(pokemon_card.foil_type)
               AND primary_card.foil_mask IS pokemon_card.foil_mask
               AND (primary_card.image_front IS pokemon_card.image_front OR pokemon_card.image_front IS NULL)

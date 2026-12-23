@@ -9,7 +9,7 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
     private func printing(
         number: String = "001", suffix: String = "", foil: String?, image: String = "001",
         set: String = "30th", language: CardLanguage = .appDefault, front: URL? = nil,
-        archetypeID: String? = nil
+        archetypeID: String? = nil, illustrator: String? = nil
     ) -> PokemonCard {
         let id = "\(set)-\(number)_\(language.identifier)\(suffix)"
         return PokemonCard(
@@ -20,7 +20,7 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
             ),
             name: printingName(number), cardType: .pokemon, language: language, setCode: set, setAbbreviation: "30C",
             collectorNumber: CollectorNumber(full: number, numerator: number, denominator: "128", numeric: Int(number)),
-            foil: foil.map { CardFoil(type: $0) }, sourceMetadata: CardSourceMetadata(provider: .tcgDex),
+            illustrator: illustrator, foil: foil.map { CardFoil(type: $0) }, sourceMetadata: CardSourceMetadata(provider: .tcgDex),
             images: CardImages(front: front ?? URL(string: "https://assets.example.com/\(image).webp"))
         )
     }
@@ -171,12 +171,14 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         let db = try AppDatabase.inMemory()
         let repo = try XCTUnwrap(db.cardRepository as? GRDBCardRepository)
         let finish = "normal+stamp-collection"
-        let primary = printing(foil: finish, set: "sample")
+        let primary = printing(foil: finish, set: "sample", illustrator: "Artist")
         let alias = printing(suffix: "__" + finish, foil: finish, set: "sample")
         let holo = printing(suffix: "__holo", foil: "holo", set: "sample")
         let second = printing(number: "002", foil: finish, set: "sample")
         let distinct = printing(number: "002", suffix: "__" + finish, foil: finish, image: "alternate", set: "sample")
-        try await repo.upsert([alias, holo, second, distinct])
+        let third = printing(number: "003", foil: finish, set: "sample", illustrator: "Artist")
+        let distinctIllustrator = printing(number: "003", suffix: "__" + finish, foil: finish, set: "sample", illustrator: "Other")
+        try await repo.upsert([alias, holo, second, distinct, third, distinctIllustrator])
         try await db.cardOwnershipRepository.saveAll([
             CardOwnership(variantID: alias.id, copiesByLanguage: [italian.identifier: 2, CardLanguage.english.identifier: 1]),
             CardOwnership(variantID: holo.id, copiesCount: 1)
@@ -184,7 +186,7 @@ final class AnniversaryCatalogAliasesTests: XCTestCase {
         try await repo.upsert([primary])
         try await repo.upsert([primary])
         let visible = try await repo.cards(setCode: "sample", language: italian)
-        XCTAssertEqual(Set(visible.map(\.id)), [primary.id, holo.id, second.id, distinct.id])
+        XCTAssertEqual(Set(visible.map(\.id)), [primary.id, holo.id, second.id, distinct.id, third.id, distinctIllustrator.id])
         let oldLink = try await repo.cardForBrowsing(id: alias.id, language: italian)
         XCTAssertEqual(oldLink.id, primary.id)
         let exact = try await repo.card(id: alias.id, language: italian)
