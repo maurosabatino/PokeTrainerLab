@@ -22,6 +22,11 @@ public final class UserDefaultsCardTraderMappingStore:
         loadAll()[variantID]
     }
 
+    public func mappings(forVariantIDs variantIDs: Set<String>) -> [String: CardTraderMapping] {
+        guard !variantIDs.isEmpty else { return [:] }
+        return loadAll().filter { variantIDs.contains($0.key) }
+    }
+
     public func save(_ mapping: CardTraderMapping) {
         lock.lock()
         defer { lock.unlock() }
@@ -78,6 +83,13 @@ public final class UserDefaultsCardTraderQuoteCache:
         lock.lock()
         defer { lock.unlock() }
         return loadAllLocked()[key]
+    }
+
+    public func cachedQuotes(forKeys keys: Set<String>) -> [String: CardTraderQuote] {
+        guard !keys.isEmpty else { return [:] }
+        lock.lock()
+        defer { lock.unlock() }
+        return loadAllLocked().filter { keys.contains($0.key) }
     }
 
     public func save(_ quote: CardTraderQuote, forKey key: String) {

@@ -355,28 +355,11 @@ private struct ExpansionPresentationPreview: View {
                         Text(verbatim: card.name)
                             .font(.caption.weight(.semibold))
                     }
-                    if options.showNumber || options.showSetCode || options.showOwnership {
-                        HStack(spacing: PTLSpacing.xxs) {
-                            if options.showSetCode || options.showNumber {
-                                Text(verbatim: numberLine(
-                                    card, includeNumber: options.showNumber, includeCode: options.showSetCode
-                                ))
-                                .font(.caption2.monospacedDigit())
-                            }
-                            if options.showOwnership {
-                                Image(systemName: "checkmark.circle")
-                                    .font(.caption2)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .foregroundStyle(palette.textSecondary)
-                    }
-                    if options.priceVisible {
-                        Text(verbatim: "—")
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(palette.textSecondary)
-                            .accessibilityLabel(ExpansionPresentationText.noPrice)
-                    }
+                    ExpansionGridMetadata(
+                        options: options, numberText: numberLine(
+                            card, includeNumber: options.showNumber, includeCode: options.showSetCode
+                        ), isOwned: ownedSlotIDs.contains(slot.id), priceText: "—"
+                    )
                 }
                 .lineLimit(1)
                 .foregroundStyle(palette.textPrimary)

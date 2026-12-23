@@ -77,7 +77,7 @@ public actor CardTraderClient: CardTraderProvider {
     /// On-device quote TTL. Shorter than CardTrader's own cache window
     /// so a user-started refresh can still pick up fresher data, long
     /// enough that browsing card details does not burn the rate limit.
-    public static let quoteCacheTTL: TimeInterval = 6 * 60 * 60
+    public static let quoteCacheTTL: TimeInterval = CardTraderQuote.deviceCacheTTL
     /// Minimum spacing between marketplace requests (limit: 10/s).
     public static let marketplaceMinimumInterval: TimeInterval = 0.2
     /// Minimum spacing between any two requests (limit: 200/10s).

@@ -22,29 +22,10 @@ struct ExpansionArtworkCell: View {
                     .foregroundStyle(theme.palette.textPrimary)
                     .lineLimit(1, reservesSpace: true)
             }
-            if options.showSetCode || options.showNumber || options.showOwnership {
-                HStack(spacing: 3) {
-                    if !numberText.isEmpty {
-                        Text(numberText)
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(theme.palette.textSecondary)
-                            .lineLimit(1)
-                    }
-                    if options.showOwnership {
-                        Spacer(minLength: 0)
-                        Image(systemName: ownership?.isOwned == true ? "checkmark.circle.fill" : "circle")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(ownership?.isOwned == true ? theme.palette.successText : theme.palette.textSecondary)
-                    }
-                }
-                .frame(minHeight: 15)
-            }
-            if options.priceVisible {
-                Text(cachedPrice?.formatted(.currency(code: "EUR")) ?? "—")
-                    .font(.caption2.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(theme.palette.textSecondary)
-                    .lineLimit(1, reservesSpace: true)
-            }
+            ExpansionGridMetadata(
+                options: options, numberText: numberText, isOwned: ownership?.isOwned == true,
+                priceText: cachedPrice?.formatted(.currency(code: "EUR")) ?? "—"
+            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -98,5 +79,69 @@ struct ExpansionArtworkCell: View {
             ))
         }
         return text.joined(separator: ", ")
+    }
+}
+
+/// Shared by the real grid and its settings preview. A set code reserves
+/// the first metadata line; otherwise price and collector number can share
+/// it, falling back vertically for narrow columns and larger text sizes.
+struct ExpansionGridMetadata: View {
+    @Environment(\.appTheme) private var theme
+    let options: ExpansionGridOptions
+    let numberText: String
+    let isOwned: Bool
+    let priceText: String
+
+    var body: some View {
+        if options.priceVisible || options.showOwnership || !numberText.isEmpty {
+            if options.priceVisible && !options.showSetCode {
+                ViewThatFits(in: .horizontal) {
+                    metadataRow(includePrice: true)
+                    stackedMetadata
+                }
+            } else {
+                stackedMetadata
+            }
+        }
+    }
+
+    private var stackedMetadata: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            if !numberText.isEmpty || options.showOwnership { metadataRow(includePrice: false) }
+            if options.priceVisible { priceLabel }
+        }
+    }
+
+    private func metadataRow(includePrice: Bool) -> some View {
+        HStack(spacing: 3) {
+            if !numberText.isEmpty {
+                Text(numberText)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: includePrice, vertical: false)
+            }
+            if includePrice {
+                if !numberText.isEmpty {
+                    Text(verbatim: "·").font(.caption2).foregroundStyle(theme.palette.textSecondary)
+                }
+                priceLabel.fixedSize(horizontal: true, vertical: false)
+            }
+            if options.showOwnership {
+                Spacer(minLength: 0)
+                Image(systemName: isOwned ? "checkmark.circle.fill" : "circle")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(isOwned ? theme.palette.successText : theme.palette.textSecondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 15)
+    }
+
+    private var priceLabel: some View {
+        Text(priceText)
+            .font(.caption2.weight(.semibold).monospacedDigit())
+            .foregroundStyle(theme.palette.textSecondary)
+            .lineLimit(1)
     }
 }

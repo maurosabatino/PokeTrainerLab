@@ -138,7 +138,7 @@ struct CardMarketSummary: Hashable {
         // that upstream itself may cache the data for up to another day).
         if selection.isCardTraderEnabled,
            case let .quote(quote) = cardTraderOutcome,
-           isRecent(quote.fetchedAt, within: 6 * 60 * 60),
+           isRecent(quote.fetchedAt, within: CardTraderQuote.deviceCacheTTL),
            let amount = usableAmount(quote.minimumZeroPriceEUR) {
             offers.append(.init(source: .cardTraderZero, amount: amount, currencyCode: "EUR",
                                 variantLabel: nil, updatedAt: quote.fetchedAt))

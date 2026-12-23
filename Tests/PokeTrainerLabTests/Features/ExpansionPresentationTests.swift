@@ -1,5 +1,6 @@
 import Foundation
 import PokeTrainerLabDomain
+import PokeTrainerLabData
 import Testing
 @testable import PokeTrainerLab
 
@@ -102,6 +103,64 @@ final class ExpansionPresentationTests {
         #expect(ExpansionCachedPriceLookup.values(records: records, requested: ids) == [base.id: 2.50])
         let wrongLanguage = CardPricing(variantID: base.id, language: .english, sourceProvider: .tcgDex, entries: records[0].entries)
         #expect(ExpansionCachedPriceLookup.values(records: [wrongLanguage], requested: ids).isEmpty)
+    }
+
+    @Test
+    func testCardTraderPriorityHonorsExactMappingPreferencesAndExpiry() throws {
+        let suite = "ExpansionPriceCacheTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let mappings = UserDefaultsCardTraderMappingStore(userDefaults: defaults)
+        let quotes = UserDefaultsCardTraderQuoteCache(userDefaults: defaults)
+        let base = priceFixture(suffix: "")
+        let reverse = priceFixture(suffix: "__reverse")
+        let slots = [base, reverse].map { card in
+            CardCollectionSlot(identity: .init(setCode: card.setCode, collectorNumber: "003", functionalCardID: card.id),
+                               representativeCard: card, variants: [card])
+        }
+        let now = Date(timeIntervalSince1970: 100_000)
+        mappings.save(.init(variantID: base.id, blueprintID: 10, source: .automatic, confirmedAt: now))
+        mappings.save(.init(variantID: reverse.id, blueprintID: 20, source: .userConfirmed, confirmedAt: now))
+        let cardTraderPreferences = CardTraderPreferences(isEnabled: true)
+        func saveQuote(blueprint: Int, age: TimeInterval, language: String = "it", cents: Int = 4900) {
+            let request = CardTraderQuoteRequest(blueprintID: blueprint, languageCode: language, condition: .nearMintOrBetter)
+            let offer = CardTraderOffer(blueprintID: blueprint, priceCents: cents, currencyCode: "EUR", quantity: 1,
+                rawCondition: "Near Mint", rawLanguage: language, sellerUsername: nil, isZeroEligible: true)
+            quotes.save(.init(blueprintID: blueprint, languageCode: language, condition: .nearMintOrBetter,
+                zeroOffers: [offer], totalOfferCount: 1, zeroOfferCount: 1, fetchedAt: now.addingTimeInterval(-age),
+                isFromDeviceCache: false), forKey: request.cacheKey)
+        }
+        saveQuote(blueprint: 10, age: 60)
+        saveQuote(blueprint: 20, age: CardTraderQuote.deviceCacheTTL + 1)
+        let request = ExpansionCachedPriceLookup.request(for: slots, preferences: .default)
+        let result = ExpansionCachedPriceLookup.cardTraderValues(request: request, preferences: cardTraderPreferences,
+            mappings: mappings, quotes: quotes, now: now)
+        #expect(result == [base.id: 49])
+        #expect(ExpansionCachedPriceLookup.preferred(cardTrader: result, cardmarket: [base.id: 0.02]) == [base.id: 49])
+        var enabled = MarketplacePreferences.default
+        enabled.international.isCardmarketEnabled = false
+        let ctOnly = ExpansionCachedPriceLookup.request(for: slots, preferences: enabled)
+        #expect(ctOnly.cardmarketIDs.isEmpty)
+        #expect(ExpansionCachedPriceLookup.cardTraderValues(request: ctOnly, preferences: cardTraderPreferences,
+            mappings: mappings, quotes: quotes, now: now) == result)
+        enabled.languageCodes = ["en"]
+        let englishOnly = ExpansionCachedPriceLookup.request(for: slots, preferences: enabled)
+        #expect(ExpansionCachedPriceLookup.cardTraderValues(request: englishOnly, preferences: cardTraderPreferences,
+            mappings: mappings, quotes: quotes, now: now).isEmpty)
+        enabled.international.isCardTraderEnabled = false
+        enabled.international.isCardmarketEnabled = true
+        let cmOnly = ExpansionCachedPriceLookup.request(for: slots, preferences: enabled)
+        #expect(cmOnly.cardTraderIDs.isEmpty)
+        #expect(cmOnly.cardmarketIDs == [base.id])
+        #expect(ExpansionCachedPriceLookup.cardTraderValues(request: cmOnly, preferences: cardTraderPreferences,
+            mappings: mappings, quotes: quotes, now: now).isEmpty)
+        #expect(ExpansionCachedPriceLookup.cardTraderValues(request: request, preferences: .disabled,
+            mappings: mappings, quotes: quotes, now: now).isEmpty)
+        saveQuote(blueprint: 20, age: 1, cents: 100)
+        saveQuote(blueprint: 10, age: 1, cents: 0)
+        let updated = ExpansionCachedPriceLookup.cardTraderValues(request: request, preferences: cardTraderPreferences,
+            mappings: mappings, quotes: quotes, now: now)
+        #expect(updated == [reverse.id: 1])
     }
 
     private func priceFixture(suffix: String) -> PokemonCard {

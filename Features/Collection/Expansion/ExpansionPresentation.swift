@@ -140,9 +140,56 @@ enum ExpansionPresentationText {
     }
 }
 
-/// Prices are for the exact base printing shown by the slot, never a sibling
-/// foil or another set. Read only the stored Cardmarket EUR estimates.
+/// Prices are for the exact printing shown by the slot, never a sibling
+/// foil or another set. Prefer a valid CardTrader Zero quote, otherwise use
+/// the stored Cardmarket EUR estimate (only when the source is enabled).
 enum ExpansionCachedPriceLookup {
+    struct Request: Equatable, Sendable {
+        let cardTraderIDs: Set<String>
+        let cardmarketIDs: Set<String>
+        let preferences: MarketplacePreferences
+
+        var ids: Set<String> { cardTraderIDs.union(cardmarketIDs) }
+    }
+
+    static func request(for slots: [CardCollectionSlot], preferences: MarketplacePreferences) -> Request {
+        let cardTraderIDs = Set(slots.compactMap { slot -> String? in
+            let card = slot.representativeCard
+            return preferences.isEnabled(.cardTrader, for: card.language) ? card.identity.variantID : nil
+        })
+        return Request(cardTraderIDs: cardTraderIDs, cardmarketIDs: ids(for: slots, preferences: preferences),
+                       preferences: preferences)
+    }
+
+    static func cardTraderValues(
+        request: Request, preferences: CardTraderPreferences, mappings: any CardTraderMappingStoring,
+        quotes: any CardTraderQuoteCaching, now: Date = .now
+    ) -> [String: Double] {
+        guard preferences.isEnabled, !request.cardTraderIDs.isEmpty else { return [:] }
+        let language = request.preferences.primaryLanguageCode ?? preferences.languageCode
+        let condition = request.preferences.minimumCondition.cardTraderCondition
+        let found = mappings.mappings(forVariantIDs: request.cardTraderIDs)
+        var requests: [String: CardTraderQuoteRequest] = [:]
+        for (id, mapping) in found where request.cardTraderIDs.contains(id) && mapping.variantID == id {
+            requests[id] = .init(blueprintID: mapping.blueprintID, languageCode: language, condition: condition)
+        }
+        let cached = quotes.cachedQuotes(forKeys: Set(requests.values.map(\.cacheKey)))
+        var values: [String: Double] = [:]
+        for (id, lookup) in requests {
+            guard let quote = cached[lookup.cacheKey], quote.blueprintID == lookup.blueprintID,
+                  quote.languageCode.lowercased() == lookup.languageCode.lowercased(), quote.condition == lookup.condition,
+                  now.timeIntervalSince(quote.fetchedAt) >= 0,
+                  now.timeIntervalSince(quote.fetchedAt) < CardTraderQuote.deviceCacheTTL,
+                  let price = quote.minimumZeroPriceEUR, price.isFinite, price > 0 else { continue }
+            values[id] = price
+        }
+        return values
+    }
+
+    static func preferred(cardTrader: [String: Double], cardmarket: [String: Double]) -> [String: Double] {
+        cardmarket.merging(cardTrader) { _, preferred in preferred }
+    }
+
     static func ids(for slots: [CardCollectionSlot], preferences: MarketplacePreferences) -> Set<String> {
         Set(slots.compactMap { slot in
             let card = slot.representativeCard

@@ -255,23 +255,44 @@ final class PhysicalExpansionUITests: XCTestCase {
         let options = app.buttons["expansion.presentation.open"]
         options.tap()
         let priceToggle = app.switches["expansion.presentation.grid.price"]
-        XCTAssertTrue(priceToggle.waitForExistence(timeout: 10))
-        if !priceToggle.isHittable { app.swipeUp() }
-        if priceToggle.value as? String == "0" {
-            priceToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        let numberToggle = app.switches["expansion.presentation.grid.number"]
+        let codeToggle = app.switches["expansion.presentation.grid.setCode"]
+        let nameToggle = app.switches["expansion.presentation.grid.name"]
+        let ownershipToggle = app.switches["expansion.presentation.grid.ownership"]
+        func set(_ toggle: XCUIElement, to value: String) {
+            XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+            if !toggle.isHittable { app.swipeUp() }
+            if toggle.value as? String != value {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+            }
+            XCTAssertEqual(toggle.value as? String, value)
         }
-        XCTAssertEqual(priceToggle.value as? String, "1")
+        let original = [priceToggle, numberToggle, codeToggle, nameToggle, ownershipToggle].map { $0.value as? String ?? "0" }
+        set(priceToggle, to: "1")
+        set(numberToggle, to: "1")
+        set(codeToggle, to: "0")
+        set(nameToggle, to: "1")
+        set(ownershipToggle, to: "1")
         app.buttons["expansion.presentation.done"].tap()
         let cachedPrice = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Prezzo in cache", "€"), object: card)
         XCTAssertEqual(XCTWaiter.wait(for: [cachedPrice], timeout: 15), .completed)
         Thread.sleep(forTimeInterval: 2)
+        let inlineHeight = card.frame.height
         let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Grid with optional cached price"; shot.lifetime = .keepAlways; add(shot)
+        shot.name = "Grid with inline number and price"; shot.lifetime = .keepAlways; add(shot)
         options.tap()
-        XCTAssertTrue(priceToggle.waitForExistence(timeout: 10))
+        set(codeToggle, to: "1")
+        app.buttons["expansion.presentation.done"].tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        let taller = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in card.frame.height > inlineHeight + 4 }, object: card)
+        XCTAssertEqual(XCTWaiter.wait(for: [taller], timeout: 15), .completed)
+        let stacked = XCTAttachment(screenshot: app.screenshot())
+        stacked.name = "Grid with set code and price on separate lines"; stacked.lifetime = .keepAlways; add(stacked)
+        options.tap()
         XCTAssertEqual(priceToggle.value as? String, "1")
-        priceToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
-        XCTAssertEqual(priceToggle.value as? String, "0")
+        for (toggle, value) in zip([priceToggle, numberToggle, codeToggle, nameToggle, ownershipToggle], original) {
+            set(toggle, to: value)
+        }
         app.buttons["expansion.presentation.done"].tap()
     }
 

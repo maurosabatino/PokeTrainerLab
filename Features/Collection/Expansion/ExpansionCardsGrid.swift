@@ -7,6 +7,7 @@ struct ExpansionCardsGrid: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.ptlImagePipeline) private var imagePipeline
     @Environment(\.cardPricingRepository) private var pricingRepository
+    @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
     @Environment(\.marketplacePreferencesStore) private var marketplaceStore
     let layout: PTLCollectionLayout
     let gridOptions: ExpansionGridOptions
@@ -40,6 +41,7 @@ struct ExpansionCardsGrid: View {
     /// appearance must never invalidate the grid (slice J).
     @State private var prefetchBox = ExpansionPrefetchBox()
     @State private var cachedPrices: [String: Double] = [:]
+    @State private var cachedPricePreferences: MarketplacePreferences?
 
     private var visibleColumns: [GridItem] {
         let count = dynamicTypeSize.isAccessibilitySize ? min(2, gridOptions.effectiveColumns) : gridOptions.effectiveColumns
@@ -62,7 +64,7 @@ struct ExpansionCardsGrid: View {
             }
         }
         .coordinateSpace(name: Self.gridCoordinateSpace)
-        .task(id: priceIDs) { await loadCachedPrices() }
+        .task(id: priceRequest) { await loadCachedPrices() }
         .onPreferenceChange(ExpansionCellFramePreferenceKey.self) { frames in
             // Only tracked while selecting; visible cells only. The
             // box mutation does not invalidate any view.
@@ -181,25 +183,57 @@ struct ExpansionCardsGrid: View {
         }
     }
 
-    private var priceIDs: Set<String> {
-        guard layout == .grid ? gridOptions.priceVisible : listOptions.showPrice else { return [] }
-        return ExpansionCachedPriceLookup.ids(for: slots, preferences: marketplaceStore?.preferences ?? .default)
+    private var priceRequest: ExpansionCachedPriceLookup.Request? {
+        guard layout == .grid ? gridOptions.priceVisible : listOptions.showPrice else { return nil }
+        return ExpansionCachedPriceLookup.request(for: slots, preferences: marketplaceStore?.preferences ?? .default)
+    }
+
+    private func cachedPrice(for slot: CardCollectionSlot) -> Double? {
+        guard cachedPricePreferences == (marketplaceStore?.preferences ?? .default) else { return nil }
+        return cachedPrices[slot.representativeCard.identity.variantID]
     }
 
     private func loadCachedPrices() async {
-        let requested = priceIDs
-        let retained = cachedPrices.filter { requested.contains($0.key) }
+        guard let request = priceRequest else {
+            cachedPrices = [:]
+            cachedPricePreferences = nil
+            return
+        }
+        // Never keep a price from a disabled source after preferences change.
+        let ids = request.ids
+        let retained = cachedPricePreferences == request.preferences ? cachedPrices.filter { ids.contains($0.key) } : [:]
         if cachedPrices != retained { cachedPrices = retained }
-        guard !requested.isEmpty, let pricingRepository else { return }
-        do {
-            let records = try await pricingRepository.pricing(variantIDs: Array(requested))
-            try Task.checkCancellation()
-            let prices = await Task.detached(priority: .utility) {
-                ExpansionCachedPriceLookup.values(records: records, requested: requested)
+        cachedPricePreferences = request.preferences
+        guard !ids.isEmpty else { return }
+
+        var cardTrader: [String: Double] = [:]
+        if let workspace = cardTraderWorkspace, !request.cardTraderIDs.isEmpty {
+            let preferencesRepository = workspace.preferencesRepository
+            let mappings = workspace.mappingStore
+            let quotes = workspace.quoteCache
+            // Defaults caches are decoded once each, off the UI actor. Never
+            // touch the token store or the network for collection rendering.
+            cardTrader = await Task.detached(priority: .utility) {
+                ExpansionCachedPriceLookup.cardTraderValues(
+                    request: request, preferences: preferencesRepository.load(), mappings: mappings, quotes: quotes
+                )
             }.value
-            guard !Task.isCancelled, requested == priceIDs else { return }
-            if cachedPrices != prices { cachedPrices = prices }
-        } catch { /* Missing stored values remain unavailable; scrolling never requests prices. */ }
+        }
+        guard !Task.isCancelled else { return }
+        let fallback = request.cardmarketIDs.subtracting(cardTrader.keys)
+        var cardmarket: [String: Double] = [:]
+        if let pricingRepository, !fallback.isEmpty {
+            do {
+                let records = try await pricingRepository.pricing(variantIDs: Array(fallback))
+                try Task.checkCancellation()
+                cardmarket = await Task.detached(priority: .utility) {
+                    ExpansionCachedPriceLookup.values(records: records, requested: fallback)
+                }.value
+            } catch { /* Missing stored values remain unavailable. */ }
+        }
+        guard !Task.isCancelled, request == priceRequest else { return }
+        let prices = ExpansionCachedPriceLookup.preferred(cardTrader: cardTrader, cardmarket: cardmarket)
+        if cachedPrices != prices { cachedPrices = prices }
     }
 
     private var showsInlineEditor: Bool {
@@ -238,14 +272,14 @@ struct ExpansionCardsGrid: View {
             ExpansionArtworkCell(
                 slot: slot, ownership: ownershipBySlotID[slot.id], options: gridOptions,
                 isSelecting: isSelecting, isSelected: isSelected, relevance: relevance,
-                graysMissingArtwork: graysMissingArtwork, cachedPrice: cachedPrices[slot.representativeCard.id]
+                graysMissingArtwork: graysMissingArtwork, cachedPrice: cachedPrice(for: slot)
             )
         case .list:
             ExpansionCardRowView(
                 slot: slot, ownershipSummary: ownershipBySlotID[slot.id],
                 relevance: relevance, options: listOptions, isSelectionModeEnabled: isSelecting,
                 isSelected: isSelected, showsInlineEditor: showsInlineEditor,
-                graysMissingArtwork: graysMissingArtwork, cachedPrice: cachedPrices[slot.representativeCard.id]
+                graysMissingArtwork: graysMissingArtwork, cachedPrice: cachedPrice(for: slot)
             )
         }
     }

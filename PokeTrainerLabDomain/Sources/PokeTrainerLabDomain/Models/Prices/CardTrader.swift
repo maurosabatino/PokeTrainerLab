@@ -142,6 +142,7 @@ public struct CardTraderOffer: Sendable, Hashable, Codable {
 /// the requested language/condition, cheapest first, plus honest counts
 /// of everything the API returned for the blueprint.
 public struct CardTraderQuote: Sendable, Hashable, Codable {
+    public static let deviceCacheTTL: TimeInterval = 6 * 60 * 60
     public let blueprintID: Int
     public let languageCode: String
     public let condition: CardTraderConditionPreference
@@ -350,15 +351,33 @@ public struct CardTraderMapping: Sendable, Hashable, Codable {
 /// export by simply never being read by the backup code.
 public protocol CardTraderMappingStoring: Sendable {
     func mapping(forVariantID variantID: String) -> CardTraderMapping?
+    func mappings(forVariantIDs variantIDs: Set<String>) -> [String: CardTraderMapping]
     func save(_ mapping: CardTraderMapping)
     func removeAllMappings()
+}
+
+public extension CardTraderMappingStoring {
+    func mappings(forVariantIDs variantIDs: Set<String>) -> [String: CardTraderMapping] {
+        var result: [String: CardTraderMapping] = [:]
+        for id in variantIDs { result[id] = mapping(forVariantID: id) }
+        return result
+    }
 }
 
 /// On-device quote cache. Quotes contain public offer data only.
 public protocol CardTraderQuoteCaching: Sendable {
     func cachedQuote(forKey key: String) -> CardTraderQuote?
+    func cachedQuotes(forKeys keys: Set<String>) -> [String: CardTraderQuote]
     func save(_ quote: CardTraderQuote, forKey key: String)
     func removeAllQuotes()
+}
+
+public extension CardTraderQuoteCaching {
+    func cachedQuotes(forKeys keys: Set<String>) -> [String: CardTraderQuote] {
+        var result: [String: CardTraderQuote] = [:]
+        for key in keys { result[key] = cachedQuote(forKey: key) }
+        return result
+    }
 }
 
 /// The CardTrader API boundary, as a typed protocol. `token` is passed
