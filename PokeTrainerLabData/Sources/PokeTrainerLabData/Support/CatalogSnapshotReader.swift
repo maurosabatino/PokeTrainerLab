@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import GRDB
 import PokeTrainerLabDomain
 
 /// Local, versioned public source snapshot. It deliberately does not own the
@@ -85,15 +86,25 @@ public struct CatalogSnapshotReader: Sendable {
 
     /// Check the full catalogue, one shard at a time; no database writes.
     public func validate() throws -> ValidationReport {
+        try inspect(onSeries: { _ in }, onShard: { _, _ in })
+    }
+
+    /// One verified streaming pass; callbacks can stage raw records in a
+    /// transaction. No second decode or unverified reread of the files.
+    private func inspect(onSeries: ([SeriesRecord]) throws -> Void,
+                         onShard: (CardSetRecord?, [PokemonCardRecord]) throws -> Void) throws -> ValidationReport {
+        try Task.checkCancellation()
         let series = try seriesRecords()
         let seriesIDs = Set(series.map(\.id))
         guard seriesIDs.count == series.count else { throw CatalogResourceIntegrityError("Duplicate series IDs") }
+        try onSeries(series)
         var cardIDs: Set<String> = []
         var sets = 0
         var incompatibles = 0
         var issues: [String: Int] = [:]
         var coverage: [String: Int] = [:]
         for shard in manifest.shards {
+            try Task.checkCancellation()
             let records = try readRecords(shard)
             if let set = records.set {
                 guard seriesIDs.contains(set.seriesID) else { throw CatalogResourceIntegrityError("Missing series for \(shard.path)") }
@@ -108,11 +119,49 @@ public struct CatalogSnapshotReader: Sendable {
                 }
             }
             coverage[shard.coverage, default: 0] += 1
+            try onShard(records.set, records.cards)
         }
         guard cardIDs.count == manifest.cardCount, sets == manifest.setCount, coverage == manifest.coverage else {
             throw CatalogResourceIntegrityError("Snapshot manifest aggregate mismatch")
         }
+        try Task.checkCancellation()
         return ValidationReport(incompatibleCardCount: incompatibles, compatibilityIssues: issues)
+    }
+
+    /// Atomic, cold-empty-only insertion. The writer transaction is the
+    /// staging boundary: every checksum, aggregate and codec must pass before
+    /// commit; any error/cancellation rolls back *all* catalog tables.
+    public func seedIfEmpty(in database: AppDatabase) async throws -> CatalogSnapshotSeedResult {
+        try Task.checkCancellation()
+        return try await database.dbWriter.write { db in
+            guard try CatalogSnapshotSeeder.catalogIsEmpty(db) else { return .skippedExisting }
+            var insertedSeries = 0
+            var insertedSets = 0
+            var insertedCards = 0
+            var quarantined = 0
+            let report = try inspect(onSeries: { records in
+                for record in records { try record.insert(db); insertedSeries += 1 }
+            }, onShard: { metadata, cards in
+                guard let metadata else { quarantined += cards.count; return }
+                try metadata.insert(db)
+                insertedSets += 1
+                // Raw upstream records only: do not persist artwork overlays
+                // or touch ownership, pricing, decks or user preferences.
+                for record in cards {
+                    try Task.checkCancellation()
+                    try record.insert(db)
+                    insertedCards += 1
+                }
+            })
+            guard report.incompatibleCardCount == 0 else {
+                throw CatalogResourceIntegrityError("Snapshot has \(report.incompatibleCardCount) unsupported gameplay records")
+            }
+            guard insertedSeries > 0, insertedSets > 0, insertedCards > 0 else {
+                throw CatalogResourceIntegrityError("Snapshot does not contain a usable catalogue")
+            }
+            try Task.checkCancellation()
+            return .seeded(series: insertedSeries, sets: insertedSets, cards: insertedCards, quarantinedCards: quarantined)
+        }
     }
 
     /// A set consumer receives actual Domain cards (artwork overlay resolution

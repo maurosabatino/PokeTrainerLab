@@ -61,55 +61,58 @@ future gameplay schemas still fail closed in the reader; orphan metadata
 remains quarantined. UI switches have been updated, but this pass did not
 perform a full Xcode/iPhone build.
 
-## Runtime integration boundary
+## Cold-start seed integration
 
 `CatalogSnapshotReader.bundled()` is portable. `validate()` checks the whole
 snapshot on demand; `readSeries()`/`readSet()` expose Domain records and use
 existing `RecordMappers`, including the separate `RecoveredCatalogArtwork`
-overlay resolver. Nothing is auto-imported into live storage at startup.
-Current sync/import behavior remains unchanged. A future bootstrapping use
-case should first validate and then upsert existing exact IDs per set through
-repo contracts, never duplicate, delete owned rows or replace newer data
-blindly. The snapshot can seed an empty catalog DB or be explicitly refreshed
-with a migration-aware merge. Actual missing cards, artwork, public source
-coverage and rule compatibility still require independent diagnostics.
+overlay resolver. `CatalogSnapshotSeeder.seedBundledIfEmpty(in:)` adds a
+concrete initial seed but does not replace the live sync pipeline.
 
-## Proposed first-launch seed (not activated yet)
+- Warm path: three cheap `EXISTS` catalogue-table tests; if any of the public
+  catalogue tables has a row, skip without even opening/hash-scanning the
+  bundle. Existing partial or newer catalogue is preserved, not repaired or
+  overwritten by a stale snapshot.
+- Cold path: recheck the same condition under the exclusive database writer
+  transaction. The reader traverses each shard once, validates checksum, size,
+  nested typed gameplay, identity, coverage and final aggregate counts, stages
+  **raw public records** directly into `series`, `card_set`, `pokemon_card`.
+  No roundtrip of artwork overlays into canonical storage, no ownership,
+  pricing, deck, account, profile or preference write. Skip orphan metadata
+  shard. Any failure/cancellation throws and rolls back all staged rows.
+- No database migration or separate preference checkpoint: presence of the
+  transactionally committed catalogue is the idempotent checkpoint. Concurrent
+  callers recheck under the writer lock. Existing search observation sees one
+  committed catalogue revision; no per-card cache invalidation from seed.
+- Production startup calls the seeder from the existing nonisolated database
+  preparation before creating the dependency container. Decoding/hash checks
+  and inserts run inside the GRDB writer, not the MainActor. The existing
+  startup loading skeleton remains visible until transaction commit; no
+  intermediate incomplete public state becomes observable. Preview in-memory
+  creation through `.bundled` remains unchanged.
+- Then the existing InitialSync provider metadata refresh runs normally, and
+  normal foreground/on-demand downloads remain enabled for partial or missing
+  catalogue data. If provider metadata fails but the selected language has
+  local sets and cards, the existing explicit partial-catalogue continuation
+  action is offered; the user may proceed while source completeness remains
+  unknown. No silent global-completion claim and no skip of initial live sync.
+- A future warm-update policy must use separately reviewed migration/merge
+  logic with exact IDs and provider revision evidence; never bulk overwrite
+  existing newer rows or touch user data.
 
-1. Add an injected Data-level `CatalogSnapshotSeeder` (single actor/serialized
-   operation) and an explicit schema migration for a version/digest checkpoint
-   inside SQLite. Read the bundled manifest and validate its bytes/typed cards
-   off the main actor. No network or user-account data required.
-2. Before initial live metadata sync, ask whether the three catalogue tables
-   are empty; seed this cold-start case only. A warm user DB is never replaced,
-   emptied, reset or automatically overwritten with an older bundled snapshot.
-   If integrity fails, preserve the DB and fall back to current sync.
-3. Write only `series`, `card_set`, and `pokemon_card` using exact stored
-   identities in one GRDB transaction (bounded shard iteration), skip orphan
-   set shards, and record the validated manifest digest in that same transaction.
-   Use raw validated records/insertion APIs rather than round-tripping image
-   overlays into canonical storage. `INSERT ... ON CONFLICT DO NOTHING` makes
-   the operation idempotent and preserves any pre-existing newer rows if a
-   concurrent path already populated them. No DELETE or `eraseAllRows`; never
-   write ownership, prices, decks, accounts, profile or preferences. Cancellation
-   rolls back the transaction, including checkpoint. Invalidate repository
-   search cache once after commit, not once per record.
-4. InitialSync displays a bundled-data loading state, then opens the catalogue
-   after the transaction succeeds. Mark local catalogue readiness distinctly
-   from provider sync completeness. Retain the current metadata/live refresh
-   path as a background/explicit update, scheduling only missing, partial or
-   changed sets rather than re-fetching the entire seeded bundle on every launch.
-   Cardinality `atLeastExpected` is not a completeness certificate; verify
-   source revision/signature before marking a live sync checkpoint complete.
-5. Warm-update policy stays separate: explicit versioned migration/merge using
-   provider revision evidence, exact IDs and no blind overwrite of newer data.
-   User-owned rows remain authoritative, read overlays from their own resource
-   manifests, and existing Dex import resolution can use the seed immediately.
+### Verification
 
-Acceptance tests before enabling the startup path: empty database seed followed
-by duplicate invocation produces the same catalog; an existing catalogue and
-owned/deck rows are unchanged; malformed/tampered hash or cancellation leaves
-no partial writes/checkpoint; orphan and incomplete coverage remain visible;
-concurrent seed/live sync serialized; actual app initial launch timing on an
-iOS simulator measured without startup MainActor work. No live startup changes
-were made by the Fairy/codec task.
+Focused SPM tests on the actual 390-file bundle in a fresh in-memory GRDB
+store (Mac M4, Debug): cold seed **6.679 seconds**, 31 series, 387 set metadata
+records and **50,924 public cards** inserted (333 orphan `ex7` cards excluded).
+The second invocation skipped, preserving counts. A populated partial store
+with ownership survived unchanged. A fixture with two real subset shards and
+an intentionally tampered *last* shard proved rollback of already-staged
+series/first-shard writes. All three tests passed. This measures Mac Debug
+in-memory transaction latency, not iPhone release or disk startup performance.
+The parent integration run must measure actual first-launch UI and verify live
+refresh/partial continuation on simulator before release.
+
+```sh
+swift test --package-path PokeTrainerLabData --filter CatalogSnapshotSeederTests
+```

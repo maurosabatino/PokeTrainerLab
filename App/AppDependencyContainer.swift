@@ -223,7 +223,22 @@ struct AppDependencyContainer {
     nonisolated static func prepareProductionDatabase() async -> PreparedDatabase {
         let interval = PerformanceSignpost.begin("Startup.Database")
         defer { PerformanceSignpost.end("Startup.Database", interval) }
-        return openProductionDatabase(logger: ConsoleAppLogger())
+        let logger = ConsoleAppLogger()
+        let prepared = openProductionDatabase(logger: logger)
+        // Bundle validation and insertion run on the database writer, before
+        // the container exposes repositories or sync can concurrently write.
+        // Existing catalog rows are the atomic idempotent checkpoint.
+        do {
+            let seed = try await CatalogSnapshotSeeder.seedBundledIfEmpty(in: prepared.database)
+            if case let .seeded(series, sets, cards, quarantined) = seed {
+                logger.info("Local catalog seeded series=\(series) sets=\(sets) cards=\(cards) quarantine=\(quarantined); live sync remains enabled")
+            }
+        } catch {
+            // No partially seeded tables survive a failed transaction; the
+            // existing provider sync path remains the fallback.
+            logger.warning("Cannot seed local catalog; proceeding with provider sync: \(error)")
+        }
+        return prepared
     }
 
     private nonisolated static func openProductionDatabase(logger: AppLogger) -> PreparedDatabase {

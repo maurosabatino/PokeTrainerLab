@@ -88,7 +88,10 @@ struct PokeTrainerLabApp: App {
                         languages: [language],
                         syncStateRepository: dependencyContainer.syncStateRepository,
                         onCompleted: { isSyncComplete = true },
-                        logger: dependencyContainer.logger
+                        logger: dependencyContainer.logger,
+                        localCatalogAvailable: {
+                            (try? await CatalogSnapshotSeeder.hasLocalCatalog(in: dependencyContainer.database, language: language)) ?? false
+                        }
                     )
                 )
             }

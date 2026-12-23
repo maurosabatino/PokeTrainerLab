@@ -71,6 +71,13 @@ struct InitialSyncView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(appTheme.palette.accent)
+            if viewModel.hasLocalCatalog {
+                Button(L10n.InitialSync.continueWithPartial) {
+                    viewModel.continueWithPartialCatalog()
+                }
+                .buttonStyle(.bordered)
+                .disabled(viewModel.isRunning)
+            }
         }
     }
 
