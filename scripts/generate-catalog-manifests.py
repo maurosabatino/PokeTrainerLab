@@ -44,7 +44,7 @@ def validate(kind, root):
         obj('entries'); obj('evidence')
         for mapping in root['entries'].values(): string_map(mapping)
     elif kind=='catalogRepair':
-        for k in ('cards','branding'):
+        for k in ('cards','branding') + (('printings',) if 'printings' in root else ()):
             obj(k)
             if not all(isinstance(v,list) and all(isinstance(x,str) for x in v) for v in root[k].values()): raise ValueError('expected artwork candidate arrays')
     elif kind=='pocketCatalog':

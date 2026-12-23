@@ -3,6 +3,7 @@ import PokeTrainerLabDomain
 
 enum CLICommand: Equatable {
     case validateCatalogResources
+    case validateCatalogSnapshot(directory: String?)
     case reset(database: String)
     case syncMetadata(database: String, language: CardLanguage)
     case syncCards(database: String, set: String, language: CardLanguage)
@@ -29,6 +30,9 @@ struct CLIArguments {
         }
         let options = try parseOptions(Array(arguments.dropFirst()))
         switch commandName {
+        case "validate-catalog-snapshot":
+            guard options.keys.allSatisfy({ $0 == "directory" }) else { throw CLIUsageError("Unexpected options for validate-catalog-snapshot.") }
+            return CLIArguments(command: .validateCatalogSnapshot(directory: options["directory"]))
         case "validate-catalog-resources":
             guard options.isEmpty else { throw CLIUsageError("Unexpected options for validate-catalog-resources.") }
             return CLIArguments(command: .validateCatalogResources)
@@ -51,6 +55,7 @@ struct CLIArguments {
         """
         Usage:
           PokeTrainerDataCLI validate-catalog-resources
+          PokeTrainerDataCLI validate-catalog-snapshot [--directory <path>]
           PokeTrainerDataCLI reset --database <path>
           PokeTrainerDataCLI sync-metadata --database <path> --language <id>
           PokeTrainerDataCLI sync-cards --database <path> --set <code> --language <id>

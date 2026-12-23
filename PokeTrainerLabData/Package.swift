@@ -23,7 +23,7 @@ let package = Package(
                 .product(name: "PokeTrainerLabDomain", package: "PokeTrainerLabDomain")
             ],
             path: "Sources/PokeTrainerLabData",
-            resources: [.process("Resources")]
+            resources: [.process("Resources"), .copy("CatalogSnapshot")]
         ),
         .executableTarget(
             name: "PokeTrainerDataCLI",

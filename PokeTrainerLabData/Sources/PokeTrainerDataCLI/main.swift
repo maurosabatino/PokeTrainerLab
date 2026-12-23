@@ -21,6 +21,14 @@ enum PokeTrainerDataCLI {
 
     static func run(_ command: CLICommand) async throws -> CLIExitCode {
         switch command {
+        case let .validateCatalogSnapshot(directory):
+            let reader = try directory.map { try CatalogSnapshotReader(root: URL(fileURLWithPath: $0)) } ?? CatalogSnapshotReader.bundled()
+            let report = try reader.validate()
+            print("Snapshot verified: \(reader.manifest.setCount) sets, \(reader.manifest.cardCount) public cards; completeGlobalCatalog=false")
+            print("Coverage: \(reader.manifest.coverage.sorted { $0.key < $1.key })")
+            print("Runtime incompatible cards: \(report.incompatibleCardCount)")
+            for (issue, count) in report.compatibilityIssues.sorted(by: { $0.key < $1.key }) { print("\(count) \(issue)") }
+            return report.incompatibleCardCount == 0 ? .success : .validationFailed
         case .validateCatalogResources:
             for manifest in try CatalogResourceValidation.validateBundledCatalog() {
                 print("\(manifest.bundle): \(manifest.resources.count) resources verified; completeGlobalCatalog=false")

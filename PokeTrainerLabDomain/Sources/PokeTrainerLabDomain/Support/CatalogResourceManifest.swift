@@ -116,6 +116,7 @@ public struct CatalogResourceManifest: Codable, Equatable, Sendable {
                 && root["source"] is [String: Any] && root["ambiguousNumericKeys"] is [Any]
         case "localizedArtwork": return root["entries"] is [String: [String: String]] && root["evidence"] is [String: Any]
         case "catalogRepair": return root["cards"] is [String: [String]] && root["branding"] is [String: [String]]
+                && (root["printings"] == nil || root["printings"] is [String: [String]])
         case "pocketCatalog": return root["sources"] is [String: Any] && root["sets"] is [[String: Any]]
         case "dexCrosswalk":
             return root["entries"] is [String: String] && root["sourceSHA256"] is [String: Any]
