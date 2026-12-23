@@ -320,6 +320,8 @@ final class DeckDetailViewModel {
                 editMessage = nil
                 refreshDerivedState()
                 simulateHand()
+            case .unsupportedCatalog:
+                editMessage = L10n.Decks.Detail.illegal
             case .copyLimitReached:
                 editMessage = L10n.Decks.Builder.copyLimitReached
             case .cardNotInDeck:
@@ -394,8 +396,11 @@ struct DeckProbabilityOption: Identifiable, Hashable {
 
 extension DeckDetailViewModel {
     /// Keep printing-level ownership distinct from playable copies pooled across functional equivalents.
-    func ownedCopies(for variantID: String) -> Int? {
-        ownershipByVariantID.map { $0[variantID]?.copiesCount ?? 0 }
+    func ownedCopies(for variantID: String, catalogLanguage: CardLanguage? = nil) -> Int? {
+        ownershipByVariantID.map { rows in
+            guard let language = catalogLanguage ?? cardsByVariantID[variantID]?.language else { return 0 }
+            return rows[variantID]?.internationalDeckCopies(catalogLanguage: language) ?? 0
+        }
     }
 
     func copiesOfPrinting(_ variantID: String) -> Int {
@@ -437,15 +442,13 @@ extension DeckDetailViewModel {
         if debounce {
             do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
         }
-        let ownedIDs = request.ownedOnly
-            ? Set((ownershipByVariantID ?? [:]).values.lazy.filter(\.isOwned).map(\.variantID))
-            : nil
+        let ownedRows = request.ownedOnly ? (ownershipByVariantID ?? [:]) : nil
         let bans = banListRepository?.banLists ?? .empty
         let legality = await searchLegalityIndex(format: request.format, bans: bans)
         guard !Task.isCancelled, request == builderSearchRequest else { return }
         let output = await Self.search(
             cards: searchCatalog, index: searchIndex, request: request,
-            ownedIDs: ownedIDs, legality: legality
+            ownedRows: ownedRows, legality: legality
         )
         guard !Task.isCancelled, request == builderSearchRequest, let output else { return }
         searchResults = output.cards
@@ -473,9 +476,11 @@ extension DeckDetailViewModel {
     @concurrent
     private nonisolated static func search(
         cards: [PokemonCard], index: [PokemonCard.ID: CardSearchIndex], request: BuilderSearchRequest,
-        ownedIDs: Set<String>?, legality: DeckPrintingLegality
+        ownedRows: [String: CardOwnership]?, legality: DeckPrintingLegality
     ) async -> FilterCardsUseCase.Output? {
-        let available = ownedIDs.map { ids in cards.filter { ids.contains($0.id) } } ?? cards
+        let available = ownedRows.map { rows in
+            cards.filter { (rows[$0.id]?.internationalDeckCopies(catalogLanguage: $0.language) ?? 0) > 0 }
+        } ?? cards
         let filter = CardFilter(query: request.query, cardTypes: request.cardType.map { Set([$0]) } ?? [])
         return FilterCardsUseCase().execute(cards: available, index: index, filter: filter, limit: 50) {
             legality.isLegal($0)

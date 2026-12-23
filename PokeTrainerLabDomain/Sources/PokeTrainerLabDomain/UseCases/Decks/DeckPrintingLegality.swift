@@ -18,7 +18,7 @@ public struct DeckPrintingLegality: Sendable {
             self.legalPrintings = [:]
         } else {
             var index: [CardReprintEquivalence.LookupKey: [PokemonCard]] = [:]
-            for card in catalog where card.energyDetails?.kind != .basic && card.cardType != .unknown
+            for card in catalog where card.language.isInternationalDeckLanguage && card.energyDetails?.kind != .basic && card.cardType != .unknown
                 && resolver.execute(card: card, format: format, banList: bans) {
                 for key in CardReprintEquivalence.lookupKeys(for: card) {
                     index[key, default: []].append(card)
@@ -29,6 +29,7 @@ public struct DeckPrintingLegality: Sendable {
     }
 
     public func resolve(_ card: PokemonCard) -> CardFormatLegality {
+        guard card.language.isInternationalDeckLanguage else { return .illegal }
         let direct = resolver.resolve(card: card, format: format, banList: bans)
         guard direct != .legal, !bans.contains(card: card),
               CardReprintEquivalence.lookupKeys(for: card).contains(where: { key in
@@ -50,7 +51,8 @@ public struct DeckPrintingLegality: Sendable {
     /// Shared by checked deck availability and owned alternatives. Exact
     /// variants retain their identity even with incomplete old catalog data.
     static func canSubstitute(_ candidate: PokemonCard, for source: PokemonCard) -> Bool {
-        FindCatalogPrintingsUseCase.isSamePhysicalPrinting(candidate, source)
-            || CardReprintEquivalence.matches(source, candidate)
+        candidate.language.isInternationalDeckLanguage
+            && (FindCatalogPrintingsUseCase.isSamePhysicalPrinting(candidate, source)
+                || CardReprintEquivalence.matches(source, candidate))
     }
 }

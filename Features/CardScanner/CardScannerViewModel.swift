@@ -270,6 +270,8 @@ final class CardScannerViewModel {
                     deckName: updatedDeck.name
                 )
                 errorMessage = nil
+            case .unsupportedCatalog:
+                errorMessage = L10n.Decks.Detail.illegal
             case .copyLimitReached:
                 errorMessage = L10n.CardScanner.copyLimit
             case .cardNotInDeck:

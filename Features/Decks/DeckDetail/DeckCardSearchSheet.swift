@@ -158,7 +158,7 @@ struct DeckCardSearchSheet: View {
             Text(L10n.Decks.Builder.printingInDeck(viewModel.copiesOfPrinting(card.id)))
                 .font(.caption)
                 .foregroundStyle(appTheme.palette.textSecondary)
-            if let copies = viewModel.ownedCopies(for: card.id) {
+            if let copies = viewModel.ownedCopies(for: card.id, catalogLanguage: card.language) {
                 Text(L10n.Decks.Builder.ownedPrinting(copies))
                     .font(.caption)
                     .foregroundStyle(copies > 0 ? appTheme.palette.successText : appTheme.palette.textSecondary)

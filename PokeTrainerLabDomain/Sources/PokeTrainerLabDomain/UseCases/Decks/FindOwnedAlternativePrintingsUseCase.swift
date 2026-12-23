@@ -62,12 +62,13 @@ public struct FindOwnedAlternativePrintingsUseCase: Sendable {
     ) -> [String: [OwnedAlternativePrinting]] {
         var copiesByVariantID: [String: Int] = [:]
         for ownership in ownerships.dictionaryByVariantID().values where ownership.isOwned {
-            copiesByVariantID[ownership.variantID] = ownership.copiesCount
+            guard let card = cardsByVariantID[ownership.variantID] else { continue }
+            copiesByVariantID[ownership.variantID] = ownership.internationalDeckCopies(catalogLanguage: card.language)
         }
 
         var result: [String: [OwnedAlternativePrinting]] = [:]
         for (variantID, copies) in copiesByVariantID {
-            guard !deckVariantIDs.contains(variantID),
+            guard copies > 0, !deckVariantIDs.contains(variantID),
                   let card = cardsByVariantID[variantID],
                   !isBasicEnergy(card)
             else { continue }

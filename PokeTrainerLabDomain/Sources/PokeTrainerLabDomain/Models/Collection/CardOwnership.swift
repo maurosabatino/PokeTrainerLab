@@ -39,6 +39,15 @@ public struct CardOwnership: Sendable, Hashable, Identifiable, Codable {
         return copiesByLanguage[language.identifier] ?? 0
     }
 
+    /// Deck availability counts only copies from the international printing catalog.
+    public func internationalDeckCopies(catalogLanguage: CardLanguage) -> Int {
+        guard catalogLanguage.isInternationalDeckLanguage else { return 0 }
+        if copiesByLanguage.isEmpty { return copiesCount }
+        return Int.saturatedSum(copiesByLanguage.compactMap { key, count in
+            CardLanguage(identifier: key).isInternationalDeckLanguage ? max(0, count) : nil
+        })
+    }
+
     /// Returns a copy with `delta` applied to one language. Legacy
     /// unspecified copies are first attributed to the catalog
     /// language, so existing counts keep their meaning (migration).

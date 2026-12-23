@@ -19,6 +19,7 @@ public struct ResolveDeckImportLinesUseCase: Sendable {
         repository: CardRepository,
         language: CardLanguage
     ) async throws -> DeckImportResolutionResult {
+        let language = language.isInternationalDeckLanguage ? language : .english
         var resolvedLines: [DeckResolvedImportLine] = []
         var issues: [DeckImportResolutionIssue] = []
 
@@ -63,7 +64,7 @@ public struct ResolveDeckImportLinesUseCase: Sendable {
                 sawKnownSet = true
                 // Guard against a fuzzy repository: only accept cards
                 // whose numerator normalises to the requested one.
-                let matching = candidates.filter {
+                let matching = candidates.filter(\.language.isInternationalDeckLanguage).filter {
                     DeckImportReferenceNormalizer.normalizedCollectorNumber($0.collectorNumber.numerator)
                         == DeckImportReferenceNormalizer.normalizedCollectorNumber(reference.collectorNumber)
                         || DeckImportReferenceNormalizer.normalizedCollectorNumber(
@@ -85,7 +86,7 @@ public struct ResolveDeckImportLinesUseCase: Sendable {
     ) async throws -> PokemonCard? {
         let candidates = try await repository.cards(matchingName: name, language: language)
         let exact = candidates.filter {
-            $0.cardType == .energy && $0.name.normalizedForSearch == name.normalizedForSearch
+            $0.language.isInternationalDeckLanguage && $0.cardType == .energy && $0.name.normalizedForSearch == name.normalizedForSearch
         }
         let printings = Dictionary(grouping: exact, by: \.id)
         guard printings.count == 1, let only = exact.first else { return nil }

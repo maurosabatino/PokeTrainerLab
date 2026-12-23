@@ -17,10 +17,15 @@ public struct BuildDeckFromResolvedImportUseCase: Sendable {
         resolvedLines: [DeckResolvedImportLine],
         unresolvedLines: [DeckImportLine] = []
     ) -> Deck {
+        var unresolvedLines = unresolvedLines
         var order: [String] = []
         var cardsByVariantID: [String: DeckCard] = [:]
         for resolvedLine in resolvedLines {
             let card = resolvedLine.card
+            guard card.language.isInternationalDeckLanguage else {
+                unresolvedLines.append(resolvedLine.importLine)
+                continue
+            }
             let section = Self.section(for: card.cardType) ?? resolvedLine.importLine.section
             if let existing = cardsByVariantID[card.id] {
                 cardsByVariantID[card.id] = DeckCard(

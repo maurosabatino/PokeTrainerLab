@@ -15,6 +15,7 @@ public enum DeckCardEdit: Sendable, Hashable {
 /// every other case leaves the input deck untouched.
 public enum DeckEditResult: Sendable, Hashable {
     case updated(Deck)
+    case unsupportedCatalog(variantID: PokemonCard.ID)
     /// The edit would exceed the copy limit for this `deckLimitID`
     /// (copies are summed across equivalent printings).
     case copyLimitReached(deckLimitID: String, maximum: Int)
@@ -82,6 +83,7 @@ public struct EditDeckCardsUseCase: Sendable {
 
     /// Whether one more copy of `card` fits under its copy limit.
     public func canAddCopy(of card: PokemonCard, to deck: Deck) -> Bool {
+        guard card.language.isInternationalDeckLanguage else { return false }
         switch resolveDeckCopyLimitUseCase.execute(card: card) {
         case .unlimited:
             return true
@@ -109,6 +111,7 @@ public struct EditDeckCardsUseCase: Sendable {
     private static let defaultMaximum = 4
 
     private func add(card: PokemonCard, to deck: Deck) -> DeckEditResult {
+        guard card.language.isInternationalDeckLanguage else { return .unsupportedCatalog(variantID: card.id) }
         guard canAddCopy(of: card, to: deck) else {
             return .copyLimitReached(
                 deckLimitID: card.identity.deckLimitID,
@@ -146,6 +149,9 @@ public struct EditDeckCardsUseCase: Sendable {
             return remove(variantID: variantID, from: deck)
         }
         if quantity > deckCard.quantity {
+            if let card = catalog.first(where: { $0.id == variantID }), !card.language.isInternationalDeckLanguage {
+                return .unsupportedCatalog(variantID: variantID)
+            }
             let maximum = maximumCopies(of: deckCard, catalog: catalog)
             // Recompute the replacement total directly. A malformed
             // imported negative row must not cancel the new copies or

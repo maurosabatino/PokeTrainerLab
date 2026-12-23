@@ -79,7 +79,9 @@ public struct AnalyzeDeckGapUseCase: Sendable {
         let ownedByFamily = Dictionary(grouping: ownerships.dictionaryByVariantID().values.compactMap { row in
             guard row.isOwned, let card = catalog[row.variantID], card.cardType == .pokemon,
                   legality.isLegal(card) else { return nil as OwnedAlternativePrinting? }
-            return OwnedAlternativePrinting(card: card, ownedCopies: row.copiesCount)
+            let count = row.internationalDeckCopies(catalogLanguage: card.language)
+            guard count > 0 else { return nil }
+            return OwnedAlternativePrinting(card: card, ownedCopies: count)
         }, by: \.card.identity.deckLimitID)
         let gaps = baseline.gaps.map { gap -> CardGap in
             let rows = byFamily[gap.deckLimitID] ?? []
@@ -130,7 +132,7 @@ public struct AnalyzeDeckGapUseCase: Sendable {
         for ownership in ownerships where ownership.isOwned {
             guard let card = cardsByVariantID[ownership.variantID] else { continue }
             let key = card.identity.deckLimitID
-            result[key] = (result[key] ?? 0).saturatedAdding(ownership.copiesCount)
+            result[key] = (result[key] ?? 0).saturatedAdding(ownership.internationalDeckCopies(catalogLanguage: card.language))
         }
         return result
     }
