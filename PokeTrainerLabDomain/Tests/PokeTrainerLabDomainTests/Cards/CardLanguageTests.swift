@@ -1,23 +1,27 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class CardLanguageTests: XCTestCase {
+@Suite(.serialized)
+final class CardLanguageTests {
+    @Test
     func testNamedLanguagesPreserveExistingIdentifiersAndOrder() {
         let languages: [CardLanguage] = [
             .italian, .english, .japanese, .french, .german,
             .spanish, .portuguese, .korean, .chinese
         ]
-        XCTAssertEqual(languages.map(\.identifier), [
+        #expect((languages.map(\.identifier)) == [
             "it-IT", "en-US", "ja-JP", "fr-FR", "de-DE",
             "es-ES", "pt-BR", "ko-KR", "zh-TW"
         ])
-        XCTAssertEqual(CardLanguage.ownedCopyLanguages, languages)
-        XCTAssertEqual(CardLanguage.appDefault, .italian)
+        #expect((CardLanguage.ownedCopyLanguages) == languages)
+        #expect((CardLanguage.appDefault) == .italian)
     }
 
+    @Test
     func testOtherLanguageTagsRemainRepresentable() {
         let language = CardLanguage(identifier: "pt-PT")
-        XCTAssertEqual(language.identifier, "pt-PT")
-        XCTAssertNotEqual(language, .portuguese)
+        #expect((language.identifier) == "pt-PT")
+        #expect(language != .portuguese)
     }
 }

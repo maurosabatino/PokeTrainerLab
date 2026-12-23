@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class ParseBanListDocumentUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class ParseBanListDocumentUseCaseTests {
     private let useCase = ParseBanListDocumentUseCase()
 
     private func parse(_ json: String) throws -> BanListDocument {
@@ -9,11 +11,13 @@ final class ParseBanListDocumentUseCaseTests: XCTestCase {
     }
 
     private func assertThrows(_ json: String, _ expected: BanListImportError) {
-        XCTAssertThrowsError(try parse(json)) { error in
-            XCTAssertEqual(error as? BanListImportError, expected)
+        #expect() { _ = try parse(json) } throws: { error in
+            #expect((error as? BanListImportError) == expected)
+            return true
         }
     }
 
+    @Test
     func test_validDocument_parsesPerFormatEntries() throws {
         let document = try parse("""
         {
@@ -27,34 +31,38 @@ final class ParseBanListDocumentUseCaseTests: XCTestCase {
           ]
         }
         """)
-        XCTAssertEqual(document.schemaVersion, 1)
-        XCTAssertEqual(document.updatedAt, "2026-12-17")
-        XCTAssertTrue(document.standard.isEmpty)
-        XCTAssertEqual(document.expanded.count, 2)
+        #expect((document.schemaVersion) == 1)
+        #expect((document.updatedAt) == "2026-12-17")
+        #expect(document.standard.isEmpty)
+        #expect((document.expanded.count) == 2)
         // Abbreviations are normalised to the uppercase form cards carry.
-        XCTAssertEqual(document.expanded.first?.setAbbreviation, "ROS")
-        XCTAssertEqual(document.totalEntryCount, 2)
+        #expect((document.expanded.first?.setAbbreviation) == "ROS")
+        #expect((document.totalEntryCount) == 2)
     }
 
+    @Test
     func test_minimalDocument_defaultsOptionalFields() throws {
         let document = try parse("""
         {"schemaVersion": 1, "expanded": [{"cardName": "Example Card"}]}
         """)
-        XCTAssertNil(document.source)
-        XCTAssertNil(document.updatedAt)
-        XCTAssertEqual(document.banLists.expanded.entries.count, 1)
-        XCTAssertTrue(document.banLists.standard.entries.isEmpty)
-        XCTAssertTrue(document.banLists.banList(for: .unlimited).entries.isEmpty)
+        #expect((document.source) == nil)
+        #expect((document.updatedAt) == nil)
+        #expect((document.banLists.expanded.entries.count) == 1)
+        #expect(document.banLists.standard.entries.isEmpty)
+        #expect(document.banLists.banList(for: .unlimited).entries.isEmpty)
     }
 
+    @Test
     func test_emptyAndInvalidJSON_rejected() {
-        XCTAssertThrowsError(try useCase.execute(data: Data())) { error in
-            XCTAssertEqual(error as? BanListImportError, .emptyFile)
+        #expect() { _ = try useCase.execute(data: Data()) } throws: { error in
+            #expect((error as? BanListImportError) == .emptyFile)
+            return true
         }
         assertThrows("not json", .invalidJSON)
         assertThrows("[1, 2]", .rootNotObject)
     }
 
+    @Test
     func test_schemaVersion_missingWrongTypeAndUnsupported_rejected() {
         assertThrows("{}", .missingField("schemaVersion"))
         assertThrows(
@@ -71,6 +79,7 @@ final class ParseBanListDocumentUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func test_unknownFields_rejectedAtRootAndEntry() {
         assertThrows(
             #"{"schemaVersion": 1, "bans": []}"#,
@@ -82,6 +91,7 @@ final class ParseBanListDocumentUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func test_invalidEntries_reportFormatIndexAndReason() {
         assertThrows(
             #"{"schemaVersion": 1, "standard": [{"setAbbreviation": "ROS"}]}"#,
@@ -101,6 +111,7 @@ final class ParseBanListDocumentUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func test_duplicateEntry_rejected() {
         assertThrows(
             """
@@ -113,6 +124,7 @@ final class ParseBanListDocumentUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func test_emptyBanListAndBadDate_rejected() {
         assertThrows(#"{"schemaVersion": 1, "standard": [], "expanded": []}"#, .emptyBanList)
         assertThrows(
@@ -125,16 +137,16 @@ final class ParseBanListDocumentUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func test_oversizedFile_rejectedBeforeParsing() {
         let data = Data(repeating: 0x20, count: ParseBanListDocumentUseCase.maxFileBytes + 1)
-        XCTAssertThrowsError(try useCase.execute(data: data)) { error in
-            XCTAssertEqual(
-                error as? BanListImportError,
-                .fileTooLarge(limitBytes: ParseBanListDocumentUseCase.maxFileBytes)
-            )
+        #expect() { _ = try useCase.execute(data: data) } throws: { error in
+            #expect((error as? BanListImportError) == .fileTooLarge(limitBytes: ParseBanListDocumentUseCase.maxFileBytes))
+            return true
         }
     }
 
+    @Test
     func test_importedBan_appliesOnlyToItsFormat() throws {
         let document = try parse("""
         {"schemaVersion": 1, "expanded": [
@@ -147,20 +159,11 @@ final class ParseBanListDocumentUseCaseTests: XCTestCase {
         ))
         let legality = ResolveCardFormatLegalityUseCase()
         let banLists = document.banLists
-        XCTAssertEqual(
-            legality.resolve(card: card, format: .expanded, banList: banLists.banList(for: .expanded)),
-            .illegal
-        )
-        XCTAssertEqual(
-            legality.resolve(card: card, format: .standard, banList: banLists.banList(for: .standard)),
-            .legal
-        )
-        XCTAssertEqual(
-            legality.resolve(card: card, format: .unlimited, banList: banLists.banList(for: .unlimited)),
-            .legal
-        )
-        XCTAssertFalse(legality.execute(
+        #expect((legality.resolve(card: card, format: .expanded, banList: banLists.banList(for: .expanded))) == .illegal)
+        #expect((legality.resolve(card: card, format: .standard, banList: banLists.banList(for: .standard))) == .legal)
+        #expect((legality.resolve(card: card, format: .unlimited, banList: banLists.banList(for: .unlimited))) == .legal)
+        #expect(!(legality.execute(
             card: card, format: .expanded, banList: banLists.banList(for: .expanded)
-        ))
+        )))
     }
 }

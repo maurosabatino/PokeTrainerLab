@@ -1,84 +1,71 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class MarketplacePreferencesTests: XCTestCase {
+@Suite(.serialized)
+final class MarketplacePreferencesTests {
+    @Test
     func testDefaultsBothEnabledBothCatalogsCardTraderPrimary() {
         let preferences = MarketplacePreferences.default
         for catalog in MarketplaceCatalog.allCases {
             let selection = preferences.selection(for: catalog)
-            XCTAssertTrue(selection.isCardTraderEnabled)
-            XCTAssertTrue(selection.isCardmarketEnabled)
-            XCTAssertEqual(
-                selection.enabledMarketplaces, [.cardTrader, .cardmarket]
-            )
+            #expect(selection.isCardTraderEnabled)
+            #expect(selection.isCardmarketEnabled)
+            #expect((selection.enabledMarketplaces) == [.cardTrader, .cardmarket])
         }
-        XCTAssertEqual(
-            MarketplacePreferences.primaryMarketplace, .cardTrader
-        )
-        XCTAssertEqual(preferences.linkOpening, .browser)
-        XCTAssertEqual(preferences.minimumCondition, .nearMintOrBetter)
-        XCTAssertEqual(preferences.languageCodes, ["it"])
+        #expect((MarketplacePreferences.primaryMarketplace) == .cardTrader)
+        #expect((preferences.linkOpening) == .browser)
+        #expect((preferences.minimumCondition) == .nearMintOrBetter)
+        #expect((preferences.languageCodes) == ["it"])
     }
 
+    @Test
     func testSelectionIsPerCatalog() {
         var preferences = MarketplacePreferences.default
         preferences.setEnabled(false, for: .cardmarket, in: .japanese)
         preferences.setEnabled(false, for: .cardTrader, in: .international)
 
-        XCTAssertTrue(
-            preferences.selection(for: .international).isCardmarketEnabled
-        )
-        XCTAssertFalse(
-            preferences.selection(for: .international).isCardTraderEnabled
-        )
-        XCTAssertTrue(
-            preferences.selection(for: MarketplaceCatalog.japanese).isCardTraderEnabled
-        )
-        XCTAssertFalse(
-            preferences.selection(for: MarketplaceCatalog.japanese).isCardmarketEnabled
-        )
-        XCTAssertEqual(
-            preferences.selection(for: MarketplaceCatalog.japanese).enabledMarketplaces,
-            [.cardTrader]
-        )
+        #expect(preferences.selection(for: .international).isCardmarketEnabled)
+        #expect(!(preferences.selection(for: .international).isCardTraderEnabled))
+        #expect(preferences.selection(for: MarketplaceCatalog.japanese).isCardTraderEnabled)
+        #expect(!(preferences.selection(for: MarketplaceCatalog.japanese).isCardmarketEnabled))
+        #expect((preferences.selection(for: MarketplaceCatalog.japanese).enabledMarketplaces) == [.cardTrader])
     }
 
+    @Test
     func testCatalogFromCardLanguage() {
-        XCTAssertEqual(
-            MarketplaceCatalog(cardLanguage: .japanese), .japanese
-        )
-        XCTAssertEqual(
-            MarketplaceCatalog(cardLanguage: .appDefault), .international
-        )
-        XCTAssertEqual(
-            MarketplaceCatalog(cardLanguage: .english), .international
-        )
+        #expect(MarketplaceCatalog(cardLanguage: .japanese) == .japanese)
+        #expect(MarketplaceCatalog(cardLanguage: .appDefault) == .international)
+        #expect(MarketplaceCatalog(cardLanguage: .english) == .international)
     }
 
+    @Test
     func testLanguageSelectionNormalizesOrderAndDropsUnknown() {
         var preferences = MarketplacePreferences(
             languageCodes: ["ja", "xx", "it", "ja"]
         )
-        XCTAssertEqual(preferences.languageCodes, ["it", "ja"])
-        XCTAssertEqual(preferences.primaryLanguageCode, "it")
+        #expect((preferences.languageCodes) == ["it", "ja"])
+        #expect((preferences.primaryLanguageCode) == "it")
 
         preferences.setLanguage("it", enabled: false)
-        XCTAssertEqual(preferences.languageCodes, ["ja"])
+        #expect((preferences.languageCodes) == ["ja"])
         preferences.setLanguage("en", enabled: true)
-        XCTAssertEqual(preferences.languageCodes, ["en", "ja"])
+        #expect((preferences.languageCodes) == ["en", "ja"])
         preferences.setLanguage("en", enabled: false)
         preferences.setLanguage("ja", enabled: false)
-        XCTAssertTrue(preferences.languageCodes.isEmpty)
-        XCTAssertNil(preferences.primaryLanguageCode)
+        #expect(preferences.languageCodes.isEmpty)
+        #expect((preferences.primaryLanguageCode) == nil)
     }
 
+    @Test
     func testDecodingMissingKeysUsesDefaults() throws {
         let decoded = try JSONDecoder().decode(
             MarketplacePreferences.self, from: Data("{}".utf8)
         )
-        XCTAssertEqual(decoded, .default)
+        #expect(decoded == .default)
     }
 
+    @Test
     func testDecodingLegacyFlatSelectionAppliesToInternational() throws {
         let json = """
         {"isCardTraderEnabled":false,"isCardmarketEnabled":true}
@@ -86,17 +73,14 @@ final class MarketplacePreferencesTests: XCTestCase {
         let decoded = try JSONDecoder().decode(
             MarketplacePreferences.self, from: Data(json.utf8)
         )
-        XCTAssertFalse(
-            decoded.selection(for: .international).isCardTraderEnabled
-        )
-        XCTAssertTrue(
-            decoded.selection(for: .international).isCardmarketEnabled
-        )
+        #expect(!(decoded.selection(for: .international).isCardTraderEnabled))
+        #expect(decoded.selection(for: .international).isCardmarketEnabled)
         // Japanese catalog was not in the legacy value: defaults on.
-        XCTAssertTrue(decoded.selection(for: MarketplaceCatalog.japanese).hasAnyEnabled)
-        XCTAssertEqual(decoded.linkOpening, .browser)
+        #expect(decoded.selection(for: MarketplaceCatalog.japanese).hasAnyEnabled)
+        #expect((decoded.linkOpening) == .browser)
     }
 
+    @Test
     func testRoundTripPreservesPerCatalogChoices() throws {
         var preferences = MarketplacePreferences.default
         preferences.setEnabled(false, for: .cardTrader, in: .japanese)
@@ -108,37 +92,28 @@ final class MarketplacePreferencesTests: XCTestCase {
         let decoded = try JSONDecoder().decode(
             MarketplacePreferences.self, from: data
         )
-        XCTAssertEqual(decoded, preferences)
+        #expect(decoded == preferences)
     }
 
     /// Search pages expose no verified condition/language URL
     /// parameters: the filtered builder must not invent any.
+    @Test
     func testFilteredSearchURLAppendsNoInventedParameters() {
         var preferences = MarketplacePreferences.default
         preferences.minimumCondition = .mintOnly
         preferences.languageCodes = ["ja"]
         for marketplace in MarketplaceSearch.allCases {
-            XCTAssertEqual(
-                marketplace.searchURL(
-                    cardName: "Pikachu ex", preferences: preferences
-                ),
-                marketplace.searchURL(cardName: "Pikachu ex")
-            )
+            #expect((marketplace.searchURL(
+                cardName: "Pikachu ex", preferences: preferences
+            )) == (marketplace.searchURL(cardName: "Pikachu ex")))
         }
     }
 
+    @Test
     func testMinimumConditionMapsToCardTraderCondition() {
-        XCTAssertEqual(
-            MarketplaceMinimumCondition.any.cardTraderCondition, .any
-        )
-        XCTAssertEqual(
-            MarketplaceMinimumCondition.nearMintOrBetter
-                .cardTraderCondition,
-            .nearMintOrBetter
-        )
-        XCTAssertEqual(
-            MarketplaceMinimumCondition.mintOnly.cardTraderCondition,
-            .mintOnly
-        )
+        #expect((MarketplaceMinimumCondition.any.cardTraderCondition) == (.any))
+        #expect((MarketplaceMinimumCondition.nearMintOrBetter
+                .cardTraderCondition) == .nearMintOrBetter)
+        #expect((MarketplaceMinimumCondition.mintOnly.cardTraderCondition) == .mintOnly)
     }
 }

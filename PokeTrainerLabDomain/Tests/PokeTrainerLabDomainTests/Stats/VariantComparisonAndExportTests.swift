@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class VariantComparisonAndExportTests: XCTestCase {
+@Suite(.serialized)
+final class VariantComparisonAndExportTests {
     private func variant(name: String, entries: [(String, Int)]) -> DeckVariant {
         DeckVariant(
             deckID: UUID(),
@@ -22,6 +24,7 @@ final class VariantComparisonAndExportTests: XCTestCase {
         return Array(repeating: win, count: wins) + Array(repeating: loss, count: losses)
     }
 
+    @Test
     func testComparisonDiffsListsAndKeepsSampleSizes() {
         let variantA = variant(name: "v1", entries: [("a", 4), ("b", 2)])
         let variantB = variant(name: "v2", entries: [("a", 3), ("c", 1)])
@@ -30,17 +33,18 @@ final class VariantComparisonAndExportTests: XCTestCase {
             variantB: variantB, matchesB: matches(wins: 1, losses: 3)
         ))
 
-        XCTAssertEqual(comparison.diffLines.map(\.deckLimitID), ["a", "b", "c"])
-        XCTAssertEqual(comparison.diffLines.first?.quantityInA, 4)
-        XCTAssertEqual(comparison.diffLines.first?.quantityInB, 3)
-        XCTAssertEqual(comparison.diffLines.first?.deltaFromAToB, -1)
-        XCTAssertEqual(comparison.statisticsA.totalMatches, 4)
-        XCTAssertEqual(comparison.statisticsB.totalMatches, 4)
-        XCTAssertEqual(comparison.winRateDelta, -0.5, accuracy: 0.0001)
-        XCTAssertTrue(comparison.hasSmallSample)
-        XCTAssertEqual(comparison.intervalsOverlap, true)
+        #expect((comparison.diffLines.map(\.deckLimitID)) == ["a", "b", "c"])
+        #expect((comparison.diffLines.first?.quantityInA) == 4)
+        #expect((comparison.diffLines.first?.quantityInB) == 3)
+        #expect((comparison.diffLines.first?.deltaFromAToB) == -1)
+        #expect((comparison.statisticsA.totalMatches) == 4)
+        #expect((comparison.statisticsB.totalMatches) == 4)
+        #expect(isApproximatelyEqual(comparison.winRateDelta, -0.5, accuracy: 0.0001))
+        #expect(comparison.hasSmallSample)
+        #expect((comparison.intervalsOverlap) == true)
     }
 
+    @Test
     func testComparisonWithoutMatchesHasNoIntervalVerdict() {
         let comparison = CompareDeckVariantsUseCase().execute(.init(
             variantA: variant(name: "v1", entries: [("a", 4)]), matchesA: [],
@@ -48,11 +52,12 @@ final class VariantComparisonAndExportTests: XCTestCase {
             matchesB: matches(wins: 20, losses: 0)
         ))
 
-        XCTAssertNil(comparison.intervalsOverlap)
-        XCTAssertTrue(comparison.diffLines.isEmpty)
-        XCTAssertTrue(comparison.hasSmallSample)
+        #expect((comparison.intervalsOverlap) == nil)
+        #expect(comparison.diffLines.isEmpty)
+        #expect(comparison.hasSmallSample)
     }
 
+    @Test
     func testCSVCarriesCountsRateAndWilsonWithEscaping() {
         let useCase = ExportMatchStatisticsUseCase()
         let rows = useCase.rows(.init(slices: [
@@ -61,11 +66,12 @@ final class VariantComparisonAndExportTests: XCTestCase {
         ]))
         let csv = useCase.csv(rows: rows)
 
-        XCTAssertTrue(csv.hasPrefix("scope,label,wins,losses,ties,matches,win_rate,wilson_low,wilson_high\n"))
-        XCTAssertTrue(csv.contains("variant,\"v1, test\",3,1,0,4,0.7500,"))
-        XCTAssertTrue(csv.contains("deck,Deck,0,0,0,0,0.0000,,\n"))
+        #expect(csv.hasPrefix("scope,label,wins,losses,ties,matches,win_rate,wilson_low,wilson_high\n"))
+        #expect(csv.contains("variant,\"v1, test\",3,1,0,4,0.7500,"))
+        #expect(csv.contains("deck,Deck,0,0,0,0,0.0000,,\n"))
     }
 
+    @Test
     func testCSVFormulaInjectionLabelsAreNeutralised() {
         let useCase = ExportMatchStatisticsUseCase()
         for label in [
@@ -76,15 +82,12 @@ final class VariantComparisonAndExportTests: XCTestCase {
                 .init(scope: .deck, label: label, matches: [])
             ]))
             let csv = useCase.csv(rows: rows)
-            XCTAssertTrue(
-                csv.contains("deck,'\(label),0,"),
-                "label \(label.debugDescription) not neutralised: \(csv)"
-            )
+            #expect(csv.contains("deck,'\(label),0,"), Comment(rawValue: "label \(label.debugDescription) not neutralised: \(csv)"))
         }
         // Ordinary labels are untouched, quoting still applies.
-        XCTAssertEqual(CSVFieldEscaper.escape("Pikachu"), "Pikachu")
-        XCTAssertEqual(CSVFieldEscaper.escape("a,b"), "\"a,b\"")
-        XCTAssertEqual(CSVFieldEscaper.escape("a\rb"), "\"a\rb\"")
-        XCTAssertEqual(CSVFieldEscaper.escape("=a,b"), "\"'=a,b\"")
+        #expect((CSVFieldEscaper.escape("Pikachu")) == "Pikachu")
+        #expect((CSVFieldEscaper.escape("a,b")) == "\"a,b\"")
+        #expect((CSVFieldEscaper.escape("a\rb")) == "\"a\rb\"")
+        #expect((CSVFieldEscaper.escape("=a,b")) == "\"'=a,b\"")
     }
 }

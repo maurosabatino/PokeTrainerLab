@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class CollectionImportTests: XCTestCase {
+@Suite(.serialized)
+final class CollectionImportTests {
     private let header = "Type;Locale;Id;Number;Name;Variant;Quantity"
 
+    @Test
     func test_parseDexSkipsZeroAndOtherListsAndReportsInvalidCounts() throws {
         let parsed = try ParseCollectionCSVUseCase().execute("""
         \(header)
@@ -12,32 +15,35 @@ final class CollectionImportTests: XCTestCase {
         wishlist;International;set1-2;2/100;Ivysaur;Normal;1
         collection;International;set1-3;3/100;Venusaur;Normal;-2
         """)
-        XCTAssertEqual(parsed.rows.count, 1)
-        XCTAssertEqual(parsed.rows.first?.quantity, 3)
-        XCTAssertEqual(parsed.skippedRows, 0)
-        XCTAssertEqual(parsed.zeroQuantityRows, 1)
-        XCTAssertEqual(parsed.nonCollectionRows, 1)
-        XCTAssertEqual(parsed.totalRows, 4)
-        XCTAssertEqual(parsed.issues.first?.line, 5)
-        XCTAssertEqual(parsed.issues.first?.reason, .invalidRow)
+        #expect((parsed.rows.count) == 1)
+        #expect((parsed.rows.first?.quantity) == 3)
+        #expect((parsed.skippedRows) == 0)
+        #expect((parsed.zeroQuantityRows) == 1)
+        #expect((parsed.nonCollectionRows) == 1)
+        #expect((parsed.totalRows) == 4)
+        #expect((parsed.issues.first?.line) == 5)
+        #expect((parsed.issues.first?.reason) == .invalidRow)
     }
 
+    @Test
     func test_parseHandlesBOMQuotedSemicolonsEscapedQuotesAndNewlines() throws {
         let parsed = try ParseCollectionCSVUseCase().execute("""
         \u{FEFF}\(header)\r
         collection;International;set1-1;1/100;"Bulba; \"\"the great\"\"
         saur";Normal;1
         """)
-        XCTAssertEqual(parsed.rows.first?.name, "Bulba; \"the great\"\nsaur")
-        XCTAssertEqual(parsed.rows.count, 1)
+        #expect((parsed.rows.first?.name) == "Bulba; \"the great\"\nsaur")
+        #expect((parsed.rows.count) == 1)
     }
 
+    @Test
     func test_parseRejectsUnclosedQuotesAndMissingOrDuplicateHeaders() {
-        XCTAssertThrowsError(try ParseCollectionCSVUseCase().execute(header + "\ncollection;International;set1-1;1;\"open"))
-        XCTAssertThrowsError(try ParseCollectionCSVUseCase().execute("Name;Quantity\nPineco;1"))
-        XCTAssertThrowsError(try ParseCollectionCSVUseCase().execute(header + ";Name"))
+        #expect(throws: (any Error).self) { _ = try ParseCollectionCSVUseCase().execute(header + "\ncollection;International;set1-1;1;\"open") }
+        #expect(throws: (any Error).self) { _ = try ParseCollectionCSVUseCase().execute("Name;Quantity\nPineco;1") }
+        #expect(throws: (any Error).self) { _ = try ParseCollectionCSVUseCase().execute(header + ";Name") }
     }
 
+    @Test
     func test_resolveNormalizesZeroPaddingAndPreservesFinishesAndDuplicateCounts() throws {
         let parsed = try ParseCollectionCSVUseCase().execute("""
         \(header)
@@ -50,16 +56,17 @@ final class CollectionImportTests: XCTestCase {
         let plan = ResolveCollectionImportUseCase().execute(
             parsed, cards: [card], internationalLanguage: .english, allowSyntheticVariants: true
         )
-        XCTAssertTrue(plan.issues.isEmpty)
-        XCTAssertEqual(plan.ownerships.count, 3)
-        XCTAssertEqual(plan.copiesCount, 10)
-        XCTAssertEqual(plan.ownerships.first { $0.variantID == card.id }?.copiesCount, 5)
-        XCTAssertEqual(plan.cards.first { $0.foil?.isReverse == true }?.identity.deckLimitID, card.identity.deckLimitID)
-        XCTAssertTrue(plan.cards.contains { $0.foil?.type == "Quick Ball Holo" })
-        XCTAssertEqual(Set(plan.cards.map(\.id)).count, 3)
-        XCTAssertEqual(plan.cards.first { $0.foil != nil }?.images, card.images)
+        #expect(plan.issues.isEmpty)
+        #expect((plan.ownerships.count) == 3)
+        #expect((plan.copiesCount) == 10)
+        #expect((plan.ownerships.first { $0.variantID == card.id }?.copiesCount) == 5)
+        #expect((plan.cards.first { $0.foil?.isReverse == true }?.identity.deckLimitID) == (card.identity.deckLimitID))
+        #expect(plan.cards.contains { $0.foil?.type == "Quick Ball Holo" })
+        #expect((Set(plan.cards.map(\.id)).count) == 3)
+        #expect((plan.cards.first { $0.foil != nil }?.images) == (card.images))
     }
 
+    @Test
     func testExactDexCrosswalkMapsLegacySetAndProviderNumber() throws {
         let parsed = try ParseCollectionCSVUseCase().execute("""
         \(header)
@@ -68,15 +75,16 @@ final class CollectionImportTests: XCTestCase {
         """)
         let first = TestCardFactory.make(.init(id: "lc-1", name: "Charizard", setCode: "lc"))
         let second = TestCardFactory.make(.init(id: "bwp-BW04", name: "Pikachu", setCode: "bwp",
-            collectorNumberFull: "BW04", collectorNumberNumerator: "BW04"))
+                                                collectorNumberFull: "BW04", collectorNumberNumerator: "BW04"))
         let resolver = ResolveCollectionImportUseCase()
-        XCTAssertEqual(resolver.setCode(for: parsed.rows[0]), "lc")
+        #expect((resolver.setCode(for: parsed.rows[0])) == "lc")
         let plan = resolver.execute(parsed, cards: [first, second], internationalLanguage: .english)
-        XCTAssertTrue(plan.issues.isEmpty)
-        XCTAssertEqual(plan.copiesCount, 3)
-        XCTAssertEqual(Set(plan.cards.map(\.id)), [first.id, second.id])
+        #expect(plan.issues.isEmpty)
+        #expect((plan.copiesCount) == 3)
+        #expect(Set(plan.cards.map(\.id)) == [first.id, second.id])
     }
 
+    @Test
     func test_resolveReportsUnsupportedLocaleMissingCardAndInconsistentID() throws {
         let parsed = try ParseCollectionCSVUseCase().execute("""
         \(header)
@@ -85,13 +93,14 @@ final class CollectionImportTests: XCTestCase {
         collection;International;set1-1;2/100;Bulbasaur;Normal;1
         """)
         let plan = ResolveCollectionImportUseCase().execute(parsed, cards: [TestCardFactory.make()], internationalLanguage: .english)
-        XCTAssertTrue(plan.ownerships.isEmpty)
-        XCTAssertEqual(plan.issues.map(\.reason), [.cardNotFound, .cardNotFound, .cardNotFound])
+        #expect(plan.ownerships.isEmpty)
+        #expect((plan.issues.map(\.reason)) == [.cardNotFound, .cardNotFound, .cardNotFound])
     }
 
     /// Reduced fixture with the real Dex export shape (UTF-16 is
     /// covered by the loader test): full header, Dex set codes,
     /// localized price, notes, a wishlist row and a Japanese row.
+    @Test
     func test_realDexShapeMapsSetsVariantsPriceNotesAndDeclaresRest() throws {
         let fullHeader = "Type;Category;Locale;Series;Set;Id;Number;Name;Variant;"
             + "Rarity;Illustrator;Quantity;Price;Note 1;Note 2;Note 3;Note 4;Note 5"
@@ -114,17 +123,17 @@ final class CollectionImportTests: XCTestCase {
         let parsed = try ParseCollectionCSVUseCase().execute(
             ([fullHeader] + rows).joined(separator: "\n")
         )
-        XCTAssertEqual(parsed.totalRows, 7)
-        XCTAssertEqual(parsed.rows.count, 5)
-        XCTAssertEqual(parsed.nonCollectionRows, 1)
-        XCTAssertEqual(parsed.zeroQuantityRows, 1)
-        XCTAssertEqual(parsed.rows.first?.priceEUR, 11.57)
-        XCTAssertEqual(parsed.rows.first?.notes, ["binder A"])
+        #expect((parsed.totalRows) == 7)
+        #expect((parsed.rows.count) == 5)
+        #expect((parsed.nonCollectionRows) == 1)
+        #expect((parsed.zeroQuantityRows) == 1)
+        #expect((parsed.rows.first?.priceEUR) == 11.57)
+        #expect((parsed.rows.first?.notes) == ["binder A"])
         let resolver = ResolveCollectionImportUseCase()
-        XCTAssertEqual(resolver.setCode(for: parsed.rows[0]), "sv03")
-        XCTAssertEqual(resolver.setCode(for: parsed.rows[1]), "me01")
-        XCTAssertEqual(resolver.setCode(for: parsed.rows[2]), "30th")
-        XCTAssertEqual(resolver.setCode(for: parsed.rows[3]), "sv10.5b")
+        #expect((resolver.setCode(for: parsed.rows[0])) == "sv03")
+        #expect((resolver.setCode(for: parsed.rows[1])) == "me01")
+        #expect((resolver.setCode(for: parsed.rows[2])) == "30th")
+        #expect((resolver.setCode(for: parsed.rows[3])) == "sv10.5b")
         func card(_ id: String, _ set: String, _ number: String, _ foil: CardFoil?) -> PokemonCard {
             TestCardFactory.make(.init(
                 id: id, setCode: set, collectorNumberFull: number,
@@ -149,16 +158,17 @@ final class CollectionImportTests: XCTestCase {
             ))
         ]
         let plan = resolver.execute(parsed, cards: cards, internationalLanguage: .english)
-        XCTAssertEqual(plan.ownerships.count, 5)
-        XCTAssertEqual(plan.copiesCount, 6)
-        XCTAssertTrue(plan.issues.isEmpty)
-        XCTAssertTrue(plan.syntheticVariantIDs.isEmpty)
-        XCTAssertEqual(plan.ledgerEntries.count, 5)
-        XCTAssertEqual(plan.ledgerValueEUR, 11.57 * 2 + 0.10 + 49.41 + 23.18, accuracy: 0.001)
+        #expect((plan.ownerships.count) == 5)
+        #expect((plan.copiesCount) == 6)
+        #expect(plan.issues.isEmpty)
+        #expect(plan.syntheticVariantIDs.isEmpty)
+        #expect((plan.ledgerEntries.count) == 5)
+        #expect(isApproximatelyEqual(plan.ledgerValueEUR, 11.57 * 2 + 0.10 + 49.41 + 23.18, accuracy: 0.001))
         let again = resolver.execute(parsed, cards: cards, internationalLanguage: .english)
-        XCTAssertEqual(plan.ledgerEntries.map(\.id), again.ledgerEntries.map(\.id))
+        #expect((plan.ledgerEntries.map(\.id)) == (again.ledgerEntries.map(\.id)))
     }
 
+    @Test
     func test_importHoloForMoltresUsesStamped011AndKeeps130Separate() throws {
         let parsed = try ParseCollectionCSVUseCase().execute("""
         \(header)
@@ -177,19 +187,17 @@ final class CollectionImportTests: XCTestCase {
         let plan = ResolveCollectionImportUseCase().execute(
             parsed, cards: [regular, illustration], internationalLanguage: italian, allowSyntheticVariants: true
         )
-        XCTAssertTrue(plan.issues.isEmpty)
-        XCTAssertTrue(plan.syntheticVariantIDs.isEmpty)
-        XCTAssertEqual(
-            Dictionary(uniqueKeysWithValues: plan.ownerships.map { ($0.variantID, $0.copiesCount) }),
-            [regular.id: 2, illustration.id: 1]
-        )
-        XCTAssertEqual(Set(plan.ledgerEntries.map(\.variantID)), [regular.id, illustration.id])
+        #expect(plan.issues.isEmpty)
+        #expect(plan.syntheticVariantIDs.isEmpty)
+        #expect(Dictionary(uniqueKeysWithValues: plan.ownerships.map { ($0.variantID, $0.copiesCount) }) == [regular.id: 2, illustration.id: 1])
+        #expect(Set(plan.ledgerEntries.map(\.variantID)) == [regular.id, illustration.id])
     }
 
+    @Test
     func test_internationalUsesSelectedLanguageWithoutChangingExplicitLocales() {
         let resolver = ResolveCollectionImportUseCase()
-        XCTAssertEqual(resolver.language(for: "International", internationalLanguage: .appDefault), .appDefault)
-        XCTAssertEqual(resolver.language(for: "English", internationalLanguage: .appDefault), .english)
-        XCTAssertNil(resolver.language(for: "unknown", internationalLanguage: .appDefault))
+        #expect((resolver.language(for: "International", internationalLanguage: .appDefault)) == .appDefault)
+        #expect((resolver.language(for: "English", internationalLanguage: .appDefault)) == .english)
+        #expect((resolver.language(for: "unknown", internationalLanguage: .appDefault)) == nil)
     }
 }

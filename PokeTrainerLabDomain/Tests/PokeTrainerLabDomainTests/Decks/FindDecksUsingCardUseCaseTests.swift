@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class FindDecksUsingCardUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class FindDecksUsingCardUseCaseTests {
     private let useCase = FindDecksUsingCardUseCase()
 
     private func deckCard(
@@ -19,6 +21,7 @@ final class FindDecksUsingCardUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func test_exactPrintingInDeck_returnsUsageWithQuantity() {
         let card = TestCardFactory.make(.init(id: "sv1-196", name: "Ultra Ball", cardType: .trainer))
         let deck = Deck(name: "Charizard", cards: [
@@ -27,12 +30,13 @@ final class FindDecksUsingCardUseCaseTests: XCTestCase {
 
         let usages = useCase.execute(card: card, decks: [deck])
 
-        XCTAssertEqual(usages.count, 1)
-        XCTAssertEqual(usages.first?.deck.id, deck.id)
-        XCTAssertEqual(usages.first?.requiredQuantity, 4)
-        XCTAssertEqual(usages.first?.usesExactPrinting, true)
+        #expect((usages.count) == 1)
+        #expect((usages.first?.deck.id) == (deck.id))
+        #expect((usages.first?.requiredQuantity) == 4)
+        #expect((usages.first?.usesExactPrinting) == true)
     }
 
+    @Test
     func test_equivalentPrintingWithSameDeckLimitID_matchesWithoutExactPrinting() {
         let card = TestCardFactory.make(.init(id: "meg-114", name: "Ultra Ball", cardType: .trainer))
         let deck = Deck(name: "Gardevoir", cards: [
@@ -41,21 +45,23 @@ final class FindDecksUsingCardUseCaseTests: XCTestCase {
 
         let usages = useCase.execute(card: card, decks: [deck])
 
-        XCTAssertEqual(usages.count, 1)
-        XCTAssertEqual(usages.first?.requiredQuantity, 3)
-        XCTAssertEqual(usages.first?.usesExactPrinting, false)
+        #expect((usages.count) == 1)
+        #expect((usages.first?.requiredQuantity) == 3)
+        #expect((usages.first?.usesExactPrinting) == false)
     }
 
+    @Test
     func test_noDeckUsesCard_returnsEmpty() {
         let card = TestCardFactory.make(.init(id: "sv1-196", name: "Ultra Ball", cardType: .trainer))
         let deck = Deck(name: "Charizard", cards: [
             deckCard(variantID: "p1", deckLimitID: "deck_pikachu", section: .pokemon, quantity: 4)
         ])
 
-        XCTAssertTrue(useCase.execute(card: card, decks: [deck]).isEmpty)
-        XCTAssertTrue(useCase.execute(card: card, decks: []).isEmpty)
+        #expect(useCase.execute(card: card, decks: [deck]).isEmpty)
+        #expect(useCase.execute(card: card, decks: []).isEmpty)
     }
 
+    @Test
     func test_multipleDecks_sortedByNameWithPerDeckQuantities() {
         let card = TestCardFactory.make(.init(id: "sv1-196", name: "Ultra Ball", cardType: .trainer))
         let limitID = card.identity.deckLimitID
@@ -67,11 +73,12 @@ final class FindDecksUsingCardUseCaseTests: XCTestCase {
 
         let usages = useCase.execute(card: card, decks: [zeta, unused, alpha])
 
-        XCTAssertEqual(usages.map(\.deck.name), ["Alpha", "Zeta"])
-        XCTAssertEqual(usages.map(\.requiredQuantity), [4, 2])
-        XCTAssertEqual(usages.map(\.usesExactPrinting), [false, true])
+        #expect((usages.map(\.deck.name)) == ["Alpha", "Zeta"])
+        #expect((usages.map(\.requiredQuantity)) == [4, 2])
+        #expect((usages.map(\.usesExactPrinting)) == [false, true])
     }
 
+    @Test
     func test_mixedPrintingsInSameDeck_quantitiesAreSummed() {
         let card = TestCardFactory.make(.init(id: "meg-114", name: "Ultra Ball", cardType: .trainer))
         let limitID = card.identity.deckLimitID
@@ -82,11 +89,12 @@ final class FindDecksUsingCardUseCaseTests: XCTestCase {
 
         let usages = useCase.execute(card: card, decks: [deck])
 
-        XCTAssertEqual(usages.count, 1)
-        XCTAssertEqual(usages.first?.requiredQuantity, 4)
-        XCTAssertEqual(usages.first?.usesExactPrinting, true)
+        #expect((usages.count) == 1)
+        #expect((usages.first?.requiredQuantity) == 4)
+        #expect((usages.first?.usesExactPrinting) == true)
     }
 
+    @Test
     func test_basicEnergy_matchesDecksPlayingIt() {
         let energy = TestCardFactory.make(
             .init(id: "sve-2", name: "Fire Energy", cardType: .energy, energyKind: .basic)
@@ -102,17 +110,18 @@ final class FindDecksUsingCardUseCaseTests: XCTestCase {
 
         let usages = useCase.execute(card: energy, decks: [deck])
 
-        XCTAssertEqual(usages.count, 1)
-        XCTAssertEqual(usages.first?.requiredQuantity, 8)
-        XCTAssertEqual(usages.first?.usesExactPrinting, false)
+        #expect((usages.count) == 1)
+        #expect((usages.first?.requiredQuantity) == 8)
+        #expect((usages.first?.usesExactPrinting) == false)
     }
 
+    @Test
     func test_differentCardWithSimilarName_doesNotMatch() {
         let card = TestCardFactory.make(.init(id: "sv1-196", name: "Ultra Ball", cardType: .trainer))
         let deck = Deck(name: "Charizard", cards: [
             deckCard(variantID: "sv1-197", deckLimitID: "deck_great ball", quantity: 4)
         ])
 
-        XCTAssertTrue(useCase.execute(card: card, decks: [deck]).isEmpty)
+        #expect(useCase.execute(card: card, decks: [deck]).isEmpty)
     }
 }

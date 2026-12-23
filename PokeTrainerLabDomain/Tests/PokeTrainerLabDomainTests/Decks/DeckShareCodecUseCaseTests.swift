@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class DeckShareCodecUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class DeckShareCodecUseCaseTests {
     private let codec = DeckShareCodecUseCase()
 
     private func samplePayload() -> DeckSharePayload {
@@ -12,56 +14,62 @@ final class DeckShareCodecUseCaseTests: XCTestCase {
         ])
     }
 
+    @Test
     func testRoundTripPreservesPayload() throws {
         let encoded = try codec.encode(samplePayload())
-        XCTAssertTrue(encoded.text.hasPrefix("PTLDECK1."))
-        XCTAssertTrue(encoded.fitsQRCode)
-        XCTAssertEqual(try codec.decode(encoded.text), samplePayload())
+        #expect(encoded.text.hasPrefix("PTLDECK1."))
+        #expect(encoded.fitsQRCode)
+        #expect((try codec.decode(encoded.text)) == samplePayload())
     }
 
+    @Test
     func testDecklistTextParsesWithExistingParser() throws {
         let decoded = try codec.decode(codec.encode(samplePayload()).text)
         let parsed = ParseDeckImportUseCase().execute(text: decoded.decklistText)
-        XCTAssertEqual(parsed.lines.count, 3)
-        XCTAssertEqual(parsed.lines.first?.section, .pokemon)
-        XCTAssertEqual(decoded.totalCards, 16)
+        #expect((parsed.lines.count) == 3)
+        #expect((parsed.lines.first?.section) == .pokemon)
+        #expect((decoded.totalCards) == 16)
     }
 
+    @Test
     func testTamperedPayloadFailsChecksum() throws {
         var text = try codec.encode(samplePayload()).text
         let index = text.index(text.startIndex, offsetBy: 12)
         text.replaceSubrange(index...index, with: text[index] == "A" ? "B" : "A")
-        XCTAssertThrowsError(try codec.decode(text)) { error in
-            XCTAssertTrue(
-                error as? DeckShareCodecError == .checksumMismatch
-                    || error as? DeckShareCodecError == .malformedPayload
-            )
+        #expect() { _ = try codec.decode(text) } throws: { error in
+            #expect(error as? DeckShareCodecError == .checksumMismatch
+                || error as? DeckShareCodecError == .malformedPayload)
+            return true
         }
     }
 
+    @Test
     func testUnsupportedVersionIsDeclared() throws {
         let text = try codec.encode(samplePayload()).text
             .replacingOccurrences(of: "PTLDECK1.", with: "PTLDECK99.")
-        XCTAssertThrowsError(try codec.decode(text)) { error in
-            XCTAssertEqual(error as? DeckShareCodecError, .unsupportedVersion(99))
+        #expect() { _ = try codec.decode(text) } throws: { error in
+            #expect((error as? DeckShareCodecError) == .unsupportedVersion(99))
+            return true
         }
     }
 
+    @Test
     func testEmptyDeckAndGarbageAreRejected() {
-        XCTAssertThrowsError(try codec.encode(DeckSharePayload(deckName: "Vuoto", lines: []))) { error in
-            XCTAssertEqual(error as? DeckShareCodecError, .emptyDeck)
+        #expect() { _ = try codec.encode(DeckSharePayload(deckName: "Vuoto", lines: [])) } throws: { error in
+            #expect((error as? DeckShareCodecError) == .emptyDeck)
+            return true
         }
-        XCTAssertThrowsError(try codec.decode("non un codice")) { error in
-            XCTAssertEqual(error as? DeckShareCodecError, .malformedPayload)
+        #expect() { _ = try codec.decode("non un codice") } throws: { error in
+            #expect((error as? DeckShareCodecError) == .malformedPayload)
+            return true
         }
-        XCTAssertThrowsError(try codec.decode(String(repeating: "a", count: 20_001))) { error in
-            XCTAssertEqual(
-                error as? DeckShareCodecError,
-                .payloadTooLarge(limit: DeckSharePayload.maxEncodedCharacters)
-            )
+        #expect() { _ = try codec.decode(String(repeating: "a", count: 20_001)) } throws: { error in
+            #expect((error as? DeckShareCodecError) == .payloadTooLarge(limit: DeckSharePayload.maxEncodedCharacters))
+            return true
         }
     }
 
+    @Test
     func testOversizedDeckDoesNotClaimToFitQR() throws {
         // Deterministic pseudo-random names defeat compression, like a
         // deck full of long unresolved lines would.
@@ -74,13 +82,14 @@ final class DeckShareCodecUseCaseTests: XCTestCase {
             )
         }
         let encoded = try codec.encode(DeckSharePayload(deckName: "Grande", lines: lines))
-        XCTAssertGreaterThan(encoded.characterCount, DeckSharePayload.qrCharacterLimit)
-        XCTAssertFalse(encoded.fitsQRCode)
-        XCTAssertEqual(try codec.decode(encoded.text).lines.count, 120)
+        #expect((encoded.characterCount) > (DeckSharePayload.qrCharacterLimit))
+        #expect(!(encoded.fitsQRCode))
+        #expect((try codec.decode(encoded.text).lines.count) == 120)
     }
 }
 
 extension DeckShareCodecUseCaseTests {
+    @Test
     func testNewlineControlAndEmptyTokenFieldsAreRejected() {
         let codec = DeckShareCodecUseCase()
         func payload(
@@ -95,13 +104,13 @@ extension DeckShareCodecUseCaseTests {
             ])
         }
         // A newline in a rendered field would inject a decklist line.
-        XCTAssertThrowsError(try codec.encode(payload(name: "Charmander\n60 Evil SVE 1")))
-        XCTAssertThrowsError(try codec.encode(payload(name: "Char\u{0007}mander")))
-        XCTAssertThrowsError(try codec.encode(payload(deckName: "Deck\n60 Evil SVE 1")))
-        XCTAssertThrowsError(try codec.encode(payload(setCode: "")))
-        XCTAssertThrowsError(try codec.encode(payload(setCode: "ME W")))
-        XCTAssertThrowsError(try codec.encode(payload(collectorNumber: "")))
-        XCTAssertThrowsError(try codec.encode(payload(collectorNumber: "  ")))
-        XCTAssertNoThrow(try codec.encode(payload()))
+        #expect(throws: (any Error).self) { _ = try codec.encode(payload(name: "Charmander\n60 Evil SVE 1")) }
+        #expect(throws: (any Error).self) { _ = try codec.encode(payload(name: "Char\u{0007}mander")) }
+        #expect(throws: (any Error).self) { _ = try codec.encode(payload(deckName: "Deck\n60 Evil SVE 1")) }
+        #expect(throws: (any Error).self) { _ = try codec.encode(payload(setCode: "")) }
+        #expect(throws: (any Error).self) { _ = try codec.encode(payload(setCode: "ME W")) }
+        #expect(throws: (any Error).self) { _ = try codec.encode(payload(collectorNumber: "")) }
+        #expect(throws: (any Error).self) { _ = try codec.encode(payload(collectorNumber: "  ")) }
+        #expect(throws: Never.self) { _ = try codec.encode(payload()) }
     }
 }

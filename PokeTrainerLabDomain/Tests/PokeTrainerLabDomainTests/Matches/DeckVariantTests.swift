@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class DeckVariantTests: XCTestCase {
+@Suite(.serialized)
+final class DeckVariantTests {
     private let deckID = UUID()
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
@@ -31,38 +33,32 @@ final class DeckVariantTests: XCTestCase {
         )
     }
 
+    @Test
     func test_entries_aggregateByDeckLimitIDAndHashIsOrderIndependent() {
         let first = deck(cards: [("boss", 2), ("ultra-ball", 4), ("boss", 1)])
         let second = deck(cards: [("ultra-ball", 4), ("boss", 3)])
 
-        XCTAssertEqual(
-            DeckVariant.entries(for: first),
-            [
-                DeckVariantEntry(deckLimitID: "boss", quantity: 3),
-                DeckVariantEntry(deckLimitID: "ultra-ball", quantity: 4)
-            ]
-        )
-        XCTAssertEqual(DeckVariant.contentHash(for: first), DeckVariant.contentHash(for: second))
-        XCTAssertNotEqual(
-            DeckVariant.contentHash(for: first),
-            DeckVariant.contentHash(for: deck(cards: [("boss", 4), ("ultra-ball", 4)]))
-        )
+        #expect((DeckVariant.entries(for: first)) == [
+            DeckVariantEntry(deckLimitID: "boss", quantity: 3),
+            DeckVariantEntry(deckLimitID: "ultra-ball", quantity: 4)
+        ])
+        #expect((DeckVariant.contentHash(for: first)) == (DeckVariant.contentHash(for: second)))
+        #expect((DeckVariant.contentHash(for: first)) != (DeckVariant.contentHash(for: deck(cards: [("boss", 4), ("ultra-ball", 4)]))))
     }
 
+    @Test
     func test_diff_reportsAddedAndRemovedCopies() {
         let old = DeckVariant(deckID: deckID, name: "v1", entries: DeckVariant.entries(for: deck(cards: [("boss", 2), ("ultra-ball", 4)])))
         let new = DeckVariant(deckID: deckID, name: "v2", entries: DeckVariant.entries(for: deck(cards: [("boss", 3), ("iono", 2)])))
 
-        XCTAssertEqual(
-            new.diff(from: old),
-            [
-                DeckVariantDiffEntry(deckLimitID: "boss", quantityDelta: 1),
-                DeckVariantDiffEntry(deckLimitID: "iono", quantityDelta: 2),
-                DeckVariantDiffEntry(deckLimitID: "ultra-ball", quantityDelta: -4)
-            ]
-        )
+        #expect((new.diff(from: old)) == [
+            DeckVariantDiffEntry(deckLimitID: "boss", quantityDelta: 1),
+            DeckVariantDiffEntry(deckLimitID: "iono", quantityDelta: 2),
+            DeckVariantDiffEntry(deckLimitID: "ultra-ball", quantityDelta: -4)
+        ])
     }
 
+    @Test
     func test_resolve_createsFirstVariantSilently() {
         let resolution = ResolveDeckVariantUseCase().execute(DeckVariantResolutionInput(
             deck: deck(cards: [("boss", 2)]),
@@ -72,13 +68,15 @@ final class DeckVariantTests: XCTestCase {
         ))
 
         guard case .saveSilently(let variant) = resolution else {
-            return XCTFail("Expected silent creation, got \(resolution)")
+            Issue.record(Comment(rawValue: "Expected silent creation, got \(resolution)"))
+            return
         }
-        XCTAssertEqual(variant.name, "v1")
-        XCTAssertTrue(variant.isCurrent)
-        XCTAssertEqual(variant.createdAt, now)
+        #expect((variant.name) == "v1")
+        #expect(variant.isCurrent)
+        #expect((variant.createdAt) == now)
     }
 
+    @Test
     func test_resolve_reusesVariantWithSameHashAndUnarchivesIt() {
         let currentDeck = deck(cards: [("boss", 2)])
         var archived = DeckVariant(
@@ -95,13 +93,15 @@ final class DeckVariantTests: XCTestCase {
         ))
 
         guard case .reuse(let variant) = resolution else {
-            return XCTFail("Expected reuse, got \(resolution)")
+            Issue.record(Comment(rawValue: "Expected reuse, got \(resolution)"))
+            return
         }
-        XCTAssertEqual(variant.id, archived.id)
-        XCTAssertTrue(variant.isCurrent)
-        XCTAssertNil(variant.archivedAt)
+        #expect((variant.id) == (archived.id))
+        #expect(variant.isCurrent)
+        #expect((variant.archivedAt) == nil)
     }
 
+    @Test
     func test_resolve_updatesSnapshotSilentlyWhenCurrentHasNoMatches() {
         let stored = DeckVariant(
             deckID: deckID, name: "Mia lista", entries: DeckVariant.entries(for: deck(cards: [("boss", 2)]))
@@ -115,13 +115,15 @@ final class DeckVariantTests: XCTestCase {
         ))
 
         guard case .saveSilently(let variant) = resolution else {
-            return XCTFail("Expected silent update, got \(resolution)")
+            Issue.record(Comment(rawValue: "Expected silent update, got \(resolution)"))
+            return
         }
-        XCTAssertEqual(variant.id, stored.id)
-        XCTAssertEqual(variant.name, "Mia lista")
-        XCTAssertEqual(variant.entries, [DeckVariantEntry(deckLimitID: "boss", quantity: 3)])
+        #expect((variant.id) == (stored.id))
+        #expect((variant.name) == "Mia lista")
+        #expect((variant.entries) == [DeckVariantEntry(deckLimitID: "boss", quantity: 3)])
     }
 
+    @Test
     func test_resolve_proposesNewVariantWhenCurrentHasMatches() {
         let stored = DeckVariant(
             deckID: deckID, name: "v1", entries: DeckVariant.entries(for: deck(cards: [("boss", 2), ("ultra-ball", 4)]))
@@ -135,14 +137,16 @@ final class DeckVariantTests: XCTestCase {
         ))
 
         guard case .proposalNeeded(let proposal) = resolution else {
-            return XCTFail("Expected proposal, got \(resolution)")
+            Issue.record(Comment(rawValue: "Expected proposal, got \(resolution)"))
+            return
         }
-        XCTAssertEqual(proposal.parentVariantID, stored.id)
-        XCTAssertEqual(proposal.diff, [DeckVariantDiffEntry(deckLimitID: "boss", quantityDelta: 1)])
-        XCTAssertEqual(proposal.suggestedName, "v2 · +1 boss")
-        XCTAssertEqual(proposal.makeVariant(createdAt: now).entries.first?.quantity, 3)
+        #expect((proposal.parentVariantID) == (stored.id))
+        #expect((proposal.diff) == [DeckVariantDiffEntry(deckLimitID: "boss", quantityDelta: 1)])
+        #expect((proposal.suggestedName) == "v2 · +1 boss")
+        #expect((proposal.makeVariant(createdAt: now).entries.first?.quantity) == 3)
     }
 
+    @Test
     func test_statistics_byVariantAndFirstSecondSplit() {
         let variantA = UUID()
         let variantB = UUID()
@@ -154,26 +158,28 @@ final class DeckVariantTests: XCTestCase {
         ]
         let useCase = ComputeMatchStatisticsUseCase()
 
-        XCTAssertEqual(useCase.byVariant(matches: matches).entries[variantA], MatchStatistics(wins: 1, losses: 1))
-        XCTAssertEqual(useCase.byVariant(matches: matches).entries[variantB], MatchStatistics(wins: 1))
+        #expect((useCase.byVariant(matches: matches).entries[variantA]) == MatchStatistics(wins: 1, losses: 1))
+        #expect((useCase.byVariant(matches: matches).entries[variantB]) == MatchStatistics(wins: 1))
         let split = useCase.firstSecondSplit(matches: matches)
-        XCTAssertEqual(split.goingFirst, MatchStatistics(wins: 2))
-        XCTAssertEqual(split.goingSecond, MatchStatistics(losses: 1))
-        XCTAssertEqual(split.unknownCount, 1)
-        XCTAssertEqual(useCase.overall(matches: matches).totalMatches, 4)
+        #expect((split.goingFirst) == MatchStatistics(wins: 2))
+        #expect((split.goingSecond) == MatchStatistics(losses: 1))
+        #expect((split.unknownCount) == 1)
+        #expect((useCase.overall(matches: matches).totalMatches) == 4)
     }
 
+    @Test
     func test_wilsonIntervalAndSmallSample() {
         let stats = MatchStatistics(wins: 13, losses: 8)
         let interval = stats.winRateWilsonInterval
 
-        XCTAssertFalse(stats.isSmallSample)
-        XCTAssertEqual(interval?.lowerBound ?? 0, 0.408, accuracy: 0.01)
-        XCTAssertEqual(interval?.upperBound ?? 0, 0.792, accuracy: 0.01)
-        XCTAssertTrue(MatchStatistics(wins: 2, losses: 1).isSmallSample)
-        XCTAssertNil(MatchStatistics.empty.winRateWilsonInterval)
+        #expect(!(stats.isSmallSample))
+        #expect(isApproximatelyEqual(interval?.lowerBound ?? 0, 0.408, accuracy: 0.01))
+        #expect(isApproximatelyEqual(interval?.upperBound ?? 0, 0.792, accuracy: 0.01))
+        #expect(MatchStatistics(wins: 2, losses: 1).isSmallSample)
+        #expect((MatchStatistics.empty.winRateWilsonInterval) == nil)
     }
 
+    @Test
     func test_legacyMatchJSONDecodesWithoutVariantFields() throws {
         let json = """
         {"id":"\(UUID().uuidString)","deckID":"\(deckID.uuidString)",
@@ -184,7 +190,7 @@ final class DeckVariantTests: XCTestCase {
         decoder.dateDecodingStrategy = .secondsSince1970
         let record = try decoder.decode(MatchRecord.self, from: Data(json.utf8))
 
-        XCTAssertNil(record.deckVariantID)
-        XCTAssertNil(record.wentFirst)
+        #expect((record.deckVariantID) == nil)
+        #expect((record.wentFirst) == nil)
     }
 }

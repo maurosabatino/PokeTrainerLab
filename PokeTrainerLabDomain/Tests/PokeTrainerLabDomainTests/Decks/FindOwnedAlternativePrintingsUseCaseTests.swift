@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class AlternativePrintingsUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class AlternativePrintingsUseCaseTests {
     private let useCase = FindOwnedAlternativePrintingsUseCase()
 
+    @Test
     func test_ownedPrintingInAnotherSet_isReportedWithOwnedCopies() {
         let inDeck = TestCardFactory.make(.init(
             id: "sv1-100", name: "Boss's Orders", cardType: .trainer,
@@ -22,13 +25,14 @@ final class AlternativePrintingsUseCaseTests: XCTestCase {
             cardsByVariantID: ["sv1-100": inDeck, "meg-172": alternative]
         )
 
-        XCTAssertEqual(result.count, 1)
-        XCTAssertEqual(result.first?.deckCardID, deckCard.id)
-        XCTAssertEqual(result.first?.deckLimitID, inDeck.identity.deckLimitID)
-        XCTAssertEqual(result.first?.alternatives.map(\.card.id), ["meg-172"])
-        XCTAssertEqual(result.first?.alternatives.first?.ownedCopies, 3)
+        #expect((result.count) == 1)
+        #expect((result.first?.deckCardID) == (deckCard.id))
+        #expect((result.first?.deckLimitID) == (inDeck.identity.deckLimitID))
+        #expect((result.first?.alternatives.map(\.card.id)) == ["meg-172"])
+        #expect((result.first?.alternatives.first?.ownedCopies) == 3)
     }
 
+    @Test
     func test_noOwnedAlternative_returnsNoEntry() {
         let inDeck = TestCardFactory.make(.init(id: "p1", name: "Pikachu"))
         let deck = Deck(name: "X", cards: [makeDeckCard(for: inDeck, section: .pokemon, quantity: 4)])
@@ -39,9 +43,10 @@ final class AlternativePrintingsUseCaseTests: XCTestCase {
             cardsByVariantID: ["p1": inDeck]
         )
 
-        XCTAssertTrue(result.isEmpty)
+        #expect(result.isEmpty)
     }
 
+    @Test
     func test_alternativeInCatalogButNotOwned_isExcluded() {
         let inDeck = TestCardFactory.make(.init(id: "p1", name: "Pikachu", setAbbreviation: "SVI"))
         let notOwned = TestCardFactory.make(.init(id: "p2", name: "Pikachu", setAbbreviation: "MEG"))
@@ -54,9 +59,10 @@ final class AlternativePrintingsUseCaseTests: XCTestCase {
             cardsByVariantID: ["p1": inDeck, "p2": notOwned, "p3": zeroCopies]
         )
 
-        XCTAssertTrue(result.isEmpty)
+        #expect(result.isEmpty)
     }
 
+    @Test
     func test_printingAlreadyInDeck_isNotAnAlternative() {
         let first = TestCardFactory.make(.init(id: "p1", name: "Pikachu", setAbbreviation: "SVI"))
         let second = TestCardFactory.make(.init(id: "p2", name: "Pikachu", setAbbreviation: "MEG"))
@@ -74,9 +80,10 @@ final class AlternativePrintingsUseCaseTests: XCTestCase {
             cardsByVariantID: ["p1": first, "p2": second]
         )
 
-        XCTAssertTrue(result.isEmpty)
+        #expect(result.isEmpty)
     }
 
+    @Test
     func test_basicEnergy_hasNoAlternatives() {
         let inDeck = TestCardFactory.make(.init(
             id: "e1", name: "Basic Lightning Energy", cardType: .energy,
@@ -94,9 +101,10 @@ final class AlternativePrintingsUseCaseTests: XCTestCase {
             cardsByVariantID: ["e1": inDeck, "e2": alternative]
         )
 
-        XCTAssertTrue(result.isEmpty)
+        #expect(result.isEmpty)
     }
 
+    @Test
     func test_specialEnergy_keepsOwnedAlternatives() {
         let inDeck = TestCardFactory.make(.init(
             id: "e1", name: "Jet Energy", cardType: .energy,
@@ -114,10 +122,11 @@ final class AlternativePrintingsUseCaseTests: XCTestCase {
             cardsByVariantID: ["e1": inDeck, "e2": alternative]
         )
 
-        XCTAssertEqual(result.first?.alternatives.map(\.card.id), ["e2"])
-        XCTAssertEqual(result.first?.alternatives.first?.ownedCopies, 1)
+        #expect((result.first?.alternatives.map(\.card.id)) == ["e2"])
+        #expect((result.first?.alternatives.first?.ownedCopies) == 1)
     }
 
+    @Test
     func test_multipleAlternatives_sortedBySetThenCollectorNumber() {
         let inDeck = TestCardFactory.make(.init(id: "p1", name: "Pikachu", setAbbreviation: "SVI"))
         let megHigh = TestCardFactory.make(.init(
@@ -144,10 +153,11 @@ final class AlternativePrintingsUseCaseTests: XCTestCase {
             cardsByVariantID: ["p1": inDeck, "p2": megHigh, "p3": megLow, "p4": pal]
         )
 
-        XCTAssertEqual(result.first?.alternatives.map(\.card.id), ["p3", "p2", "p4"])
-        XCTAssertEqual(result.first?.alternatives.map(\.ownedCopies), [2, 1, 1])
+        #expect((result.first?.alternatives.map(\.card.id)) == ["p3", "p2", "p4"])
+        #expect((result.first?.alternatives.map(\.ownedCopies)) == [2, 1, 1])
     }
 
+    @Test
     func test_ownedVariantMissingFromCatalog_isIgnored() {
         let inDeck = TestCardFactory.make(.init(id: "p1", name: "Pikachu"))
         let deck = Deck(name: "X", cards: [makeDeckCard(for: inDeck, section: .pokemon, quantity: 4)])
@@ -158,7 +168,7 @@ final class AlternativePrintingsUseCaseTests: XCTestCase {
             cardsByVariantID: ["p1": inDeck]
         )
 
-        XCTAssertTrue(result.isEmpty)
+        #expect(result.isEmpty)
     }
 
     private func makeDeckCard(

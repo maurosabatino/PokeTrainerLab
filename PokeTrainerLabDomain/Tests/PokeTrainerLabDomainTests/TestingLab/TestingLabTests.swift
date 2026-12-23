@@ -1,8 +1,9 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class TestingLabTests: XCTestCase {
+@Suite(.serialized)
+final class TestingLabTests {
     private let deckID = UUID()
 
     private func match(
@@ -18,6 +19,7 @@ final class TestingLabTests: XCTestCase {
 
     // MARK: - Gauntlet
 
+    @Test
     func testGauntletCoverageCountsOnlyExactVariantAndOrdersByPriority() {
         let variantID = UUID()
         let otherVariantID = UUID()
@@ -43,30 +45,32 @@ final class TestingLabTests: XCTestCase {
         let coverage = ComputeGauntletCoverageUseCase().execute(
             targets: targets, matches: matches, deckID: deckID, variantID: variantID
         )
-        XCTAssertEqual(coverage.map(\.target.archetypeName), [
+        #expect((coverage.map(\.target.archetypeName)) == [
             "Charizard ex", "Gardevoir ex", "Dragapult ex"
         ])
-        XCTAssertEqual(coverage[0].playedGames, 2)
-        XCTAssertEqual(coverage[0].remainingGames, 3)
-        XCTAssertEqual(coverage[0].record, MatchStatistics(wins: 1, losses: 1, ties: 0))
-        XCTAssertFalse(coverage[0].isCovered)
-        XCTAssertTrue(coverage[2].isCovered)
-        XCTAssertEqual(coverage[2].priorityScore, 0)
-        XCTAssertEqual(coverage[2].coverageFraction, 1)
+        #expect((coverage[0].playedGames) == 2)
+        #expect((coverage[0].remainingGames) == 3)
+        #expect((coverage[0].record) == MatchStatistics(wins: 1, losses: 1, ties: 0))
+        #expect(!(coverage[0].isCovered))
+        #expect(coverage[2].isCovered)
+        #expect((coverage[2].priorityScore) == 0)
+        #expect((coverage[2].coverageFraction) == 1)
     }
 
+    @Test
     func testGauntletTargetClampsAndSanitizes() {
         let target = GauntletTarget(
             deckID: deckID, archetypeName: "  Lugia VSTAR ", targetGames: 500,
             metaSharePercent: 140
         )
-        XCTAssertEqual(target.archetypeName, "Lugia VSTAR")
-        XCTAssertEqual(target.targetGames, GauntletTarget.targetGamesRange.upperBound)
-        XCTAssertEqual(target.metaSharePercent, 100)
+        #expect((target.archetypeName) == "Lugia VSTAR")
+        #expect((target.targetGames) == (GauntletTarget.targetGamesRange.upperBound))
+        #expect((target.metaSharePercent) == 100)
     }
 
     // MARK: - Diff vs meta
 
+    @Test
     func testMetaDiffInclusionDeviationsAndDeclaredSample() {
         let descriptor = MetaSampleDescriptor(
             format: .standard,
@@ -101,29 +105,30 @@ final class TestingLabTests: XCTestCase {
             variantEntries: variant, archetypeName: "charizard ex",
             publishedLists: lists, descriptor: descriptor
         )
-        XCTAssertEqual(diff.sampleLists, 3)
-        XCTAssertEqual(diff.excludedLists, 2)
-        XCTAssertTrue(diff.isSmallSample)
-        XCTAssertEqual(diff.descriptor.sampledPlayers, 400)
+        #expect((diff.sampleLists) == 3)
+        #expect((diff.excludedLists) == 2)
+        #expect(diff.isSmallSample)
+        #expect((diff.descriptor.sampledPlayers) == 400)
 
         let charizard = diff.rows.first { $0.cardName == "Charizard ex" }
-        XCTAssertEqual(charizard?.classification, .shared)
-        XCTAssertEqual(charizard?.inclusionRate, 1)
-        XCTAssertEqual(charizard?.fieldMinCopies, 2)
-        XCTAssertEqual(charizard?.fieldMaxCopies, 3)
+        #expect((charizard?.classification) == .shared)
+        #expect((charizard?.inclusionRate) == 1)
+        #expect((charizard?.fieldMinCopies) == 2)
+        #expect((charizard?.fieldMaxCopies) == 3)
 
         let boss = diff.rows.first { $0.cardName == "Boss's Orders" }
-        XCTAssertEqual(boss?.classification, .shared)
-        XCTAssertEqual(boss?.listsIncluding, 2)
-        XCTAssertEqual(boss?.variantQuantity, 2)
+        #expect((boss?.classification) == .shared)
+        #expect((boss?.listsIncluding) == 2)
+        #expect((boss?.variantQuantity) == 2)
 
         let fieldOnly = diff.rows(classification: .fieldOnly).map(\.cardName)
-        XCTAssertEqual(Set(fieldOnly), ["Rare Candy", "Iono"])
+        #expect(Set(fieldOnly) == ["Rare Candy", "Iono"])
         let variantOnly = diff.rows(classification: .variantOnly)
-        XCTAssertEqual(variantOnly.map(\.cardName), ["Counter Catcher"])
-        XCTAssertEqual(variantOnly.first?.listsIncluding, 0)
+        #expect((variantOnly.map(\.cardName)) == ["Counter Catcher"])
+        #expect((variantOnly.first?.listsIncluding) == 0)
     }
 
+    @Test
     func testMetaDiffWithNoUsableListsDeclaresZeroSample() {
         let diff = ComputeMetaDeckDiffUseCase().execute(
             variantEntries: [
@@ -136,9 +141,9 @@ final class TestingLabTests: XCTestCase {
                 eventCount: 0, sampledPlayers: 0
             )
         )
-        XCTAssertEqual(diff.sampleLists, 0)
-        XCTAssertEqual(diff.rows.first?.classification, .variantOnly)
-        XCTAssertEqual(diff.rows.first?.inclusionRate, 0)
+        #expect((diff.sampleLists) == 0)
+        #expect((diff.rows.first?.classification) == .variantOnly)
+        #expect((diff.rows.first?.inclusionRate) == 0)
     }
 
     // MARK: - AI game review
@@ -164,6 +169,7 @@ final class TestingLabTests: XCTestCase {
         """
     }
 
+    @Test
     func testGameReviewPayloadIsMinimizedAndSeparatesFacts() throws {
         let record = match(
             outcome: .win, variantID: UUID(), archetype: "Charizard ex",
@@ -175,33 +181,32 @@ final class TestingLabTests: XCTestCase {
         // Player names and personal fields never enter the payload.
         // "Nest Ball" appears only in the opening hand: minimized out.
         for forbidden in ["Mauro99", "Rival", "Marco", "Secret League", "Nest Ball"] {
-            XCTAssertFalse(prompt.previewText.contains(forbidden), forbidden)
+            #expect(!(prompt.previewText.contains(forbidden)), Comment(rawValue: forbidden))
         }
-        XCTAssertTrue(prompt.userPrompt.contains("LOG FACTS"))
-        XCTAssertTrue(prompt.userPrompt.contains("TURN TRANSCRIPT"))
-        XCTAssertTrue(prompt.userPrompt.contains("You"))
-        XCTAssertTrue(prompt.userPrompt.contains("Opponent"))
-        XCTAssertTrue(prompt.systemPrompt.contains("FACTS:"))
-        XCTAssertTrue(prompt.systemPrompt.contains("INFERENCES:"))
-        XCTAssertTrue(prompt.systemPrompt.contains("TEST NEXT:"))
+        #expect(prompt.userPrompt.contains("LOG FACTS"))
+        #expect(prompt.userPrompt.contains("TURN TRANSCRIPT"))
+        #expect(prompt.userPrompt.contains("You"))
+        #expect(prompt.userPrompt.contains("Opponent"))
+        #expect(prompt.systemPrompt.contains("FACTS:"))
+        #expect(prompt.systemPrompt.contains("INFERENCES:"))
+        #expect(prompt.systemPrompt.contains("TEST NEXT:"))
     }
 
+    @Test
     func testGameReviewRefusesUnrecognizedLog() {
         let record = match(
             outcome: .loss, variantID: nil, archetype: "Charizard ex",
             battleLog: "some free text with no turns at all"
         )
-        XCTAssertThrowsError(
-            try BuildGameReviewPromptUseCase().execute(match: record, languageCode: "en")
-        ) { error in
-            XCTAssertEqual(error as? GameReviewPromptError, .unrecognizedLog)
+        #expect() { _ = try BuildGameReviewPromptUseCase().execute(match: record, languageCode: "en") } throws: { error in
+            #expect((error as? GameReviewPromptError) == .unrecognizedLog)
+            return true
         }
         let noLog = match(outcome: .loss, variantID: nil, archetype: "Charizard ex")
-        XCTAssertThrowsError(
-            try BuildGameReviewPromptUseCase().execute(match: noLog, languageCode: "en")
-        )
+        #expect(throws: (any Error).self) { _ = try BuildGameReviewPromptUseCase().execute(match: noLog, languageCode: "en") }
     }
 
+    @Test
     func testGameReviewSectionsKeepUnmarkedTextOutOfFacts() {
         let sections = BuildGameReviewPromptUseCase.parseSections(
             """
@@ -214,13 +219,13 @@ final class TestingLabTests: XCTestCase {
             Test going second.
             """
         )
-        XCTAssertEqual(sections.facts, "You took the first Prize.")
-        XCTAssertTrue(sections.inferences.contains("Opening remark"))
-        XCTAssertTrue(sections.inferences.contains("probably better"))
-        XCTAssertEqual(sections.testNext, "Test going second.")
+        #expect((sections.facts) == "You took the first Prize.")
+        #expect(sections.inferences.contains("Opening remark"))
+        #expect(sections.inferences.contains("probably better"))
+        #expect((sections.testNext) == "Test going second.")
 
         let unmarked = BuildGameReviewPromptUseCase.parseSections("Just prose.")
-        XCTAssertTrue(unmarked.facts.isEmpty)
-        XCTAssertEqual(unmarked.inferences, "Just prose.")
+        #expect(unmarked.facts.isEmpty)
+        #expect((unmarked.inferences) == "Just prose.")
     }
 }

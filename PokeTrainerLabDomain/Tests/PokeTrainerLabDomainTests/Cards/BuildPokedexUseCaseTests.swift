@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class BuildPokedexUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class BuildPokedexUseCaseTests {
     private let useCase = BuildPokedexUseCase()
     private let filterUseCase = FilterPokedexSpeciesUseCase()
 
@@ -25,6 +27,7 @@ final class BuildPokedexUseCaseTests: XCTestCase {
         ))
     }
 
+    @Test
     func test_groupsPrintingsBySpeciesSortedByDexNumber() {
         let catalog = useCase.execute(.init(cards: [
             card("c2", "Charizard ex", dexIDs: [6], set: "sv03", number: "125"),
@@ -32,13 +35,14 @@ final class BuildPokedexUseCaseTests: XCTestCase {
             card("c1", "Charizard", dexIDs: [6], number: "10")
         ]))
 
-        XCTAssertEqual(catalog.species.map(\.dexID), [6, 25])
-        XCTAssertEqual(catalog.species[0].printings.count, 2)
-        XCTAssertEqual(catalog.species[0].cardCount, 2)
-        XCTAssertEqual(catalog.pokemonCardsWithoutDexID, 0)
-        XCTAssertEqual(catalog.pokemonCardsTotal, 3)
+        #expect((catalog.species.map(\.dexID)) == [6, 25])
+        #expect((catalog.species[0].printings.count) == 2)
+        #expect((catalog.species[0].cardCount) == 2)
+        #expect((catalog.pokemonCardsWithoutDexID) == 0)
+        #expect((catalog.pokemonCardsTotal) == 3)
     }
 
+    @Test
     func test_displayNameIsShortestSingleSpeciesCardName() {
         let catalog = useCase.execute(.init(cards: [
             card("c1", "Mega Charizard X ex", dexIDs: [6], number: "13"),
@@ -46,9 +50,10 @@ final class BuildPokedexUseCaseTests: XCTestCase {
             card("c3", "Charizard", dexIDs: [6], number: "10")
         ]))
 
-        XCTAssertEqual(catalog.species.first?.displayName, "Charizard")
+        #expect((catalog.species.first?.displayName) == "Charizard")
     }
 
+    @Test
     func testOfficialItalianSpeciesNamesDoNotDependOnJapanesePrintNames() {
         let catalog = useCase.execute(.init(
             cards: [
@@ -60,16 +65,17 @@ final class BuildPokedexUseCaseTests: XCTestCase {
             speciesLanguageCode: "it-IT"
         ))
 
-        XCTAssertEqual(catalog.species.map(\.displayName), ["Weedle", "Kakuna", "Beedrill"])
+        #expect((catalog.species.map(\.displayName)) == ["Weedle", "Kakuna", "Beedrill"])
         for query in ["Beedrill", "スピアーex"] {
             let results = filterUseCase.execute(.init(species: catalog.species, query: query))
-            XCTAssertEqual(results.map(\.dexID), [15])
-            XCTAssertEqual(results.first?.ownedCopies, 2)
+            #expect((results.map(\.dexID)) == [15])
+            #expect((results.first?.ownedCopies) == 2)
         }
-        XCTAssertEqual(PokedexSpeciesNames.name(dexID: 6, languageCode: "fr-FR"), "Dracaufeu")
-        XCTAssertEqual(PokedexSpeciesNames.name(dexID: 6, languageCode: "ja-JP"), "リザードン")
+        #expect((PokedexSpeciesNames.name(dexID: 6, languageCode: "fr-FR")) == "Dracaufeu")
+        #expect((PokedexSpeciesNames.name(dexID: 6, languageCode: "ja-JP")) == "リザードン")
     }
 
+    @Test
     func test_variantsOfSamePrintingGroupTogetherWithOwnership() {
         let catalog = useCase.execute(.init(
             cards: [
@@ -81,13 +87,14 @@ final class BuildPokedexUseCaseTests: XCTestCase {
         ))
 
         let pikachu = catalog.species(dexID: 25)
-        XCTAssertEqual(pikachu?.printings.count, 2)
-        XCTAssertEqual(pikachu?.printings.first?.variants.count, 2)
-        XCTAssertEqual(pikachu?.printings.first?.ownedCopies, 3)
-        XCTAssertEqual(pikachu?.ownedPrintingsCount, 1)
-        XCTAssertEqual(pikachu?.ownedCopies, 3)
+        #expect((pikachu?.printings.count) == 2)
+        #expect((pikachu?.printings.first?.variants.count) == 2)
+        #expect((pikachu?.printings.first?.ownedCopies) == 3)
+        #expect((pikachu?.ownedPrintingsCount) == 1)
+        #expect((pikachu?.ownedCopies) == 3)
     }
 
+    @Test
     func test_cardsWithoutDexIDAreCountedNotGuessed() {
         let catalog = useCase.execute(.init(cards: [
             card("p1", "Pikachu", dexIDs: [25]),
@@ -95,20 +102,22 @@ final class BuildPokedexUseCaseTests: XCTestCase {
             card("t1", "Boss's Orders", dexIDs: [], cardType: .trainer)
         ]))
 
-        XCTAssertEqual(catalog.species.map(\.dexID), [25])
-        XCTAssertEqual(catalog.pokemonCardsWithoutDexID, 1)
-        XCTAssertEqual(catalog.pokemonCardsTotal, 2)
+        #expect((catalog.species.map(\.dexID)) == [25])
+        #expect((catalog.pokemonCardsWithoutDexID) == 1)
+        #expect((catalog.pokemonCardsTotal) == 2)
     }
 
+    @Test
     func test_multiSpeciesCardBelongsToEverySpecies() {
         let catalog = useCase.execute(.init(cards: [
             card("tag1", "Pikachu & Zekrom-GX", dexIDs: [25, 644], number: "33")
         ]))
 
-        XCTAssertEqual(catalog.species.map(\.dexID), [25, 644])
-        XCTAssertEqual(catalog.species(dexID: 644)?.cardCount, 1)
+        #expect((catalog.species.map(\.dexID)) == [25, 644])
+        #expect((catalog.species(dexID: 644)?.cardCount) == 1)
     }
 
+    @Test
     func test_filterByNameAndDexNumber() {
         let catalog = useCase.execute(.init(cards: [
             card("p1", "Pikachu", dexIDs: [25]),
@@ -116,33 +125,35 @@ final class BuildPokedexUseCaseTests: XCTestCase {
             card("f1", "Flabébé", dexIDs: [669])
         ]))
 
-        XCTAssertEqual(filter(catalog, "pika").map(\.dexID), [25])
-        XCTAssertEqual(filter(catalog, "charizard ex").map(\.dexID), [6])
-        XCTAssertEqual(filter(catalog, "flabebe").map(\.dexID), [669])
-        XCTAssertEqual(filter(catalog, "25").map(\.dexID), [25])
-        XCTAssertEqual(filter(catalog, "#0025").map(\.dexID), [25])
-        XCTAssertEqual(filter(catalog, "").count, 3)
-        XCTAssertTrue(filter(catalog, "missingno").isEmpty)
+        #expect((filter(catalog, "pika").map(\.dexID)) == [25])
+        #expect((filter(catalog, "charizard ex").map(\.dexID)) == [6])
+        #expect((filter(catalog, "flabebe").map(\.dexID)) == [669])
+        #expect((filter(catalog, "25").map(\.dexID)) == [25])
+        #expect((filter(catalog, "#0025").map(\.dexID)) == [25])
+        #expect((filter(catalog, "").count) == 3)
+        #expect(filter(catalog, "missingno").isEmpty)
     }
 
     private func filter(_ catalog: PokedexCatalog, _ query: String) -> [PokedexSpecies] {
         filterUseCase.execute(.init(species: catalog.species, query: query))
     }
 
+    @Test
     func test_legacyPokemonDetailsJSONWithoutDexIDsStillDecodes() throws {
         let legacy = #"{"stage":"Basic","hp":60,"types":["lightning"],"retreatCost":1}"#
         let decoded = try JSONDecoder().decode(PokemonDetails.self, from: Data(legacy.utf8))
 
-        XCTAssertEqual(decoded.dexIDs, [])
-        XCTAssertEqual(decoded.hp, 60)
+        #expect((decoded.dexIDs) == [])
+        #expect((decoded.hp) == 60)
     }
 
+    @Test
     func test_dexIDsSanitizedAndRoundTripped() throws {
         let details = PokemonDetails(hp: 60, dexIDs: [25, 25, 0, -1, 6])
-        XCTAssertEqual(details.dexIDs, [6, 25])
+        #expect((details.dexIDs) == [6, 25])
 
         let data = try JSONEncoder().encode(details)
         let decoded = try JSONDecoder().decode(PokemonDetails.self, from: data)
-        XCTAssertEqual(decoded, details)
+        #expect(decoded == details)
     }
 }

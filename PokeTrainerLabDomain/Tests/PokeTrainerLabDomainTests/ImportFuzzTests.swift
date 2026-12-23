@@ -1,5 +1,5 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabDomain
 
 /// Deterministic fuzzing of the user-input parsers (collection CSV,
@@ -8,7 +8,8 @@ import XCTest
 /// (typed error or bounded, self-consistent output), never exact output
 /// for mutated input. The property under test is that malformed input
 /// can neither crash, hang, nor be silently accepted as valid data.
-final class ImportFuzzTests: XCTestCase {
+@Suite(.serialized)
+final class ImportFuzzTests {
     /// One deterministic mutation of a seed input.
     private struct Mutation {
         let seed: UInt64
@@ -36,6 +37,7 @@ final class ImportFuzzTests: XCTestCase {
         }
     }
 
+    @Test
     func test_fuzz_collectionCSV_neverCrashesAndRowsStayValid() {
         let seed = """
         Type,Locale,Id,Number,Name,Variant,Quantity
@@ -49,17 +51,18 @@ final class ImportFuzzTests: XCTestCase {
             do {
                 let parsed = try useCase.execute(text)
                 for row in parsed.rows {
-                    XCTAssertGreaterThan(row.quantity, 0, "seed \(mutation.seed)")
-                    XCTAssertLessThanOrEqual(row.quantity, 1_000_000, "seed \(mutation.seed)")
-                    XCTAssertFalse(row.cardID.isEmpty, "seed \(mutation.seed)")
+                    #expect((row.quantity) > 0, Comment(rawValue: "seed \(mutation.seed)"))
+                    #expect((row.quantity) <= 1_000_000, Comment(rawValue: "seed \(mutation.seed)"))
+                    #expect(!(row.cardID.isEmpty), Comment(rawValue: "seed \(mutation.seed)"))
                 }
-                XCTAssertGreaterThanOrEqual(parsed.skippedRows, 0, "seed \(mutation.seed)")
+                #expect((parsed.skippedRows) >= 0, Comment(rawValue: "seed \(mutation.seed)"))
             } catch {
-                XCTAssertTrue(error is CollectionImportError, "seed \(mutation.seed): \(error)")
+                #expect(error is CollectionImportError, Comment(rawValue: "seed \(mutation.seed): \(error)"))
             }
         }
     }
 
+    @Test
     func test_fuzz_banListJSON_neverCrashesAndAcceptedDocumentsStayValid() {
         let seed = """
         {"schemaVersion":1,"source":"fuzz","updatedAt":"2026-01-01",
@@ -70,22 +73,21 @@ final class ImportFuzzTests: XCTestCase {
         for mutation in mutations(of: seed) {
             do {
                 let document = try useCase.execute(data: Data(mutation.bytes))
-                XCTAssertEqual(document.schemaVersion, BanListDocument.currentSchemaVersion)
+                #expect((document.schemaVersion) == (BanListDocument.currentSchemaVersion))
                 let total = document.standard.count + document.expanded.count
-                XCTAssertGreaterThan(total, 0, "seed \(mutation.seed)")
-                XCTAssertLessThanOrEqual(total, ParseBanListDocumentUseCase.maxEntries)
+                #expect(total > 0, Comment(rawValue: "seed \(mutation.seed)"))
+                #expect(total <= (ParseBanListDocumentUseCase.maxEntries))
                 for entry in document.standard + document.expanded {
-                    XCTAssertFalse(entry.cardName.isEmpty, "seed \(mutation.seed)")
-                    XCTAssertLessThanOrEqual(
-                        entry.cardName.count, ParseBanListDocumentUseCase.maxCardNameLength
-                    )
+                    #expect(!(entry.cardName.isEmpty), Comment(rawValue: "seed \(mutation.seed)"))
+                    #expect((entry.cardName.count) <= (ParseBanListDocumentUseCase.maxCardNameLength))
                 }
             } catch {
-                XCTAssertTrue(error is BanListImportError, "seed \(mutation.seed): \(error)")
+                #expect(error is BanListImportError, Comment(rawValue: "seed \(mutation.seed): \(error)"))
             }
         }
     }
 
+    @Test
     func test_fuzz_decklistText_neverCrashesAndLinesStayValid() {
         let seed = """
         Pokémon: 2
@@ -102,18 +104,16 @@ final class ImportFuzzTests: XCTestCase {
             let text = String(decoding: mutation.bytes, as: UTF8.self)
             let result = useCase.execute(text: text)
             for line in result.lines {
-                XCTAssertTrue(
-                    ParseDeckImportUseCase.quantityRange.contains(line.quantity),
-                    "seed \(mutation.seed)"
-                )
-                XCTAssertFalse(line.name.isEmpty, "seed \(mutation.seed)")
-                XCTAssertEqual(line.setCode, line.setCode.uppercased(), "seed \(mutation.seed)")
+                #expect(ParseDeckImportUseCase.quantityRange.contains(line.quantity), Comment(rawValue: "seed \(mutation.seed)"))
+                #expect(!(line.name.isEmpty), Comment(rawValue: "seed \(mutation.seed)"))
+                #expect((line.setCode) == (line.setCode.uppercased()), Comment(rawValue: "seed \(mutation.seed)"))
             }
         }
     }
 
     /// Pathological sizes, separately from mutations: each parser must
     /// reject or bound them instead of allocating without limit.
+    @Test
     func test_fuzz_pathologicalInputs_areBounded() {
         let csv = ParseCollectionCSVUseCase()
         let hugeQuantity = """
@@ -121,25 +121,26 @@ final class ImportFuzzTests: XCTestCase {
         collection,en-US,sv10-1,1,Bulbasaur,Normal,99999999999999999999999999
         """
         let parsed = try? csv.execute(hugeQuantity)
-        XCTAssertEqual(parsed?.rows.count, 0)
-        XCTAssertEqual(parsed?.issues.count, 1)
+        #expect((parsed?.rows.count) == 0)
+        #expect((parsed?.issues.count) == 1)
 
         let banList = ParseBanListDocumentUseCase()
         let hugeVersion = Data(#"{"schemaVersion":1e30,"standard":[{"cardName":"X"}]}"#.utf8)
-        XCTAssertThrowsError(try banList.execute(data: hugeVersion)) { error in
-            XCTAssertTrue(error is BanListImportError, "\(error)")
+        #expect() { _ = try banList.execute(data: hugeVersion) } throws: { error in
+            #expect(error is BanListImportError, Comment(rawValue: "\(error)"))
+            return true
         }
         let deepNesting = Data(String(repeating: "[", count: 10_000).utf8)
-        XCTAssertThrowsError(try banList.execute(data: deepNesting))
+        #expect(throws: (any Error).self) { _ = try banList.execute(data: deepNesting) }
 
         let decklist = ParseDeckImportUseCase()
         let hugeLine = "99999999999999999999999999 Charizard ex DRI 125"
-        XCTAssertTrue(decklist.execute(text: hugeLine).lines.isEmpty)
+        #expect(decklist.execute(text: hugeLine).lines.isEmpty)
         let manyLines = Array(repeating: "4 Charizard ex DRI 125", count: 10_000)
             .joined(separator: "\n")
         // Duplicates merge (chunked at 60): 500 processed lines of 4.
         let capped = decklist.execute(text: manyLines)
-        XCTAssertEqual(capped.totalCards, ParseDeckImportUseCase.maxLines * 4)
-        XCTAssertTrue(capped.warnings.contains(.inputTruncated))
+        #expect((capped.totalCards) == (ParseDeckImportUseCase.maxLines * 4))
+        #expect(capped.warnings.contains(.inputTruncated))
     }
 }

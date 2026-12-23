@@ -1,7 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class ParseMatchLogUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class ParseMatchLogUseCaseTests {
+    @Test
     func testEnglishExportPreservesSetupActionsAndBothSidesOfEachTurn() {
         let log = """
         Setup
@@ -18,13 +21,14 @@ final class ParseMatchLogUseCaseTests: XCTestCase {
 
         let parsed = ParseMatchLogUseCase().execute(log)
 
-        XCTAssertEqual(parsed.setup, ["Alex chose heads."])
-        XCTAssertEqual(parsed.turns.map(\.number), [1, 1, 2])
-        XCTAssertEqual(parsed.turns.map(\.player), ["Alex", "Sam", "Alex"])
-        XCTAssertEqual(parsed.turns[1].actions, ["Sam played Nest Ball.", "• A card was revealed."])
-        XCTAssertEqual(parsed.turns[2].actions, ["Alex took a Prize card."])
+        #expect((parsed.setup) == ["Alex chose heads."])
+        #expect((parsed.turns.map(\.number)) == [1, 1, 2])
+        #expect((parsed.turns.map(\.player)) == ["Alex", "Sam", "Alex"])
+        #expect((parsed.turns[1].actions) == ["Sam played Nest Ball.", "• A card was revealed."])
+        #expect((parsed.turns[2].actions) == ["Alex took a Prize card."])
     }
 
+    @Test
     func testModernEnglishHeaderAndPrizeEvents() {
         let parsed = ParseMatchLogUseCase().execute("""
         Alex's Turn (Turn 13)
@@ -32,14 +36,15 @@ final class ParseMatchLogUseCaseTests: XCTestCase {
         Sam’s Turn (Turn 14)
         Sam took a Prize card.
         """)
-        XCTAssertEqual(parsed.turns.map(\.number), [13, 14])
-        XCTAssertEqual(parsed.turns.map(\.prizesTaken), [2, 1])
+        #expect((parsed.turns.map(\.number)) == [13, 14])
+        #expect((parsed.turns.map(\.prizesTaken)) == [2, 1])
     }
 
+    @Test
     func testUnrecognizedExportIsPreservedForPlainTextReview() {
         let parsed = ParseMatchLogUseCase().execute("Turno 1 — Alex\r\nAlex gioca una carta.")
-        XCTAssertTrue(parsed.turns.isEmpty)
-        XCTAssertEqual(parsed.setup, ["Turno 1 — Alex", "Alex gioca una carta."])
+        #expect(parsed.turns.isEmpty)
+        #expect((parsed.setup) == ["Turno 1 — Alex", "Alex gioca una carta."])
     }
 }
 
@@ -80,41 +85,40 @@ extension ParseMatchLogUseCaseTests {
     Sam conceded. Alex wins.
     """
 
+    @Test
     func testSetupMetricsAreExtractedPerPlayer() {
         let analysis = ParseMatchLogUseCase().execute(Self.syntheticLog).analysis
 
-        XCTAssertTrue(analysis.hasSetup)
-        XCTAssertTrue(analysis.hasResult)
-        XCTAssertFalse(analysis.isTruncated)
-        XCTAssertEqual(analysis.userPlayer, "Alex")
-        XCTAssertEqual(analysis.opponentSummary?.player, "Sam")
-        XCTAssertEqual(analysis.winner, "Alex")
-        XCTAssertEqual(analysis.outcomeForUser, .win)
+        #expect(analysis.hasSetup)
+        #expect(analysis.hasResult)
+        #expect(!(analysis.isTruncated))
+        #expect((analysis.userPlayer) == "Alex")
+        #expect((analysis.opponentSummary?.player) == "Sam")
+        #expect((analysis.winner) == "Alex")
+        #expect((analysis.outcomeForUser) == .win)
 
         let user = analysis.userSummary
-        XCTAssertEqual(user?.setup.activePokemon, "Dreepy")
-        XCTAssertEqual(user?.setup.benchPokemon, ["Dreepy"])
-        XCTAssertEqual(user?.setup.mulligans, 0)
-        XCTAssertEqual(user?.setup.openingHand?.count, 7)
-        XCTAssertEqual(user?.wentFirst, false)
-        XCTAssertEqual(user?.turnsPlayed, 3)
-        XCTAssertEqual(user?.prizesTaken, 4)
-        XCTAssertEqual(user?.firstPrizeTurn, 2)
-        XCTAssertEqual(
-            user?.cardsPlayed,
-            ["Dreepy", "Buddy-Buddy Poffin", "Drakloak"]
-        )
+        #expect((user?.setup.activePokemon) == "Dreepy")
+        #expect((user?.setup.benchPokemon) == ["Dreepy"])
+        #expect((user?.setup.mulligans) == 0)
+        #expect((user?.setup.openingHand?.count) == 7)
+        #expect((user?.wentFirst) == false)
+        #expect((user?.turnsPlayed) == 3)
+        #expect((user?.prizesTaken) == 4)
+        #expect((user?.firstPrizeTurn) == 2)
+        #expect((user?.cardsPlayed) == ["Dreepy", "Buddy-Buddy Poffin", "Drakloak"])
 
         let opponent = analysis.opponentSummary
-        XCTAssertEqual(opponent?.setup.activePokemon, "Charmander")
-        XCTAssertEqual(opponent?.setup.benchPokemon, [])
-        XCTAssertEqual(opponent?.setup.mulligans, 1)
-        XCTAssertNil(opponent?.setup.openingHand)
-        XCTAssertEqual(opponent?.wentFirst, true)
-        XCTAssertEqual(opponent?.prizesTaken, 1)
-        XCTAssertEqual(opponent?.firstPrizeTurn, 2)
+        #expect((opponent?.setup.activePokemon) == "Charmander")
+        #expect((opponent?.setup.benchPokemon) == [])
+        #expect((opponent?.setup.mulligans) == 1)
+        #expect((opponent?.setup.openingHand) == nil)
+        #expect((opponent?.wentFirst) == true)
+        #expect((opponent?.prizesTaken) == 1)
+        #expect((opponent?.firstPrizeTurn) == 2)
     }
 
+    @Test
     func testBareTurnHeadersAndConcession() {
         let parsed = ParseMatchLogUseCase().execute("""
         Setup
@@ -136,14 +140,15 @@ extension ParseMatchLogUseCaseTests {
         You conceded. Sam wins.
         """)
 
-        XCTAssertEqual(parsed.turns.map(\.number), [1, 1, 2])
-        XCTAssertEqual(parsed.turns.map(\.hasExplicitNumber), [false, false, false])
-        XCTAssertEqual(parsed.analysis.outcomeForUser, .loss)
-        XCTAssertEqual(parsed.analysis.winner, "Sam")
-        XCTAssertEqual(parsed.analysis.userSummary?.wentFirst, false)
-        XCTAssertNil(parsed.analysis.userSummary?.firstPrizeTurn)
+        #expect((parsed.turns.map(\.number)) == [1, 1, 2])
+        #expect((parsed.turns.map(\.hasExplicitNumber)) == [false, false, false])
+        #expect((parsed.analysis.outcomeForUser) == .loss)
+        #expect((parsed.analysis.winner) == "Sam")
+        #expect((parsed.analysis.userSummary?.wentFirst) == false)
+        #expect((parsed.analysis.userSummary?.firstPrizeTurn) == nil)
     }
 
+    @Test
     func testTruncatedLogDeclaresMissingSetupAndResult() {
         let analysis = ParseMatchLogUseCase().execute("""
         Turn # 4 - Alex's Turn
@@ -151,23 +156,25 @@ extension ParseMatchLogUseCaseTests {
         Something entirely unknown happened here.
         """).analysis
 
-        XCTAssertFalse(analysis.hasSetup)
-        XCTAssertFalse(analysis.hasResult)
-        XCTAssertTrue(analysis.isTruncated)
-        XCTAssertNil(analysis.userPlayer)
-        XCTAssertNil(analysis.outcomeForUser)
-        XCTAssertNil(analysis.players.first?.wentFirst)
-        XCTAssertEqual(analysis.unrecognizedLineCount, 1)
+        #expect(!(analysis.hasSetup))
+        #expect(!(analysis.hasResult))
+        #expect(analysis.isTruncated)
+        #expect((analysis.userPlayer) == nil)
+        #expect((analysis.outcomeForUser) == nil)
+        #expect((analysis.players.first?.wentFirst) == nil)
+        #expect((analysis.unrecognizedLineCount) == 1)
     }
 
+    @Test
     func testLogHashIgnoresWhitespaceAndCase() {
         let first = ParseMatchLogUseCase.logHash(for: "Setup\nAlex played Dreepy.\n")
         let second = ParseMatchLogUseCase.logHash(for: "  setup \n\nALEX   played Dreepy.  ")
         let different = ParseMatchLogUseCase.logHash(for: "Setup\nSam played Dreepy.")
-        XCTAssertEqual(first, second)
-        XCTAssertNotEqual(first, different)
+        #expect(first == second)
+        #expect(first != different)
     }
 
+    @Test
     func testVariantProposalRanksByPlayedCards() {
         let analysis = ParseMatchLogUseCase().execute(Self.syntheticLog).analysis
         let deckID = UUID()
@@ -189,22 +196,20 @@ extension ParseMatchLogUseCaseTests {
         let candidates = ProposeVariantFromBattleLogUseCase()
             .execute(analysis: analysis, variants: [incompatible, compatible])
 
-        XCTAssertEqual(candidates.first?.variantID, compatible.id)
-        XCTAssertEqual(candidates.first?.unmatchedCards, [])
-        XCTAssertEqual(candidates.last?.unmatchedCards, ["Buddy-Buddy Poffin", "Drakloak"])
+        #expect((candidates.first?.variantID) == (compatible.id))
+        #expect((candidates.first?.unmatchedCards) == [])
+        #expect((candidates.last?.unmatchedCards) == ["Buddy-Buddy Poffin", "Drakloak"])
     }
 }
 
 extension ParseMatchLogUseCaseTests {
+    @Test
     func testBattleLogIsCappedBeforeParsingAndHashing() {
         let atCap = String(repeating: "a", count: ParseMatchLogUseCase.maxCharacters)
-        XCTAssertEqual(ParseMatchLogUseCase.capped(atCap + "extra").count, ParseMatchLogUseCase.maxCharacters)
-        XCTAssertEqual(
-            ParseMatchLogUseCase.logHash(for: atCap + "extra"),
-            ParseMatchLogUseCase.logHash(for: atCap)
-        )
+        #expect((ParseMatchLogUseCase.capped(atCap + "extra").count) == (ParseMatchLogUseCase.maxCharacters))
+        #expect((ParseMatchLogUseCase.logHash(for: atCap + "extra")) == (ParseMatchLogUseCase.logHash(for: atCap)))
         // A turn header past the cap is never parsed.
         let parsed = ParseMatchLogUseCase().execute(atCap + "\nTurn #1 - Alex's Turn")
-        XCTAssertTrue(parsed.turns.isEmpty)
+        #expect(parsed.turns.isEmpty)
     }
 }

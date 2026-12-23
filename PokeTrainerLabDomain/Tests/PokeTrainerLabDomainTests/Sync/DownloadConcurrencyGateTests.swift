@@ -1,10 +1,13 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
 /// The shared sync/image download cap: limit, grant order and
 /// cancellation. No live network; waiters are plain tasks and queue
 /// states are polled with a deadline instead of fixed sleeps.
-final class DownloadConcurrencyGateTests: XCTestCase {
+@Suite(.serialized)
+final class DownloadConcurrencyGateTests {
+    @Test
     func test_limitIsNeverExceededAcrossManyWaiters() async throws {
         let gate = DownloadConcurrencyGate(limit: 2)
         let probe = GateProbe()
@@ -20,15 +23,16 @@ final class DownloadConcurrencyGateTests: XCTestCase {
         // Give the remaining tasks their chance to (incorrectly) start.
         try await Task.sleep(for: .milliseconds(100))
         let startedWhileFull = await probe.started
-        XCTAssertEqual(startedWhileFull, 2, "only the limit may run at once")
+        #expect(startedWhileFull == 2, Comment(rawValue: "only the limit may run at once"))
         await probe.open()
         for task in tasks { try await task.value }
         let peak = await probe.peak
         let started = await probe.started
-        XCTAssertEqual(peak, 2)
-        XCTAssertEqual(started, 6, "every waiter eventually runs")
+        #expect(peak == 2)
+        #expect(started == 6, Comment(rawValue: "every waiter eventually runs"))
     }
 
+    @Test
     func test_grantsByPriorityThenFIFO() async throws {
         let gate = DownloadConcurrencyGate(limit: 1)
         let recorder = OrderRecorder()
@@ -44,9 +48,10 @@ final class DownloadConcurrencyGateTests: XCTestCase {
         try await standard.value
         try await interactive.value
         let order = await recorder.order
-        XCTAssertEqual(order, ["interactive", "standard", "background"])
+        #expect(order == ["interactive", "standard", "background"])
     }
 
+    @Test
     func test_promoteRaisesQueuedWaiter() async throws {
         let gate = DownloadConcurrencyGate(limit: 1)
         let recorder = OrderRecorder()
@@ -65,9 +70,10 @@ final class DownloadConcurrencyGateTests: XCTestCase {
         try await first.value
         try await promoted.value
         let order = await recorder.order
-        XCTAssertEqual(order, ["promoted", "first"], "visible waiter jumps the background queue")
+        #expect(order == ["promoted", "first"], Comment(rawValue: "visible waiter jumps the background queue"))
     }
 
+    @Test
     func test_cancelledWaiterLeavesQueueAndPermitIsNotLost() async throws {
         let gate = DownloadConcurrencyGate(limit: 1)
         let recorder = OrderRecorder()
@@ -79,20 +85,21 @@ final class DownloadConcurrencyGateTests: XCTestCase {
         cancelled.cancel()
         do {
             try await cancelled.value
-            XCTFail("cancelled waiter must throw")
+            Issue.record(Comment(rawValue: "cancelled waiter must throw"))
         } catch {
-            XCTAssertTrue(error is CancellationError)
+            #expect(error is CancellationError)
         }
         await waitUntil { await gate.queuedWaiterCount == 1 }
         await gate.release()
         try await next.value
         let order = await recorder.order
-        XCTAssertEqual(order, ["next"], "cancellation does not eat the grant")
+        #expect(order == ["next"], Comment(rawValue: "cancellation does not eat the grant"))
         // No permit leaked: the gate is usable again at full limit.
         try await gate.acquire()
         await gate.release()
     }
 
+    @Test
     func test_extraReleaseDoesNotInflateLimit() async throws {
         let gate = DownloadConcurrencyGate(limit: 1)
         let recorder = OrderRecorder()
@@ -102,7 +109,7 @@ final class DownloadConcurrencyGateTests: XCTestCase {
         await waitUntil { await gate.queuedWaiterCount == 1 }
         try await Task.sleep(for: .milliseconds(50))
         let order = await recorder.order
-        XCTAssertTrue(order.isEmpty, "waiter stays queued despite the extra release")
+        #expect(order.isEmpty, Comment(rawValue: "waiter stays queued despite the extra release"))
         queued.cancel()
         _ = try? await queued.value
         await gate.release()
@@ -126,7 +133,7 @@ final class DownloadConcurrencyGateTests: XCTestCase {
             if await condition() { return }
             try? await Task.sleep(for: .milliseconds(5))
         }
-        XCTFail("condition not met within deadline")
+        Issue.record(Comment(rawValue: "condition not met within deadline"))
     }
 }
 

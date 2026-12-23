@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class BuildCardSearchIndexUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class BuildCardSearchIndexUseCaseTests {
     private let useCase = BuildCardSearchIndexUseCase()
 
+    @Test
     func test_indexExposesIdentityFieldsAndTags() {
         let card = TestCardFactory.make(.init(
             id: "p1", name: "Pikachu",
@@ -12,34 +15,37 @@ final class BuildCardSearchIndexUseCaseTests: XCTestCase {
             abilities: [CardAbility(name: "Static", text: nil)]
         ))
         let index = useCase.execute(card: card)
-        XCTAssertEqual(index.cardID, "p1")
-        XCTAssertEqual(index.attackNames, ["Thunder"])
-        XCTAssertEqual(index.abilityNames, ["Static"])
-        XCTAssertEqual(index.maxAttackDamage, 130)
-        XCTAssertTrue(index.tags.contains(.hasAttack))
-        XCTAssertTrue(index.tags.contains(.hasAbility))
-        XCTAssertTrue(index.tags.contains(.highDamage))
+        #expect((index.cardID) == "p1")
+        #expect((index.attackNames) == ["Thunder"])
+        #expect((index.abilityNames) == ["Static"])
+        #expect((index.maxAttackDamage) == 130)
+        #expect(index.tags.contains(.hasAttack))
+        #expect(index.tags.contains(.hasAbility))
+        #expect(index.tags.contains(.highDamage))
     }
 
+    @Test
     func test_buildBatch_returnsDictionaryKeyedByCardID() {
         let cards = (0 ..< 3).map { index in
             TestCardFactory.make(.init(id: "card-\(index)", name: "N\(index)"))
         }
         let map = useCase.execute(cards: cards)
-        XCTAssertEqual(map.count, 3)
-        XCTAssertNotNil(map["card-0"])
-        XCTAssertNotNil(map["card-2"])
+        #expect((map.count) == 3)
+        #expect(map["card-0"] != nil)
+        #expect(map["card-2"] != nil)
     }
 
+    @Test
     func test_queryMatching_caseAndDiacriticInsensitive() {
         let card = TestCardFactory.make(.init(id: "p1", name: "Pokémon"))
         let index = useCase.execute(card: card)
-        XCTAssertTrue(index.matches("POKEMON"))
-        XCTAssertTrue(index.matches("pokemon"))
+        #expect(index.matches("POKEMON"))
+        #expect(index.matches("pokemon"))
     }
 
+    @Test
     func test_emptyQuery_matchesAnything() {
         let card = TestCardFactory.make(.init(id: "p1", name: "X"))
-        XCTAssertTrue(useCase.execute(card: card).matches(""))
+        #expect(useCase.execute(card: card).matches(""))
     }
 }

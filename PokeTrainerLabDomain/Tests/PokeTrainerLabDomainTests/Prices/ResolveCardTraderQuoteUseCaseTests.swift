@@ -1,8 +1,10 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class ResolveCardTraderQuoteUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class ResolveCardTraderQuoteUseCaseTests {
+    @Test
     func testAmbiguousPrintingRequiresExplicitSelectionBeforeFetchingAQuote() async throws {
         let provider = QuoteProvider()
         let mappings = QuoteMappingStore()
@@ -16,22 +18,23 @@ final class ResolveCardTraderQuoteUseCaseTests: XCTestCase {
             reference: reference, preferences: preferences, token: "fake-token", forceRefresh: false
         )
         guard case let .needsConfirmation(candidates) = first else {
-            return XCTFail("Expected explicit printing selection")
+            Issue.record(Comment(rawValue: "Expected explicit printing selection"))
+            return
         }
         let requestsBeforeSelection = await provider.requests
-        XCTAssertTrue(requestsBeforeSelection.isEmpty)
-        XCTAssertNil(mappings.mapping(forVariantID: reference.variantID))
-        let candidate = try XCTUnwrap(candidates.first { $0.id == 101 })
+        #expect(requestsBeforeSelection.isEmpty)
+        #expect((mappings.mapping(forVariantID: reference.variantID)) == nil)
+        let candidate = try #require(candidates.first { $0.id == 101 })
         resolve.confirm(candidate, for: reference)
 
         let confirmed = try await resolve.execute(
             reference: reference, preferences: preferences, token: "fake-token", forceRefresh: true
         )
-        guard case let .quoted(quote) = confirmed else { return XCTFail("Expected Zero quote") }
-        XCTAssertEqual(quote.blueprintID, 101)
+        guard case let .quoted(quote) = confirmed else { Issue.record(Comment(rawValue: "Expected Zero quote")); return }
+        #expect((quote.blueprintID) == 101)
         let requests = await provider.requests
-        XCTAssertEqual(requests.map(\.forceRefresh), [true])
-        XCTAssertEqual(mappings.mapping(forVariantID: reference.variantID)?.source, .userConfirmed)
+        #expect((requests.map(\.forceRefresh)) == [true])
+        #expect((mappings.mapping(forVariantID: reference.variantID)?.source) == .userConfirmed)
     }
 }
 

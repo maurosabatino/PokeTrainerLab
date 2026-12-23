@@ -1,7 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class ComputePersonalStandingsUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class ComputePersonalStandingsUseCaseTests {
+    @Test
     func testPointsWinsDrawsLossesAndBye() {
         let anna = PersonalTournamentPlayer(name: "Anna")
         let bruno = PersonalTournamentPlayer(name: "Bruno")
@@ -20,12 +23,13 @@ final class ComputePersonalStandingsUseCaseTests: XCTestCase {
         // Anna 3+1=4, Carla 3(bye)+1=4, Bruno 0+3(bye)=3.
         // Anna/Carla tied on points and wins (1 each); head-to-head was a
         // draw (1 pt each), so alphabetical order decides.
-        XCTAssertEqual(standings.map(\.player.name), ["Anna", "Carla", "Bruno"])
-        XCTAssertEqual(standings.map(\.points), [4, 4, 3])
-        XCTAssertEqual(standings[1].byes, 1)
-        XCTAssertEqual(standings[2].losses, 1)
+        #expect((standings.map(\.player.name)) == ["Anna", "Carla", "Bruno"])
+        #expect((standings.map(\.points)) == [4, 4, 3])
+        #expect((standings[1].byes) == 1)
+        #expect((standings[2].losses) == 1)
     }
 
+    @Test
     func testHeadToHeadBreaksTieBeforeAlphabetical() {
         let zoe = PersonalTournamentPlayer(name: "Zoe")
         let aldo = PersonalTournamentPlayer(name: "Aldo")
@@ -44,11 +48,12 @@ final class ComputePersonalStandingsUseCaseTests: XCTestCase {
             ])
         ])
         let standings = ComputePersonalStandingsUseCase().execute(tournament: tournament)
-        XCTAssertEqual(standings.first?.player.name, "Zoe")
-        XCTAssertEqual(standings.first?.headToHeadPoints, 3)
-        XCTAssertEqual(standings[1].player.name, "Aldo")
+        #expect((standings.first?.player.name) == "Zoe")
+        #expect((standings.first?.headToHeadPoints) == 3)
+        #expect((standings[1].player.name) == "Aldo")
     }
 
+    @Test
     func testWinsBreakTieAndUnknownPlayersAreIgnored() {
         let anna = PersonalTournamentPlayer(name: "Anna")
         let bruno = PersonalTournamentPlayer(name: "Bruno")
@@ -60,7 +65,7 @@ final class ComputePersonalStandingsUseCaseTests: XCTestCase {
             ])
         ])
         let standings = ComputePersonalStandingsUseCase().execute(tournament: tournament)
-        XCTAssertEqual(standings.map(\.player.name), ["Bruno", "Anna"])
-        XCTAssertEqual(standings.map(\.points), [3, 0])
+        #expect((standings.map(\.player.name)) == ["Bruno", "Anna"])
+        #expect((standings.map(\.points)) == [3, 0])
     }
 }

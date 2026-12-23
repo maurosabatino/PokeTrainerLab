@@ -1,11 +1,14 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class FindCatalogPrintingsUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class FindCatalogPrintingsUseCaseTests {
+    @Test
     func testTrainerFamilyCrossesSubtitlesButNotLanguagesOrOtherFamilies() async throws {
         func card(_ id: String, deck: String, archetype: String, language: CardLanguage = .english) -> PokemonCard {
             TestCardFactory.make(.init(id: id, name: "Generic Supporter", cardType: .trainer,
-                setCode: id, deckLimitID: deck, language: language, archetypeID: archetype))
+                                       setCode: id, deckLimitID: deck, language: language, archetypeID: archetype))
         }
         let source = card("older", deck: "supporter-alice", archetype: "external-1")
         let reprint = card("current", deck: "supporter-bob", archetype: "external-1")
@@ -13,24 +16,26 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         let italian = card("translated", deck: "supporter-alice", archetype: "external-1", language: .appDefault)
         let repository = InMemoryCardRepository(cards: [source, reprint, different, italian])
         let result = try await FindCatalogPrintingsUseCase().execute(for: source, in: repository)
-        XCTAssertEqual(Set(result.map(\.id)), [source.id, reprint.id])
+        #expect(Set(result.map(\.id)) == [source.id, reprint.id])
     }
 
+    @Test
     func testBasicEnergyAliasesDoNotMixTypesOrSpecialEnergy() async throws {
         let current = TestCardFactory.make(.init(id: "mee-003", cardType: .energy,
-            deckLimitID: "decklimit_energy_basic-fire-energy", energyKind: .basic))
+                                                 deckLimitID: "decklimit_energy_basic-fire-energy", energyKind: .basic))
         let otherFire = TestCardFactory.make(.init(id: "sve-002", cardType: .energy,
-            deckLimitID: "decklimit_energy_fire-energy", energyKind: .basic))
+                                                   deckLimitID: "decklimit_energy_fire-energy", energyKind: .basic))
         let water = TestCardFactory.make(.init(id: "sve-003", cardType: .energy,
-            deckLimitID: "decklimit_energy_water-energy", energyKind: .basic))
+                                               deckLimitID: "decklimit_energy_water-energy", energyKind: .basic))
         let special = TestCardFactory.make(.init(id: "swsh3-174", cardType: .energy,
-            deckLimitID: "decklimit_energy_heat-fire-energy", energyKind: .special))
+                                                 deckLimitID: "decklimit_energy_heat-fire-energy", energyKind: .special))
         let repository = InMemoryCardRepository(cards: [current, otherFire, water, special])
 
         let result = try await FindCatalogPrintingsUseCase().execute(for: current, in: repository)
-        XCTAssertEqual(Set(result.map(\.id)), Set([current.id, otherFire.id]))
+        #expect(Set(result.map(\.id)) == Set([current.id, otherFire.id]))
     }
 
+    @Test
     func testExactPhysicalVariantsRemainAvailableWithoutCompleteGameplay() async throws {
         let current = TestCardFactory.make(.init(id: "a-1", setCode: "a"))
         let alternate = TestCardFactory.make(.init(id: "a-2", setCode: "a"))
@@ -38,9 +43,10 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         let repository = InMemoryCardRepository(cards: [current, alternate, otherSet])
 
         let result = try await FindCatalogPrintingsUseCase().execute(for: current, in: repository)
-        XCTAssertEqual(Set(result.map(\.id)), Set([current.id, alternate.id]))
+        #expect(Set(result.map(\.id)) == Set([current.id, alternate.id]))
     }
 
+    @Test
     func testCatalogFamilyWorksWithoutLegacyGameplayDetailsAndRejectsOtherKnownIDs() async throws {
         let original = pokemon("invented-a", "101", knownResistance: nil, archetypeID: "external-42")
         let reprint = pokemon("invented-b", "203", knownResistance: nil, archetypeID: "external-42")
@@ -48,19 +54,21 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         let incomplete = pokemon("invented-d", "502", knownResistance: nil)
         let repository = InMemoryCardRepository(cards: [original, reprint, different, incomplete])
         let result = try await FindCatalogPrintingsUseCase().execute(for: original, in: repository)
-        XCTAssertEqual(Set(result.map(\.id)), [original.id, reprint.id])
+        #expect(Set(result.map(\.id)) == [original.id, reprint.id])
         let knownConflict = pokemon("invented-e", "601", archetypeID: "external-42")
-        XCTAssertFalse(CardReprintEquivalence.matches(knownConflict, different))
+        #expect(!(CardReprintEquivalence.matches(knownConflict, different)))
     }
 
+    @Test
     func testFallbackUsesRulesWhenOnlyOneCardHasProviderIdentity() {
         let known = pokemon("a", "001", archetypeID: "outside-catalog")
         let same = pokemon("b", "002", extraRules: [.textBox(.init(kind: "flavor", text: "Not game text"))])
         let different = pokemon("b", "003", attackText: "Draw 9 cards.")
-        XCTAssertTrue(CardReprintEquivalence.matches(known, same))
-        XCTAssertFalse(CardReprintEquivalence.matches(known, different))
+        #expect(CardReprintEquivalence.matches(known, same))
+        #expect(!(CardReprintEquivalence.matches(known, different)))
     }
 
+    @Test
     func testSameNameDoesNotBypassAnyBattleFieldOrMissingEvidence() async throws {
         let current = pokemon("a", "001", from: "Dreepy", stage: "Stage 1")
         let positive = pokemon("b", "002", from: "Dreepy", stage: "Stage 1")
@@ -83,23 +91,25 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         ]
         let repository = InMemoryCardRepository(cards: [current, positive] + otherCards)
         let printings = try await FindCatalogPrintingsUseCase().execute(for: current, in: repository)
-        XCTAssertEqual(Set(printings.map(\.id)), [current.id, positive.id])
+        #expect(Set(printings.map(\.id)) == [current.id, positive.id])
     }
 
+    @Test
     func testLegacyPokemonDetailsDecodesWithoutInventingResistance() throws {
         let json = Data(#"{"stage":"Basic","hp":110,"types":["psychic"]}"#.utf8)
         let old = try JSONDecoder().decode(PokemonDetails.self, from: json)
-        XCTAssertNil(old.resistances)
-        XCTAssertNil(old.evolvesFrom)
+        #expect((old.resistances) == nil)
+        #expect((old.evolvesFrom) == nil)
         let new = PokemonDetails(
             stage: "Stage 1", hp: 110, types: [.psychic], evolvesFrom: "Dreepy",
             resistances: [CardWeakness(types: [.fighting], operatorSymbol: "-", amount: 30)]
         )
         let decoded = try JSONDecoder().decode(PokemonDetails.self, from: JSONEncoder().encode(new))
-        XCTAssertEqual(decoded.withDexIDs([885]).resistances, new.resistances)
-        XCTAssertEqual(decoded.withDexIDs([885]).evolvesFrom, "Dreepy")
+        #expect((decoded.withDexIDs([885]).resistances) == (new.resistances))
+        #expect((decoded.withDexIDs([885]).evolvesFrom) == "Dreepy")
     }
 
+    @Test
     func testCharmanderRealReprintsAndDifferentPromosDoNotMix() async throws {
         let mew4 = charmander("sv03.5", "004")
         let mew168 = charmander("sv03.5", "168")
@@ -109,36 +119,38 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         let repository = InMemoryCardRepository(cards: [mew4, mew168, paf, promo44, promo47])
         for card in [mew4, mew168, paf] {
             let printings = try await FindCatalogPrintingsUseCase().execute(for: card, in: repository)
-            XCTAssertEqual(Set(printings.map(\.id)), [mew4.id, mew168.id, paf.id])
+            #expect(Set(printings.map(\.id)) == [mew4.id, mew168.id, paf.id])
         }
         let printings44 = try await FindCatalogPrintingsUseCase().execute(for: promo44, in: repository)
         let printings47 = try await FindCatalogPrintingsUseCase().execute(for: promo47, in: repository)
-        XCTAssertEqual(printings44.map(\.id), [promo44.id])
-        XCTAssertEqual(printings47.map(\.id), [promo47.id])
+        #expect((printings44.map(\.id)) == [promo44.id])
+        #expect((printings47.map(\.id)) == [promo47.id])
     }
 
+    @Test
     func testCharmanderNeedsOwnGameplayLegalWitnessAndExplicitBanCannotBeRescued() {
         let mew = charmander("sv03.5", "004")
         let promo = charmander("svp", "044")
         let witness = charmander("future", "031", mark: "J")
         let unrelated = charmander("svp", "047", mark: "J")
         let withoutWitness = DeckPrintingLegality(format: .standard, catalog: [mew, promo, unrelated])
-        XCTAssertFalse(withoutWitness.isLegal(mew))
+        #expect(!(withoutWitness.isLegal(mew)))
         let catalog = [mew, promo, witness, unrelated]
         let index = DeckPrintingLegality(format: .standard, catalog: catalog)
-        XCTAssertTrue(index.isLegal(mew))
-        XCTAssertFalse(index.isLegal(promo))
+        #expect(index.isLegal(mew))
+        #expect(!(index.isLegal(promo)))
         let bans = FormatBanList(entries: [.init(cardName: mew.name, setAbbreviation: mew.setAbbreviation)])
         let banned = DeckPrintingLegality(format: .standard, bans: bans, catalog: catalog)
-        XCTAssertFalse(banned.isLegal(mew))
+        #expect(!(banned.isLegal(mew)))
 
         let result = FilterCardsUseCase().execute(
             cards: [promo, mew], index: BuildCardSearchIndexUseCase().execute(cards: [promo, mew]),
             filter: CardFilter(query: "Charmander"), limit: 1
         ) { index.isLegal($0) }
-        XCTAssertEqual(result?.cards.map(\.id), [mew.id])
+        #expect((result?.cards.map(\.id)) == [mew.id])
     }
 
+    @Test
     func testOwnershipAllocatesDistinctPrintingOnceAndDoesNotMaskOtherCharmanderGap() {
         let mew = charmander("sv03.5", "004")
         let paf = charmander("sv04.5", "109")
@@ -156,13 +168,13 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         let alternatives = FindOwnedAlternativePrintingsUseCase().execute(
             deck: deck, ownerships: owns, cardsByVariantID: catalog, legality: legality
         )
-        XCTAssertEqual(alternatives.map(\.deckCardID), [rows[0].id])
-        XCTAssertEqual(alternatives.first?.alternatives.first?.ownedCopies, 4)
+        #expect((alternatives.map(\.deckCardID)) == [rows[0].id])
+        #expect((alternatives.first?.alternatives.first?.ownedCopies) == 4)
         let gap = AnalyzeDeckGapUseCase().execute(
             deck: deck, ownerships: owns, cardsByVariantID: catalog, legality: legality
         )
-        XCTAssertEqual(gap.totalAvailable, 1)
-        XCTAssertEqual(gap.gaps.first?.missing, 1)
+        #expect((gap.totalAvailable) == 1)
+        #expect((gap.gaps.first?.missing) == 1)
     }
 
     private func charmander(_ set: String, _ number: String, mark: String = "G") -> PokemonCard {
@@ -199,6 +211,7 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func testOlderTrainerOrSpecialEnergyRequiresMatchingCurrentRules() {
         func card(id: String, mark: String, text: String?, type: CardType) -> PokemonCard {
             PokemonCard(
@@ -218,9 +231,9 @@ final class FindCatalogPrintingsUseCaseTests: XCTestCase {
         for type in [CardType.trainer, .energy] {
             let recent = card(id: "recent", mark: "H", text: "Draw  2 cards.", type: type)
             let legality = DeckPrintingLegality(format: .standard, catalog: [recent])
-            XCTAssertTrue(legality.isLegal(card(id: "matching", mark: "G", text: "Draw 2 cards.", type: type)))
-            XCTAssertFalse(legality.isLegal(card(id: "different", mark: "G", text: "Draw 3 cards.", type: type)))
-            XCTAssertFalse(legality.isLegal(card(id: "unknown", mark: "G", text: nil, type: type)))
+            #expect(legality.isLegal(card(id: "matching", mark: "G", text: "Draw 2 cards.", type: type)))
+            #expect(!(legality.isLegal(card(id: "different", mark: "G", text: "Draw 3 cards.", type: type))))
+            #expect(!(legality.isLegal(card(id: "unknown", mark: "G", text: nil, type: type))))
         }
     }
 

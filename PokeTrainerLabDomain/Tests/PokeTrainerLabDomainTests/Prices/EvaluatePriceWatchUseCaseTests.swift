@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class EvaluatePriceWatchUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class EvaluatePriceWatchUseCaseTests {
     private let evaluator = EvaluatePriceWatchUseCase()
 
     private func item(
@@ -22,52 +24,57 @@ final class EvaluatePriceWatchUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func testBelowThresholdUsesCardmarketLow() {
         let cached = pricing(entries: [
             CardPriceEntry(market: .cardmarket, currencyCode: "EUR", low: 39.9, trend: 45),
             CardPriceEntry(market: .tcgPlayer, currencyCode: "USD", low: 10)
         ])
         let alerts = evaluator.execute(items: [item(threshold: 40)], pricingByVariantID: ["sv10-1": cached])
-        XCTAssertEqual(alerts.count, 1)
-        XCTAssertEqual(alerts.first?.priceEUR, 39.9)
+        #expect((alerts.count) == 1)
+        #expect((alerts.first?.priceEUR) == 39.9)
     }
 
+    @Test
     func testAboveThresholdAndMissingCacheDoNotAlert() {
         let cached = pricing(entries: [
             CardPriceEntry(market: .cardmarket, currencyCode: "EUR", low: 50)
         ])
-        XCTAssertTrue(evaluator.execute(
+        #expect(evaluator.execute(
             items: [item(threshold: 40)], pricingByVariantID: ["sv10-1": cached]
         ).isEmpty)
-        XCTAssertTrue(evaluator.execute(items: [item(threshold: 40)], pricingByVariantID: [:]).isEmpty)
+        #expect(evaluator.execute(items: [item(threshold: 40)], pricingByVariantID: [:]).isEmpty)
     }
 
+    @Test
     func testTrendFallbackAndNoCurrencyConversion() {
         let usdOnly = pricing(entries: [
             CardPriceEntry(market: .tcgPlayer, currencyCode: "USD", marketPrice: 5)
         ])
-        XCTAssertNil(evaluator.cachedPriceEUR(pricing: usdOnly))
+        #expect((evaluator.cachedPriceEUR(pricing: usdOnly)) == nil)
         let trendOnly = pricing(entries: [
             CardPriceEntry(market: .cardmarket, currencyCode: "EUR", trend: 12.5)
         ])
-        XCTAssertEqual(evaluator.cachedPriceEUR(pricing: trendOnly), 12.5)
+        #expect((evaluator.cachedPriceEUR(pricing: trendOnly)) == 12.5)
     }
 
+    @Test
     func testNotificationDoesNotRepeatAtSamePriceButFiresOnFurtherDrop() {
         let cached = pricing(entries: [
             CardPriceEntry(market: .cardmarket, currencyCode: "EUR", low: 38)
         ])
-        XCTAssertTrue(evaluator.notifiableAlerts(
+        #expect(evaluator.notifiableAlerts(
             items: [item(threshold: 40, lastNotified: 38)], pricingByVariantID: ["sv10-1": cached]
         ).isEmpty)
-        XCTAssertEqual(evaluator.notifiableAlerts(
+        #expect((evaluator.notifiableAlerts(
             items: [item(threshold: 40, lastNotified: 39.5)], pricingByVariantID: ["sv10-1": cached]
-        ).count, 1)
+        ).count) == 1)
     }
 
     // Regression: Gengar cached at 0,00 EUR read as below a 46 EUR
     // threshold while the real Zero minimum was 49,63 EUR. Absent,
     // zero and non-positive figures are "no price".
+    @Test
     func testZeroOrAbsentCachedPriceIsNoPriceAndNeverAlerts() {
         for entry in [
             CardPriceEntry(market: .cardmarket, currencyCode: "EUR", low: 0),
@@ -79,23 +86,24 @@ final class EvaluatePriceWatchUseCaseTests: XCTestCase {
             )
         ] {
             let cached = pricing(entries: [entry])
-            XCTAssertNil(evaluator.cachedPriceEUR(pricing: cached))
-            XCTAssertTrue(evaluator.execute(
+            #expect((evaluator.cachedPriceEUR(pricing: cached)) == nil)
+            #expect(evaluator.execute(
                 items: [item(threshold: 46)], pricingByVariantID: ["sv10-1": cached]
             ).isEmpty)
-            XCTAssertTrue(evaluator.notifiableAlerts(
+            #expect(evaluator.notifiableAlerts(
                 items: [item(threshold: 46)], pricingByVariantID: ["sv10-1": cached]
             ).isEmpty)
         }
-        XCTAssertNil(evaluator.cachedPriceEUR(pricing: nil))
+        #expect((evaluator.cachedPriceEUR(pricing: nil)) == nil)
     }
 
+    @Test
     func testZeroLowFallsThroughToRealTrend() {
         let above = pricing(entries: [
             CardPriceEntry(market: .cardmarket, currencyCode: "EUR", low: 0, trend: 49.63)
         ])
-        XCTAssertEqual(evaluator.cachedPriceEUR(pricing: above), 49.63)
-        XCTAssertTrue(evaluator.execute(
+        #expect((evaluator.cachedPriceEUR(pricing: above)) == 49.63)
+        #expect(evaluator.execute(
             items: [item(threshold: 46)], pricingByVariantID: ["sv10-1": above]
         ).isEmpty)
 
@@ -105,13 +113,14 @@ final class EvaluatePriceWatchUseCaseTests: XCTestCase {
         let alerts = evaluator.notifiableAlerts(
             items: [item(threshold: 46)], pricingByVariantID: ["sv10-1": below]
         )
-        XCTAssertEqual(alerts.map(\.priceEUR), [44])
+        #expect((alerts.map(\.priceEUR)) == [44])
     }
 
     // Marketplace preferences gate per catalog: Cardmarket off for
     // the international catalog silences the cached-price alert and
     // its notification, while a Japanese watch (own catalog, still
     // enabled) keeps alerting from the same cache.
+    @Test
     func testCardmarketDisabledForCatalogNeverAlertsOrNotifies() {
         let cached = pricing(entries: [
             CardPriceEntry(market: .cardmarket, currencyCode: "EUR", low: 38)
@@ -119,34 +128,35 @@ final class EvaluatePriceWatchUseCaseTests: XCTestCase {
         var preferences = MarketplacePreferences.default
         preferences.setEnabled(false, for: .cardmarket, in: .international)
         let pricing = ["sv10-1": cached]
-        XCTAssertTrue(evaluator.execute(
+        #expect(evaluator.execute(
             items: [item(threshold: 40)], pricingByVariantID: pricing,
             preferences: preferences
         ).isEmpty)
-        XCTAssertTrue(evaluator.notifiableAlerts(
+        #expect(evaluator.notifiableAlerts(
             items: [item(threshold: 40)], pricingByVariantID: pricing,
             preferences: preferences
         ).isEmpty)
-        XCTAssertEqual(evaluator.notifiableAlerts(
+        #expect((evaluator.notifiableAlerts(
             items: [item(threshold: 40, language: .japanese)],
             pricingByVariantID: pricing, preferences: preferences
-        ).count, 1)
+        ).count) == 1)
         // Disabling CardTrader alone does not gate the Cardmarket cache.
         var traderOff = MarketplacePreferences.default
         traderOff.setEnabled(false, for: .cardTrader, in: .international)
-        XCTAssertEqual(evaluator.execute(
+        #expect((evaluator.execute(
             items: [item(threshold: 40)], pricingByVariantID: pricing,
             preferences: traderOff
-        ).count, 1)
+        ).count) == 1)
     }
 
+    @Test
     func testLegacyZeroLastNotifiedDoesNotSuppressRealAlert() {
         let cached = pricing(entries: [
             CardPriceEntry(market: .cardmarket, currencyCode: "EUR", low: 44)
         ])
-        XCTAssertEqual(evaluator.notifiableAlerts(
+        #expect((evaluator.notifiableAlerts(
             items: [item(threshold: 46, lastNotified: 0)],
             pricingByVariantID: ["sv10-1": cached]
-        ).count, 1)
+        ).count) == 1)
     }
 }

@@ -1,8 +1,10 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class CatalogHealthUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class CatalogHealthUseCaseTests {
+    @Test
     func testReportFindsDuplicatesMissingDexAndOrphans() {
         let withDex = TestCardFactory.make(.init(id: "a-1", dexIDs: [1]))
         let withoutDex = TestCardFactory.make(.init(id: "a-2", name: "Ivysaur"))
@@ -14,14 +16,15 @@ final class CatalogHealthUseCaseTests: XCTestCase {
                 CardOwnership(variantID: "gone-1", copiesCount: 1)
             ]
         ))
-        XCTAssertEqual(report.duplicateCardIDs, ["a-1"])
-        XCTAssertEqual(report.pokemonCardsWithoutDexID, 1)
-        XCTAssertEqual(report.duplicateOwnershipIDs, ["a-1"])
-        XCTAssertEqual(report.orphanOwnershipIDs, ["gone-1"])
-        XCTAssertEqual(report.ownedCopiesTotal, 8)
-        XCTAssertFalse(report.isHealthy)
+        #expect((report.duplicateCardIDs) == ["a-1"])
+        #expect((report.pokemonCardsWithoutDexID) == 1)
+        #expect((report.duplicateOwnershipIDs) == ["a-1"])
+        #expect((report.orphanOwnershipIDs) == ["gone-1"])
+        #expect((report.ownedCopiesTotal) == 8)
+        #expect(!(report.isHealthy))
     }
 
+    @Test
     func testRepairPlanMergesDuplicatesAndDeletesOrphansOnly() {
         let card = TestCardFactory.make(.init(id: "a-1", dexIDs: [1]))
         let plan = OwnershipRepairUseCase().plan(
@@ -32,15 +35,16 @@ final class CatalogHealthUseCaseTests: XCTestCase {
                 CardOwnership(variantID: "gone-1", copiesCount: 1)
             ]
         )
-        XCTAssertEqual(plan.saves.map(\.copiesCount), [5])
-        XCTAssertEqual(plan.deletions, ["gone-1"])
+        #expect((plan.saves.map(\.copiesCount)) == [5])
+        #expect((plan.deletions) == ["gone-1"])
     }
 
+    @Test
     func testHealthyCatalogNeedsNoRepair() {
         let card = TestCardFactory.make(.init(id: "a-1", dexIDs: [1]))
         let ownerships = [CardOwnership(variantID: "a-1", copiesCount: 1)]
         let report = CatalogHealthUseCase().execute(.init(cards: [card], ownerships: ownerships))
-        XCTAssertTrue(report.isHealthy)
-        XCTAssertTrue(OwnershipRepairUseCase().plan(cards: [card], ownerships: ownerships).isEmpty)
+        #expect(report.isHealthy)
+        #expect(OwnershipRepairUseCase().plan(cards: [card], ownerships: ownerships).isEmpty)
     }
 }

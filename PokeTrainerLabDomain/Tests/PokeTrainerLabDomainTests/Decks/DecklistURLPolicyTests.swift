@@ -1,20 +1,23 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class DecklistURLPolicyTests: XCTestCase {
+@Suite(.serialized)
+final class DecklistURLPolicyTests {
     private func assertRejected(_ string: String) {
         let url = URL(string: string)
-        XCTAssertNotNil(url, string)
-        XCTAssertThrowsError(try DecklistURLPolicy.validate(url!), string)
+        #expect(url != nil, Comment(rawValue: string))
+        #expect(throws: (any Error).self, Comment(rawValue: string)) { _ = try DecklistURLPolicy.validate(url!) }
     }
 
+    @Test
     func testPublicHTTPSDecklistURLIsAccepted() throws {
         try DecklistURLPolicy.validate(URL(string: "https://example.com/deck/123")!)
         try DecklistURLPolicy.validate(URL(string: "https://limitlesstcg.com/decks/1")!)
         try DecklistURLPolicy.validate(URL(string: "https://8.8.8.8/deck")!)
     }
 
+    @Test
     func testNonHTTPSAndCredentialsAndCustomPortAreRejected() {
         assertRejected("http://example.com/deck")
         assertRejected("https://user:pass@example.com/deck")
@@ -22,6 +25,7 @@ final class DecklistURLPolicyTests: XCTestCase {
         assertRejected("file:///etc/passwd")
     }
 
+    @Test
     func testLocalAndPrivateTargetsAreRejected() {
         for target in [
             "https://localhost/deck", "https://printer.local/deck",
@@ -36,6 +40,7 @@ final class DecklistURLPolicyTests: XCTestCase {
         }
     }
 
+    @Test
     func testTrailingDotDoesNotBypassLocalChecks() throws {
         // Public FQDN with root dot stays legitimate.
         try DecklistURLPolicy.validate(URL(string: "https://example.com./deck")!)
@@ -48,6 +53,7 @@ final class DecklistURLPolicyTests: XCTestCase {
         }
     }
 
+    @Test
     func testNumericShorthandAndAmbiguousEncodingsAreRejected() {
         for target in [
             "https://127.1/deck", "https://127.0.1/deck",
@@ -61,6 +67,7 @@ final class DecklistURLPolicyTests: XCTestCase {
         }
     }
 
+    @Test
     func testIPv6MappedExpandedAndEmbeddingFormsAreRejected() throws {
         // Public IPv6 stays legitimate, compressed or expanded.
         try DecklistURLPolicy.validate(

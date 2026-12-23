@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class PlanEventRemindersUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class PlanEventRemindersUseCaseTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func event(
@@ -16,6 +18,7 @@ final class PlanEventRemindersUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func testPlansOnlyFutureOptInRemindersNotYetDue() {
         let day: TimeInterval = 24 * 60 * 60
         let planned = event(title: "League", startsIn: 2 * day, leadTime: .oneDay)
@@ -28,15 +31,13 @@ final class PlanEventRemindersUseCaseTests: XCTestCase {
 
         let plans = PlanEventRemindersUseCase().execute(.init(events: events, now: now))
 
-        XCTAssertEqual(plans.count, 1)
-        XCTAssertEqual(plans.first?.eventID, planned.id)
-        XCTAssertEqual(plans.first?.fireDate, now.addingTimeInterval(day))
-        XCTAssertEqual(
-            plans.first?.identifier,
-            PlanEventRemindersUseCase.identifier(for: planned.id)
-        )
+        #expect((plans.count) == 1)
+        #expect((plans.first?.eventID) == (planned.id))
+        #expect((plans.first?.fireDate) == (now.addingTimeInterval(day)))
+        #expect((plans.first?.identifier) == (PlanEventRemindersUseCase.identifier(for: planned.id)))
     }
 
+    @Test
     func testNextEventIsSoonestFuture() {
         let day: TimeInterval = 24 * 60 * 60
         let next = PlanEventRemindersUseCase().nextEvent(events: [
@@ -45,6 +46,6 @@ final class PlanEventRemindersUseCaseTests: XCTestCase {
             event(title: "Soon", startsIn: day, leadTime: .none)
         ], now: now)
 
-        XCTAssertEqual(next?.title, "Soon")
+        #expect((next?.title) == "Soon")
     }
 }

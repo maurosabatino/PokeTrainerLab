@@ -1,8 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class MatchupAndNotesTests: XCTestCase {
-
+@Suite(.serialized)
+final class MatchupAndNotesTests {
+    @Test
     func test_updateMatchup_upsertEntry() async throws {
         let repo = InMemoryMatchupMatrixRepository()
         let deckID = UUID()
@@ -10,10 +12,11 @@ final class MatchupAndNotesTests: XCTestCase {
                                  assessment: .favored)
         try await UpdateMatchupAssessmentUseCase().execute(entry, repository: repo)
         let snapshot = try await LoadDeckMatchupMatrixUseCase().execute(deckID: deckID, repository: repo)
-        XCTAssertEqual(snapshot.entries.count, 1)
-        XCTAssertEqual(snapshot.entries.first?.assessment, .favored)
+        #expect((snapshot.entries.count) == 1)
+        #expect((snapshot.entries.first?.assessment) == .favored)
     }
 
+    @Test
     func test_matchupMatrix_aggregatesAverageScore() async throws {
         // throws used by XCTUnwrap on averageAssessmentScore
         let repo = InMemoryMatchupMatrixRepository()
@@ -25,12 +28,13 @@ final class MatchupAndNotesTests: XCTestCase {
         ]
         for entry in entries { try await repo.save(entry) }
         let matrix = try await LoadDeckMatchupMatrixUseCase().execute(deckID: deckID, repository: repo)
-        XCTAssertEqual(matrix.unfavorableCount, 1)
-        XCTAssertEqual(matrix.favorableCount, 1)
-        let average = try XCTUnwrap(matrix.averageAssessmentScore)
-        XCTAssertEqual(average, (0.75 + 0.25 + 0.5) / 3, accuracy: 0.0001)
+        #expect((matrix.unfavorableCount) == 1)
+        #expect((matrix.favorableCount) == 1)
+        let average = try #require(matrix.averageAssessmentScore)
+        #expect(isApproximatelyEqual(average, (0.75 + 0.25 + 0.5) / 3, accuracy: 0.0001))
     }
 
+    @Test
     func test_deckNote_emptyNoteIsDeletedNotSaved() async throws {
         let repo = InMemoryDeckNoteRepository()
         let deckID = UUID()
@@ -38,15 +42,16 @@ final class MatchupAndNotesTests: XCTestCase {
             DeckNote(deckID: deckID, title: "  ", body: "\n"), repository: repo
         )
         let stored = try await repo.note(for: deckID)
-        XCTAssertNil(stored)
+        #expect(stored == nil)
     }
 
+    @Test
     func test_deckNote_nonEmptyNoteIsPersisted() async throws {
         let repo = InMemoryDeckNoteRepository()
         let deckID = UUID()
         let note = DeckNote(deckID: deckID, title: "Plan", body: "Turn 1: setup")
         try await UpdateDeckNoteUseCase().execute(note, repository: repo)
         let stored = try await repo.note(for: deckID)
-        XCTAssertEqual(stored?.body, "Turn 1: setup")
+        #expect((stored?.body) == "Turn 1: setup")
     }
 }

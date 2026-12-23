@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class BuildCollectionSlotsUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class BuildCollectionSlotsUseCaseTests {
     private let useCase = BuildCollectionSlotsUseCase()
 
+    @Test
     func test_groupsVariantsBySlotIdentity() {
         let regular = TestCardFactory.make(.init(
             id: "v1", name: "Pika", setCode: "pal",
@@ -15,13 +18,14 @@ final class BuildCollectionSlotsUseCaseTests: XCTestCase {
             foil: CardFoil(type: "reverse", mask: "reverse")
         ))
         let slots = useCase.execute(cards: [reverse, regular])
-        XCTAssertEqual(slots.count, 1)
-        XCTAssertEqual(slots.first?.variantsCount, 2)
+        #expect((slots.count) == 1)
+        #expect((slots.first?.variantsCount) == 2)
         // foil == nil → priority 0; reverse → 10. Regular non-foil wins the
         // representative slot (the "primary" tile in the UI).
-        XCTAssertEqual(slots.first?.representativeCard.id, "v1")
+        #expect((slots.first?.representativeCard.id) == "v1")
     }
 
+    @Test
     func test_sortKeyOrdersByCollectorNumber() {
         let firstCard = TestCardFactory.make(.init(
             id: "v1", name: "A", setCode: "x",
@@ -32,20 +36,21 @@ final class BuildCollectionSlotsUseCaseTests: XCTestCase {
             collectorNumberFull: "10", collectorNumberNumerator: "10", collectorNumberNumeric: 10
         ))
         let slots = useCase.execute(cards: [tenthCard, firstCard])
-        XCTAssertEqual(slots.map(\.representativeCard.id), ["v1", "v2"])
+        #expect((slots.map(\.representativeCard.id)) == ["v1", "v2"])
     }
 
+    @Test
     func testNaturalCollectorOrderingWithMissingNumericMetadata() {
         let input = ["TG10", "10", "2", "TG2", "001", "SP"]
         let cards = input.map { number in TestCardFactory.make(.init(
             id: number, name: number, setCode: "example", collectorNumberFull: number,
             collectorNumberNumerator: number, collectorNumberNumeric: nil
         )) }
-        XCTAssertEqual(useCase.execute(cards: cards).map(\.representativeCard.collectorNumber.numerator),
-            ["001", "2", "10", "SP", "TG2", "TG10"])
+        #expect((useCase.execute(cards: cards).map(\.representativeCard.collectorNumber.numerator)) == ["001", "2", "10", "SP", "TG2", "TG10"])
     }
 
+    @Test
     func test_emptyInput_returnsEmptyArray() {
-        XCTAssertEqual(useCase.execute(cards: []).count, 0)
+        #expect((useCase.execute(cards: []).count) == 0)
     }
 }

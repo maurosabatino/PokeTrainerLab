@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class ExportDeckUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class ExportDeckUseCaseTests {
     private let useCase = ExportDeckUseCase()
 
+    @Test
     func test_rendersPTCGLFormat() {
         let pikachu = TestCardFactory.make(.init(
             id: "p1", name: "Pikachu", setCode: "pal", setAbbreviation: "PAL",
@@ -20,27 +23,30 @@ final class ExportDeckUseCaseTests: XCTestCase {
                      section: .trainer, quantity: 4)
         ])
         let text = useCase.execute(deck: deck, cardsByVariantID: ["p1": pikachu, "t1": iono])
-        XCTAssertTrue(text.contains("Pokémon: 4"))
-        XCTAssertTrue(text.contains("4 Pikachu PAL 001"))
-        XCTAssertTrue(text.contains("4 Iono PAL 185"))
+        #expect(text.contains("Pokémon: 4"))
+        #expect(text.contains("4 Pikachu PAL 001"))
+        #expect(text.contains("4 Iono PAL 185"))
     }
 
+    @Test
     func test_emptyDeck_returnsHeaderOnly() {
         let text = useCase.execute(deck: Deck(name: "Empty", cards: []), cardsByVariantID: [:])
-        XCTAssertTrue(text.contains("Pokémon: 0"))
-        XCTAssertTrue(text.contains("Trainer: 0"))
-        XCTAssertTrue(text.contains("Energy: 0"))
+        #expect(text.contains("Pokémon: 0"))
+        #expect(text.contains("Trainer: 0"))
+        #expect(text.contains("Energy: 0"))
     }
 
+    @Test
     func test_unresolvedDeckCard_fallsBackToVariantID() {
         let deck = Deck(name: "X", cards: [
             DeckCard(variantID: "ghost-id", functionalCardID: "fn", deckLimitID: "dl",
                      section: .pokemon, quantity: 2)
         ])
         let text = useCase.execute(deck: deck, cardsByVariantID: [:])
-        XCTAssertTrue(text.contains("2 ghost-id"))
+        #expect(text.contains("2 ghost-id"))
     }
 
+    @Test
     func test_usesSetAbbreviationNotInternalSetCode() {
         let dreepy = TestCardFactory.make(.init(
             id: "sv06-128", name: "Dreepy", setCode: "sv06", setAbbreviation: "TWM",
@@ -51,29 +57,31 @@ final class ExportDeckUseCaseTests: XCTestCase {
                      section: .pokemon, quantity: 4)
         ])
         let text = useCase.execute(deck: deck, cardsByVariantID: ["sv06-128": dreepy])
-        XCTAssertTrue(text.contains("4 Dreepy TWM 128"))
-        XCTAssertFalse(text.contains("SV06"))
+        #expect(text.contains("4 Dreepy TWM 128"))
+        #expect(!(text.contains("SV06")))
     }
 
+    @Test
     func test_ptcglFormat_sectionsAndTotalFooter() {
         let deck = sampleDeck()
         let text = useCase.execute(deck: deck.deck, cardsByVariantID: deck.cards, format: .ptcgl)
-        XCTAssertTrue(text.contains("Pokémon: 4\n4 Pikachu PAL 001"))
-        XCTAssertTrue(text.contains("Trainer: 4\n4 Iono PAL 185"))
-        XCTAssertTrue(text.contains("Energy: 0"))
-        XCTAssertTrue(text.hasSuffix("Total Cards: 8"))
+        #expect(text.contains("Pokémon: 4\n4 Pikachu PAL 001"))
+        #expect(text.contains("Trainer: 4\n4 Iono PAL 185"))
+        #expect(text.contains("Energy: 0"))
+        #expect(text.hasSuffix("Total Cards: 8"))
     }
 
+    @Test
     func test_limitlessFormat_hasNoTotalFooterAndRoundTripsThroughImportParser() {
         let deck = sampleDeck()
         let text = useCase.execute(deck: deck.deck, cardsByVariantID: deck.cards, format: .limitless)
-        XCTAssertFalse(text.contains("Total Cards"))
+        #expect(!(text.contains("Total Cards")))
         let parsed = ParseDeckImportUseCase().execute(text: text)
-        XCTAssertEqual(parsed.lines.count, 2)
-        XCTAssertEqual(parsed.lines.first?.setCode, "PAL")
-        XCTAssertEqual(parsed.lines.first?.section, .pokemon)
-        XCTAssertEqual(parsed.lines.last?.section, .trainer)
-        XCTAssertTrue(parsed.ignoredLines.isEmpty)
+        #expect((parsed.lines.count) == 2)
+        #expect((parsed.lines.first?.setCode) == "PAL")
+        #expect((parsed.lines.first?.section) == .pokemon)
+        #expect((parsed.lines.last?.section) == .trainer)
+        #expect(parsed.ignoredLines.isEmpty)
     }
 
     private func sampleDeck() -> (deck: Deck, cards: [String: PokemonCard]) {
@@ -96,6 +104,7 @@ final class ExportDeckUseCaseTests: XCTestCase {
 }
 
 extension ExportDeckUseCaseTests {
+    @Test
     func test_extremeQuantities_saturateSectionAndTotal() {
         func row(_ variantID: String) -> DeckCard {
             DeckCard(
@@ -107,7 +116,7 @@ extension ExportDeckUseCaseTests {
             deck: Deck(name: "Hostile", cards: [row("a"), row("b")]),
             cardsByVariantID: [:]
         )
-        XCTAssertTrue(text.contains("Pokémon: \(Int.max)"))
-        XCTAssertTrue(text.hasSuffix("Total Cards: \(Int.max)"))
+        #expect(text.contains("Pokémon: \(Int.max)"))
+        #expect(text.hasSuffix("Total Cards: \(Int.max)"))
     }
 }

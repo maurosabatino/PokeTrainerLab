@@ -1,7 +1,10 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 
-final class JapanesePackageBrandingTests: XCTestCase {
+@Suite(.serialized)
+final class JapanesePackageBrandingTests {
+    @Test
     func testExactPackageArtFillsOnlyJapaneseSetBranding() {
         let cases = [
             ("MF", "thumb_16471c73.webp"), ("M6a", "m6a_pillow_4f272152.webp"),
@@ -9,18 +12,19 @@ final class JapanesePackageBrandingTests: XCTestCase {
         ]
         for (code, filename) in cases {
             let set = fixture(code: code, language: .japanese)
-            XCTAssertEqual(set.officialJapanesePackageURL?.lastPathComponent, filename)
-            XCTAssertEqual(set.brandingURLCandidates, [set.officialJapanesePackageURL].compactMap { $0 })
-            XCTAssertNil(fixture(code: code, language: .appDefault).officialJapanesePackageURL)
+            #expect((set.officialJapanesePackageURL?.lastPathComponent) == filename)
+            #expect((set.brandingURLCandidates) == ([set.officialJapanesePackageURL].compactMap { $0 }))
+            #expect((fixture(code: code, language: .appDefault).officialJapanesePackageURL) == nil)
         }
-        XCTAssertNil(fixture(code: "M4", language: .japanese).officialJapanesePackageURL)
+        #expect((fixture(code: "M4", language: .japanese).officialJapanesePackageURL) == nil)
     }
 
+    @Test
     func testPublisherPackDoesNotReplaceAnAvailableUpstreamLogo() {
         let realLogo = "https://assets.tcgdex.net/ja/m/M6/logo.webp"
         let set = fixture(code: "M6", language: .japanese, logo: realLogo)
-        XCTAssertEqual(set.brandingURLCandidates.first?.absoluteString, realLogo)
-        XCTAssertEqual(set.brandingURLCandidates.last, set.officialJapanesePackageURL)
+        #expect((set.brandingURLCandidates.first?.absoluteString) == realLogo)
+        #expect((set.brandingURLCandidates.last) == (set.officialJapanesePackageURL))
     }
 
     private func fixture(code: String, language: CardLanguage, logo: String? = nil) -> CardSet {

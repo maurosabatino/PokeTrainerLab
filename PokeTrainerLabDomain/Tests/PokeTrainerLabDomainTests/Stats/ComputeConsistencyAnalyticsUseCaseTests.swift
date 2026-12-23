@@ -1,9 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
 /// Synthetic logs only (see ParseMatchLogUseCaseTests): invented following
 /// the public English export phrasing, pending real anonymized fixtures.
-final class ComputeConsistencyAnalyticsUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class ComputeConsistencyAnalyticsUseCaseTests {
     private func match(outcome: MatchOutcome, log: String?) -> MatchRecord {
         MatchRecord(
             deckID: UUID(), opponentArchetype: DeckArchetype(name: "Charizard ex"),
@@ -11,6 +13,7 @@ final class ComputeConsistencyAnalyticsUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func testAggregatesCarryDenominatorsAndCountExcludedMatches() {
         let secondLog = """
         Setup
@@ -43,33 +46,34 @@ final class ComputeConsistencyAnalyticsUseCaseTests: XCTestCase {
 
         let analytics = ComputeConsistencyAnalyticsUseCase().execute(matches: matches)
 
-        XCTAssertEqual(analytics.analyzedMatches, 2)
-        XCTAssertEqual(analytics.excludedMatches, 2)
-        XCTAssertEqual(analytics.record, MatchStatistics(wins: 1, losses: 1))
-        XCTAssertEqual(analytics.mulliganRate, RateMetric(numerator: 1, denominator: 2))
-        XCTAssertEqual(analytics.averageMulligans.value, 0.5)
-        XCTAssertEqual(analytics.benchSetupRate, RateMetric(numerator: 1, denominator: 2))
-        XCTAssertEqual(analytics.loneActiveRate, RateMetric(numerator: 1, denominator: 2))
-        XCTAssertEqual(analytics.averageBenchAtSetup.value, 0.5)
-        XCTAssertEqual(analytics.wentFirstRate, RateMetric(numerator: 1, denominator: 2))
+        #expect((analytics.analyzedMatches) == 2)
+        #expect((analytics.excludedMatches) == 2)
+        #expect((analytics.record) == MatchStatistics(wins: 1, losses: 1))
+        #expect((analytics.mulliganRate) == RateMetric(numerator: 1, denominator: 2))
+        #expect((analytics.averageMulligans.value) == 0.5)
+        #expect((analytics.benchSetupRate) == RateMetric(numerator: 1, denominator: 2))
+        #expect((analytics.loneActiveRate) == RateMetric(numerator: 1, denominator: 2))
+        #expect((analytics.averageBenchAtSetup.value) == 0.5)
+        #expect((analytics.wentFirstRate) == RateMetric(numerator: 1, denominator: 2))
         // Sam took the first Prize in both games (turn 2 going first, then
         // turn 1), so the user never did.
-        XCTAssertEqual(analytics.firstPrizeRate, RateMetric(numerator: 0, denominator: 2))
-        XCTAssertEqual(analytics.averageFirstPrizeTurn.value, 2)
-        XCTAssertEqual(analytics.averagePrizesTaken.value, 2)
-        XCTAssertEqual(analytics.averagePrizesConceded.value, 1)
-        XCTAssertEqual(analytics.openingActive.first?.pokemon, "Dreepy")
-        XCTAssertEqual(analytics.openingActive.first?.statistics, MatchStatistics(wins: 1, losses: 1))
+        #expect((analytics.firstPrizeRate) == RateMetric(numerator: 0, denominator: 2))
+        #expect((analytics.averageFirstPrizeTurn.value) == 2)
+        #expect((analytics.averagePrizesTaken.value) == 2)
+        #expect((analytics.averagePrizesConceded.value) == 1)
+        #expect((analytics.openingActive.first?.pokemon) == "Dreepy")
+        #expect((analytics.openingActive.first?.statistics) == MatchStatistics(wins: 1, losses: 1))
     }
 
+    @Test
     func testNoLogsProducesEmptyAnalyticsWithoutInventedRates() {
         let analytics = ComputeConsistencyAnalyticsUseCase()
             .execute(matches: [match(outcome: .win, log: nil)])
 
-        XCTAssertEqual(analytics.analyzedMatches, 0)
-        XCTAssertEqual(analytics.excludedMatches, 1)
-        XCTAssertNil(analytics.mulliganRate.value)
-        XCTAssertNil(analytics.averagePrizesTaken.value)
-        XCTAssertTrue(analytics.openingActive.isEmpty)
+        #expect((analytics.analyzedMatches) == 0)
+        #expect((analytics.excludedMatches) == 1)
+        #expect((analytics.mulliganRate.value) == nil)
+        #expect((analytics.averagePrizesTaken.value) == nil)
+        #expect(analytics.openingActive.isEmpty)
     }
 }

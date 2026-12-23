@@ -1,8 +1,9 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class LeagueDayTests: XCTestCase {
+@Suite(.serialized)
+final class LeagueDayTests {
     private func makeSession(rounds: [LeagueDayRound]) -> LeagueDaySession {
         LeagueDaySession(
             title: "League Cup",
@@ -15,6 +16,7 @@ final class LeagueDayTests: XCTestCase {
         )
     }
 
+    @Test
     func test_summary_countsRecordPointsPendingAndMatchups() {
         let session = makeSession(rounds: [
             LeagueDayRound(number: 1, opponentArchetype: "Gardevoir ex", outcome: .win),
@@ -24,15 +26,16 @@ final class LeagueDayTests: XCTestCase {
             LeagueDayRound(number: 5, opponentArchetype: "Raging Bolt ex")
         ])
         let summary = SummarizeLeagueDayUseCase().execute(session: session)
-        XCTAssertEqual(summary.recordText, "2-1-1")
-        XCTAssertEqual(summary.points, 7)
-        XCTAssertEqual(summary.pendingRounds, 1)
-        XCTAssertEqual(summary.playedRounds, 4)
-        XCTAssertEqual(summary.archetypeRecords.first?.archetype, "Dragapult ex")
-        XCTAssertEqual(summary.archetypeRecords.first?.recordText, "1-0-1")
-        XCTAssertEqual(session.nextRoundNumber, 6)
+        #expect((summary.recordText) == "2-1-1")
+        #expect((summary.points) == 7)
+        #expect((summary.pendingRounds) == 1)
+        #expect((summary.playedRounds) == 4)
+        #expect((summary.archetypeRecords.first?.archetype) == "Dragapult ex")
+        #expect((summary.archetypeRecords.first?.recordText) == "1-0-1")
+        #expect((session.nextRoundNumber) == 6)
     }
 
+    @Test
     func test_championshipTotals_groupBySeasonMostRecentFirst() {
         let entries = [
             ChampionshipPointsEntry(
@@ -49,12 +52,13 @@ final class LeagueDayTests: XCTestCase {
             )
         ]
         let totals = ChampionshipPointsTotalsUseCase().execute(entries: entries)
-        XCTAssertEqual(totals.map(\.season), ["2025-26", "2024-25"])
-        XCTAssertEqual(totals.first?.totalPoints, 95)
-        XCTAssertEqual(totals.first?.eventCount, 2)
-        XCTAssertEqual(totals.first?.bestPlacement, 1)
+        #expect((totals.map(\.season)) == ["2025-26", "2024-25"])
+        #expect((totals.first?.totalPoints) == 95)
+        #expect((totals.first?.eventCount) == 2)
+        #expect((totals.first?.bestPlacement) == 1)
     }
 
+    @Test
     func test_loanAvailability_lentOutUnavailableBorrowedCompletes() {
         let loans = [
             CardLoan(
@@ -74,13 +78,14 @@ final class LeagueDayTests: XCTestCase {
             )
         ]
         let availability = LoanAvailability(loans: loans)
-        XCTAssertEqual(availability.lentOut(deckLimitID: "deck_pikachu"), 2)
-        XCTAssertEqual(availability.available(deckLimitID: "deck_pikachu", owned: 4), 2)
-        XCTAssertEqual(availability.available(deckLimitID: "deck_charmander", owned: 0), 2)
+        #expect((availability.lentOut(deckLimitID: "deck_pikachu")) == 2)
+        #expect((availability.available(deckLimitID: "deck_pikachu", owned: 4)) == 2)
+        #expect((availability.available(deckLimitID: "deck_charmander", owned: 0)) == 2)
         // Lending more than owned clamps at zero, never negative.
-        XCTAssertEqual(availability.available(deckLimitID: "deck_pikachu", owned: 1), 0)
+        #expect((availability.available(deckLimitID: "deck_pikachu", owned: 1)) == 0)
     }
 
+    @Test
     func test_gapAnalysis_isLoanAware() {
         let pikachu = TestCardFactory.make(.init(id: "p1", name: "Pikachu"))
         let charmander = TestCardFactory.make(.init(id: "c1", name: "Charmander"))
@@ -109,17 +114,17 @@ final class LeagueDayTests: XCTestCase {
             loans: loans
         )
         let pikaGap = analysis.gaps.first { $0.deckLimitID == pikachu.identity.deckLimitID }
-        XCTAssertEqual(pikaGap?.owned, 4)
-        XCTAssertEqual(pikaGap?.lentOut, 1)
-        XCTAssertEqual(pikaGap?.available, 3)
-        XCTAssertEqual(pikaGap?.missing, 1)
+        #expect((pikaGap?.owned) == 4)
+        #expect((pikaGap?.lentOut) == 1)
+        #expect((pikaGap?.available) == 3)
+        #expect((pikaGap?.missing) == 1)
         // Borrowed copies complete the deck without entering ownership.
         let charGap = analysis.gaps.first { $0.deckLimitID == charmander.identity.deckLimitID }
-        XCTAssertEqual(charGap?.owned, 0)
-        XCTAssertEqual(charGap?.borrowedIn, 2)
-        XCTAssertEqual(charGap?.missing, 0)
-        XCTAssertEqual(analysis.totalAvailable, 5)
-        XCTAssertEqual(analysis.missingCount, 1)
+        #expect((charGap?.owned) == 0)
+        #expect((charGap?.borrowedIn) == 2)
+        #expect((charGap?.missing) == 0)
+        #expect((analysis.totalAvailable) == 5)
+        #expect((analysis.missingCount) == 1)
 
         // Without loans the pre-v1.3 behaviour is unchanged.
         let plain = AnalyzeDeckGapUseCase().execute(
@@ -127,10 +132,11 @@ final class LeagueDayTests: XCTestCase {
             ownerships: [CardOwnership(variantID: "p1", copiesCount: 4)],
             cardsByVariantID: ["p1": pikachu, "c1": charmander]
         )
-        XCTAssertEqual(plain.totalAvailable, plain.totalOwned)
-        XCTAssertEqual(plain.missingCount, 1)
+        #expect((plain.totalAvailable) == (plain.totalOwned))
+        #expect((plain.missingCount) == 1)
     }
 
+    @Test
     func test_shoppingList_shopsForLentOutNotBorrowed() {
         let pikachu = TestCardFactory.make(.init(id: "p1", name: "Pikachu"))
         let deck = Deck(name: "X", cards: [
@@ -148,11 +154,12 @@ final class LeagueDayTests: XCTestCase {
             cardsByVariantID: ["p1": pikachu],
             loans: [lent]
         )
-        XCTAssertEqual(list.items.first?.owned, 4)
-        XCTAssertEqual(list.items.first?.available, 2)
-        XCTAssertEqual(list.items.first?.missing, 2)
+        #expect((list.items.first?.owned) == 4)
+        #expect((list.items.first?.available) == 2)
+        #expect((list.items.first?.missing) == 2)
     }
 
+    @Test
     func test_loan_partialReturnClampsAndStamps() {
         let loan = CardLoan(
             direction: .lentOut, variantID: "p1", deckLimitID: "deck_pikachu",
@@ -160,21 +167,22 @@ final class LeagueDayTests: XCTestCase {
             expectedReturnAt: Date(timeIntervalSince1970: 1_000)
         )
         let now = Date(timeIntervalSince1970: 2_000)
-        XCTAssertTrue(loan.isOverdue(now: now))
+        #expect(loan.isOverdue(now: now))
         let partial = loan.settingReturnedQuantity(2, now: now)
-        XCTAssertEqual(partial.outstandingQuantity, 1)
-        XCTAssertTrue(partial.isPartiallyReturned)
-        XCTAssertNil(partial.returnedAt)
+        #expect((partial.outstandingQuantity) == 1)
+        #expect(partial.isPartiallyReturned)
+        #expect((partial.returnedAt) == nil)
         let full = loan.settingReturnedQuantity(99, now: now)
-        XCTAssertEqual(full.returnedQuantity, 3)
-        XCTAssertTrue(full.isFullyReturned)
-        XCTAssertEqual(full.returnedAt, now)
-        XCTAssertFalse(full.isOverdue(now: now))
+        #expect((full.returnedQuantity) == 3)
+        #expect(full.isFullyReturned)
+        #expect((full.returnedAt) == now)
+        #expect(!(full.isOverdue(now: now)))
         let reopened = full.settingReturnedQuantity(0, now: now)
-        XCTAssertNil(reopened.returnedAt)
-        XCTAssertEqual(reopened.outstandingQuantity, 3)
+        #expect((reopened.returnedAt) == nil)
+        #expect((reopened.outstandingQuantity) == 3)
     }
 
+    @Test
     func test_retrocompatibleDecoding_partialAndLegacyPayloads() throws {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -183,21 +191,21 @@ final class LeagueDayTests: XCTestCase {
         let store = try decoder.decode(
             LeagueDayStore.self, from: Data(#"{"sessions":[]}"#.utf8)
         )
-        XCTAssertTrue(store.championshipPoints.isEmpty)
-        XCTAssertTrue(store.loans.isEmpty)
+        #expect(store.championshipPoints.isEmpty)
+        #expect(store.loans.isEmpty)
 
         // Empty object reads as an empty store, not corruption.
         let empty = try decoder.decode(LeagueDayStore.self, from: Data("{}".utf8))
-        XCTAssertTrue(empty.sessions.isEmpty)
+        #expect(empty.sessions.isEmpty)
 
         // Pre-v1.3 gap payload: no loan fields.
         let gap = try decoder.decode(
             CardGap.self,
             from: Data(#"{"deckLimitID":"d","name":"X","required":4,"owned":3}"#.utf8)
         )
-        XCTAssertEqual(gap.available, 3)
-        XCTAssertEqual(gap.missing, 1)
-        XCTAssertEqual(gap.lentOut, 0)
+        #expect((gap.available) == 3)
+        #expect((gap.missing) == 1)
+        #expect((gap.lentOut) == 0)
 
         let item = try decoder.decode(
             ShoppingListItem.self,
@@ -205,8 +213,8 @@ final class LeagueDayTests: XCTestCase {
                 #"{"deckLimitID":"d","name":"X","required":4,"owned":1,"deckNames":["A"]}"#.utf8
             )
         )
-        XCTAssertEqual(item.available, 1)
-        XCTAssertEqual(item.missing, 3)
+        #expect((item.available) == 1)
+        #expect((item.missing) == 3)
 
         // Unknown future enum raw values degrade instead of failing.
         let deckID = UUID()
@@ -216,11 +224,12 @@ final class LeagueDayTests: XCTestCase {
          "deckVariantID":"\(variantID.uuidString)","status":"paused","format":"future"}
         """
         let session = try decoder.decode(LeagueDaySession.self, from: Data(json.utf8))
-        XCTAssertEqual(session.status, .active)
-        XCTAssertEqual(session.format, .standard)
-        XCTAssertTrue(session.rounds.isEmpty)
+        #expect((session.status) == .active)
+        #expect((session.format) == .standard)
+        #expect(session.rounds.isEmpty)
     }
 
+    @Test
     func test_sessionRoundTrip_preservesLockedVariantAndRounds() throws {
         let session = makeSession(rounds: [
             LeagueDayRound(
@@ -235,9 +244,9 @@ final class LeagueDayTests: XCTestCase {
         let decoded = try decoder.decode(
             LeagueDaySession.self, from: encoder.encode(session)
         )
-        XCTAssertEqual(decoded.deckVariantID, session.deckVariantID)
-        XCTAssertEqual(decoded.variantContentHash, "abc123")
-        XCTAssertEqual(decoded.rounds.first?.tableNote, "12")
-        XCTAssertEqual(decoded.rounds.first?.outcome, .win)
+        #expect((decoded.deckVariantID) == (session.deckVariantID))
+        #expect((decoded.variantContentHash) == "abc123")
+        #expect((decoded.rounds.first?.tableNote) == "12")
+        #expect((decoded.rounds.first?.outcome) == .win)
     }
 }

@@ -1,10 +1,13 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
 /// The summary variants of the shopping/gap use cases must produce
 /// exactly what the full-card variants produce: the projection is a
 /// loading optimisation, never a behaviour change.
-final class CardSummaryTests: XCTestCase {
+@Suite(.serialized)
+final class CardSummaryTests {
+    @Test
     func test_summaryProjectionKeepsListAndArtworkFields() {
         let card = TestCardFactory.make(.init(
             id: "sv10-001_en-US",
@@ -12,17 +15,18 @@ final class CardSummaryTests: XCTestCase {
             foil: CardFoil(type: "holo", mask: "reverse")
         ))
         let summary = CardSummary(card: card)
-        XCTAssertEqual(summary.id, card.id)
-        XCTAssertEqual(summary.identity, card.identity)
-        XCTAssertEqual(summary.name, card.name)
-        XCTAssertEqual(summary.language, card.language)
-        XCTAssertEqual(summary.setCode, card.setCode)
-        XCTAssertEqual(summary.collectorNumber, card.collectorNumber)
-        XCTAssertEqual(summary.foil, card.foil)
-        XCTAssertEqual(summary.images, card.images)
-        XCTAssertEqual(summary.sourceProvider, card.sourceMetadata.provider)
+        #expect((summary.id) == (card.id))
+        #expect((summary.identity) == (card.identity))
+        #expect((summary.name) == (card.name))
+        #expect((summary.language) == (card.language))
+        #expect((summary.setCode) == (card.setCode))
+        #expect((summary.collectorNumber) == (card.collectorNumber))
+        #expect((summary.foil) == (card.foil))
+        #expect((summary.images) == (card.images))
+        #expect((summary.sourceProvider) == (card.sourceMetadata.provider))
     }
 
+    @Test
     func test_shoppingAndGapUseCases_summaryVariantMatchesFullCardVariant() {
         let card = TestCardFactory.make(.init(id: "a", name: "Dreepy", deckLimitID: "dreepy"))
         let deck = Deck(name: "Dragapult", cards: [
@@ -35,14 +39,11 @@ final class CardSummaryTests: XCTestCase {
         let cardsByVariantID = [card.id: card]
         let summariesByVariantID = [card.id: CardSummary(card: card)]
 
-        XCTAssertEqual(
-            AnalyzeDeckGapUseCase().execute(
-                deck: deck, ownerships: ownerships, summariesByVariantID: summariesByVariantID
-            ),
-            AnalyzeDeckGapUseCase().execute(
-                deck: deck, ownerships: ownerships, cardsByVariantID: cardsByVariantID
-            )
-        )
+        #expect((AnalyzeDeckGapUseCase().execute(
+            deck: deck, ownerships: ownerships, summariesByVariantID: summariesByVariantID
+        )) == (AnalyzeDeckGapUseCase().execute(
+            deck: deck, ownerships: ownerships, cardsByVariantID: cardsByVariantID
+        )))
 
         let shoppingFromSummaries = BuildShoppingListUseCase().execute(
             decks: [deck], ownerships: ownerships, summariesByVariantID: summariesByVariantID
@@ -50,18 +51,15 @@ final class CardSummaryTests: XCTestCase {
         let shoppingFromCards = BuildShoppingListUseCase().execute(
             decks: [deck], ownerships: ownerships, cardsByVariantID: cardsByVariantID
         )
-        XCTAssertEqual(shoppingFromSummaries, shoppingFromCards)
-        XCTAssertEqual(shoppingFromSummaries.items.first?.missing, 3)
+        #expect(shoppingFromSummaries == shoppingFromCards)
+        #expect((shoppingFromSummaries.items.first?.missing) == 3)
 
-        XCTAssertEqual(
-            ExportShoppingListUseCase().execute(
-                shoppingList: shoppingFromSummaries,
-                representativeSummariesByDeckLimitID: ["dreepy": CardSummary(card: card)]
-            ),
-            ExportShoppingListUseCase().execute(
-                shoppingList: shoppingFromCards,
-                representativeCardsByDeckLimitID: ["dreepy": card]
-            )
-        )
+        #expect((ExportShoppingListUseCase().execute(
+            shoppingList: shoppingFromSummaries,
+            representativeSummariesByDeckLimitID: ["dreepy": CardSummary(card: card)]
+        )) == (ExportShoppingListUseCase().execute(
+            shoppingList: shoppingFromCards,
+            representativeCardsByDeckLimitID: ["dreepy": card]
+        )))
     }
 }

@@ -1,10 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
 /// Realistic 60-card fixtures in the three text flavours, plus the
 /// CSV/JSON standalone files. Round-trips must preserve every card,
 /// including unresolved/unknown rows.
-final class DeckFormatsRoundTripTests: XCTestCase {
+@Suite(.serialized)
+final class DeckFormatsRoundTripTests {
     private let parser = ParseDeckImportUseCase()
 
     // MARK: - Fixtures (Dragapult ex, 18 / 34 / 8 = 60)
@@ -107,33 +109,37 @@ final class DeckFormatsRoundTripTests: XCTestCase {
     Totale carte: 60
     """
 
+    @Test
     func test_ptcglFixture_parses60WithNoLoss() {
         let result = parser.execute(text: ptcglFixture)
-        XCTAssertEqual(result.totalCards, 60)
-        XCTAssertTrue(result.ignoredLines.isEmpty, "\(result.ignoredLines)")
-        XCTAssertTrue(result.warnings.isEmpty, "\(result.warnings)")
-        XCTAssertTrue(result.unknownLines.isEmpty)
+        #expect((result.totalCards) == 60)
+        #expect(result.ignoredLines.isEmpty, Comment(rawValue: "\(result.ignoredLines)"))
+        #expect(result.warnings.isEmpty, Comment(rawValue: "\(result.warnings)"))
+        #expect(result.unknownLines.isEmpty)
     }
 
+    @Test
     func test_limitlessFixture_parses60WithNoLoss() {
         let result = parser.execute(text: limitlessFixture)
-        XCTAssertEqual(result.totalCards, 60)
-        XCTAssertTrue(result.ignoredLines.isEmpty, "\(result.ignoredLines)")
-        XCTAssertTrue(result.warnings.isEmpty, "\(result.warnings)")
+        #expect((result.totalCards) == 60)
+        #expect(result.ignoredLines.isEmpty, Comment(rawValue: "\(result.ignoredLines)"))
+        #expect(result.warnings.isEmpty, Comment(rawValue: "\(result.warnings)"))
         // Name-only basic Energy maps to the canonical SVE printing.
         let energy = result.lines.filter { $0.section == .energy }
-        XCTAssertEqual(Set(energy.map { "\($0.setCode) \($0.collectorNumber)" }), ["SVE 5", "SVE 2"])
+        #expect(Set(energy.map { "\($0.setCode) \($0.collectorNumber)" }) == ["SVE 5", "SVE 2"])
     }
 
+    @Test
     func test_italianFixture_parses60WithNoLoss() {
         let result = parser.execute(text: italianFixture)
-        XCTAssertEqual(result.totalCards, 60)
-        XCTAssertTrue(result.ignoredLines.isEmpty, "\(result.ignoredLines)")
-        XCTAssertTrue(result.warnings.isEmpty, "\(result.warnings)")
+        #expect((result.totalCards) == 60)
+        #expect(result.ignoredLines.isEmpty, Comment(rawValue: "\(result.ignoredLines)"))
+        #expect(result.warnings.isEmpty, Comment(rawValue: "\(result.warnings)"))
         let energy = result.lines.filter { $0.section == .energy }
-        XCTAssertEqual(Set(energy.map { "\($0.setCode) \($0.collectorNumber)" }), ["SVE 5", "SVE 2"])
+        #expect(Set(energy.map { "\($0.setCode) \($0.collectorNumber)" }) == ["SVE 5", "SVE 2"])
     }
 
+    @Test
     func test_textRoundTrip_ptcglAndLimitless_preserveEveryLine() {
         for fixture in [ptcglFixture, limitlessFixture] {
             let parsed = parser.execute(text: fixture)
@@ -143,17 +149,14 @@ final class DeckFormatsRoundTripTests: XCTestCase {
                     deck: deck, cardsByVariantID: cards, format: format
                 )
                 let reparsed = parser.execute(text: exported)
-                XCTAssertEqual(reparsed.totalCards, 60, exported)
-                XCTAssertTrue(reparsed.ignoredLines.isEmpty, exported)
-                XCTAssertEqual(
-                    Set(reparsed.lines.map(lineKey)),
-                    Set(parsed.lines.map(lineKey)),
-                    exported
-                )
+                #expect((reparsed.totalCards) == 60, Comment(rawValue: exported))
+                #expect(reparsed.ignoredLines.isEmpty, Comment(rawValue: exported))
+                #expect(Set(reparsed.lines.map(lineKey)) == Set(parsed.lines.map(lineKey)), Comment(rawValue: exported))
             }
         }
     }
 
+    @Test
     func test_csvAndJSONRoundTrip_preserveDeckIncludingUnresolvedAndUnknown() throws {
         let parsed = parser.execute(text: ptcglFixture)
         let (parsedDeck, cards) = deckAndCards(from: parsed.lines)
@@ -168,24 +171,22 @@ final class DeckFormatsRoundTripTests: XCTestCase {
         ))
 
         let csv = ExportDeckCSVUseCase().execute(deck: deck, cardsByVariantID: cards)
-        XCTAssertTrue(csv.contains("unresolved"), csv)
-        XCTAssertTrue(csv.contains("unknown"), csv)
+        #expect(csv.contains("unresolved"), Comment(rawValue: csv))
+        #expect(csv.contains("unknown"), Comment(rawValue: csv))
         let csvImport = try ParseDeckFileUseCase().execute(text: csv)
-        XCTAssertEqual(csvImport.result.totalCards, 63)
-        XCTAssertTrue(csvImport.result.ignoredLines.isEmpty, "\(csvImport.result.ignoredLines)")
-        XCTAssertTrue(csvImport.result.lines.contains { $0.name == "Future Card" })
-        XCTAssertTrue(csvImport.result.lines.contains { $0.name == "ghost-id" })
+        #expect((csvImport.result.totalCards) == 63)
+        #expect(csvImport.result.ignoredLines.isEmpty, Comment(rawValue: "\(csvImport.result.ignoredLines)"))
+        #expect(csvImport.result.lines.contains { $0.name == "Future Card" })
+        #expect(csvImport.result.lines.contains { $0.name == "ghost-id" })
 
         let json = try ExportDeckJSONUseCase().executeText(deck: deck, cardsByVariantID: cards)
         let jsonImport = try ParseDeckFileUseCase().execute(text: json)
-        XCTAssertEqual(jsonImport.suggestedName, deck.name)
-        XCTAssertEqual(jsonImport.result.totalCards, 63)
-        XCTAssertEqual(
-            Set(jsonImport.result.lines.map(lineKey)),
-            Set(csvImport.result.lines.map(lineKey))
-        )
+        #expect((jsonImport.suggestedName) == (deck.name))
+        #expect((jsonImport.result.totalCards) == 63)
+        #expect(Set(jsonImport.result.lines.map(lineKey)) == Set(csvImport.result.lines.map(lineKey)))
     }
 
+    @Test
     func test_textExport_declaresUnresolvedAndUnknownSection() {
         let deck = Deck(
             name: "X",
@@ -197,18 +198,19 @@ final class DeckFormatsRoundTripTests: XCTestCase {
             ]
         )
         let text = ExportDeckUseCase().execute(deck: deck, cardsByVariantID: [:])
-        XCTAssertTrue(text.contains("Unresolved / Unknown: 3"), text)
-        XCTAssertTrue(text.contains("1 Future Card XYZ 1"), text)
-        XCTAssertTrue(text.contains("2 ghost-id"), text)
-        XCTAssertTrue(text.hasSuffix("Total Cards: 3"), text)
+        #expect(text.contains("Unresolved / Unknown: 3"), Comment(rawValue: text))
+        #expect(text.contains("1 Future Card XYZ 1"), Comment(rawValue: text))
+        #expect(text.contains("2 ghost-id"), Comment(rawValue: text))
+        #expect(text.hasSuffix("Total Cards: 3"), Comment(rawValue: text))
         let reparsed = parser.execute(text: text)
-        XCTAssertEqual(reparsed.totalCards, 3)
-        XCTAssertEqual(reparsed.unknownLines.count, 2)
-        XCTAssertTrue(reparsed.ignoredLines.isEmpty, "\(reparsed.ignoredLines)")
+        #expect((reparsed.totalCards) == 3)
+        #expect((reparsed.unknownLines.count) == 2)
+        #expect(reparsed.ignoredLines.isEmpty, Comment(rawValue: "\(reparsed.ignoredLines)"))
     }
 
     // MARK: - Parser robustness
 
+    @Test
     func test_parser_noiseAndVariants() {
         let text = "\u{FEFF}Pokémon:\t2\n"
             + "• 4x\u{00A0}Dreepy\t(TWM)\u{202F}128\n"
@@ -221,16 +223,17 @@ final class DeckFormatsRoundTripTests: XCTestCase {
             + "Total de cartes: 99"
         let result = parser.execute(text: text)
         // Duplicates merge: 4 + 2 Dreepy.
-        XCTAssertEqual(result.lines.first { $0.name == "Dreepy" }?.quantity, 6)
-        XCTAssertEqual(result.lines.first { $0.name == "Iono" }?.section, .trainer)
-        XCTAssertEqual(result.lines.first { $0.section == .energy }?.setCode, "SVE")
-        XCTAssertEqual(result.ignoredLines, ["not a card line"])
-        XCTAssertTrue(result.warnings.contains(.totalCountMismatch(declared: 99, actual: 14)))
-        XCTAssertTrue(result.warnings.contains(
+        #expect((result.lines.first { $0.name == "Dreepy" }?.quantity) == 6)
+        #expect((result.lines.first { $0.name == "Iono" }?.section) == .trainer)
+        #expect((result.lines.first { $0.section == .energy }?.setCode) == "SVE")
+        #expect((result.ignoredLines) == ["not a card line"])
+        #expect(result.warnings.contains(.totalCountMismatch(declared: 99, actual: 14)))
+        #expect(result.warnings.contains(
             .sectionCountMismatch(section: .pokemon, declared: 2, actual: 6)
         ))
     }
 
+    @Test
     func test_parser_headerLanguages() {
         let cases: [(String, DeckSection)] = [
             ("Trainer: 1\n4 Iono PAL 185", .trainer),
@@ -245,23 +248,25 @@ final class DeckFormatsRoundTripTests: XCTestCase {
         ]
         for (text, section) in cases {
             let result = parser.execute(text: text)
-            XCTAssertEqual(result.lines.first?.section, section, text)
-            XCTAssertTrue(result.ignoredLines.isEmpty, text)
+            #expect((result.lines.first?.section) == section, Comment(rawValue: text))
+            #expect(result.ignoredLines.isEmpty, Comment(rawValue: text))
         }
     }
 
+    @Test
     func test_parser_unknownAndNameOnlySpecialEnergyAreKept() {
         let result = parser.execute(text: "4 Dreepy TWM 128\n2 Double Turbo Energy")
-        XCTAssertEqual(result.lines.count, 2)
-        XCTAssertEqual(result.unknownLines.map(\.name), ["Dreepy"])
+        #expect((result.lines.count) == 2)
+        #expect((result.unknownLines.map(\.name)) == ["Dreepy"])
         let energy = result.lines.last
-        XCTAssertEqual(energy?.section, .energy)
-        XCTAssertEqual(energy?.hasPrintingReference, false)
-        XCTAssertTrue(result.ignoredLines.isEmpty)
+        #expect((energy?.section) == .energy)
+        #expect((energy?.hasPrintingReference) == false)
+        #expect(result.ignoredLines.isEmpty)
     }
 
     // MARK: - Resolution and build
 
+    @Test
     func test_resolution_normalisesLeadingZerosAndPromoAliases() async throws {
         let promo = TestCardFactory.make(.init(
             id: "svp-001", name: "Pikachu", setCode: "svp", setAbbreviation: "SVP",
@@ -281,9 +286,10 @@ final class DeckFormatsRoundTripTests: XCTestCase {
         let result = try await ResolveDeckImportLinesUseCase().execute(
             lines: lines, repository: repository, language: .english
         )
-        XCTAssertEqual(result.resolvedLines.count, 2, "\(result.issues)")
+        #expect((result.resolvedLines.count) == 2, Comment(rawValue: "\(result.issues)"))
     }
 
+    @Test
     func test_build_sectionComesFromCardTypeAndDuplicatesMerge() {
         let iono = TestCardFactory.make(.init(
             id: "t1", name: "Iono", cardType: .trainer, setAbbreviation: "PAL",
@@ -299,33 +305,36 @@ final class DeckFormatsRoundTripTests: XCTestCase {
                 DeckResolvedImportLine(importLine: line, card: iono)
             ]
         )
-        XCTAssertEqual(deck.cards.count, 1)
-        XCTAssertEqual(deck.cards.first?.section, .trainer)
-        XCTAssertEqual(deck.cards.first?.quantity, 4)
+        #expect((deck.cards.count) == 1)
+        #expect((deck.cards.first?.section) == .trainer)
+        #expect((deck.cards.first?.quantity) == 4)
     }
 
     // MARK: - File validation
 
+    @Test
     func test_jsonImport_rejectsInvalidDocuments() {
         let useCase = ParseDeckFileUseCase()
-        XCTAssertThrowsError(try useCase.execute(text: #"{"cards": [{"quantity": true, "name": "X"}]}"#))
-        XCTAssertThrowsError(try useCase.execute(text: #"{"schemaVersion": 99, "cards": []}"#))
-        XCTAssertThrowsError(try useCase.execute(text: #"{"cards": [], "surprise": 1}"#))
-        XCTAssertThrowsError(try useCase.execute(text: #"{"cards": [{"quantity": 61, "name": "X"}]}"#))
+        #expect(throws: (any Error).self) { _ = try useCase.execute(text: #"{"cards": [{"quantity": true, "name": "X"}]}"#) }
+        #expect(throws: (any Error).self) { _ = try useCase.execute(text: #"{"schemaVersion": 99, "cards": []}"#) }
+        #expect(throws: (any Error).self) { _ = try useCase.execute(text: #"{"cards": [], "surprise": 1}"#) }
+        #expect(throws: (any Error).self) { _ = try useCase.execute(text: #"{"cards": [{"quantity": 61, "name": "X"}]}"#) }
     }
 
+    @Test
     func test_csvImport_italianHeadersSemicolonsAndIgnoredRows() throws {
         let csv = "quantità;nome;espansione;numero;sezione\n"
             + "4;Dreepy;TWM;128;pokemon\n"
             + "x;Broken;TWM;1;pokemon\n"
             + "4;Energia Fuoco;;;energia\n"
         let imported = try ParseDeckFileUseCase().execute(text: csv)
-        XCTAssertEqual(imported.result.lines.count, 2)
-        XCTAssertEqual(imported.result.ignoredLines.count, 1)
+        #expect((imported.result.lines.count) == 2)
+        #expect((imported.result.ignoredLines.count) == 1)
     }
 
     // MARK: - HTML extraction
 
+    @Test
     func test_extract_limitlessStyleTableAndEntities() {
         let html = """
         <html><head><title>Deck</title><script>var x = "4 Fake SET 1";</script></head>
@@ -337,16 +346,17 @@ final class DeckFormatsRoundTripTests: XCTestCase {
         <footer>copyright</footer></body></html>
         """
         let extracted = ExtractDecklistTextUseCase().execute(fetchedText: html)
-        XCTAssertNotNil(extracted)
-        XCTAssertTrue(extracted?.contains("4 Dreepy TWM 128") == true, extracted ?? "")
-        XCTAssertTrue(extracted?.contains("Boss's Orders") == true, extracted ?? "")
-        XCTAssertFalse(extracted?.contains("Fake") == true)
-        XCTAssertFalse(extracted?.contains("copyright") == true)
+        #expect(extracted != nil)
+        #expect(extracted?.contains("4 Dreepy TWM 128") == true, Comment(rawValue: extracted ?? ""))
+        #expect(extracted?.contains("Boss's Orders") == true, Comment(rawValue: extracted ?? ""))
+        #expect(!(extracted?.contains("Fake") == true))
+        #expect(!(extracted?.contains("copyright") == true))
     }
 
+    @Test
     func test_extract_javascriptOnlyPageReturnsNil() {
         let html = "<html><body><div id=\"app\"></div><script>renderDeck()</script></body></html>"
-        XCTAssertNil(ExtractDecklistTextUseCase().execute(fetchedText: html))
+        #expect((ExtractDecklistTextUseCase().execute(fetchedText: html)) == nil)
     }
 
     // MARK: - Helpers
