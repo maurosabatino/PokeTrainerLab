@@ -27,6 +27,49 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(anniversary.waitForExistence(timeout: 15))
     }
 
+    func testJapaneseTerastalGenericReverseIsPokeBallWithoutExtraVariant() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        let expansions = app.tabBars.buttons["Espansioni"]
+        XCTAssertTrue(expansions.waitForExistence(timeout: 45))
+        expansions.tap()
+        let japanese = app.buttons["Giapponese"]
+        XCTAssertTrue(japanese.waitForExistence(timeout: 25))
+        japanese.tap()
+        let search = app.textFields["expansions.catalog.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap(); search.typeText("SV8a")
+        let set = app.buttons["expansions.set.SV8a.ja-JP"]
+        XCTAssertTrue(set.waitForExistence(timeout: 25))
+        set.tap()
+        let card = app.descendants(matching: .any)["expansion.card.SV8a-001_ja-JP"].firstMatch
+        let identity = app.staticTexts["cardLens.identity"]
+        if !identity.waitForExistence(timeout: 3) {
+            XCTAssertTrue(card.waitForExistence(timeout: 35))
+            card.tap()
+        }
+        let base = app.buttons["cardLens.printing.SV8a-001_ja-JP"]
+        let pokeBall = app.buttons["cardLens.printing.SV8a-001_ja-JP__reverse"]
+        let masterBall = app.buttons["cardLens.printing.SV8a-001_ja-JP__reverse+foil-masterball"]
+        XCTAssertTrue(pokeBall.waitForExistence(timeout: 20))
+        XCTAssertTrue(pokeBall.label.contains("Poké Ball"))
+        XCTAssertTrue(masterBall.exists)
+        XCTAssertTrue(masterBall.label.contains("Master Ball"))
+        XCTAssertTrue(base.exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "cardLens.printing.SV8a-001_ja-JP")).count, 3)
+        app.scrollViews["cardLens.viewer"].swipeUp()
+        XCTAssertTrue(pokeBall.isHittable)
+        pokeBall.tap()
+        XCTAssertTrue(pokeBall.isSelected)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Terastal Japanese Poké Ball corrected printing"
+        shot.lifetime = .keepAlways; add(shot)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+    }
+
     func testMcDonaldsArtworkOrderAndNativeDetailBack() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

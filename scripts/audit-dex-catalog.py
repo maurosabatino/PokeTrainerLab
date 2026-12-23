@@ -66,11 +66,18 @@ class PaperIndex:
     def __init__(self,archive):
         self.sets={};self.printings={};self.numbers=collections.defaultdict(list)
         idx=layout.read(archive/'index.json');self.revision=idx['revision']
+        effective={}
+        for entry in idx.get('printingCorrections',[]):
+            correction=layout.verified(archive,entry['file']);effective.update(correction['entries'])
         for entry in idx['paper']['sets']:
             shard=layout.verified(archive,entry['file']);lang,code=entry['language'],entry['code']
             if shard['language']!=lang or shard['setCode']!=code:raise ValueError('paper identity mismatch')
             groups=collections.defaultdict(list)
-            for row in shard['cards']:groups[canonical_id(row)].append(row)
+            for row in shard['cards']:
+                correction=effective.get(row['id'])
+                if correction and row['foil_type']==correction['fromType'] and row['foil_mask']==correction['mask']:
+                    row={**row,'foil_type':correction['toType']}
+                groups[canonical_id(row)].append(row)
             self.sets[lang,code]={'name':entry['name'],'count':len(shard['cards']),'coverage':entry['coverage'],'numbers':set()}
             if shard['set'] is None:continue # quarantined, never treated as installed catalogue
             for sid,rows in sorted(groups.items()):

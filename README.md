@@ -21,3 +21,4 @@ Full documentation lives in [`Docs/`](Docs/README.md):
 - [Japanese expansion branding](Docs/architecture/japanese-set-branding.md) — reproducible logo and packaging recovery
 - [Shared indexed catalog](Docs/architecture/catalog-archive.md) — per-set data, integrity and reproducible generation
 - [Local Dex catalog audit](Docs/architecture/dex-catalog-audit.md) — optional read-only quality comparison and public-source corroboration
+- [Japanese printing finishes](Docs/architecture/japanese-finish-corrections.md) — reproducible finish corrections preserving collection identity

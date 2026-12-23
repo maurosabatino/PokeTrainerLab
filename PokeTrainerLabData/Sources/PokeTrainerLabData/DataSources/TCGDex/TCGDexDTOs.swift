@@ -177,6 +177,7 @@ struct TCGDexVariantDetailDTO: Decodable {
 
 struct TCGDexVariantThirdPartyDTO: Decodable {
     let cardmarket: Int?
+    var tcgplayer: Int? = nil
     let cardtrader: Int?
 }
 

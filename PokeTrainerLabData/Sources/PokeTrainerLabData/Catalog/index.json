@@ -10590,6 +10590,28 @@
       }
     }
   },
-  "revision": "632488c017164fec2e35110395c525753326590f609275c1f515a9f8c889e768",
+  "printingCorrections": [
+    {
+      "code": "M2a",
+      "entryCount": 25,
+      "file": {
+        "path": "printing-corrections/japanese/sets/M2a.json",
+        "sha256": "7622c3bbb617e5c72fd271061638da85d9ff2faec417d22773748ac7c04284e1",
+        "size": 11607
+      },
+      "language": "ja-JP"
+    },
+    {
+      "code": "SV8a",
+      "entryCount": 142,
+      "file": {
+        "path": "printing-corrections/japanese/sets/SV8a.json",
+        "sha256": "84d7f046ac6905f689680c8010e91583e0e29e94ed0c7b6425d3ed8133e2975f",
+        "size": 61274
+      },
+      "language": "ja-JP"
+    }
+  ],
+  "revision": "422cd675299dd6b225e87363b9bde532f3db969318be246e3ce5b737935eaf55",
   "schemaVersion": 1
 }

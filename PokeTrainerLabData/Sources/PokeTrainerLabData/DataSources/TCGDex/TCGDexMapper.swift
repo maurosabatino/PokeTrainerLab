@@ -165,10 +165,11 @@ enum TCGDexMapper {
             baseID: baseID, englishName: englishName,
             language: language, cardType: cardType
         )
-        let descriptors = variantDescriptors(englishDetail)
-        return descriptors.enumerated().compactMap { index, descriptor in
-            let identity = index == 0 ? baseIdentity : CardIdentity(
-                variantID: descriptor.variantID(base: baseIdentity.variantID, offset: index),
+        let setCode = englishDetail.set?.id?.nonEmpty ?? fallbackSetCode
+        let descriptors = printingDescriptors(englishDetail, baseVariantID: baseIdentity.variantID, setCode: setCode)
+        return descriptors.compactMap { row in
+            let identity = row.id == baseIdentity.variantID ? baseIdentity : CardIdentity(
+                variantID: row.id,
                 functionalCardID: baseIdentity.functionalCardID,
                 deckLimitID: baseIdentity.deckLimitID,
                 localizedNameKey: baseIdentity.localizedNameKey,
@@ -178,7 +179,9 @@ enum TCGDexMapper {
                 englishDetail: englishDetail, localizedDetail: localizedDetail,
                 language: language, fallbackSetCode: fallbackSetCode,
                 fallbackSetAbbreviation: fallbackSetAbbreviation,
-                identity: identity, foil: descriptor.foil
+                identity: identity, foil: PrintingFinishCorrections.shared.foil(
+                    row.descriptor.foil, provider: .tcgDex, language: language, setCode: setCode, variantID: row.id
+                )
             )
         }
     }
@@ -191,10 +194,14 @@ enum TCGDexMapper {
         let hasStampOrFoil: Bool
         var cardmarketIDs: Set<Int> = []
         var cardTraderIDs: Set<Int> = []
+        var tcgPlayerIDs: Set<Int> = []
 
         var slug: String { ([type] + suffixParts).joined(separator: "+") }
         var foil: CardFoil? { TCGDexMapper.foil(type: type, slug: slug) }
         var specialness: Int { suffixParts.count + (type == "normal" ? 0 : 1) }
+        var productIDs: [String: Set<Int>] {
+            ["cardmarket": cardmarketIDs, "tcgplayer": tcgPlayerIDs, "cardtrader": cardTraderIDs].filter { !$0.value.isEmpty }
+        }
 
         func variantID(base: String, offset: Int) -> String {
             offset == 0 ? base : "\(base)__\(slug)"
@@ -220,13 +227,51 @@ enum TCGDexMapper {
     ) -> [String: Int]? {
         guard detail.variantsDetailed != nil else { return nil }
         var result: [String: Int] = [:]
-        for (index, descriptor) in variantDescriptors(detail).enumerated() {
-            let candidates = descriptor[keyPath: ids]
-            if candidates.count == 1, let id = candidates.first, id > 0 {
-                result[descriptor.variantID(base: baseVariantID, offset: index)] = id
-            }
+        let setCode = detail.set?.id?.nonEmpty ?? detail.id?.split(separator: "-").dropLast().joined(separator: "-") ?? ""
+        for row in printingDescriptors(detail, baseVariantID: baseVariantID, setCode: setCode) {
+            let candidates = row.descriptor[keyPath: ids]
+            if candidates.count == 1, let id = candidates.first, id > 0 { result[row.id] = id }
         }
         return result
+    }
+
+    private struct PrintingDescriptor {
+        var id: String
+        var descriptor: VariantDescriptor
+    }
+
+    /// Keep a verified historical generic reverse ID if the upstream later
+    /// publishes the explicit foil. Pricing uses these same IDs. If both raw
+    /// descriptors survive with different product IDs, do not collapse them.
+    private static func printingDescriptors(
+        _ detail: TCGDexCardDetailDTO, baseVariantID: String, setCode: String
+    ) -> [PrintingDescriptor] {
+        var rows = variantDescriptors(detail).enumerated().map { index, descriptor in
+            PrintingDescriptor(id: descriptor.variantID(base: baseVariantID, offset: index), descriptor: descriptor)
+        }
+        let language = CardLanguage.japanese
+        let legacyID = baseVariantID + "__reverse"
+        guard baseVariantID.hasSuffix("_\(language.identifier)"),
+              let correction = PrintingFinishCorrections.shared.entry(language: language, setCode: setCode, variantID: legacyID),
+              let explicitIndex = rows.firstIndex(where: { correction.matchesExplicit($0.descriptor.slug) }) else { return rows }
+        let explicit = rows[explicitIndex].descriptor.productIDs
+        let known = correction.providerProducts.mapValues(Set.init)
+        let common = Set(explicit.keys).intersection(known.keys)
+        guard common.allSatisfy({ explicit[$0] == known[$0] }) else { return rows }
+        if let genericIndex = rows.firstIndex(where: { $0.descriptor.slug == correction.fromType }) {
+            let generic = rows[genericIndex].descriptor.productIDs
+            let shared = Set(generic.keys).intersection(explicit.keys)
+            guard !shared.isEmpty, shared.allSatisfy({ generic[$0] == explicit[$0] }) else { return rows }
+            var merged = rows[explicitIndex].descriptor
+            merged.cardmarketIDs.formUnion(rows[genericIndex].descriptor.cardmarketIDs)
+            merged.cardTraderIDs.formUnion(rows[genericIndex].descriptor.cardTraderIDs)
+            merged.tcgPlayerIDs.formUnion(rows[genericIndex].descriptor.tcgPlayerIDs)
+            rows[explicitIndex] = PrintingDescriptor(id: legacyID, descriptor: merged)
+            rows.remove(at: genericIndex)
+        } else {
+            rows[explicitIndex].id = legacyID
+        }
+        return rows
     }
 
     private static func mergeDescriptor(
@@ -235,6 +280,7 @@ enum TCGDexMapper {
         if let position = positions[descriptor.slug] {
             descriptors[position].cardmarketIDs.formUnion(descriptor.cardmarketIDs)
             descriptors[position].cardTraderIDs.formUnion(descriptor.cardTraderIDs)
+            descriptors[position].tcgPlayerIDs.formUnion(descriptor.tcgPlayerIDs)
         } else {
             positions[descriptor.slug] = descriptors.count
             descriptors.append(descriptor)
@@ -271,7 +317,8 @@ enum TCGDexMapper {
                 suffixParts: suffixParts,
                 hasStampOrFoil: !stamps.isEmpty || entry.foil?.nonEmpty != nil,
                 cardmarketIDs: entry.cardmarketIDSources,
-                cardTraderIDs: Set([entry.thirdParty?.cardtrader].compactMap { $0 })
+                cardTraderIDs: Set([entry.thirdParty?.cardtrader].compactMap { $0 }),
+                tcgPlayerIDs: Set([entry.thirdParty?.tcgplayer].compactMap { $0 })
             ))
         }
         let flags = detail.variants
