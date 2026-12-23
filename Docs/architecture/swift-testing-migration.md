@@ -29,3 +29,7 @@ Suites initially use `.serialized` to retain the serial lifecycle within each su
 - `OwnershipUseCaseTests.test_brandingCandidates_completeSetGetsNoPNGOrParentTail`
 
 These existing failures are retained and should be investigated independently; this migration does not weaken the coverage or silently change their expected values. Owner edits to `DeckLanguagePolicy.swift` and `DeckLanguagePolicyTests.swift` are excluded from migration commits.
+
+## DesignSystem verification
+
+All 48 Swift Testing cases passed in a Release build on the iPhone 17 Pro QA simulator (iOS 27.2). The nested optional unwrapping was split into two `#require` calls to preserve both checks. ASEF: 12/12 passed on macOS.
