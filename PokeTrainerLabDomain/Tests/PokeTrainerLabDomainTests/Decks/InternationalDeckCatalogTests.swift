@@ -91,4 +91,37 @@ final class InternationalDeckCatalogTests {
         }
 
     }
+
+    @Test(arguments: zip(
+        [DeckFormat.standard, .expanded, .unlimited],
+        [CardFormatLegality.illegal, .legal, .legal]
+    ))
+    func testJapanesePolicyResolvesOnlyAllowedReprints(
+        format: DeckFormat,
+        expected: CardFormatLegality
+    ) {
+        let old = TestCardFactory.make(.init(id: "old", name: "Dreepy",regulationMark: "F", language: .japanese, archetypeID: "dreepy-test"))
+        let legalJP = TestCardFactory.make(.init(id: "legalJP", name: "Dreepy",regulationMark: "I", language: .japanese, archetypeID: "dreepy-test"))
+        let legalEN = TestCardFactory.make(.init(id: "legalEN", name: "Dreepy",regulationMark: "I", language: .english, archetypeID: "dreepy-test"))
+
+        let languagePolicy = DeckLanguagePolicy(
+            allowedLanguageCodes: ["ja"]
+        )
+
+            let japaneseReprint = DeckPrintingLegality(
+                format: format,
+                catalog: [old, legalJP],
+                languagePolicy: languagePolicy
+            )
+
+            let englishReprint = DeckPrintingLegality(
+                format: format,
+                catalog: [old, legalEN],
+                languagePolicy: languagePolicy
+            )
+
+        #expect(japaneseReprint.isLegal(old))
+        #expect(englishReprint.resolve(old) == expected)
+
+    }
 }
