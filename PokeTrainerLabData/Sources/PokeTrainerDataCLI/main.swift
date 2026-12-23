@@ -1,4 +1,5 @@
 import Foundation
+import PokeTrainerLabData
 
 let exitCode = await PokeTrainerDataCLI.run(rawArguments: CommandLine.arguments)
 Foundation.exit(exitCode.rawValue)
@@ -20,6 +21,11 @@ enum PokeTrainerDataCLI {
 
     static func run(_ command: CLICommand) async throws -> CLIExitCode {
         switch command {
+        case .validateCatalogResources:
+            for manifest in try CatalogResourceValidation.validateBundledCatalog() {
+                print("\(manifest.bundle): \(manifest.resources.count) resources verified; completeGlobalCatalog=false")
+            }
+            return .success
         case let .reset(database):
             return try await ResetCommand().run(databasePath: database)
         case let .syncMetadata(database, language):
