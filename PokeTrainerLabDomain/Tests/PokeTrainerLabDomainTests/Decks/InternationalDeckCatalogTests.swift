@@ -29,4 +29,44 @@ final class InternationalDeckCatalogTests: XCTestCase {
         let japanese = TestCardFactory.make(.init(id: "jp", name: "Dreepy", regulationMark: "I", language: .japanese, archetypeID: "a"))
         XCTAssertFalse(DeckPrintingLegality(format: .standard, catalog: [old, japanese]).isLegal(old))
     }
+
+    func testEuropeanLanguagePolicyAcrossFormats() {
+        let cases: [(language: CardLanguage, expected: CardFormatLegality)] = [
+            (.italian, .legal),
+            (.english, .legal),
+            (.french, .legal),
+            (.german, .legal),
+            (.spanish, .legal),
+            (.portuguese, .legal),
+            (.japanese, .illegal),
+            (.korean, .illegal),
+            (.chinese, .illegal),
+            (.unknown, .illegal)
+        ]
+
+        let cards = cases.map { testCase in
+            let language = testCase.language
+
+            return TestCardFactory.make(.init(
+                id: language.identifier,
+                name: "Dreepy",
+                language: language
+            ))
+        }
+
+        for format in [DeckFormat.standard, .expanded, .unlimited] {
+            let legality = DeckPrintingLegality(
+                format: format,
+                catalog: cards
+            )
+
+            for (card, testCase) in zip(cards, cases) {
+                XCTAssertEqual(
+                    legality.resolve(card),
+                    testCase.expected,
+                    "Lingua: \(card.language), formato: \(format)"
+                )
+            }
+        }
+    }
 }
