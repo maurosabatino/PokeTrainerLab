@@ -33,4 +33,39 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(set.waitForExistence(timeout: 20))
         XCTAssertEqual(search.value as? String, "MCD24")
     }
+
+    func testStructuralAuditWithFullCatalogProducesExport() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        let profile = app.buttons["topbar.profile"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 45))
+        profile.tap()
+        let settings = app.descendants(matching: .any)["profile.settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 20))
+        settings.tap()
+        let audit = app.descendants(matching: .any)["settings.catalogAudit"].firstMatch
+        for _ in 0..<18 {
+            if audit.exists && audit.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(audit.isHittable)
+        audit.tap()
+        let structural = app.buttons["Verifica dati locali"]
+        XCTAssertTrue(structural.waitForExistence(timeout: 15))
+        structural.tap()
+        let export = app.buttons["Esporta rapporto JSON"]
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline && !export.exists {
+            _ = export.waitForExistence(timeout: 3)
+            if !export.exists { app.swipeUp() }
+        }
+        XCTAssertTrue(export.exists)
+        let evidence = XCTAttachment(screenshot: app.screenshot())
+        evidence.name = "Full catalog local audit export"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+    }
+
 }
