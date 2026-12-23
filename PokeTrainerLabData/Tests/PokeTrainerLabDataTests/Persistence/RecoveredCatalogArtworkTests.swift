@@ -31,6 +31,44 @@ final class RecoveredCatalogArtworkTests: XCTestCase {
         XCTAssertEqual(got.front, localized)
         XCTAssertEqual(got.frontCandidates.last?.host, "img.cardcorpus.com")
     }
+    func testExactJapaneseEditionArtworkDoesNotLeakAcrossVariants() {
+        let normal = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "PMCG1", number: "071",
+            language: .japanese, variantID: "PMCG1-071_ja-JP"
+        )
+        let noRarity = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "PMCG1", number: "71",
+            language: .japanese, variantID: "PMCG1-071_ja-JP__normal+subtype-no-rarity"
+        )
+        XCTAssertEqual(normal.front?.absoluteString, "https://pokeka-chart.com/assets/card-images/1st1074.jpg")
+        XCTAssertEqual(noRarity.front?.absoluteString, "https://pokeka-chart.com/assets/card-images/1st1074-first.jpg")
+        XCTAssertEqual(normal.artworkLanguage, .japanese)
+        XCTAssertEqual(noRarity.artworkLanguage, .japanese)
+        let unknown = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "PMCG1", number: "071",
+            language: .japanese, variantID: "PMCG1-071_ja-JP__unknown"
+        )
+        XCTAssertNil(unknown.front)
+        let mismatched = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "PMCG3", number: "071",
+            language: .japanese, variantID: "PMCG1-071_ja-JP"
+        )
+        XCTAssertNil(mismatched.front)
+    }
+
+    func testUnnumberedBasicEnergyDoesNotInventNoRarityEditionArtwork() {
+        let normal = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "PMCG1", number: "097",
+            language: .japanese, variantID: "PMCG1-097_ja-JP"
+        )
+        let unverified = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "PMCG1", number: "097",
+            language: .japanese, variantID: "PMCG1-097_ja-JP__normal+subtype-no-rarity"
+        )
+        XCTAssertEqual(normal.front?.absoluteString, "https://pokeka-chart.com/assets/card-images/1st1s001.jpg")
+        XCTAssertNil(unverified.front)
+    }
+
     func testBrandingIndexIsExactAndProviderBounded() {
         let urls = RecoveredCatalogArtwork.brandingURLs(set: "me01", language: CardLanguage(identifier: "de-DE"))
         XCTAssertFalse(urls.isEmpty)

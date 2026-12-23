@@ -251,8 +251,8 @@
       "path": "catalog-repair-v1.json",
       "schema": "catalogRepair",
       "schemaVersion": 1,
-      "sha256": "98dffb3a5a3aa002c15643c3f7dbf726d8867f6a1ea2465cd1e224eaac55feba",
-      "size": 1113564
+      "sha256": "93de71904a3d6cd3764a365011a87290f435b3886af56067e0f35efda12992d3",
+      "size": 1121769
     },
     {
       "bundleName": "english-artwork-v1.json",

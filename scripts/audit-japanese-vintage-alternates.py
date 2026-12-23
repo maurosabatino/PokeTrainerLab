@@ -142,10 +142,39 @@ def run(args):
         names={norm(rows[0]["name"]),norm(corpus.get("name")),norm(corpus.get("englishName"))}-{""}
         matches=[x for x in entries if norm(x["name_ja"]) in names or norm(x.get("name_en")) in names]
         method="uniqueNameAndSet"
+        if not matches:
+            # Printed trainer device names may include a trailing model code
+            # omitted by the catalog, e.g. a HANDY model with digits.
+            # Require exact prefix, unique result and independent illustrator.
+            matches=[x for x in entries if any(
+                norm(x["name_ja"]).startswith(name)
+                and re.fullmatch(r"[a-z]+[0-9]+", norm(x["name_ja"])[len(name):])
+                and len(name) >= 4
+                for name in names) and artist_match(corpus,x)]
+            method="exactNamePlusModelCodeAndArtist"
         if len(matches)!=1 and report["alignment"][set_code]["aligned"]:
             number=rows[0]["collector_number_numerator"]
             matches=[x for x in entries if parse_number(x["card_number"])==parse_number(number) and artist_match(corpus,x)]
             method="alignedNumberAndArtist"
+        # Series 1 Starter Pack shares the 1996 Base Set release and contains
+        # its six unnumbered basic Energy cards. CardCorpus lists one standard
+        # printing; those cards have no rarity symbol in either run. Do not
+        # claim a distinguishable No Rarity copy from the same unmarked scan.
+        starter_energy = False
+        if not matches and set_code == "PMCG1" and types == TYPE_NAMES["energy"]:
+            standard = corpus.get("variants", [])
+            if len(standard) == 1 and standard[0].get("role") == "standard" and not corpus.get("rarity"):
+                basic = norm(rows[0]["name"]).removeprefix(norm("基本"))
+                date = corpus.get("released", {}).get("date")
+                matches = [x for x in source
+                           if x["set"]=="第1弾 スターターパック"
+                           and x.get("release_date")==date
+                           and x["card_type"]==types and x["rarity"]=="-"
+                           and parse_number(x["card_number"]) is None
+                           and norm(x["name_ja"])==basic]
+                if len(matches)==1:
+                    starter_energy=True
+                    method="sameReleaseUnnumberedBasicEnergy"
         if len(matches)!=1:
             evidence.update(status="ambiguousIdentity" if len(matches)>1 else "noExactIdentity")
             continue
@@ -158,6 +187,9 @@ def run(args):
                                    "AND set_code=? AND collector_number_numerator=?",
                                    (set_code,rows[0]["collector_number_numerator"])).fetchone()[0]
         selected=list(edition_urls(rows,source_card,full_slot_count))
+        if starter_energy:
+            selected=[(row,source_card["image_url"],"singleDocumentedStandard")
+                      for row in rows if not row.get("foil_type")]
         evidence.update(sourceID=source_card["id"],sourcePage=source_card.get("source_url"),
                         sourceNumber=source_card["card_number"],sourceName=source_card["name_ja"],
                         method=method,results=[],status="editionsUnconfirmed" if not selected else "checked")

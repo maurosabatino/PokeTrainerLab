@@ -1,0 +1,2618 @@
+{
+  "alignment": {
+    "PMCG1": {
+      "aligned": false,
+      "anchors": 91,
+      "matches": 21
+    },
+    "PMCG3": {
+      "aligned": false,
+      "anchors": 47,
+      "matches": 22
+    },
+    "PMCG5": {
+      "aligned": false,
+      "anchors": 83,
+      "matches": 11
+    },
+    "PMCG6": {
+      "aligned": false,
+      "anchors": 88,
+      "matches": 13
+    },
+    "VS1": {
+      "aligned": false,
+      "anchors": 3,
+      "matches": 3
+    },
+    "neo1": {
+      "aligned": true,
+      "anchors": 15,
+      "matches": 15
+    },
+    "neo2": {
+      "aligned": false,
+      "anchors": 3,
+      "matches": 3
+    },
+    "neo3": {
+      "aligned": true,
+      "anchors": 7,
+      "matches": 7
+    },
+    "neo4": {
+      "aligned": true,
+      "anchors": 5,
+      "matches": 5
+    }
+  },
+  "cardCorpusBridgeSHA256": "7f645e67fe110384821cb8a40e638771da7f17d02bb31f93b9ee0e6fb543c9c2",
+  "cards": {
+    "ja-JP|neo1|19": {
+      "authenticName": "ブーバー",
+      "englishName": "Magmar",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-26",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 147440,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "8a30fd69e7c5687374e57e5ce2e9781ffba1ecc25276235760b73cfe627dd858",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1019.jpg",
+          "variantID": "neo1-019_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-019_ja-JP"
+      ],
+      "sourceID": "neo1019",
+      "sourceName": "ブーバー",
+      "sourceNumber": "019/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1019.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|73": {
+      "authenticName": "きのみ",
+      "englishName": "Berry",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "berry",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 136684,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "380aa0eae5c35ff5d018abc925ad391abdd256e62ec87fa990ef33f2ffae9fb7",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1073.jpg",
+          "variantID": "neo1-073_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-073_ja-JP"
+      ],
+      "sourceID": "neo1073",
+      "sourceName": "きのみ",
+      "sourceNumber": "073/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1073.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|74": {
+      "authenticName": "すごいつりざお",
+      "englishName": "Super Rod",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "super-rod",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 123405,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "4c898b23c948ec56a00746b5313214d80f5f6f6efccefcdea895ae84cfd5a282",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1074.jpg",
+          "variantID": "neo1-074_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-074_ja-JP"
+      ],
+      "sourceID": "neo1074",
+      "sourceName": "すごいつりざお",
+      "sourceNumber": "074/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1074.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|75": {
+      "authenticName": "ポケモンぎゃくしめい",
+      "englishName": "Double Gust",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "double-gust",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 158751,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "e7d54cc21505bcdd17553a6f44a76af3be5c2e1f6030ac20c3fc5e8899de902a",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1075.jpg",
+          "variantID": "neo1-075_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-075_ja-JP"
+      ],
+      "sourceID": "neo1075",
+      "sourceName": "ポケモンぎゃくしめい",
+      "sourceNumber": "075/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1075.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|77": {
+      "authenticName": "Moo-Moo Milk",
+      "englishName": "Moo-Moo Milk",
+      "method": "alignedNumberAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "moo-moo-milk",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 127478,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "ba10fca062f15c299994f0156f2333781ec2d6d706eb4b6a16f0771bfcbc66d8",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1077.jpg",
+          "variantID": "neo1-077_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-077_ja-JP"
+      ],
+      "sourceID": "neo1077",
+      "sourceName": "モーモーミルク",
+      "sourceNumber": "077/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1077.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|78": {
+      "authenticName": "ウツギはかせ",
+      "englishName": "Professor Elm",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "professor-elm",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 136504,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "a839fd6e9cdf97c138df2891ca6c6eae1b917573f409b76e0c1a21fed5256238",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1078.jpg",
+          "variantID": "neo1-078_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-078_ja-JP"
+      ],
+      "sourceID": "neo1078",
+      "sourceName": "ウツギはかせ",
+      "sourceNumber": "078/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1078.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|79": {
+      "authenticName": "おうごんのみ",
+      "englishName": "Gold Berry",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "gold-berry",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 145360,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "38d6dfdc6f937e6091c09dac441563f5d8ec809a9e21a1801ec50ffafc08dbfa",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1079.jpg",
+          "variantID": "neo1-079_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-079_ja-JP"
+      ],
+      "sourceID": "neo1079",
+      "sourceName": "おうごんのみ",
+      "sourceNumber": "079/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1079.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|80": {
+      "authenticName": "Card-Flip Game",
+      "englishName": "Card-Flip Game",
+      "method": "alignedNumberAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "card-flip-game",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 143724,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "19e103a9a6d742d116c6f97bf015f3d5acd04b685efc6db2da3e3d413a935ed4",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1080.jpg",
+          "variantID": "neo1-080_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-080_ja-JP"
+      ],
+      "sourceID": "neo1080",
+      "sourceName": "カードめくりゲーム",
+      "sourceNumber": "080/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1080.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|81": {
+      "authenticName": "きせきのみ",
+      "englishName": "Miracle Berry",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "miracle-berry",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 138966,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "b28991281a3698377578d27a9e09eb595e3594fe0649af6c7f941d7baafeca28",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1081.jpg",
+          "variantID": "neo1-081_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-081_ja-JP"
+      ],
+      "sourceID": "neo1081",
+      "sourceName": "きせきのみ",
+      "sourceNumber": "081/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1081.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|82": {
+      "authenticName": "新ポケモン図鑑",
+      "englishName": "New Pokédex",
+      "method": "exactNamePlusModelCodeAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "new-pokedex",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 136172,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "206684c20abfdd612fa578f3035d824bd118e634b4d1273bfbd51ae097506ea2",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1082.jpg",
+          "variantID": "neo1-082_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-082_ja-JP"
+      ],
+      "sourceID": "neo1082",
+      "sourceName": "新ポケモン図鑑HANDY808",
+      "sourceNumber": "082/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1082.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|83": {
+      "authenticName": "スーパーポケモン回収",
+      "englishName": "Super Scoop Up",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "super-scoop-up",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 133866,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "392fced2742a366a18c9e76a530c5bc19016adcd51fd0522c79b9fe130593d3f",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1083.jpg",
+          "variantID": "neo1-083_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-083_ja-JP"
+      ],
+      "sourceID": "neo1083",
+      "sourceName": "スーパーポケモン回収",
+      "sourceNumber": "083/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1083.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|84": {
+      "authenticName": "マサキの転送装置",
+      "englishName": "Bill's Teleporter",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "bill-s-teleporter",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 116009,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "82cee715c74818c6ab20132f89e37132ad1c49a8a6ee1ec256a08ebbe5635cb0",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1084.jpg",
+          "variantID": "neo1-084_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-084_ja-JP"
+      ],
+      "sourceID": "neo1084",
+      "sourceName": "マサキの転送装置",
+      "sourceNumber": "084/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1084.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|85": {
+      "authenticName": "マダツボミのとう",
+      "englishName": "Sprout Tower",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "sprout-tower",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 129503,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "c02492bd0d5846a63ab0b39623d93ce2a75cbba437207592017c469244b98870",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1085.jpg",
+          "variantID": "neo1-085_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-085_ja-JP"
+      ],
+      "sourceID": "neo1085",
+      "sourceName": "マダツボミのとう",
+      "sourceNumber": "085/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1085.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|86": {
+      "authenticName": "エコロジム",
+      "englishName": "Ecogym",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "ecogym",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 145973,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "33f707e6c82e29902b367b4aacb82b5660a73eeed901ebb5f126b31d05e24ced",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1086.jpg",
+          "variantID": "neo1-086_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-086_ja-JP"
+      ],
+      "sourceID": "neo1086",
+      "sourceName": "エコロジム",
+      "sourceNumber": "086/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1086.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|87": {
+      "authenticName": "エネルギーチャージ",
+      "englishName": "Energy Charge",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "energy-charge",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 146488,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "8762a7e3b27e53eb2b8f384437563bcba67ae03ab81ed69dd3aa926315f91e02",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1087.jpg",
+          "variantID": "neo1-087_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-087_ja-JP"
+      ],
+      "sourceID": "neo1087",
+      "sourceName": "エネルギーチャージ",
+      "sourceNumber": "087/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1087.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|88": {
+      "authenticName": "きあいのハチマキ",
+      "englishName": "Focus Band",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "focus-band",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 155381,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "e3441e2fe362eec56ec22a3af6ec2d85bfb30c086cd49265650a8fc2a63237e1",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1088.jpg",
+          "variantID": "neo1-088_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-088_ja-JP"
+      ],
+      "sourceID": "neo1088",
+      "sourceName": "きあいのハチマキ",
+      "sourceNumber": "088/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1088.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|89": {
+      "authenticName": "クルミ",
+      "englishName": "Mary",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "mary",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 115616,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "d1545b2b61ec6ff667837d4380a6f1980f15f88f0de1261290d5eb3a40859626",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1089.jpg",
+          "variantID": "neo1-089_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-089_ja-JP"
+      ],
+      "sourceID": "neo1089",
+      "sourceName": "クルミ",
+      "sourceNumber": "089/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1089.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|90": {
+      "authenticName": "Arcade Game",
+      "englishName": "Arcade Game",
+      "method": "alignedNumberAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "arcade-game",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 170252,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "88020d4f766da64b1944eddae7e58e60690f813332f95e87b7bf41d284feff78",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1090.jpg",
+          "variantID": "neo1-090_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-090_ja-JP"
+      ],
+      "sourceID": "neo1090",
+      "sourceName": "スロットゲーム",
+      "sourceNumber": "090/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1090.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|92": {
+      "authenticName": "超エネルギー回収",
+      "englishName": "Super Energy Retrieval",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "super-energy-retrieval",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 134098,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "213117aa8b5643aef84bdc630713e552f3a6f06b3e487d92c5aa9994a95adfdb",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1092.jpg",
+          "variantID": "neo1-092_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-092_ja-JP"
+      ],
+      "sourceID": "neo1092",
+      "sourceName": "超エネルギー回収",
+      "sourceNumber": "092/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1092.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|93": {
+      "authenticName": "ポケモンギア",
+      "englishName": "PokéGear",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "pokegear",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 145369,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "0cfff42a409efb4c5be6201a01564be2a7877eeb44b567e1d6aa1343c6fe7b25",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1093.jpg",
+          "variantID": "neo1-093_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-093_ja-JP"
+      ],
+      "sourceID": "neo1093",
+      "sourceName": "ポケモンギア",
+      "sourceNumber": "093/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1093.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|94": {
+      "authenticName": "悪エネルギー",
+      "englishName": "Darkness Energy",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "darkness-energy",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 127728,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "cbfccd96e834c148eecd60cee4dbc77e81c3bb20271a0b7f8d2635bd58327ffd",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1094.jpg",
+          "variantID": "neo1-094_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-094_ja-JP"
+      ],
+      "sourceID": "neo1094",
+      "sourceName": "悪エネルギー",
+      "sourceNumber": "094/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1094.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|95": {
+      "authenticName": "Metal Energy",
+      "englishName": "Metal Energy",
+      "method": "alignedNumberAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "metal-energy",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 142523,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "39079534a099d2a0333f6b58e570a96be9a0620c59e572470685e7b81db2776d",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1095.jpg",
+          "variantID": "neo1-095_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-095_ja-JP"
+      ],
+      "sourceID": "neo1095",
+      "sourceName": "鋼エネルギー",
+      "sourceNumber": "095/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1095.php",
+      "status": "checked"
+    },
+    "ja-JP|neo1|96": {
+      "authenticName": "リサイクルエネルギー",
+      "englishName": "Recycle Energy",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "recycle-energy",
+        "set": "japanese/gold-silver-to-a-new-world-neo-genesis"
+      },
+      "results": [
+        {
+          "bytes": 138437,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "fa99e9c8d97a64ca27acf5487a626146c97278c24c2e59e1dcba1dc1eb4cd9d4",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo1096.jpg",
+          "variantID": "neo1-096_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d2ebf4c1ef2e4d0e38f92edbbd352300700429d1677eced3c86c48f250983d7a",
+      "rows": [
+        "neo1-096_ja-JP"
+      ],
+      "sourceID": "neo1096",
+      "sourceName": "リサイクルエネルギー",
+      "sourceNumber": "096/096",
+      "sourcePage": "https://pcg-search.com/card/neo/neo1096.php",
+      "status": "checked"
+    },
+    "ja-JP|neo2|53": {
+      "authenticName": "エネルギーアーク",
+      "englishName": "Energy Ark",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-000-energy-ark",
+        "set": "japanese/crossing-the-ruins-neo-discovery"
+      },
+      "results": [
+        {
+          "bytes": 128001,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "130ec662bdc94603cd15f015747a34178eea2595c328fb6b8b13e4e6f8b8ef4a",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo2053.jpg",
+          "variantID": "neo2-053_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "dd017806ba0577a2121e1437a9f716854cb4c93104aca57901d2677dff635d20",
+      "rows": [
+        "neo2-053_ja-JP"
+      ],
+      "sourceID": "neo2053",
+      "sourceName": "エネルギーアーク",
+      "sourceNumber": "053/057",
+      "sourcePage": "https://pcg-search.com/card/neo/neo2053.php",
+      "status": "checked"
+    },
+    "ja-JP|neo2|54": {
+      "authenticName": "遺跡の石版",
+      "englishName": "Ruin Wall",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-000-ruin-wall-v1",
+        "set": "japanese/crossing-the-ruins-neo-discovery"
+      },
+      "rosterSHA256": "dd017806ba0577a2121e1437a9f716854cb4c93104aca57901d2677dff635d20",
+      "rows": [
+        "neo2-054_ja-JP"
+      ],
+      "status": "ambiguousIdentity"
+    },
+    "ja-JP|neo2|55": {
+      "authenticName": "たまごの化石",
+      "englishName": "Fossil Egg",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-000-fossil-egg",
+        "set": "japanese/crossing-the-ruins-neo-discovery"
+      },
+      "results": [
+        {
+          "bytes": 139179,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "866535c2fba6bdb0ba54ef24659092d45a4b9cb97fe0e3b09bac357923b62b33",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo2056.jpg",
+          "variantID": "neo2-055_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "dd017806ba0577a2121e1437a9f716854cb4c93104aca57901d2677dff635d20",
+      "rows": [
+        "neo2-055_ja-JP"
+      ],
+      "sourceID": "neo2056",
+      "sourceName": "たまごの化石",
+      "sourceNumber": "056/057",
+      "sourcePage": "https://pcg-search.com/card/neo/neo2056.php",
+      "status": "checked"
+    },
+    "ja-JP|neo2|56": {
+      "authenticName": "退化スプレーHYPER",
+      "englishName": "Hyper Devolution Spray",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-000-hyper-devolution-spray",
+        "set": "japanese/crossing-the-ruins-neo-discovery"
+      },
+      "results": [
+        {
+          "bytes": 130761,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "1fce8e591c7365b5fa34186cd5626cb1655f181745f8da386915f31e23a9da10",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo2057.jpg",
+          "variantID": "neo2-056_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "dd017806ba0577a2121e1437a9f716854cb4c93104aca57901d2677dff635d20",
+      "rows": [
+        "neo2-056_ja-JP"
+      ],
+      "sourceID": "neo2057",
+      "sourceName": "退化スプレーHYPER",
+      "sourceNumber": "057/057",
+      "sourcePage": "https://pcg-search.com/card/neo/neo2057.php",
+      "status": "checked"
+    },
+    "ja-JP|neo2|57": {
+      "authenticName": "Ruin Wall",
+      "englishName": "Ruin Wall",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-000-ruin-wall-v2",
+        "set": "japanese/crossing-the-ruins-neo-discovery"
+      },
+      "rosterSHA256": "dd017806ba0577a2121e1437a9f716854cb4c93104aca57901d2677dff635d20",
+      "rows": [
+        "neo2-057_ja-JP"
+      ],
+      "status": "noExactIdentity"
+    },
+    "ja-JP|neo3|53": {
+      "authenticName": "ボロのつりざお",
+      "englishName": "Old Rod",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "old-rod",
+        "set": "japanese/awakening-legends-neo-revelation"
+      },
+      "results": [
+        {
+          "bytes": 147953,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "3f46c5c3ffe1cc8e7b8a53af4cf97c0958ad9f67457e7928c2c1412b326244f1",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo3053.jpg",
+          "variantID": "neo3-053_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d711f21f4721e8473bbd79dc01fae745fdd8c40a3d6dcd7cda4e8d2d8f3f089c",
+      "rows": [
+        "neo3-053_ja-JP"
+      ],
+      "sourceID": "neo3053",
+      "sourceName": "ボロのつりざお",
+      "sourceNumber": "053/057",
+      "sourcePage": "https://pcg-search.com/card/neo/neo3053.php",
+      "status": "checked"
+    },
+    "ja-JP|neo3|54": {
+      "authenticName": "いやしの野原",
+      "englishName": "Healing Field",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "healing-field",
+        "set": "japanese/awakening-legends-neo-revelation"
+      },
+      "results": [
+        {
+          "bytes": 146890,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "ea36935a94fde70ac35d1371070cab166cbd8d56e4601de44e89dff7eb2f221e",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo3054.jpg",
+          "variantID": "neo3-054_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d711f21f4721e8473bbd79dc01fae745fdd8c40a3d6dcd7cda4e8d2d8f3f089c",
+      "rows": [
+        "neo3-054_ja-JP"
+      ],
+      "sourceID": "neo3054",
+      "sourceName": "いやしの野原",
+      "sourceNumber": "054/057",
+      "sourcePage": "https://pcg-search.com/card/neo/neo3054.php",
+      "status": "checked"
+    },
+    "ja-JP|neo3|55": {
+      "authenticName": "ふうせんのみ",
+      "englishName": "Balloon Berry",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "balloon-berry",
+        "set": "japanese/awakening-legends-neo-revelation"
+      },
+      "results": [
+        {
+          "bytes": 124710,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "8f547503853e8b745d82581a0cf0d40806ca57670b430911d654b9c9bbca871d",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo3055.jpg",
+          "variantID": "neo3-055_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d711f21f4721e8473bbd79dc01fae745fdd8c40a3d6dcd7cda4e8d2d8f3f089c",
+      "rows": [
+        "neo3-055_ja-JP"
+      ],
+      "sourceID": "neo3055",
+      "sourceName": "ふうせんのみ",
+      "sourceNumber": "055/057",
+      "sourcePage": "https://pcg-search.com/card/neo/neo3055.php",
+      "status": "checked"
+    },
+    "ja-JP|neo3|56": {
+      "authenticName": "Pokémon Breeder Fields",
+      "englishName": "Pokémon Breeder Fields",
+      "method": "alignedNumberAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "pokemon-breeder-fields",
+        "set": "japanese/awakening-legends-neo-revelation"
+      },
+      "results": [
+        {
+          "bytes": 147286,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "bde3dddaabe4cebe636b6756d1fc92b68b99c9eefbd2738f9d71f2f57564f311",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo3056.jpg",
+          "variantID": "neo3-056_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d711f21f4721e8473bbd79dc01fae745fdd8c40a3d6dcd7cda4e8d2d8f3f089c",
+      "rows": [
+        "neo3-056_ja-JP"
+      ],
+      "sourceID": "neo3056",
+      "sourceName": "ポケモン育て屋夫婦",
+      "sourceNumber": "056/057",
+      "sourcePage": "https://pcg-search.com/card/neo/neo3056.php",
+      "status": "checked"
+    },
+    "ja-JP|neo3|57": {
+      "authenticName": "ロケット団のアジト",
+      "englishName": "Rocket's Hideout",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "rocket-s-hideout",
+        "set": "japanese/awakening-legends-neo-revelation"
+      },
+      "results": [
+        {
+          "bytes": 121390,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "bf0b50c6a2092af65d34bd18bda73392cdb79c66eaa861cedd0c2ffdcca27845",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo3057.jpg",
+          "variantID": "neo3-057_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d711f21f4721e8473bbd79dc01fae745fdd8c40a3d6dcd7cda4e8d2d8f3f089c",
+      "rows": [
+        "neo3-057_ja-JP"
+      ],
+      "sourceID": "neo3057",
+      "sourceName": "ロケット団のアジト",
+      "sourceNumber": "057/057",
+      "sourcePage": "https://pcg-search.com/card/neo/neo3057.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|100": {
+      "authenticName": "マサキのメール",
+      "englishName": "Mail from Bill",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "mail-from-bill",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 129647,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "78d0512b7600ad50e9d5b4b99ed771f3612f71841c42f5f9261cb45cca51c4b9",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4100.jpg",
+          "variantID": "neo4-100_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-100_ja-JP"
+      ],
+      "sourceID": "neo4100",
+      "sourceName": "マサキのメール",
+      "sourceNumber": "100/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4100.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|102": {
+      "authenticName": "エネルギー増幅装置",
+      "englishName": "Energy Amplifier",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "energy-amplifier",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 124842,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "a3d06978c7304ab6b32b490f4a2f396c9b16f05a38d676fc63f3ffe020b24e6f",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4102.jpg",
+          "variantID": "neo4-102_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-102_ja-JP"
+      ],
+      "sourceID": "neo4102",
+      "sourceName": "エネルギー増幅装置",
+      "sourceNumber": "102/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4102.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|103": {
+      "authenticName": "はんげきのツメ",
+      "englishName": "Counterattack Claws",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "counterattack-claws",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 144995,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "c53689c7abaa70e12ae4fd860355f23521843753dd517193e9932a0001d6f338",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4103.jpg",
+          "variantID": "neo4-103_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-103_ja-JP"
+      ],
+      "sourceID": "neo4103",
+      "sourceName": "はんげきのツメ",
+      "sourceNumber": "103/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4103.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|104": {
+      "authenticName": "ピントレンズ",
+      "englishName": "Magnifier",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "magnifier",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 128038,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "e1ee980f642e4ad81e1ba145e6097a876ec73f3f365ba9fb2500ab62fe59f5b8",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4104.jpg",
+          "variantID": "neo4-104_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-104_ja-JP"
+      ],
+      "sourceID": "neo4104",
+      "sourceName": "ピントレンズ",
+      "sourceNumber": "104/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4104.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|105": {
+      "authenticName": "ポケモン性格判定",
+      "englishName": "Pokémon Personality Test",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "pokemon-personality-test",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 153571,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "ccf404d80e6a3c08d4fb71eadb7f1e91fbfdc202d7d4ec250240ee976f64bdb9",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4105.jpg",
+          "variantID": "neo4-105_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-105_ja-JP"
+      ],
+      "sourceID": "neo4105",
+      "sourceName": "ポケモン性格判定",
+      "sourceNumber": "105/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4105.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|106": {
+      "authenticName": "Lucky Stadium",
+      "englishName": "Lucky Stadium",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "lucky-stadium",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 155138,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "e487168deabaf883580161ccb4552a5574b1ed71ce1cbc8dcdc7ebc909ba7e7d",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4106.jpg",
+          "variantID": "neo4-106_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-106_ja-JP"
+      ],
+      "sourceID": "neo4106",
+      "sourceName": "ラッキースタジアム",
+      "sourceNumber": "106/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4106.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|107": {
+      "authenticName": "ロケット団の暗躍",
+      "englishName": "Team Rocket's Evil Deeds",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "team-rocket-s-evil-deeds",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 132817,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "01997b36ba40f5eb4412e74cef3d94ba0241ef6fce1b98d64cf9aeffbf582888",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4107.jpg",
+          "variantID": "neo4-107_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-107_ja-JP"
+      ],
+      "sourceID": "neo4107",
+      "sourceName": "ロケット団の暗躍",
+      "sourceNumber": "107/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4107.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|108": {
+      "authenticName": "怪電波マシーン",
+      "englishName": "Thought Wave Machine",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "thought-wave-machine",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 152753,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "89158eb2952c64e96810a8d764d508aafbc93d999bd92c3ab4744005ff3088d7",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4108.jpg",
+          "variantID": "neo4-108_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-108_ja-JP"
+      ],
+      "sourceID": "neo4108",
+      "sourceName": "怪電波マシーン",
+      "sourceNumber": "108/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4108.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|109": {
+      "authenticName": "学習装置",
+      "englishName": "EXP.ALL",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "exp-all",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 133287,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "92401a4f476ca7438484dc063956bfdec0a3c2b672f04667c27dc9d217738162",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4109.jpg",
+          "variantID": "neo4-109_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-109_ja-JP"
+      ],
+      "sourceID": "neo4109",
+      "sourceName": "学習装置",
+      "sourceNumber": "109/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4109.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|110": {
+      "authenticName": "でこぼこジム",
+      "englishName": "Broken Ground Gym",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "broken-ground-gym",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 148355,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "02a7dc1cd506422b2b9ee1b90c38839450c08d40b45857a32b37897132710828",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4110.jpg",
+          "variantID": "neo4-110_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-110_ja-JP"
+      ],
+      "sourceID": "neo4110",
+      "sourceName": "でこぼこジム",
+      "sourceNumber": "110/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4110.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|111": {
+      "authenticName": "にせオーキドの発明",
+      "englishName": "Impostor Professor Oak's Invention",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "impostor-professor-oak-s-invention",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 139247,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "8e008b21ecf60bf69907c9607decfdebdcb307d5c228798790a87866f48ed6dd",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4111.jpg",
+          "variantID": "neo4-111_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-111_ja-JP"
+      ],
+      "sourceID": "neo4111",
+      "sourceName": "にせオーキドの発明",
+      "sourceNumber": "111/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4111.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|112": {
+      "authenticName": "Radio Tower",
+      "englishName": "Radio Tower",
+      "method": "alignedNumberAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "radio-tower",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 142966,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "8b5c5cb3db8e0bc549f8d77e0607d3402373a9e49ee2b9595078e69b62107ea5",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4112.jpg",
+          "variantID": "neo4-112_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-112_ja-JP"
+      ],
+      "sourceID": "neo4112",
+      "sourceName": "ラジオとう",
+      "sourceNumber": "112/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4112.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|113": {
+      "authenticName": "Miracle Energy",
+      "englishName": "Miracle Energy",
+      "method": "alignedNumberAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "miracle-energy",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 132091,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "7b87b2a80ab66e3c1a0360dc4ecd77d7df91b9d69ba3327ead0f348882fa16ab",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4113.jpg",
+          "variantID": "neo4-113_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-113_ja-JP"
+      ],
+      "sourceID": "neo4113",
+      "sourceName": "ミラクルエネルギー",
+      "sourceNumber": "113/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4113.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|18": {
+      "authenticName": "やさしいキュウコン",
+      "englishName": "Light Ninetales",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-036",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 169904,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "4696c514c32010fd127d99f0b32ffea85c77232597cb52605dfcaba456b48ae3",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4018.jpg",
+          "variantID": "neo4-018_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-018_ja-JP"
+      ],
+      "sourceID": "neo4018",
+      "sourceName": "やさしいキュウコン",
+      "sourceNumber": "018/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4018.php",
+      "status": "checked"
+    },
+    "ja-JP|neo4|99": {
+      "authenticName": "ばんのうごな",
+      "englishName": "Heal Powder",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "heal-powder",
+        "set": "japanese/darkness-and-to-light-neo-destiny"
+      },
+      "results": [
+        {
+          "bytes": 140863,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "3270f5bc5aa9fb59560dcbaa777d8c36290fc51f01a8d134091c584848d1bf60",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/neo4099.jpg",
+          "variantID": "neo4-099_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d928c60e038cb470dfae4e465445bbdf42a860a7d3e50239bc027fd9ffd7c932",
+      "rows": [
+        "neo4-099_ja-JP"
+      ],
+      "sourceID": "neo4099",
+      "sourceName": "ばんのうごな",
+      "sourceNumber": "099/113",
+      "sourcePage": "https://pcg-search.com/card/neo/neo4099.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|100": {
+      "authenticName": "Lightning Energy",
+      "englishName": "Lightning Energy",
+      "method": "sameReleaseUnnumberedBasicEnergy",
+      "pointer": {
+        "$kind": "card",
+        "id": "lightning-energy",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 83263,
+          "edition": "singleDocumentedStandard",
+          "height": 834,
+          "sha256": "d76e5386e80219c2bc3f317957f6f43dd2bb7346e6c7d48777cc14d3124bab61",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1s004.jpg",
+          "variantID": "PMCG1-100_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-100_ja-JP",
+        "PMCG1-100_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1s004",
+      "sourceName": "雷エネルギー",
+      "sourceNumber": "-/-",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1s004.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|101": {
+      "authenticName": "Psychic Energy",
+      "englishName": "Psychic Energy",
+      "method": "sameReleaseUnnumberedBasicEnergy",
+      "pointer": {
+        "$kind": "card",
+        "id": "psychic-energy",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 123980,
+          "edition": "singleDocumentedStandard",
+          "height": 834,
+          "sha256": "1fc48493ee484043853055c158fa3c22bf0a4e1dfdc93cff4987747b1b64019d",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1s005.jpg",
+          "variantID": "PMCG1-101_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-101_ja-JP",
+        "PMCG1-101_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1s005",
+      "sourceName": "超エネルギー",
+      "sourceNumber": "-/-",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1s005.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|102": {
+      "authenticName": "Fighting Energy",
+      "englishName": "Fighting Energy",
+      "method": "sameReleaseUnnumberedBasicEnergy",
+      "pointer": {
+        "$kind": "card",
+        "id": "fighting-energy",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 98340,
+          "edition": "singleDocumentedStandard",
+          "height": 834,
+          "sha256": "19bf5ff129da3bf6dc87e58faaf613370d6a3c42a2a26b4768e94872f41ec771",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1s006.jpg",
+          "variantID": "PMCG1-102_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-102_ja-JP",
+        "PMCG1-102_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1s006",
+      "sourceName": "闘エネルギー",
+      "sourceNumber": "-/-",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1s006.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|71": {
+      "authenticName": "Potion",
+      "englishName": "Potion",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "potion",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 122286,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1042,
+          "sha256": "1a50f7af440b8970bfe04a1cd4ab52000d411cea05895b5af08d2545847803d6",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1074.jpg",
+          "variantID": "PMCG1-071_ja-JP",
+          "width": 743
+        },
+        {
+          "bytes": 119589,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1040,
+          "sha256": "fb1a8708393657923ced1c3d284126ae6a58d53feda8024924681ad4a8db07e1",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1074-first.jpg",
+          "variantID": "PMCG1-071_ja-JP__normal+subtype-no-rarity",
+          "width": 742
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-071_ja-JP",
+        "PMCG1-071_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1074",
+      "sourceName": "きずぐすり",
+      "sourceNumber": "074/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1074.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|73": {
+      "authenticName": "Switch",
+      "englishName": "Switch",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "switch",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 257072,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1033,
+          "sha256": "35ddc176841b98cbe5f9e3bc03199d62644ca0c99727a9a94037d7067589102b",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1086.jpg",
+          "variantID": "PMCG1-073_ja-JP",
+          "width": 730
+        },
+        {
+          "bytes": 130131,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1040,
+          "sha256": "d07f3978cc4c19bd2b3a231bf71ab66da4790e00aa38ba82e3b5a1fe8e71a6e7",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1086-first.jpg",
+          "variantID": "PMCG1-073_ja-JP__normal+subtype-no-rarity",
+          "width": 739
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-073_ja-JP",
+        "PMCG1-073_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1086",
+      "sourceName": "ポケモンいれかえ",
+      "sourceNumber": "086/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1086.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|75": {
+      "authenticName": "Super Potion",
+      "englishName": "Super Potion",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "super-potion",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 126442,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1041,
+          "sha256": "764e4e409fd957a848eba1503a8c66ae0f1f385363f9a74d3faeb5fa6da089b5",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1070.jpg",
+          "variantID": "PMCG1-075_ja-JP",
+          "width": 742
+        },
+        {
+          "bytes": 133000,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1043,
+          "sha256": "e7ff93eb92e0a1acb008f8921a6c413d665211ac815b9ee5119d9acaebc82e9e",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1070-first.jpg",
+          "variantID": "PMCG1-075_ja-JP__normal+subtype-no-rarity",
+          "width": 739
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-075_ja-JP",
+        "PMCG1-075_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1070",
+      "sourceName": "いいきずぐすり",
+      "sourceNumber": "070/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1070.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|78": {
+      "authenticName": "Revive",
+      "englishName": "Revive",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "revive",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 132042,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1040,
+          "sha256": "5242f8248cbbcdb48fb633aa02d2b6b8dbb7fa7fc546fac06e53e8d304c3ada2",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1075.jpg",
+          "variantID": "PMCG1-078_ja-JP",
+          "width": 733
+        },
+        {
+          "bytes": 132229,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1041,
+          "sha256": "fbff936399b3cea9ece6d51fac6b1f8b382f8ee2e7cba881a386ce0fadbaf760",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1075-first.jpg",
+          "variantID": "PMCG1-078_ja-JP__normal+subtype-no-rarity",
+          "width": 743
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-078_ja-JP",
+        "PMCG1-078_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1075",
+      "sourceName": "元気のかけら",
+      "sourceNumber": "075/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1075.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|82": {
+      "authenticName": "Pokédex",
+      "englishName": "Pokédex",
+      "method": "exactNamePlusModelCodeAndArtist",
+      "pointer": {
+        "$kind": "card",
+        "id": "pokedex",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 134752,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1036,
+          "sha256": "c863a1e0592bdc0a890fd8f06079395778c5abc7e21aa0de0d9d46f0bcc992c3",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1089.jpg",
+          "variantID": "PMCG1-082_ja-JP",
+          "width": 743
+        },
+        {
+          "bytes": 144082,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1041,
+          "sha256": "60b78dce8ca30580ec8b86463cc8987ed57c5d8d622f605c21aa778eed3b99f6",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1089-first.jpg",
+          "variantID": "PMCG1-082_ja-JP__normal+subtype-no-rarity",
+          "width": 743
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-082_ja-JP",
+        "PMCG1-082_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1089",
+      "sourceName": "ポケモン図鑑HANDY505",
+      "sourceNumber": "089/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1089.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|83": {
+      "authenticName": "Pokémon Center",
+      "englishName": "Pokémon Center",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "pokemon-center",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 137651,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1046,
+          "sha256": "5391eb60322b4e02f0b86a192dba608b321b92bacb17728da8f5b9d59f704e6d",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1090.jpg",
+          "variantID": "PMCG1-083_ja-JP",
+          "width": 742
+        },
+        {
+          "bytes": 137126,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1042,
+          "sha256": "ac154481bb41e82b0377d75311cd717792982fa1ba94e47abffa33138eccf83b",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1090-first.jpg",
+          "variantID": "PMCG1-083_ja-JP__normal+subtype-no-rarity",
+          "width": 740
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-083_ja-JP",
+        "PMCG1-083_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1090",
+      "sourceName": "ポケモンセンター",
+      "sourceNumber": "090/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1090.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|89": {
+      "authenticName": "にせオーキドはかせ",
+      "englishName": "Impostor Professor Oak",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "impostor-professor-oak",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 138085,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1032,
+          "sha256": "8f2745a1e8b1c37e34ceabb70e3b25e5a85a190f17ac45b0e0a4ba307b519c4b",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1082.jpg",
+          "variantID": "PMCG1-089_ja-JP",
+          "width": 729
+        },
+        {
+          "bytes": 139002,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1041,
+          "sha256": "d6dc5ac5a76454dc669a574cb313dda42bf4df35585ac6294b5e1ef1e4b1efc5",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1082-first.jpg",
+          "variantID": "PMCG1-089_ja-JP__normal+subtype-no-rarity",
+          "width": 736
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-089_ja-JP",
+        "PMCG1-089_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1082",
+      "sourceName": "にせオーキドはかせ",
+      "sourceNumber": "082/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1082.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|90": {
+      "authenticName": "Computer Search",
+      "englishName": "Computer Search",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "computer-search",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 139488,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1041,
+          "sha256": "6dc8ae836aa7712f315a51f49434a731bf1e5d5ea644003a4b1cc451bfa0c7d8",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1083.jpg",
+          "variantID": "PMCG1-090_ja-JP",
+          "width": 739
+        },
+        {
+          "bytes": 278480,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1045,
+          "sha256": "3ccc0ba09d971ebf74b3747ff19f2ced5028d6ff48d87916c4e25ac5cd3a3927",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1083-first.jpg",
+          "variantID": "PMCG1-090_ja-JP__normal+subtype-no-rarity",
+          "width": 749
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-090_ja-JP",
+        "PMCG1-090_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1083",
+      "sourceName": "パソコン通信",
+      "sourceNumber": "083/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1083.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|92": {
+      "authenticName": "Scoop Up",
+      "englishName": "Scoop Up",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "scoop-up",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 133473,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1041,
+          "sha256": "a8d63f6a3bd79436c0b0ec40e4d9387a1332f1a37f1444580045af97bd6aec5f",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1087.jpg",
+          "variantID": "PMCG1-092_ja-JP",
+          "width": 739
+        },
+        {
+          "bytes": 281226,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1038,
+          "sha256": "e7215d69f44d7fafce4a6ee72b9041c21cb5ace1131ab767041caf14ab4204dd",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1087-first.jpg",
+          "variantID": "PMCG1-092_ja-JP__normal+subtype-no-rarity",
+          "width": 733
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-092_ja-JP",
+        "PMCG1-092_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1087",
+      "sourceName": "ポケモン回収",
+      "sourceNumber": "087/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1087.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|96": {
+      "authenticName": "無色2個エネルギー",
+      "englishName": "Double Colorless Energy",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "double-colorless-energy",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 94992,
+          "edition": "sourceDeclaredUnlimited",
+          "height": 1028,
+          "sha256": "9bfe6dc92fb7774c42be969ed5d3f72af358249d3600d6ad170002c71d44e420",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1096.jpg",
+          "variantID": "PMCG1-096_ja-JP",
+          "width": 743
+        },
+        {
+          "bytes": 245358,
+          "edition": "sourceDeclaredNoRarity",
+          "height": 1040,
+          "sha256": "604fdee504ac9b00baa623187b5f308e27d01447cf6d2f64b40ff28085dab8af",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1096-first.jpg",
+          "variantID": "PMCG1-096_ja-JP__normal+subtype-no-rarity",
+          "width": 735
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-096_ja-JP",
+        "PMCG1-096_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1096",
+      "sourceName": "無色2個エネルギー",
+      "sourceNumber": "096/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1096.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|97": {
+      "authenticName": "Grass Energy",
+      "englishName": "Grass Energy",
+      "method": "sameReleaseUnnumberedBasicEnergy",
+      "pointer": {
+        "$kind": "card",
+        "id": "grass-energy",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 90449,
+          "edition": "singleDocumentedStandard",
+          "height": 834,
+          "sha256": "9282be671712afe604bdd8666f2f68177b5b5468f0310abfa249a8e991dc7574",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1s001.jpg",
+          "variantID": "PMCG1-097_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-097_ja-JP",
+        "PMCG1-097_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1s001",
+      "sourceName": "草エネルギー",
+      "sourceNumber": "-/-",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1s001.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|98": {
+      "authenticName": "Fire Energy",
+      "englishName": "Fire Energy",
+      "method": "sameReleaseUnnumberedBasicEnergy",
+      "pointer": {
+        "$kind": "card",
+        "id": "fire-energy",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 83580,
+          "edition": "singleDocumentedStandard",
+          "height": 834,
+          "sha256": "4dd7f9897f15db8e041fdb024d5d1c9247c053a1fcf44389ec8e80fa994b1815",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1s002.jpg",
+          "variantID": "PMCG1-098_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-098_ja-JP",
+        "PMCG1-098_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1s002",
+      "sourceName": "炎エネルギー",
+      "sourceNumber": "-/-",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1s002.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg1|99": {
+      "authenticName": "Water Energy",
+      "englishName": "Water Energy",
+      "method": "sameReleaseUnnumberedBasicEnergy",
+      "pointer": {
+        "$kind": "card",
+        "id": "water-energy",
+        "set": "japanese/expansion-pack-base-set"
+      },
+      "results": [
+        {
+          "bytes": 102088,
+          "edition": "singleDocumentedStandard",
+          "height": 834,
+          "sha256": "e423b85546ce0db9f30b0de366b116f2e8fab22e8bd5f8deef476398280fcdb2",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st1s003.jpg",
+          "variantID": "PMCG1-099_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "c9557729c609f5f4e5afc44e649de47e13fdc0af899e9bc6cc89d219e7fc0cca",
+      "rows": [
+        "PMCG1-099_ja-JP",
+        "PMCG1-099_ja-JP__normal+subtype-no-rarity"
+      ],
+      "sourceID": "1st1s003",
+      "sourceName": "水エネルギー",
+      "sourceNumber": "-/-",
+      "sourcePage": "https://pcg-search.com/card/1st/1st1s003.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg3|45": {
+      "authenticName": "Gambler",
+      "englishName": "Gambler",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "gambler",
+        "set": "japanese/mystery-of-the-fossils"
+      },
+      "results": [
+        {
+          "bytes": 123044,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "0d36a3d7dc16be54d7ff74eeb8dddf8bf32236d668a906847937ff1143ac9450",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1st3045.jpg",
+          "variantID": "PMCG3-045_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "8eee16535c8ce3c0b40de7a7f615eb1e818a127296f406e2d44051ee224a1190",
+      "rows": [
+        "PMCG3-045_ja-JP"
+      ],
+      "sourceID": "1st3045",
+      "sourceName": "ギャンブラー",
+      "sourceNumber": "045/048",
+      "sourcePage": "https://pcg-search.com/card/1st/1st3045.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg5|69": {
+      "authenticName": "Misty's Tears",
+      "englishName": "Misty's Tears",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "misty-s-tears",
+        "set": "japanese/leader-s-stadium-gym-heroes"
+      },
+      "results": [
+        {
+          "bytes": 147535,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "5d1340bcde84b03a12e2979f8e8e31b8317d655aca47bcb7b27e77a554689d24",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym1075.jpg",
+          "variantID": "PMCG5-069_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "02f8bf904efcce76842ec2d6edfc7b7a8d4412f2dd5a229d00953c404fc5c253",
+      "rows": [
+        "PMCG5-069_ja-JP"
+      ],
+      "sourceID": "1stgym1075",
+      "sourceName": "カスミのなみだ",
+      "sourceNumber": "075/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym1075.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg5|70": {
+      "authenticName": "Narrow Gym",
+      "englishName": "Narrow Gym",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "narrow-gym",
+        "set": "japanese/leader-s-stadium-gym-heroes"
+      },
+      "results": [
+        {
+          "bytes": 148737,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "162d12f20ec846d2c09880e5fd7c2ef947d53d8d30702f4f352c05daf9b8b54d",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym1091.jpg",
+          "variantID": "PMCG5-070_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "02f8bf904efcce76842ec2d6edfc7b7a8d4412f2dd5a229d00953c404fc5c253",
+      "rows": [
+        "PMCG5-070_ja-JP"
+      ],
+      "sourceID": "1stgym1091",
+      "sourceName": "せまいジム",
+      "sourceNumber": "091/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym1091.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg5|73": {
+      "authenticName": "Erika's Perfume",
+      "englishName": "Erika's Perfume",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "erika-s-perfume",
+        "set": "japanese/leader-s-stadium-gym-heroes"
+      },
+      "results": [
+        {
+          "bytes": 140685,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "58c37136a05bb3a4a1ce75f6b284aa2f0721615da66851197e840edc1cade26c",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym1086.jpg",
+          "variantID": "PMCG5-073_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "02f8bf904efcce76842ec2d6edfc7b7a8d4412f2dd5a229d00953c404fc5c253",
+      "rows": [
+        "PMCG5-073_ja-JP"
+      ],
+      "sourceID": "1stgym1086",
+      "sourceName": "エリカの香水",
+      "sourceNumber": "086/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym1086.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg5|88": {
+      "authenticName": "Secret Mission",
+      "englishName": "Secret Mission",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "secret-mission",
+        "set": "japanese/leader-s-stadium-gym-heroes"
+      },
+      "results": [
+        {
+          "bytes": 139630,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "ae66bb5902cc16c292208d860a79b40ce99e98e5463ac282932a1dbdc12e09e1",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym1080.jpg",
+          "variantID": "PMCG5-088_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "02f8bf904efcce76842ec2d6edfc7b7a8d4412f2dd5a229d00953c404fc5c253",
+      "rows": [
+        "PMCG5-088_ja-JP"
+      ],
+      "sourceID": "1stgym1080",
+      "sourceName": "スパイ作戦",
+      "sourceNumber": "080/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym1080.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg5|90": {
+      "authenticName": "Brock's Protection",
+      "englishName": "Brock's Protection",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "brock-s-protection",
+        "set": "japanese/leader-s-stadium-gym-heroes"
+      },
+      "results": [
+        {
+          "bytes": 145349,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "692c8dabbb4b715318ea65947f2e9d58dce9b0b70e1774a7f287d7e64ba06468",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym1070.jpg",
+          "variantID": "PMCG5-090_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "02f8bf904efcce76842ec2d6edfc7b7a8d4412f2dd5a229d00953c404fc5c253",
+      "rows": [
+        "PMCG5-090_ja-JP"
+      ],
+      "sourceID": "1stgym1070",
+      "sourceName": "タケシの保護",
+      "sourceNumber": "070/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym1070.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg5|94": {
+      "authenticName": "No Removal Gym",
+      "englishName": "No Removal Gym",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-removal-gym",
+        "set": "japanese/leader-s-stadium-gym-heroes"
+      },
+      "results": [
+        {
+          "bytes": 146663,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "0e02f808fe7f5ccc357259a12a5eb2b147fb3e4dcba44aff1ec66fb85c90931c",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym1094.jpg",
+          "variantID": "PMCG5-094_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "02f8bf904efcce76842ec2d6edfc7b7a8d4412f2dd5a229d00953c404fc5c253",
+      "rows": [
+        "PMCG5-094_ja-JP"
+      ],
+      "sourceID": "1stgym1094",
+      "sourceName": "リムーブ禁止ジム",
+      "sourceNumber": "094/096",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym1094.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg6|34": {
+      "authenticName": "Blaine's Arcanine",
+      "englishName": "Blaine's Arcanine",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "no-058-blaine-s-arcanine",
+        "set": "japanese/challenge-from-the-darkness-gym-challenge"
+      },
+      "results": [
+        {
+          "bytes": 171781,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "a63098936a15e21d70a30db759eec309bd2587966aadfc87931c58c00ccd34a4",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym2031.jpg",
+          "variantID": "PMCG6-034_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d76183424a3298531293007de0e1974ad379a3f7a75448bf236cd09a4ca859cf",
+      "rows": [
+        "PMCG6-034_ja-JP"
+      ],
+      "sourceID": "1stgym2031",
+      "sourceName": "カツラのウィンディ",
+      "sourceNumber": "031/098",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym2031.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg6|76": {
+      "authenticName": "Blaine's Gamble",
+      "englishName": "Blaine's Gamble",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "blaine-s-gamble",
+        "set": "japanese/challenge-from-the-darkness-gym-challenge"
+      },
+      "results": [
+        {
+          "bytes": 133566,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "55073bfcf9a93646b58a8fb7100ca3c5859360b39c2bbfa5f588c4fe620f2de0",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym2087.jpg",
+          "variantID": "PMCG6-076_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d76183424a3298531293007de0e1974ad379a3f7a75448bf236cd09a4ca859cf",
+      "rows": [
+        "PMCG6-076_ja-JP"
+      ],
+      "sourceID": "1stgym2087",
+      "sourceName": "カツラのギャンブル",
+      "sourceNumber": "087/098",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym2087.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg6|82": {
+      "authenticName": "Blaine's Quiz #3",
+      "englishName": "Blaine's Quiz #3",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "blaine-s-quiz-3",
+        "set": "japanese/challenge-from-the-darkness-gym-challenge"
+      },
+      "results": [
+        {
+          "bytes": 152612,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "14ee307dbed7b403f206fd18d765924d63bbfc3069fcc3cce3486a160f437c45",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym2088.jpg",
+          "variantID": "PMCG6-082_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d76183424a3298531293007de0e1974ad379a3f7a75448bf236cd09a4ca859cf",
+      "rows": [
+        "PMCG6-082_ja-JP"
+      ],
+      "sourceID": "1stgym2088",
+      "sourceName": "カツラのクイズ その3",
+      "sourceNumber": "088/098",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym2088.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg6|83": {
+      "authenticName": "キョウ秘伝、変わり身の術",
+      "englishName": "Koga's Ninja Trick",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "koga-s-ninja-trick",
+        "set": "japanese/challenge-from-the-darkness-gym-challenge"
+      },
+      "results": [
+        {
+          "bytes": 150622,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "0ed48c96727f999ac5be7aaf1b607a7b08f799e74f13de4d22006aa7c5eb23be",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym2081.jpg",
+          "variantID": "PMCG6-083_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d76183424a3298531293007de0e1974ad379a3f7a75448bf236cd09a4ca859cf",
+      "rows": [
+        "PMCG6-083_ja-JP"
+      ],
+      "sourceID": "1stgym2081",
+      "sourceName": "キョウ秘伝,変わり身の術",
+      "sourceNumber": "081/098",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym2081.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg6|88": {
+      "authenticName": "Sabrina's Psychic Control",
+      "englishName": "Sabrina's Psychic Control",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "sabrina-s-psychic-control",
+        "set": "japanese/challenge-from-the-darkness-gym-challenge"
+      },
+      "results": [
+        {
+          "bytes": 150657,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "25dd43aa29060fe6910d6831797244b50999331d9ccf7716276d7edc3edb1fe9",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym2077.jpg",
+          "variantID": "PMCG6-088_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d76183424a3298531293007de0e1974ad379a3f7a75448bf236cd09a4ca859cf",
+      "rows": [
+        "PMCG6-088_ja-JP"
+      ],
+      "sourceID": "1stgym2077",
+      "sourceName": "ナツメのサイキックコントロール",
+      "sourceNumber": "077/098",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym2077.php",
+      "status": "checked"
+    },
+    "ja-JP|pmcg6|92": {
+      "authenticName": "Rocket's Minefield Gym",
+      "englishName": "Rocket's Minefield Gym",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "rocket-s-minefield-gym",
+        "set": "japanese/challenge-from-the-darkness-gym-challenge"
+      },
+      "results": [
+        {
+          "bytes": 125063,
+          "edition": "uniquePhysicalPrinting",
+          "height": 834,
+          "sha256": "83afa3250f97b6d1eabac0a65c897656094dc13e91ddd58811b973f10ab1d7db",
+          "status": "verified",
+          "url": "https://pokeka-chart.com/assets/card-images/1stgym2096.jpg",
+          "variantID": "PMCG6-092_ja-JP",
+          "width": 593
+        }
+      ],
+      "rosterSHA256": "d76183424a3298531293007de0e1974ad379a3f7a75448bf236cd09a4ca859cf",
+      "rows": [
+        "PMCG6-092_ja-JP"
+      ],
+      "sourceID": "1stgym2096",
+      "sourceName": "ロケット団の爆発ジム",
+      "sourceNumber": "096/098",
+      "sourcePage": "https://pcg-search.com/card/1st/1stgym2096.php",
+      "status": "checked"
+    },
+    "ja-JP|s8|126": {
+      "rows": [
+        "S8-126_ja-JP"
+      ],
+      "status": "unmatched"
+    },
+    "ja-JP|s8|127": {
+      "rows": [
+        "S8-127_ja-JP"
+      ],
+      "status": "unmatched"
+    },
+    "ja-JP|s8|128": {
+      "rows": [
+        "S8-128_ja-JP"
+      ],
+      "status": "unmatched"
+    },
+    "ja-JP|s8|129": {
+      "rows": [
+        "S8-129_ja-JP"
+      ],
+      "status": "unmatched"
+    },
+    "ja-JP|vs1|143": {
+      "authenticName": "鋼エネルギー",
+      "englishName": "Metal Energy",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "metal-energy",
+        "set": "japanese/pokemon-vs"
+      },
+      "results": [],
+      "rosterSHA256": "3dd8bf44fe196a15c1688c3eaacb8d861694d9d0bbd1ffa5eacbadb43bd31c52",
+      "rows": [
+        "VS1-143_ja-JP",
+        "VS1-143_ja-JP__normal+stamp-1st-edition"
+      ],
+      "sourceID": "vs0en8",
+      "sourceName": "鋼エネルギー",
+      "sourceNumber": "-/141",
+      "sourcePage": "https://pcg-search.com/card/vs/vs0en8.php",
+      "status": "editionsUnconfirmed"
+    },
+    "ja-JP|vs1|144": {
+      "authenticName": "悪エネルギー",
+      "englishName": "Darkness Energy",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "darkness-energy",
+        "set": "japanese/pokemon-vs"
+      },
+      "results": [],
+      "rosterSHA256": "3dd8bf44fe196a15c1688c3eaacb8d861694d9d0bbd1ffa5eacbadb43bd31c52",
+      "rows": [
+        "VS1-144_ja-JP",
+        "VS1-144_ja-JP__normal+stamp-1st-edition"
+      ],
+      "sourceID": "vs0en7",
+      "sourceName": "悪エネルギー",
+      "sourceNumber": "-/141",
+      "sourcePage": "https://pcg-search.com/card/vs/vs0en7.php",
+      "status": "editionsUnconfirmed"
+    },
+    "ja-JP|vs1|151": {
+      "authenticName": "レインボーエネルギー",
+      "englishName": "Rainbow Energy",
+      "method": "uniqueNameAndSet",
+      "pointer": {
+        "$kind": "card",
+        "id": "rainbow-energy",
+        "set": "japanese/pokemon-vs"
+      },
+      "results": [],
+      "rosterSHA256": "3dd8bf44fe196a15c1688c3eaacb8d861694d9d0bbd1ffa5eacbadb43bd31c52",
+      "rows": [
+        "VS1-151_ja-JP",
+        "VS1-151_ja-JP__normal+stamp-1st-edition"
+      ],
+      "sourceID": "vs0en9",
+      "sourceName": "レインボーエネルギー",
+      "sourceNumber": "-/141",
+      "sourcePage": "https://pcg-search.com/card/vs/vs0en9.php",
+      "status": "editionsUnconfirmed"
+    },
+    "ja-JP|web1|32": {
+      "rows": [
+        "web1-032_ja-JP",
+        "web1-032_ja-JP__normal+stamp-1st-edition"
+      ],
+      "status": "unmatched"
+    }
+  },
+  "schemaVersion": 1,
+  "source": "https://pokeka-chart.com/data/cards_all.js?v=20260712-audit",
+  "sourceSHA256": "1ee033d70be51ab0c7ce66ad373f7bc399f312cbd103f866e552651cc8130fd2"
+}
