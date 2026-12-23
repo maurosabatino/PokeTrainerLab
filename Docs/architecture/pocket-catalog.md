@@ -60,3 +60,30 @@ metadata and independent Pocket identity. Keep only the international
 physical catalog eligible for the existing deck builder. Never infer moves
 or variants from a similarly named physical card. The next acceptance test
 is all 132 C2 rows in numeric order, then all 4,723 unique roster keys.
+
+## Expansion branding and series (23 December 2026)
+
+The expansion browser must display expansion logos, never the final card in
+an expansion as a proxy for branding. The same pinned roster provides a
+published inventory of localized set logos under `dist/images/sets`.
+The generator matches canonical set identities (including the provider's
+`PROMO-*` aliases), verifies the WebP payload and exact published Git blob
+hash, and stores the Italian reference followed by the English fallback.
+The 28 sets have 56 verified logo references. The 4,723 card records are
+unchanged. Missing branding shows the set code, not an unrelated card.
+
+To refresh only branding without updating cards:
+
+```sh
+python3 scripts/generate-pocket-catalog.py --source-ref 2.15.0 --branding-only
+python3 scripts/generate-catalog-manifests.py
+python3 scripts/generate-catalog-manifests.py --check
+swift test --package-path PokeTrainerLabData --filter BundledPocketCatalogRepositoryTests
+```
+
+The browser displays season sections newest first, C/B/A. Special sets inherit
+the latest season that had started by their release date (so SP1 belongs to C,
+as listed by Limitless); the source series value is retained. Promo checklists
+follow the regular releases in date order. Filtering applies after grouping
+so searching a special set does not change its series. Name sorting remains
+available within sections. No physical TCG or ownership data is changed.

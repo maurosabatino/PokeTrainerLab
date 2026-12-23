@@ -8,6 +8,10 @@ artwork. No physical card IDs, placeholder scans or guessed translations.
 """
 import argparse
 import collections
+import concurrent.futures
+import hashlib
+import re
+from urllib.request import urlopen
 import json
 from pathlib import Path
 import sys
@@ -36,6 +40,57 @@ def github_ref(ref):
     if not ref or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_' for c in ref):
         raise ValueError('Use a release tag or commit hash')
     return ref
+
+
+def enrich_set_branding(snapshot, ref):
+    """Use exact logo filenames from the pinned roster's published inventory.
+
+    Compare downloaded bytes to each Git blob hash, rejecting invalid WebP
+    payloads. Missing localized assets remain explicit (English fallback).
+    No card artwork is ever selected in place of a set logo.
+    """
+    ref = github_ref(ref)
+    expected_roster = f'https://raw.githubusercontent.com/flibustier/pokemon-tcg-pocket-database/{ref}/dist/sets.json'
+    if snapshot['sources']['sets']['url'] != expected_roster:
+        raise ValueError('Branding source ref must match the existing roster')
+    inventory_url = f'https://api.github.com/repos/flibustier/pokemon-tcg-pocket-database/contents/dist/images/sets?ref={ref}'
+    inventory, provenance = load(inventory_url)
+    logos = {}
+    for item in inventory:
+        match = re.fullmatch(r'LOGO_expansion_([A-Za-z0-9-]+)_(it_IT|en_US)\.webp', item['name'])
+        if item['type'] != 'file' or not match:
+            continue
+        code, locale = match.groups()
+        identity = canonical_set(code), locale
+        if identity in logos:
+            raise ValueError(f'Duplicate set logo identity: {identity}')
+        logos[identity] = item
+
+    def verify(identity):
+        item = logos[identity]
+        # Construct only from an exact, pinned inventory filename.
+        url = f'https://raw.githubusercontent.com/flibustier/pokemon-tcg-pocket-database/{ref}/dist/images/sets/{item["name"]}'
+        with urlopen(url, timeout=30) as response:
+            data = response.read(2 * 1024 * 1024 + 1)
+        if (len(data) > 2 * 1024 * 1024 or len(data) < 12
+                or data[:4] != b'RIFF' or data[8:12] != b'WEBP'
+                or len(data) != item['size']):
+            raise ValueError(f'Invalid logo payload: {identity}')
+        blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+        if blob != item['sha']:
+            raise ValueError(f'Logo differs from pinned Git blob: {identity}')
+        return identity, url
+
+    requested = sorted({(s['code'], lang) for s in snapshot['sets'] for lang in ('it_IT', 'en_US')} & logos.keys())
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+        verified = dict(executor.map(verify, requested))
+    for set_ in snapshot['sets']:
+        code = set_['code']
+        set_['localizedLogo'] = verified.get((code, 'it_IT'))
+        set_['englishLogo'] = verified.get((code, 'en_US'))
+    snapshot['sources']['set_logos'] = provenance
+    print(f'{len(verified)} exact set logo references verified', file=sys.stderr)
+    return snapshot
 
 
 def generate(ref):
@@ -97,15 +152,19 @@ def generate(ref):
                                     englishName=definition['name']['en'], releaseDate=definition['releaseDate'], cards=rows))
     if sum(len(s['cards']) for s in result_sets) != len(english):
         raise ValueError('Incomplete roster')
-    return dict(schemaVersion=1, sources=sources, sets=result_sets)
+    return enrich_set_branding(dict(schemaVersion=1, sources=sources, sets=result_sets), ref)
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-ref', default='2.15.0')
     parser.add_argument('--output', type=Path, default=Path('PokeTrainerLabData/Sources/PokeTrainerLabData/Resources/pocket-catalog-v1.json'))
+    parser.add_argument('--branding-only', action='store_true', help='Enrich the existing roster without changing any cards')
     args=parser.parse_args()
-    snapshot=generate(args.source_ref)
+    if args.branding_only:
+        snapshot = enrich_set_branding(json.loads(args.output.read_text(encoding='utf-8')), args.source_ref)
+    else:
+        snapshot = generate(args.source_ref)
     args.output.write_text(json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(',', ':'))+'\n', encoding='utf-8')
     print(f"{len(snapshot['sets'])} sets, {sum(len(s['cards']) for s in snapshot['sets'])} cards")
 

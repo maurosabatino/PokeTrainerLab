@@ -15,45 +15,68 @@ struct PocketCatalogBrowser: View {
     let search: String
     let sortMode: CollectionSortMode
 
-    private var sets: [PocketSet] {
-        let q = search.normalizedForSearch
-        let filtered = catalog.sets.filter { set in
-            q.isEmpty || [set.code, set.name, set.englishName].contains { $0.normalizedForSearch.contains(q) }
-        }
-        if sortMode == .name { return filtered.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
-        return filtered.sorted { ($0.releaseDate, $0.code) > ($1.releaseDate, $1.code) }
+    private var sections: [PocketSeriesSection] {
+        catalog.sections(search: search, sortByName: sortMode == .name)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.md) {
+        VStack(alignment: .leading, spacing: PTLSpacing.section) {
             Text("Catalogo digitale · \(catalog.sets.count) set · \(catalog.sets.reduce(0) { $0 + $1.cards.count }) carte")
                 .font(.subheadline)
                 .foregroundStyle(appTheme.palette.textSecondary)
-            LazyVStack(spacing: PTLSpacing.sm) {
-                ForEach(sets) { set in
-                    NavigationLink(value: ExpansionCatalogRoute.pocketSet(set.code)) {
-                        HStack(spacing: PTLSpacing.md) {
-                            if let card = set.cards.last {
-                                PocketArtwork(card: card, bucket: .rowThumbnail)
-                                    .frame(width: 56, height: 78)
+            if sections.isEmpty {
+                Text("Nessuna espansione Pocket trovata")
+                    .foregroundStyle(appTheme.palette.textSecondary)
+            }
+            LazyVStack(alignment: .leading, spacing: PTLSpacing.section) {
+                ForEach(sections) { section in
+                    LazyVStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                        PTLSectionHeader("Serie \(section.series)", subtitle: "\(section.sets.count) espansioni")
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("pocket.series.\(section.series)")
+                        ForEach(section.sets) { set in
+                            NavigationLink(value: ExpansionCatalogRoute.pocketSet(set.code)) {
+                                HStack(spacing: PTLSpacing.md) {
+                                    PocketSetLogo(set: set)
+                                        .frame(width: 104, height: 66)
+                                    VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                                        Text(set.name).font(.headline).foregroundStyle(appTheme.palette.textPrimary)
+                                        Text("\(set.code) · \(set.cards.count) carte")
+                                            .font(.subheadline).foregroundStyle(appTheme.palette.textSecondary)
+                                        Text(set.releaseDate).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                                }
+                                .padding(PTLSpacing.md)
+                                .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
                             }
-                            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                                Text(set.name).font(.headline).foregroundStyle(appTheme.palette.textPrimary)
-                                Text("\(set.code) · \(set.cards.count) carte")
-                                    .font(.subheadline).foregroundStyle(appTheme.palette.textSecondary)
-                                Text(set.releaseDate).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("pocket.set.\(set.code)")
                         }
-                        .padding(PTLSpacing.md)
-                        .background(appTheme.palette.surface, in: RoundedRectangle(cornerRadius: appTheme.cornerRadius))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("pocket.set.\(set.code)")
                 }
             }
         }
+    }
+}
+
+private struct PocketSetLogo: View {
+    @Environment(\.appTheme) private var appTheme
+    let set: PocketSet
+
+    var body: some View {
+        CachedAsyncImage(urls: set.logoCandidates, bucket: .thumbnail) { phase in
+            if case let .success(image) = phase {
+                image.resizable().scaledToFit()
+            } else {
+                RoundedRectangle(cornerRadius: appTheme.cornerRadius)
+                    .fill(appTheme.palette.surfaceMuted)
+                    .overlay { Text(set.code).font(.caption.weight(.semibold)) }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

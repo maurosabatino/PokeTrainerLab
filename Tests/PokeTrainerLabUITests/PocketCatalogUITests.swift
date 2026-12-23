@@ -12,6 +12,7 @@ final class PocketCatalogUITests: XCTestCase {
         let pocket = app.buttons["Pocket"]
         XCTAssertTrue(pocket.waitForExistence(timeout: 30))
         pocket.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pocket.series.C"].waitForExistence(timeout: 20))
         let category = app.buttons["pocket.set.C2"]
         XCTAssertTrue(category.waitForExistence(timeout: 30))
         let screenshot = XCTAttachment(screenshot: app.screenshot())

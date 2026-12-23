@@ -5,6 +5,50 @@ import Foundation
 public struct PocketCatalog: Codable, Sendable {
     public let schemaVersion: Int
     public let sets: [PocketSet]
+
+    /// Sections are determined from the complete catalog, not the filtered
+    /// results. Special sets inherit the season active on their release date.
+    public func sections(search: String = "", sortByName: Bool = false) -> [PocketSeriesSection] {
+        let regular = Dictionary(grouping: sets.filter { !$0.isSpecial }, by: \.series)
+        let starts = regular.compactMapValues { $0.map(\.releaseDate).min() }
+        func section(for set: PocketSet) -> String {
+            guard set.isSpecial else { return set.series }
+            return starts.filter { $0.value <= set.releaseDate }
+                .max { ($0.value, $0.key) < ($1.value, $1.key) }?.key ?? set.series
+        }
+        let grouped = Dictionary(grouping: sets, by: section(for:))
+        let query = search.normalizedForSearch
+        return grouped.sorted { left, right in
+            let leftStart = left.value.map(\.releaseDate).min() ?? ""
+            let rightStart = right.value.map(\.releaseDate).min() ?? ""
+            return (leftStart, left.key) > (rightStart, right.key)
+        }.compactMap { series, entries in
+            let matching = entries.filter { set in
+                query.isEmpty || [set.code, set.name, set.englishName, "Serie \(series)"].contains {
+                    $0.normalizedForSearch.contains(query)
+                }
+            }
+            guard !matching.isEmpty else { return nil }
+            let sorted = matching.sorted { left, right in
+                if sortByName {
+                    let order = left.name.localizedStandardCompare(right.name)
+                    return order == .orderedSame ? left.code < right.code : order == .orderedAscending
+                }
+                // Promos are a rolling checklist, not a regular release.
+                if left.isPromo != right.isPromo { return !left.isPromo }
+                if left.releaseDate != right.releaseDate { return left.releaseDate > right.releaseDate }
+                if left.isSpecial != right.isSpecial { return !left.isSpecial }
+                return left.code < right.code
+            }
+            return PocketSeriesSection(series: series, sets: sorted)
+        }
+    }
+}
+
+public struct PocketSeriesSection: Sendable, Identifiable {
+    public var id: String { series }
+    public let series: String
+    public let sets: [PocketSet]
 }
 
 public struct PocketSet: Codable, Sendable, Identifiable {
@@ -14,7 +58,13 @@ public struct PocketSet: Codable, Sendable, Identifiable {
     public let name: String
     public let englishName: String
     public let releaseDate: String
+    public let localizedLogo: URL?
+    public let englishLogo: URL?
     public let cards: [PocketCard]
+
+    public var logoCandidates: [URL] { [localizedLogo, englishLogo].compactMap { $0 } }
+    public var isPromo: Bool { code.hasPrefix("P-") }
+    var isSpecial: Bool { series.caseInsensitiveCompare("Special") == .orderedSame }
 }
 
 public struct PocketCard: Codable, Sendable, Identifiable {
