@@ -30,7 +30,11 @@ extension CardDetailView {
                 lensArtwork(card: card)
                 if browsePager.entries.count > 1, let browseIndex {
                     HStack {
-                        Button { browse(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                        Button { browse(-1) } label: {
+                            Image(systemName: "chevron.left")
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
                             .disabled(!canBrowse(-1))
                             .accessibilityLabel(L10n.CardDetail.previousCard)
                             .accessibilityIdentifier("cardLens.previousCard")
@@ -40,7 +44,11 @@ extension CardDetailView {
                             .foregroundStyle(appTheme.palette.textSecondary)
                             .accessibilityIdentifier("cardLens.pageCounter")
                         Spacer()
-                        Button { browse(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                        Button { browse(1) } label: {
+                            Image(systemName: "chevron.right")
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
                             .disabled(!canBrowse(1))
                             .accessibilityLabel(L10n.CardDetail.nextCard)
                             .accessibilityIdentifier("cardLens.nextCard")

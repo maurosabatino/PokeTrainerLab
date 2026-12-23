@@ -35,7 +35,10 @@ final class PhysicalExpansionUITests: XCTestCase {
         artwork.swipeLeft()
         let nextPage = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "2 / 15"), object: counter)
         XCTAssertEqual(XCTWaiter.wait(for: [nextPage], timeout: 20), .completed)
-        app.buttons["cardLens.previousCard"].tap()
+        let previous = app.buttons["cardLens.previousCard"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: previous)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        previous.tap()
         let firstPage = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "1 / 15"), object: counter)
         XCTAssertEqual(XCTWaiter.wait(for: [firstPage], timeout: 20), .completed)
         XCTAssertTrue(app.navigationBars["Charizard"].waitForExistence(timeout: 10))
