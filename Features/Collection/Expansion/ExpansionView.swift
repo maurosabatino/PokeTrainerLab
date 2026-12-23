@@ -152,26 +152,20 @@ struct ExpansionView: View {
                     watchlistThresholdText.replacingOccurrences(of: ",", with: ".")
                 ) == nil)
             }
-            .sheet(item: $selectedCard, onDismiss: {
-                Task { await viewModel.refreshOwnership() }
-            }, content: { selection in
-                NavigationStack {
-                    CardDetailView(
-                        cardID: selection.slot.representativeCard.id,
-                        cardLanguage: selection.slot.representativeCard.language,
-                        variants: selection.slot.variants,
-                        cardRepository: cardRepository,
-                        cardOwnershipRepository: cardOwnershipRepository,
-                        deckRepository: deckRepository,
-                        logger: logger
-                    )
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(L10n.Common.close) { selectedCard = nil }
-                        }
-                    }
-                }
-            })
+            .navigationDestination(item: $selectedCard) { selection in
+                CardDetailView(
+                    cardID: selection.slot.representativeCard.id,
+                    cardLanguage: selection.slot.representativeCard.language,
+                    variants: selection.slot.variants,
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    logger: logger
+                )
+            }
+            .onChange(of: selectedCard?.id) { previous, current in
+                if previous != nil, current == nil { Task { await viewModel.refreshOwnership() } }
+            }
             .task {
                 viewModel.configure(
                     deepRepository: deepCollectionRepository,
@@ -492,7 +486,13 @@ struct ExpansionView: View {
     }
 }
 
-private struct ExpansionCardSelection: Identifiable {
+private struct ExpansionCardSelection: Identifiable, Hashable {
     let slot: CardCollectionSlot
     var id: CollectionSlotIdentity { slot.identity }
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.slot.representativeCard.identity.variantID == rhs.slot.representativeCard.identity.variantID
+    }
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(slot.representativeCard.identity.variantID)
+    }
 }
