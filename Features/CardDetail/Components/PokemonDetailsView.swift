@@ -85,6 +85,8 @@ extension EnergyType {
             "Metal"
         case .dragon:
             "Dragon"
+        case .fairy:
+            "Fairy"
         case .colorless:
             "Colorless"
         case .unknown:

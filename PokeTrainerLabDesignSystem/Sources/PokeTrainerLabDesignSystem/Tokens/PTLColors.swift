@@ -105,6 +105,7 @@ public enum PTLColors {
     public static let energyMetal = Color(red: 0.57, green: 0.63, blue: 0.72)
     public static let energyColorless = Color(red: 0.84, green: 0.80, blue: 0.74)
     public static let energyDragon = Color(red: 0.36, green: 0.28, blue: 0.82)
+    public static let energyFairy = Color(red: 0.91, green: 0.35, blue: 0.67)
 
     public static var progressTrack: Color { surfaceMuted }
     public static var missingSlotBackground: Color { surfaceMuted }

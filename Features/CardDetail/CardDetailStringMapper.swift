@@ -16,6 +16,7 @@ extension EnergyType {
         case .darkness: "Buio"
         case .metal: "Metallo"
         case .dragon: "Drago"
+        case .fairy: "Folletto"
         case .colorless: "Incolore"
         case .unknown: "?"
         }
@@ -33,6 +34,7 @@ extension EnergyType {
         case .metal: PTLColors.energyMetal
         case .colorless: PTLColors.energyColorless
         case .dragon: PTLColors.energyDragon
+        case .fairy: PTLColors.energyFairy
         case .unknown: Color.secondary
         }
     }

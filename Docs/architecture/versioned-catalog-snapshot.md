@@ -49,15 +49,17 @@ were byte-identical. All public URL fields were checked by the strict allowlist.
 
 The full Mac CLI validates the packaged snapshot (hash, size, structure,
 counts, language/PK and series/set relationships, source policy, typed gameplay
-compatibility). All files and structural integrity passed; it returns exit 1
-intentionally because 269 legacy Japanese records have gameplay enums with
-historical Fairy type not supported by the current Domain codec. The original
-verified source JSON is preserved; no type is guessed or stripped. `readSet`
-fails closed for an incompatible set and returns nil for orphan metadata.
-Runtime compatibility remediation is a separate task, including historical
-energy type support and iOS symbols. Tests verify a compatible Italian set
-and quarantine behavior plus the known legacy failure; update that regression
-expectation after intentional codec remediation.
+compatibility). The initial audit detected 269 legacy Japanese records with
+historical Fairy type not supported by the Domain codec. The historical
+`EnergyType.fairy` raw value is now supported by Codables and existing provider
+initializers; CardDetail uses the existing `energy-fairy` asset and localized
+accessibility label, with a separate Fairy color token. The original source
+snapshot bytes were not modified. Re-running the full Mac CLI succeeds with
+**0 runtime-incompatible records**. A real SM8b regression test verifies Fairy
+Pokémon types and attack costs still decode and map without loss. Unsupported
+future gameplay schemas still fail closed in the reader; orphan metadata
+remains quarantined. UI switches have been updated, but this pass did not
+perform a full Xcode/iPhone build.
 
 ## Runtime integration boundary
 
@@ -71,3 +73,43 @@ repo contracts, never duplicate, delete owned rows or replace newer data
 blindly. The snapshot can seed an empty catalog DB or be explicitly refreshed
 with a migration-aware merge. Actual missing cards, artwork, public source
 coverage and rule compatibility still require independent diagnostics.
+
+## Proposed first-launch seed (not activated yet)
+
+1. Add an injected Data-level `CatalogSnapshotSeeder` (single actor/serialized
+   operation) and an explicit schema migration for a version/digest checkpoint
+   inside SQLite. Read the bundled manifest and validate its bytes/typed cards
+   off the main actor. No network or user-account data required.
+2. Before initial live metadata sync, ask whether the three catalogue tables
+   are empty; seed this cold-start case only. A warm user DB is never replaced,
+   emptied, reset or automatically overwritten with an older bundled snapshot.
+   If integrity fails, preserve the DB and fall back to current sync.
+3. Write only `series`, `card_set`, and `pokemon_card` using exact stored
+   identities in one GRDB transaction (bounded shard iteration), skip orphan
+   set shards, and record the validated manifest digest in that same transaction.
+   Use raw validated records/insertion APIs rather than round-tripping image
+   overlays into canonical storage. `INSERT ... ON CONFLICT DO NOTHING` makes
+   the operation idempotent and preserves any pre-existing newer rows if a
+   concurrent path already populated them. No DELETE or `eraseAllRows`; never
+   write ownership, prices, decks, accounts, profile or preferences. Cancellation
+   rolls back the transaction, including checkpoint. Invalidate repository
+   search cache once after commit, not once per record.
+4. InitialSync displays a bundled-data loading state, then opens the catalogue
+   after the transaction succeeds. Mark local catalogue readiness distinctly
+   from provider sync completeness. Retain the current metadata/live refresh
+   path as a background/explicit update, scheduling only missing, partial or
+   changed sets rather than re-fetching the entire seeded bundle on every launch.
+   Cardinality `atLeastExpected` is not a completeness certificate; verify
+   source revision/signature before marking a live sync checkpoint complete.
+5. Warm-update policy stays separate: explicit versioned migration/merge using
+   provider revision evidence, exact IDs and no blind overwrite of newer data.
+   User-owned rows remain authoritative, read overlays from their own resource
+   manifests, and existing Dex import resolution can use the seed immediately.
+
+Acceptance tests before enabling the startup path: empty database seed followed
+by duplicate invocation produces the same catalog; an existing catalogue and
+owned/deck rows are unchanged; malformed/tampered hash or cancellation leaves
+no partial writes/checkpoint; orphan and incomplete coverage remain visible;
+concurrent seed/live sync serialized; actual app initial launch timing on an
+iOS simulator measured without startup MainActor work. No live startup changes
+were made by the Fairy/codec task.

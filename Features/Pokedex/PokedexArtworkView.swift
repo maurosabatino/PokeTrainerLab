@@ -97,7 +97,8 @@ enum PokedexTypeStyle {
         case "water": PTLColors.energyWater
         case "electric": PTLColors.energyLightning
         case "grass", "bug": PTLColors.energyGrass
-        case "psychic", "poison", "fairy": PTLColors.energyPsychic
+        case "psychic", "poison": PTLColors.energyPsychic
+        case "fairy": PTLColors.energyFairy
         case "fighting", "ground", "rock": PTLColors.energyFighting
         case "dark", "ghost": PTLColors.energyDarkness
         case "steel": PTLColors.energyMetal

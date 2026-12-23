@@ -15,11 +15,16 @@ final class CatalogSnapshotReaderTests: XCTestCase {
         XCTAssertFalse(try reader.readSeries().isEmpty)
     }
 
-    func testKnownLegacyGameplayIncompatibilityFailsClosed() throws {
+    func testHistoricalFairyTypeAndAttackSurviveSnapshotMapping() throws {
         let reader = try CatalogSnapshotReader.bundled()
-        XCTAssertThrowsError(try reader.readSet(code: "SM8b", language: CardLanguage(identifier: "ja-JP"))) { error in
-            XCTAssertTrue(String(describing: error).contains("unsupported gameplay schema"))
-        }
+        let contents = try XCTUnwrap(reader.readSet(code: "SM8b", language: CardLanguage(identifier: "ja-JP")))
+        XCTAssertTrue(contents.cards.contains { $0.pokemonDetails?.types.contains(.fairy) == true })
+        XCTAssertTrue(contents.cards.contains { card in
+            card.rules.contains { rule in
+                guard case let .attack(attack) = rule else { return false }
+                return attack.cost.contains(.fairy)
+            }
+        })
         XCTAssertFalse(reader.manifest.completeGlobalCatalog)
     }
 }

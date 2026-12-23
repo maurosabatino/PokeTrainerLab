@@ -10,6 +10,8 @@ public enum EnergyType: String, Sendable, Hashable, Codable, CaseIterable {
     case darkness
     case metal
     case dragon
+    /// Historical Pokémon TCG Fairy type (XY and Sun & Moon catalogues).
+    case fairy
     case colorless
     case unknown
 
@@ -24,6 +26,7 @@ public enum EnergyType: String, Sendable, Hashable, Codable, CaseIterable {
         case "DARKNESS": self = .darkness
         case "METAL": self = .metal
         case "DRAGON": self = .dragon
+        case "FAIRY": self = .fairy
         case "COLORLESS": self = .colorless
         default: self = .unknown
         }
