@@ -252,7 +252,8 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             try stateStore.save(state)
         }
         if let ownershipCatalog, repositories.ownership != nil {
-            let aliases = try await ownershipCatalog.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0) }
+            let ids = Set(remoteRaw.filter { $0.kind == .ownership && !$0.isTombstone }.map(\.recordID))
+            let aliases = try await ownershipCatalog.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0, referencedIDs: ids) }
             try checkGeneration(passGeneration)
             // Do not reintroduce a legacy alias after startup consolidated it.
             // Explicit atomic repair is separate from ordinary LWW merging.
@@ -363,6 +364,8 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         let mergedByID = Dictionary(merged.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let toApply = merged.filter { localByID[$0.id] != $0 }
+        guard try await provider.accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
+        try checkGeneration(passGeneration)
         let outcome = try await apply(
             toApply, expectedLocal: localByID, generation: passGeneration, suspectKinds: suspectKinds
         )

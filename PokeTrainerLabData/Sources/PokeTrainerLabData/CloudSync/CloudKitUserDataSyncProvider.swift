@@ -86,7 +86,8 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         guard let account = try await accountIdentity() else { throw CloudKitSyncConflict.accountChanged }
         let snapshot = try await pull(since: nil)
         guard try await accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
-        let aliases = try await store.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0) }
+        let ids = Set(snapshot.filter { $0.kind == .ownership && !$0.isTombstone }.map(\.recordID))
+        let aliases = try await store.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0, referencedIDs: ids) }
         let local = try await store.cardOwnershipRepository.ownerships()
         let stamp = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.up))
         let writes = try OwnershipAliasNormalization(aliases: aliases).repair(remote: snapshot, local: local, now: stamp)

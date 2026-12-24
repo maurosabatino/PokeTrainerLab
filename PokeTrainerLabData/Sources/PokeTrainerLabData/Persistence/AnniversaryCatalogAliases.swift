@@ -164,6 +164,21 @@ enum AnniversaryCatalogAliases {
         return matches.compactMapValues { $0.count == 1 ? $0.first : nil }
     }
 
+    /// On a clean device a legacy derived ID may not be materialized yet.
+    /// Resolve only exact absent identifiers to virtual candidates; use the
+    /// same SQL evidence, so a real distinct finish is never blocked.
+    static func mapping(in db: Database, referencedIDs: Set<String>) throws -> [String: OwnershipAlias] {
+        var derived: [PokemonCard] = []
+        for id in referencedIDs {
+            guard let reference = DexDerivedPrinting(variantID: id),
+                  try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM pokemon_card WHERE variant_id = ?)", arguments: [id]) == false else { continue }
+            let bases = try PokemonCardRecord.filter(Column("variant_id") == reference.baseID).fetchAll(db)
+            if bases.count == 1, let base = bases.first,
+               let candidate = reference.materialize(from: RecordMappers.domain(from: base)) { derived.append(candidate) }
+        }
+        return try mapping(in: db, derived: derived)
+    }
+
     /// GRDB calls this inside a write transaction. Rewrite only ownership
     /// counters, preserving their language split, then delete the old counters
     /// in the same commit. A retry or reopening cannot add them twice.

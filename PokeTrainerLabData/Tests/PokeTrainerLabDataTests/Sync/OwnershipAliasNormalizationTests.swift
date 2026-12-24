@@ -53,6 +53,31 @@ struct OwnershipAliasNormalizationTests {
         }
     }
 
+    @Test func realRepositoriesRejectConcurrentLocalEditsBeforeApplyingRemote() async throws {
+        let database = try AppDatabase.inMemory()
+        let repository = try #require(database.cardOwnershipRepository as? GRDBCardOwnershipRepository)
+        let id = "printing_it-IT"
+        let earlier = CardOwnership(variantID: id, copiesCount: 2)
+        let edited = CardOwnership(variantID: id, copiesCount: 5)
+        let expected = try SyncEnvelopeMapper.envelope(ownership: earlier, updatedAt: stamp)
+        try await repository.save(edited)
+        await #expect(throws: CloudKitSyncConflict.localChanged) {
+            try await repository.applyCloudOwnership(upserts: [.init(variantID: id, copiesCount: 3)], deletes: [], expected: [expected.id: expected])
+        }
+        #expect(try await repository.ownership(for: id)?.copiesCount == 5)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let decks = FileDeckRepository(fileURL: root.appendingPathComponent("decks.json"))
+        let oldDeck = Deck(name: "Old")
+        let editedDeck = Deck(id: oldDeck.id, name: "Locally edited")
+        let deckExpectation = try SyncEnvelopeMapper.envelope(deck: oldDeck, updatedAt: stamp)
+        try await decks.save(editedDeck)
+        await #expect(throws: CloudKitSyncConflict.localChanged) {
+            try await decks.applyCloudDecks(upserts: [], deletes: [oldDeck.id], expected: [deckExpectation.id: deckExpectation])
+        }
+        #expect(try await decks.deck(id: oldDeck.id) == editedDeck)
+    }
+
     @Test func previewUsesCatalogEvidenceForUnmaterializedDexAliasAndDoesNotMutate() async throws {
         let db = try AppDatabase.inMemory()
         let id = "30th-010_it-IT"
@@ -66,6 +91,8 @@ struct OwnershipAliasNormalizationTests {
         let alias = try #require(DexDerivedPrinting(variantID: aliasID)?.materialize(from: base))
         let map = try await db.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0, derived: [alias]) }
         #expect(map[aliasID] == .init(primaryID: id, language: it))
+        let guardMapping = try await db.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0, referencedIDs: [aliasID]) }
+        #expect(guardMapping == map)
         #expect(try await db.catalogVariantIDs() == [id])
         let raw = try [SyncEnvelopeMapper.envelope(ownership: .init(variantID: aliasID, copiesCount: 1), updatedAt: stamp),
                        SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 2), updatedAt: stamp)]
