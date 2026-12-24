@@ -64,6 +64,12 @@ release-push: generate
 		-derivedDataPath $(RELEASE_DERIVED_DATA) -allowProvisioningUpdates \
 		PTL_IOS_ENTITLEMENTS=Resources/PokeTrainerLabPush.entitlements
 
+# Signed Release install: validate and register the bundle's own artwork.
+.PHONY: mac-cloud-install
+mac-cloud-install: MAC_CONFIGURATION = Release
+mac-cloud-install: mac-cloud-build
+	scripts/install-mac-app.sh "$(MAC_APP)"
+
 mac-run: mac-build
 	open $(MAC_APP)
 
