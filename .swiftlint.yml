@@ -17,7 +17,8 @@ analyzer_rules:
 
 included:
   - App
-  - DesignSystem
+  - PokeTrainerLabDesignSystem/Sources
+  - PokeTrainerLabDesignSystem/Tests
   - Data
   - Features
   - Tests

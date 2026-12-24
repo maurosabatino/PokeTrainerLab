@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "PokeTrainerLabData",
     platforms: [
-        .iOS(.v17),
+        .iOS("27.0"),
         .macOS(.v14)
     ],
     products: [
@@ -16,13 +16,18 @@ let package = Package(
         .package(path: "../PokeTrainerLabDomain")
     ],
     targets: [
+        .target(name: "PTLBC7", path: "Sources/PTLBC7", exclude: ["UPSTREAM.md"], publicHeadersPath: "include"),
+        .target(name: "PTLLzma", path: "Sources/PTLLzma", exclude: ["UPSTREAM.md"], publicHeadersPath: "include"),
         .target(
             name: "PokeTrainerLabData",
             dependencies: [
+                "PTLLzma",
+                "PTLBC7",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "PokeTrainerLabDomain", package: "PokeTrainerLabDomain")
             ],
-            path: "Sources/PokeTrainerLabData"
+            path: "Sources/PokeTrainerLabData",
+            resources: [.process("Resources"), .copy("Catalog")]
         ),
         .executableTarget(
             name: "PokeTrainerDataCLI",

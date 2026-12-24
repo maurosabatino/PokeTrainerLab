@@ -1,7 +1,9 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct TournamentResultsView: View {
+    @Environment(\.appTheme) private var appTheme
     @Environment(\.tournamentWorkspace) private var workspace
     @State private var model: TournamentResultsViewModel
     @State private var selectedStanding: TournamentStanding?
@@ -26,12 +28,24 @@ struct TournamentResultsView: View {
                 }
             }
             Section(showAll ? L10n.Tournaments.standings : L10n.Tournaments.topEight) {
-                if model.isLoading { ProgressView() }
+                if model.isLoading {
+                    PTLStateView(PTLStateContent(kind: .loading, title: L10n.Common.loading))
+                }
                 if let error = model.errorMessage {
-                    Text(error)
-                    Button(L10n.Decks.Notes.retry) { Task { await model.load(event: event) } }
+                    PTLStateView(
+                        PTLStateContent(
+                            kind: .error,
+                            title: L10n.Common.errorTitle,
+                            message: error,
+                            actionTitle: L10n.Common.retry
+                        )
+                    ) {
+                        Task { await model.load(event: event) }
+                    }
                 } else if model.loaded && model.standings.isEmpty {
-                    Text(L10n.Tournaments.noStandings)
+                    PTLStateView(
+                        PTLStateContent(kind: .empty, title: L10n.Tournaments.noStandings, systemImage: "trophy")
+                    )
                 }
                 ForEach(model.standings.prefix(showAll ? model.standings.count : 8)) { standing in
                     if !standing.decklist.isEmpty, workspace != nil {
@@ -77,19 +91,19 @@ struct TournamentResultsView: View {
             VStack(alignment: .leading, spacing: PTLSpacing.xs) {
                 Text(standing.playerName).font(.headline)
                 if let archetype = standing.archetypeName {
-                    Text(archetype).foregroundStyle(PTLColors.secondaryText)
+                    Text(archetype).foregroundStyle(appTheme.palette.textSecondary)
                 }
                 if canImport {
-                    Text(L10n.Tournaments.previewDecklist).font(.caption).foregroundStyle(PTLColors.accent)
+                    Text(L10n.Tournaments.previewDecklist).font(.caption).foregroundStyle(appTheme.palette.accent)
                 } else {
-                    Text(L10n.Tournaments.noDecklist).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    Text(L10n.Tournaments.noDecklist).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             Spacer(minLength: 0)
             if let record = standing.record {
                 Text(L10n.Decks.Competition.record(record))
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }

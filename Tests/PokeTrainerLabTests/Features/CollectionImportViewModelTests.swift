@@ -1,29 +1,33 @@
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class CollectionImportViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class CollectionImportViewModelTests {
+    @Test
     func test_previewDoesNotSaveAndConfirmationCannotBeRepeated() async throws {
         let url = try csvFile()
         defer { try? FileManager.default.removeItem(at: url) }
         let repository = ImportRepositoryStub()
         let model = CollectionImportViewModel(repository: repository, fileLoader: TestCSVFileLoader(), language: .appDefault)
         await model.prepare(url: url)
-        XCTAssertNotNil(model.plan)
-        XCTAssertFalse(model.didImport)
+        #expect((model.plan) != nil)
+        #expect(!(model.didImport))
         let before = await repository.applyCount
-        XCTAssertEqual(before, 0)
+        #expect(before == 0)
         await model.importCollection()
         await model.importCollection()
-        XCTAssertTrue(model.didImport)
-        XCTAssertFalse(model.isWorking)
+        #expect(model.didImport)
+        #expect(!(model.isWorking))
         let after = await repository.applyCount
         let language = await repository.selectedLanguage
-        XCTAssertEqual(after, 1)
-        XCTAssertEqual(language, .appDefault)
+        #expect(after == 1)
+        #expect(language == .appDefault)
     }
 
+    @Test
     func test_failedSaveKeepsPreviewAvailableForRetry() async throws {
         let url = try csvFile()
         defer { try? FileManager.default.removeItem(at: url) }
@@ -32,10 +36,10 @@ final class CollectionImportViewModelTests: XCTestCase {
         )
         await model.prepare(url: url)
         await model.importCollection()
-        XCTAssertFalse(model.didImport)
-        XCTAssertNotNil(model.plan)
-        XCTAssertNotNil(model.errorMessage)
-        XCTAssertFalse(model.isWorking)
+        #expect(!(model.didImport))
+        #expect((model.plan) != nil)
+        #expect((model.errorMessage) != nil)
+        #expect(!(model.isWorking))
     }
 
     private func csvFile() throws -> URL {

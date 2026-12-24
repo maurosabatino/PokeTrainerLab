@@ -9,10 +9,10 @@ struct TrainerDetailsView: View {
             Text(L10n.CardDetail.trainerDetailsTitle)
                 .font(.headline)
 
-            row(title: "Sottotipo", value: details.subtype.localizedName)
+            row(title: L10n.CardDetail.subtype, value: details.subtype.localizedName)
 
             if let rawSubtype = details.rawSubtype {
-                row(title: "Subtype raw", value: rawSubtype)
+                row(title: L10n.CardDetail.subtype, value: rawSubtype)
             }
         }
         .padding()

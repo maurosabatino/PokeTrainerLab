@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class ExportShoppingListUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class ExportShoppingListUseCaseTests {
     private let useCase = ExportShoppingListUseCase()
 
+    @Test
     func test_whenRepresentativePrintingKnown_thenLineHasSetAndNumber() {
         let pikachu = TestCardFactory.make(
             .init(id: "p1", name: "Pikachu", setCode: "sv1", collectorNumberNumerator: "62")
@@ -23,9 +26,10 @@ final class ExportShoppingListUseCaseTests: XCTestCase {
             representativeCardsByDeckLimitID: [pikachu.identity.deckLimitID: pikachu]
         )
 
-        XCTAssertEqual(text, "3 Pikachu SV1 62")
+        #expect(text == "3 Pikachu SV1 62")
     }
 
+    @Test
     func test_whenNoRepresentativePrinting_thenLineHasNameOnly() {
         let list = ShoppingList(items: [
             ShoppingListItem(
@@ -37,10 +41,11 @@ final class ExportShoppingListUseCaseTests: XCTestCase {
             )
         ])
 
-        XCTAssertEqual(useCase.execute(shoppingList: list), "4 Pikachu")
+        #expect((useCase.execute(shoppingList: list)) == "4 Pikachu")
     }
 
+    @Test
     func test_whenListIsEmpty_thenTextIsEmpty() {
-        XCTAssertEqual(useCase.execute(shoppingList: ShoppingList(items: [])), "")
+        #expect((useCase.execute(shoppingList: ShoppingList(items: []))) == "")
     }
 }

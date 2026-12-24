@@ -1,9 +1,11 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
-final class FileMatchRepositoryTests: XCTestCase {
+@Suite(.serialized)
+final class FileMatchRepositoryTests {
+    @Test
     func testReopeningPreservesMatchEditsAndOneAssessmentPerDeckAndArchetype() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let file = directory.appendingPathComponent("competition.json")
@@ -33,13 +35,13 @@ final class FileMatchRepositoryTests: XCTestCase {
 
         let reopened = FileMatchRepository(fileURL: file)
         let firstMatches = try await reopened.matches(deckID: first)
-        XCTAssertEqual(firstMatches, [edited])
+        #expect(firstMatches == [edited])
         let dateMatches = try await reopened.matches(in: when...when)
-        XCTAssertEqual(Set(dateMatches), [edited, otherMatch])
+        #expect(Set(dateMatches) == [edited, otherMatch])
 
         try await reopened.delete(id: edited.id)
         let matchingAssessment = try await reopened.entries(deckID: first)
-        XCTAssertEqual(matchingAssessment, [assessment])
+        #expect(matchingAssessment == [assessment])
 
         let replacement = MatchupEntry(
             deckID: first, opponentArchetype: DeckArchetype(name: " gardevoir EX "),
@@ -48,17 +50,20 @@ final class FileMatchRepositoryTests: XCTestCase {
         try await reopened.save(replacement)
         let firstEntries = try await reopened.entries(deckID: first)
         let secondEntries = try await reopened.entries(deckID: second)
-        XCTAssertEqual(firstEntries, [replacement])
-        XCTAssertEqual(secondEntries, [otherAssessment])
+        #expect(firstEntries == [replacement])
+        #expect(secondEntries == [otherAssessment])
 
         try await reopened.deleteEntry(id: replacement.id)
         let afterDelete = try await reopened.entries(deckID: first)
-        XCTAssertTrue(afterDelete.isEmpty)
+        #expect(afterDelete.isEmpty)
     }
 
+    @Test
     func testCorruptArchiveIsPreservedWhenSaving() async throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: file) }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("matches.json")
 
         let original = Data("corrupt".utf8)
         try original.write(to: file)
@@ -67,9 +72,12 @@ final class FileMatchRepositoryTests: XCTestCase {
             try await repository.save(MatchRecord(
                 deckID: UUID(), opponentArchetype: DeckArchetype(name: "Dragapult ex"), outcome: .win
             ))
-            XCTFail("Corrupt archives must surface a save error")
-        } catch is DecodingError {
-            XCTAssertEqual(try Data(contentsOf: file), original)
+            Issue.record(Comment(rawValue: "Corrupt archives must surface a save error"))
+        } catch JSONArchiveError.unrecoverableArchive(let quarantined) {
+            #expect((quarantined.count) == 1)
+            let preservedFile = try #require(quarantined.first)
+            #expect((try Data(contentsOf: preservedFile)) == original)
+            #expect(!(FileManager.default.fileExists(atPath: file.path)))
         }
     }
 }

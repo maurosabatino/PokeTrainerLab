@@ -1,7 +1,9 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct DeckValidationSection: View {
+    @Environment(\.appTheme) private var appTheme
     let issues: [DeckValidationIssue]
     let format: DeckFormat
     let isLoading: Bool
@@ -11,7 +13,7 @@ struct DeckValidationSection: View {
             Section(L10n.Decks.Detail.validationSection) {
                 if issues.isEmpty {
                     Label(L10n.Decks.Detail.validDeck, systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(PTLColors.success)
+                        .foregroundStyle(appTheme.palette.success)
                 } else {
                     ForEach(issues, id: \.self) { issue in
                         validationIssueRow(issue)
@@ -26,46 +28,46 @@ struct DeckValidationSection: View {
         switch issue {
         case let .invalidTotalCards(current, expected):
             Label(
-                "\(current) carte invece di \(expected)",
+                L10n.Decks.Validation.invalidTotal(current: current, expected: expected),
                 systemImage: "exclamationmark.triangle.fill"
             )
-            .foregroundStyle(PTLColors.validationError)
+            .foregroundStyle(appTheme.palette.danger)
 
         case let .tooManyCopies(deckLimitID, quantity, maximum):
             Label(
-                "\(deckLimitID): \(quantity) copie (max \(maximum))",
+                L10n.Decks.Validation.tooManyCopies(name: deckLimitID, quantity: quantity, maximum: maximum),
                 systemImage: "exclamationmark.triangle.fill"
             )
-            .foregroundStyle(PTLColors.validationError)
+            .foregroundStyle(appTheme.palette.danger)
 
         case let .tooManyAceSpec(quantity, maximum):
             Label(
-                "ACE SPEC: \(quantity) copie (max \(maximum))",
+                L10n.Decks.Validation.tooManyAceSpec(quantity: quantity, maximum: maximum),
                 systemImage: "exclamationmark.triangle.fill"
             )
-            .foregroundStyle(PTLColors.validationError)
+            .foregroundStyle(appTheme.palette.danger)
 
         case let .tooManyRadiant(quantity, maximum):
             Label(
-                "Radiant: \(quantity) copie (max \(maximum))",
+                L10n.Decks.Validation.tooManyRadiant(quantity: quantity, maximum: maximum),
                 systemImage: "exclamationmark.triangle.fill"
             )
-            .foregroundStyle(PTLColors.validationError)
+            .foregroundStyle(appTheme.palette.danger)
 
         case let .unresolvedVariant(variantID):
             Label(
-                "Variante non trovata: \(variantID)",
+                L10n.Decks.Validation.unresolvedVariant(variantID),
                 systemImage: "questionmark.circle.fill"
             )
-            .foregroundStyle(PTLColors.warning)
+            .foregroundStyle(appTheme.palette.warning)
 
         case let .illegalInFormat(cardName, regulationMark):
             let markText = regulationMark.map { " (\($0))" } ?? ""
             Label(
-                "\(cardName): illegale in \(format.displayName)\(markText)",
+                L10n.Decks.Validation.illegalInFormat(cardName: cardName, formatName: format.displayName, markText: markText),
                 systemImage: "exclamationmark.triangle.fill"
             )
-            .foregroundStyle(PTLColors.validationError)
+            .foregroundStyle(appTheme.palette.danger)
         }
     }
 }

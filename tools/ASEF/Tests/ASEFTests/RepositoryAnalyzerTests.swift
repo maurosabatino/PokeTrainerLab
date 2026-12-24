@@ -1,20 +1,23 @@
-import XCTest
+import Foundation
+import Testing
 @testable import ASEF
 
-final class RepositoryAnalyzerTests: XCTestCase {
+@Suite(.serialized)
+final class RepositoryAnalyzerTests {
     private var tempURL: URL!
 
-    override func setUpWithError() throws {
+    init() throws {
         tempURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("asef-tests-\(UUID().uuidString)", isDirectory: true)
             .standardizedFileURL
         try FileManager.default.createDirectory(at: tempURL, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
+    deinit {
         try? FileManager.default.removeItem(at: tempURL)
     }
 
+    @Test
     func test_analyzerIgnoresExcludedDirectories() throws {
         try writeFile("Sources/App.swift", contents: "let app = 1\n")
         try writeFile(".build/Generated.swift", contents: "let ignored = 1\n")
@@ -23,11 +26,12 @@ final class RepositoryAnalyzerTests: XCTestCase {
 
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
 
-        XCTAssertEqual(report.totalFiles, 1)
-        XCTAssertEqual(report.swiftFilesCount, 1)
-        XCTAssertEqual(report.largestFiles.first?.path, "Sources/App.swift")
+        #expect((report.totalFiles) == 1)
+        #expect((report.swiftFilesCount) == 1)
+        #expect((report.largestFiles.first?.path) == "Sources/App.swift")
     }
 
+    @Test
     func test_analyzerCountsSwiftAndMarkdownFiles() throws {
         try writeFile("Sources/App.swift", contents: "let app = 1\n")
         try writeFile("Docs/README.md", contents: "# Docs\n")
@@ -35,11 +39,12 @@ final class RepositoryAnalyzerTests: XCTestCase {
 
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
 
-        XCTAssertEqual(report.totalFiles, 3)
-        XCTAssertEqual(report.swiftFilesCount, 1)
-        XCTAssertEqual(report.markdownFilesCount, 1)
+        #expect((report.totalFiles) == 3)
+        #expect((report.swiftFilesCount) == 1)
+        #expect((report.markdownFilesCount) == 1)
     }
 
+    @Test
     func test_analyzerDetectsAgenticMarkers() throws {
         try writeFile("AGENTS.md", contents: "# Agents\n")
         try writeFile("CLAUDE.md", contents: "# Claude\n")
@@ -55,15 +60,16 @@ final class RepositoryAnalyzerTests: XCTestCase {
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
         let markers = Dictionary(uniqueKeysWithValues: report.markers.map { ($0.path, $0.exists) })
 
-        XCTAssertEqual(markers["AGENTS.md"], true)
-        XCTAssertEqual(markers["CLAUDE.md"], true)
-        XCTAssertEqual(markers["Docs/agents/repo-map.md"], true)
-        XCTAssertEqual(markers["AIEngineering/README.md"], true)
-        XCTAssertEqual(markers[".codegraph"], true)
-        XCTAssertEqual(markers["Makefile"], true)
-        XCTAssertEqual(markers["project.yml"], true)
+        #expect(markers["AGENTS.md"] == true)
+        #expect(markers["CLAUDE.md"] == true)
+        #expect(markers["Docs/agents/repo-map.md"] == true)
+        #expect(markers["AIEngineering/README.md"] == true)
+        #expect(markers[".codegraph"] == true)
+        #expect(markers["Makefile"] == true)
+        #expect(markers["project.yml"] == true)
     }
 
+    @Test
     func test_scoreIsHighWhenMarkersArePresent() throws {
         try writeFile("AGENTS.md", contents: "# Agents\n")
         try writeFile("CLAUDE.md", contents: "# Claude\n")
@@ -79,21 +85,23 @@ final class RepositoryAnalyzerTests: XCTestCase {
 
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
 
-        XCTAssertGreaterThanOrEqual(report.score.total, 90)
-        XCTAssertEqual(report.score.breakdown.first?.name, "Agent Readiness")
+        #expect((report.score.total) >= 90)
+        #expect((report.score.breakdown.first?.name) == "Agent Readiness")
     }
 
+    @Test
     func test_scorePenalizesLargeFiles() throws {
         try writeBaselineMarkers()
         try writeFile("Large.swift", contents: repeatedLines(801))
 
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
-        let tokenScore = try XCTUnwrap(report.score.breakdown.first { $0.name == "Token Efficiency" })
+        let tokenScore = try #require(report.score.breakdown.first { $0.name == "Token Efficiency" })
 
-        XCTAssertLessThan(tokenScore.score, tokenScore.maximum)
-        XCTAssertTrue(report.score.recommendations.contains { $0.contains("above 800 LOC") })
+        #expect((tokenScore.score) < (tokenScore.maximum))
+        #expect(report.score.recommendations.contains { $0.contains("above 800 LOC") })
     }
 
+    @Test
     func test_largeJSONFixtureDoesNotPenalizeTokenEfficiency() throws {
         try writeBaselineMarkers()
         try writeFile("Resources/MockData/cards.json", contents: repeatedLines(1_200))
@@ -101,10 +109,11 @@ final class RepositoryAnalyzerTests: XCTestCase {
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
         let tokenScore = try tokenEfficiencyScore(from: report)
 
-        XCTAssertEqual(tokenScore.score, tokenScore.maximum)
-        XCTAssertEqual(report.largestFixtureDataFiles.first?.category, .fixtureOrData)
+        #expect((tokenScore.score) == (tokenScore.maximum))
+        #expect((report.largestFixtureDataFiles.first?.category) == .fixtureOrData)
     }
 
+    @Test
     func test_largeSwiftSourcePenalizesTokenEfficiency() throws {
         try writeBaselineMarkers()
         try writeFile("Sources/LargeViewModel.swift", contents: repeatedLines(801))
@@ -112,10 +121,11 @@ final class RepositoryAnalyzerTests: XCTestCase {
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
         let tokenScore = try tokenEfficiencyScore(from: report)
 
-        XCTAssertEqual(tokenScore.score, 20)
-        XCTAssertEqual(report.largestSourceFiles.first?.category, .source)
+        #expect((tokenScore.score) == 20)
+        #expect((report.largestSourceFiles.first?.category) == .source)
     }
 
+    @Test
     func test_largeMarkdownPenalizesLessThanSource() throws {
         let markdownRoot = tempURL.appendingPathComponent("markdown", isDirectory: true)
         let sourceRoot = tempURL.appendingPathComponent("source", isDirectory: true)
@@ -132,61 +142,65 @@ final class RepositoryAnalyzerTests: XCTestCase {
         let markdownTokenScore = try tokenEfficiencyScore(from: markdownReport)
         let sourceTokenScore = try tokenEfficiencyScore(from: sourceReport)
 
-        XCTAssertGreaterThan(markdownTokenScore.score, sourceTokenScore.score)
-        XCTAssertEqual(markdownReport.largestDocumentationFiles.first?.category, .documentation)
+        #expect((markdownTokenScore.score) > (sourceTokenScore.score))
+        #expect((markdownReport.largestDocumentationFiles.first?.category) == .documentation)
     }
 
+    @Test
     func test_markdownRendererProducesMainSections() throws {
         try writeFile("Sources/App.swift", contents: "let app = 1\n")
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
 
         let markdown = MarkdownRenderer().render(report)
 
-        XCTAssertTrue(markdown.contains("# ASEF Repository Report"))
-        XCTAssertTrue(markdown.contains("## Summary"))
-        XCTAssertTrue(markdown.contains("## Preliminary Score"))
-        XCTAssertTrue(markdown.contains("## Recommendations"))
-        XCTAssertTrue(markdown.contains("## Agentic Markers"))
-        XCTAssertTrue(markdown.contains("## Largest Files"))
-        XCTAssertTrue(markdown.contains("## Largest Source Files"))
-        XCTAssertTrue(markdown.contains("## Largest Documentation Files"))
-        XCTAssertTrue(markdown.contains("## Largest Fixture/Data Files"))
-        XCTAssertTrue(markdown.contains("## Ignored Directories"))
+        #expect(markdown.contains("# ASEF Repository Report"))
+        #expect(markdown.contains("## Summary"))
+        #expect(markdown.contains("## Preliminary Score"))
+        #expect(markdown.contains("## Recommendations"))
+        #expect(markdown.contains("## Agentic Markers"))
+        #expect(markdown.contains("## Largest Files"))
+        #expect(markdown.contains("## Largest Source Files"))
+        #expect(markdown.contains("## Largest Documentation Files"))
+        #expect(markdown.contains("## Largest Fixture/Data Files"))
+        #expect(markdown.contains("## Ignored Directories"))
     }
 
+    @Test
     func test_jsonRendererProducesValidJSON() throws {
         try writeFile("Sources/App.swift", contents: "let app = 1\n")
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
 
         let json = try JSONRenderer().render(report)
-        let data = try XCTUnwrap(json.data(using: .utf8))
+        let data = try #require(json.data(using: .utf8))
         let decoded = try JSONDecoder().decode(RepositoryReport.self, from: data)
 
-        XCTAssertEqual(decoded.rootPath, report.rootPath)
-        XCTAssertEqual(decoded.totalFiles, report.totalFiles)
-        XCTAssertEqual(decoded.score.total, report.score.total)
+        #expect((decoded.rootPath) == (report.rootPath))
+        #expect((decoded.totalFiles) == (report.totalFiles))
+        #expect((decoded.score.total) == (report.score.total))
     }
 
+    @Test
     func test_jsonRendererIncludesScore() throws {
         try writeFile("Sources/App.swift", contents: "let app = 1\n")
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
 
         let json = try JSONRenderer().render(report)
 
-        XCTAssertTrue(json.contains("\"score\""))
-        XCTAssertTrue(json.contains("Preliminary Agentic Repository Score"))
+        #expect(json.contains("\"score\""))
+        #expect(json.contains("Preliminary Agentic Repository Score"))
     }
 
+    @Test
     func test_reportContainsFileCategory() throws {
         try writeFile("Sources/App.swift", contents: "let app = 1\n")
         let report = try RepositoryAnalyzer().analyze(path: tempURL.path)
 
-        let entry = try XCTUnwrap(report.largestFiles.first)
+        let entry = try #require(report.largestFiles.first)
         let json = try JSONRenderer().render(report)
 
-        XCTAssertEqual(entry.category, .source)
-        XCTAssertTrue(json.contains("\"category\""))
-        XCTAssertTrue(json.contains("\"source\""))
+        #expect((entry.category) == .source)
+        #expect(json.contains("\"category\""))
+        #expect(json.contains("\"source\""))
     }
 
     private func writeBaselineMarkers(rootURL: URL? = nil) throws {
@@ -204,7 +218,7 @@ final class RepositoryAnalyzerTests: XCTestCase {
     }
 
     private func tokenEfficiencyScore(from report: RepositoryReport) throws -> RepositoryScore.Area {
-        try XCTUnwrap(report.score.breakdown.first { $0.name == "Token Efficiency" })
+        try #require(report.score.breakdown.first { $0.name == "Token Efficiency" })
     }
 
     private func writeFile(_ path: String, contents: String, rootURL: URL? = nil) throws {

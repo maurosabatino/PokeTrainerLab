@@ -1,7 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class DetectDeckRotationUseCaseTests: XCTestCase {
+@Suite(.serialized)
+final class DetectDeckRotationUseCaseTests {
     private let useCase = DetectDeckRotationUseCase()
 
     private func deckCard(_ card: PokemonCard, quantity: Int = 1) -> DeckCard {
@@ -9,15 +11,17 @@ final class DetectDeckRotationUseCaseTests: XCTestCase {
                  deckLimitID: card.identity.deckLimitID, section: .pokemon, quantity: quantity)
     }
 
+    @Test
     func test_flagsRotatedCard() {
         let old = TestCardFactory.make(.init(id: "o1", name: "Old", regulationMark: "E"))
         let deck = Deck(name: "X", cards: [deckCard(old, quantity: 4)])
         let report = useCase.execute(deck: deck, cardsByVariantID: ["o1": old])
-        XCTAssertEqual(report.alerts.count, 1)
-        XCTAssertEqual(report.alerts.first?.severity, .rotated)
-        XCTAssertTrue(report.hasBlockingIssues)
+        #expect((report.alerts.count) == 1)
+        #expect((report.alerts.first?.severity) == .rotated)
+        #expect(report.hasBlockingIssues)
     }
 
+    @Test
     func test_flagsRotatingSoonCardWhenMarkInRotatingSet() {
         let legal = TestCardFactory.make(.init(id: "h1", name: "Hcard", regulationMark: "H"))
         let deck = Deck(name: "X", cards: [deckCard(legal, quantity: 4)])
@@ -26,11 +30,12 @@ final class DetectDeckRotationUseCaseTests: XCTestCase {
             cardsByVariantID: ["h1": legal],
             rotatingSoonMarks: ["H"]
         )
-        XCTAssertEqual(report.alerts.first?.severity, .rotatingSoon)
-        XCTAssertFalse(report.hasBlockingIssues)
-        XCTAssertEqual(report.rotatingSoonCount, 1)
+        #expect((report.alerts.first?.severity) == .rotatingSoon)
+        #expect(!(report.hasBlockingIssues))
+        #expect((report.rotatingSoonCount) == 1)
     }
 
+    @Test
     func test_forecastUsesEquivalentReprintsAndFlagsAllAffectedPrintings() {
         let first = TestCardFactory.make(.init(id: "h1", name: "Example", functionalCardID: "one", regulationMark: "H"))
         let second = TestCardFactory.make(.init(id: "h2", name: "Example", functionalCardID: "one", regulationMark: "H"))
@@ -41,26 +46,29 @@ final class DetectDeckRotationUseCaseTests: XCTestCase {
         let atRisk = useCase.execute(deck: deck, cardsByVariantID: printingByID, rotatingSoonMarks: ["H"], catalog: [unrelated])
         let resilient = useCase.execute(deck: deck, cardsByVariantID: printingByID, rotatingSoonMarks: ["H"], catalog: [reprint])
 
-        XCTAssertEqual(Set(atRisk.alerts.map(\.variantID)), [first.id, second.id])
-        XCTAssertTrue(resilient.alerts.isEmpty)
+        #expect(Set(atRisk.alerts.map(\.variantID)) == [first.id, second.id])
+        #expect(resilient.alerts.isEmpty)
     }
 
+    @Test
     func test_basicEnergyExempt() {
         let energy = TestCardFactory.make(.init(
             id: "e1", name: "Energy", cardType: .energy, regulationMark: nil, energyKind: .basic
         ))
         let deck = Deck(name: "X", cards: [deckCard(energy, quantity: 4)])
         let report = useCase.execute(deck: deck, cardsByVariantID: ["e1": energy])
-        XCTAssertTrue(report.alerts.isEmpty)
+        #expect(report.alerts.isEmpty)
     }
 
+    @Test
     func test_nonStandardFormat_returnsEmptyReport() {
         let old = TestCardFactory.make(.init(id: "o1", name: "Old", regulationMark: "E"))
         let deck = Deck(name: "X", cards: [deckCard(old, quantity: 4)])
         let report = useCase.execute(deck: deck, cardsByVariantID: ["o1": old], format: .expanded)
-        XCTAssertTrue(report.alerts.isEmpty)
+        #expect(report.alerts.isEmpty)
     }
 
+    @Test
     func test_dedupedByDeckLimitID() {
         let cardA = TestCardFactory.make(.init(id: "a1", name: "Old", regulationMark: "E"))
         let cardB = TestCardFactory.make(.init(
@@ -70,6 +78,6 @@ final class DetectDeckRotationUseCaseTests: XCTestCase {
         let deck = Deck(name: "X", cards: [deckCard(cardA, quantity: 1), deckCard(cardB, quantity: 1)])
         let report = useCase.execute(deck: deck, cardsByVariantID: ["a1": cardA, "a2": cardB])
         // Same deckLimitID — single alert.
-        XCTAssertEqual(report.alerts.count, 1)
+        #expect((report.alerts.count) == 1)
     }
 }

@@ -2,6 +2,10 @@ PROJECT_NAME = PokeTrainerLab
 DESTINATION = platform=iOS Simulator,name=iPhone 17,OS=26.4.1
 LANGUAGE ?= it-IT
 FALLBACK_LANGUAGE ?= en-US
+BUNDLE_ID = com.maurosabatino.poketrainerlab
+DEVICE_ID ?=
+RELEASE_DERIVED_DATA = build/ReleaseDevice
+RELEASE_APP = $(RELEASE_DERIVED_DATA)/Build/Products/Release-iphoneos/$(PROJECT_NAME).app
 
 .PHONY: setup
 setup:
@@ -12,6 +16,10 @@ setup:
 .PHONY: generate
 generate:
 	xcodegen generate
+
+.PHONY: marketplace-logos
+marketplace-logos:
+	@scripts/fetch-marketplace-logos.sh
 
 .PHONY: open
 open:
@@ -25,9 +33,39 @@ lint:
 test:
 	xcodebuild test -scheme $(PROJECT_NAME) CODE_SIGNING_ALLOWED=NO -destination '$(DESTINATION)'
 
+# Release on a physical device (performance checks must run optimized,
+# never Debug): `make devices` lists paired devices and their identifiers,
+# then `make release-run DEVICE_ID=<identifier>` builds Release, installs
+# and launches. `make release` only builds; `make release-install` builds
+# and installs without launching.
+.PHONY: devices
+devices:
+	xcrun devicectl list devices
+
+.PHONY: release
+release: generate
+	xcodebuild build -project $(PROJECT_NAME).xcodeproj -scheme $(PROJECT_NAME) \
+		-configuration Release -destination 'generic/platform=iOS' \
+		-derivedDataPath $(RELEASE_DERIVED_DATA) -allowProvisioningUpdates
+
+.PHONY: check-device
+check-device:
+	@if [ -z "$(DEVICE_ID)" ]; then \
+		echo "DEVICE_ID mancante: esegui 'make devices' e riprova con DEVICE_ID=<identifier>"; \
+		exit 1; \
+	fi
+
+.PHONY: release-install
+release-install: check-device release
+	xcrun devicectl device install app --device $(DEVICE_ID) $(RELEASE_APP)
+
+.PHONY: release-run
+release-run: release-install
+	xcrun devicectl device process launch --device $(DEVICE_ID) $(BUNDLE_ID)
+
 .PHONY: format
 format:
-	swiftformat App DesignSystem Domain Data Features Tests \
+	swiftformat App PokeTrainerLabDesignSystem Domain Data Features Tests \
 		PokeTrainerLabDomain/Sources PokeTrainerLabDomain/Tests \
 		PokeTrainerLabData/Sources PokeTrainerLabData/Tests
 

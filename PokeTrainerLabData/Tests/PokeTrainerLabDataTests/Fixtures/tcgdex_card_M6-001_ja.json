@@ -1,0 +1,65 @@
+{
+  "category": "Pokemon",
+  "id": "M6-001",
+  "localId": "001",
+  "name": "ヘラクロス",
+  "pricing": {
+    "cardmarket": {
+      "avg": 0.04,
+      "avg-holo": null,
+      "avg1": 0.02,
+      "avg1-holo": null,
+      "avg30": 0.03,
+      "avg30-holo": null,
+      "avg7": 0.03,
+      "avg7-holo": null,
+      "idProduct": 899786,
+      "low": 0.02,
+      "low-holo": null,
+      "trend": 0.03,
+      "trend-holo": 0,
+      "unit": "EUR",
+      "updated": "2026-12-23T10:14:08.900Z"
+    },
+    "tcgplayer": null
+  },
+  "variants": {
+    "firstEdition": false,
+    "holo": false,
+    "normal": true,
+    "reverse": false,
+    "wPromo": false
+  },
+  "variants_detailed": [
+    {
+      "pricing": {
+        "cardmarket": {
+          "avg": 0.04,
+          "avg-holo": null,
+          "avg1": 0.02,
+          "avg1-holo": null,
+          "avg30": 0.03,
+          "avg30-holo": null,
+          "avg7": 0.03,
+          "avg7-holo": null,
+          "idProduct": 899786,
+          "low": 0.02,
+          "low-holo": null,
+          "trend": 0.03,
+          "trend-holo": 0,
+          "unit": "EUR",
+          "updated": "2026-12-23T10:14:08.900Z"
+        },
+        "tcgplayer": null
+      },
+      "size": "standard",
+      "thirdParty": {
+        "cardmarket": 899786,
+        "cardtrader": 403029,
+        "tcgplayer": 709157
+      },
+      "type": "normal",
+      "variantId": "endfynwn4n10gzq"
+    }
+  ]
+}

@@ -70,9 +70,9 @@ TabBar
 
 ## Out of scope (per ora)
 
-- Tracking economico della collezione e analisi di portafoglio
-- Social, scambi, community
-- Bracket e gestione tornei strutturati
+- Analisi di portafoglio/speculazione (il ledger personale e lo storico prezzi sono invece in roadmap v1.1)
+- Social e community (prestiti di carte tra giocatori in roadmap v1.3)
+- Bracket ufficiali e integrazione con sistemi di pairing esterni (la modalità torneo personale è in roadmap v1.3)
 - Android
 
 ---
@@ -88,14 +88,20 @@ TabBar
 
 ## Roadmap
 
-Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indicano i milestone già concordati e il backlog raccoglie le idee senza una versione assegnata.
+Stato verificato il 2026-12-21 su `roadmap/vnext`, commit
+`cbb0318`. La build Release per simulatore è riuscita; i flussi
+Collezione, Banco e navigazione Espansioni sono stati provati con una
+collezione sintetica da 30.274 stampe possedute. Restano distinti
+la prova sul dispositivo reale, i servizi con credenziali/entitlement
+e le idee non implementate. I riferimenti storici alla PR #14 non
+indicano che una funzione manchi dal branch.
 
-### Già disponibile su v0.2
+### Già disponibile
 
 - Collezione per espansione con aggiornamento delle quantità e import CSV con risoluzione di carte e varianti.
 - Download offline di dati e immagini con avanzamento, pausa e ripresa.
 - Prezzi TCGdex di Cardmarket e TCGplayer nel dettaglio carta, utili per valutare acquisti e scambi.
-- Temi Studio, Album e Arena applicati alla navigazione e al dettaglio carta.
+- Temi Studio ("Studio pulito", default), Album e Arena: token semantici, floating tab bar e test di contrasto AA — in PR #14, da verificare su Mac (resa reale, Dynamic Type, VoiceOver).
 - Import decklist, confronto con il posseduto, selezione del formato e copia della lista negli appunti.
 
 ---
@@ -106,9 +112,9 @@ Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indi
 | # | Feature | Valore competitivo | Complessità |
 |---|---|---|---|
 | 2.1 | **Gap analysis** · Disponibile — per ogni carta nel mazzo, quante copie possiedi vs quante ne servono. Sommario "47/60 possedute". | Sai esattamente cosa comprare | Bassa — usa ownership + deck esistenti |
-| 2.2 | **Validazione del formato** · Disponibile con copertura parziale — selezione Standard/Expanded e segnalazione delle carte fuori formato in Standard. Resta da completare la copertura delle regole Expanded, delle ban list e degli aggiornamenti di rotazione. | Niente brutte sorprese all'arbitro | Media — Regulation Mark è già nel modello |
-| 2.3 | **Export mazzo** · Parziale — copia negli appunti la decklist in formato PTCGL. Verificare la compatibilità Limitless o aggiungere un export dedicato. | Condividi o incolla su PTCG Live | Bassa |
-| 2.4 | **Home dashboard competitivo** · Parziale — mazzo attivo con badge di validazione, carte mancanti, collezione e azioni rapide. Le statistiche aprono i risultati registrati del mazzo in evidenza (4.2). Lo snapshot apre il campione Standard di Limitless Play (5.3). | Panoramica immediata all'avvio | Media |
+| 2.2 | **Validazione del formato** · Disponibile con copertura parziale — legalità tri-state (legale/illegale/non verificabile) condivisa da validazione, rotazione e filtro Search: Standard per Regulation Mark, Expanded anche per era del set (Black & White in poi legale, set precedenti illegali) e ban list importata dall'utente (vedi backlog: nessuna fonte automatica affidabile, import JSON validato, l'app non spedisce nessuna lista). Limiti dichiarati: stampe senza mark in Standard segnalate perché non verificabili dalla sola stampa, mark futuri non ancora elencati restano non verificabili finché le liste non si aggiornano alla rotazione. | Niente brutte sorprese all'arbitro | Media — Regulation Mark è già nel modello |
+| 2.3 | **Export mazzo** · Disponibile — copia negli appunti in formato PTCG Live (con totale) o Limitless (stesso layout a sezioni accettato dalla submission Limitless), con abbreviazione ufficiale del set. Limite: i nomi carta sono quelli del catalogo nella lingua scelta; PTCG Live/Limitless risolvono Allenatore/Energia per nome inglese, quindi con catalogo localizzato contano codice set e numero. | Condividi o incolla su PTCG Live | Bassa |
+| 2.4 | **Home dashboard competitivo** · Disponibile — mazzo attivo con badge di validazione, carte mancanti, collezione e azioni rapide. La riga statistiche mostra record reale e win rate del mazzo in evidenza (4.2); la riga meta mostra archetipo top, quota ed evento più recente Limitless con standings pubblicate, e apre lo snapshot completo 30 giorni (5.3). | Panoramica immediata all'avvio | Media |
 | 2.5 | **Stampe alternative in deck detail** · Disponibile — per ogni carta, mostra le altre versioni che possiedi (stesso `deckLimitID`, stampa diversa) con le copie possedute; energie base escluse. | "Ho il Supporter in MEG, posso usarlo?" | Bassa — usa `deckLimitID` già esistente |
 | 2.6 | **"Carte da acquistare"** · Disponibile — lista aggregata e deduplicata delle carte mancanti su tutti i mazzi (massimo richiesto per `deckLimitID`, non somma), con copia e condivisione della lista. | Una sola lista per il negozio | Bassa |
 | 2.7 | **Mazzi nel dettaglio carta** · Disponibile — mostra i mazzi che usano la carta, comprese le stampe giocabili equivalenti, con accesso al dettaglio del mazzo. | Capisci subito dove ti serve una carta | Bassa |
@@ -120,10 +126,10 @@ Stato verificato sul codice del branch `v0.2` al commit `9b6eced`. I numeri indi
 
 | # | Feature | Valore competitivo | Complessità |
 |---|---|---|---|
-| 3.1 | **Probability calculator** · Disponibile — probabilità di avere una carta specifica nella mano iniziale o al turno N, distribuzione ipergeometrica. | "Con 4 Poffin ho il 71% di aprirlo al T1" | Media — solo matematica, nessuna dipendenza esterna |
+| 3.1 | **Probability calculator** · Disponibile — probabilità di avere una carta specifica nella mano iniziale o al turno N, distribuzione ipergeometrica. | "Con 4 Poffin ho circa il 40% di aprirlo in mano iniziale" | Media — solo matematica, nessuna dipendenza esterna |
 | 3.2 | **Hand simulator** · Disponibile — pesca 7 carte casuali rispettando le quantità del mazzo. Riesegui con un tap. | Testa la consistenza senza aprire il raccoglitore | Bassa |
 | 3.3 | **Deck builder manuale** · Disponibile — aggiungi/rimuovi carte da `DeckDetailView` cercando dal catalogo. Aggiorna quantità inline. | Costruisce mazzi da zero senza import | Media |
-| 3.4 | **Filtro Regulation Mark in Search** · Disponibile — filtra per Standard-only, Expanded, o tutti (default). Legalità basata sul Regulation Mark (`ResolveCardFormatLegalityUseCase`, condivisa con validazione mazzo e rotazione); carte senza mark o con mark sconosciuto restano visibili solo in "tutti", ban list non ancora modellate. | Cerca solo carte del tuo formato | Bassa — Regulation Mark è già nel modello |
+| 3.4 | **Filtro Regulation Mark in Search** · Disponibile — filtra per Standard-only, Expanded, o tutti (default). Legalità basata sul Regulation Mark (`ResolveCardFormatLegalityUseCase`, condivisa con validazione mazzo e rotazione); carte senza mark o con mark sconosciuto restano visibili solo in "tutti", ban list importata dall'utente applicata anche qui. | Cerca solo carte del tuo formato | Bassa — Regulation Mark è già nel modello |
 
 ---
 
@@ -134,8 +140,8 @@ Dal dettaglio mazzo, **Partite e matchup** raccoglie storico, statistiche e valu
 
 | # | Feature | Valore competitivo | Complessità |
 |---|---|---|---|
-| 4.1 | **Match tracker** · Disponibile — registra, modifica ed elimina partite per mazzo, con esito, archetipo, evento, formato, data e note. | Capisce se un mazzo funziona davvero | Media |
-| 4.2 | **Statistiche mazzo** · Disponibile — vittorie, sconfitte, pareggi e percentuale (un pareggio vale mezza vittoria), per mazzo, archetipo avversario ed evento. | Decide quale mazzo portare al prossimo regionale | Media — dipende da 4.1 |
+| 4.1 | **Match tracker** · Disponibile — registra, modifica ed elimina partite per mazzo e variante della lista (snapshot immutabile, proposta di nuova variante al cambio lista), con esito, archetipo, evento, formato, data, primo/secondo e note. | Capisce se un mazzo funziona davvero | Media |
+| 4.2 | **Statistiche mazzo** · Disponibile — vittorie, sconfitte, pareggi e percentuale (un pareggio vale mezza vittoria) per variante, mazzo e totale, con n, intervallo di Wilson, avviso campione piccolo, split primo/secondo e matchup per archetipo. | Decide quale mazzo portare al prossimo regionale | Media — dipende da 4.1 |
 | 4.3 | **Matchup matrix** · Disponibile — una valutazione manuale su cinque livelli e note per archetipo avversario, per mazzo. | Prepara le linee di gioco e decide quale mazzo portare | Bassa — solo struttura dati + UI |
 | 4.4 | **Deck notes** · Disponibile — titolo facoltativo e testo libero nel dettaglio mazzo, salvati offline. Svuotare entrambi i campi e salvare elimina la nota. | Il proprio "playbook" sempre in tasca | Bassa |
 | 4.5 | **Rotation alert** · Disponibile come previsione — badge sulle carte con la marca Standard più vecchia, salvo ristampe equivalenti con marca successiva nel catalogo locale. | Pianifica le sostituzioni con anticipo | Media — richiede dati di rotazione |
@@ -147,27 +153,27 @@ Dal dettaglio mazzo, **Partite e matchup** raccoglie storico, statistiche e valu
 
 | # | Feature | Valore competitivo | Complessità | Note tecniche |
 |---|---|---|---|---|
-| 5.1 | **Tournament browser** · Parziale — tornei Standard di Limitless Play, data, top 8, classifica completa e liste pubblicate. Collegamenti al circuito dal vivo su Limitless e al sito RK9. | Consulta i risultati pubblicati | API pubblica Limitless Play |
+| 5.1 | **Tournament browser** · Parziale — tornei Limitless Play in Standard, Expanded e Gym Leader Challenge (formati verificati sull'endpoint pubblico `/games` il 2026-12-16; per PTCG non esiste un formato Limited), con selezione del formato, data, top 8, classifica completa e liste pubblicate. Collegamenti al circuito dal vivo su Limitless e al sito RK9 (solo link, nessuna estrazione). | Consulta i risultati pubblicati | API pubblica Limitless Play |
 | 5.2 | **Import decklist da torneo** · Disponibile per le liste pubblicate su Limitless Play — anteprima e salvataggio in Mazzi, con le righe non risolte conservate. | Import diretto senza copia-incolla | Usa il risolutore del catalogo locale |
-| 5.3 | **Meta snapshot** · Disponibile su un campione degli ultimi 30 giorni — presenza e percentuale di vittoria per archetipo. | Confronta gli archetipi più frequenti nel campione | Fino a 12 eventi tra i 100 più recenti |
+| 5.3 | **Meta snapshot** · Disponibile per formato (Standard, Expanded, GLC) su un campione degli ultimi 30 giorni — presenza e percentuale di vittoria per archetipo. Campioni Expanded/GLC possono essere piccoli: il conteggio eventi/giocatori resta visibile. | Confronta gli archetipi più frequenti nel campione | Fino a 12 eventi tra i 100 più recenti |
 | 5.4 | **Confronto vs meta** · Disponibile — distribuzione delle valutazioni della matrice del mazzo, pesata per presenza nel campione. | Mostra matchup sfavorevoli e quota senza valutazione | Abbinamento per nome dell’archetipo |
 
 Il [database dei tornei dal vivo di Limitless](https://limitlesstcg.com/tournaments) e [Limitless Labs](https://labs.limitlesstcg.com/) sono separati dall’[API pubblica di Limitless Play](https://docs.limitlesstcg.com/developer/tournaments.html). Per RK9 l’app apre il sito, con import manuale da testo quando la lista è disponibile. I [termini RK9](https://www.rk9.gg/terms#53-prohibited-uses) vietano l’estrazione automatizzata. L’API Play è consultata direttamente con cache in memoria e pausa su HTTP 429.
 
 ---
 
-### v0.6 — "AI Coaching" · sospeso
-*Milestone sospeso. La roadmap prosegue con storico partite e condivisione, mantenendo la numerazione v0.7 e v0.8.*
+### v0.6 — "AI Coaching" · parziale, BYOK Gemini free (PR #14, da verificare su Mac/dispositivo)
+*Riattivato senza costi per lo sviluppatore: opt-in spento di default, l'utente crea da sé una chiave gratuita Google AI Studio e la incolla in Impostazioni (solo Portachiavi del dispositivo). Modello default `gemini-3.5-flash-lite`, modificabile; disponibilità e limiti free li decide Google. Coaching per mazzo da aggregati anonimizzati, con anteprima del payload esatto e consenso per singola richiesta; risultato non persistito. Dettagli e privacy in `Docs/architecture/ai-coaching.md`. Da verificare: lint/test e prova con chiave reale gratuita.*
 
 | # | Feature | Valore competitivo | Complessità | Note tecniche |
 |---|---|---|---|---|
-| 6.1 | **Deck strategy guide** — per un mazzo importato, genera automaticamente: win condition, setup ideale al T1/T2, risorse chiave. | "Con questo mazzo vuoi setup Dragapult in 2 turni, il pivot è Munkidori" | Alta | Claude API + deck list come contesto |
-| 6.2 | **Sequencing coach** — dato il mazzo, suggerisce le linee di gioco prioritarie in base ai competitive tag delle carte (draw support, energy acceleration, switching). | Aiuta il player a non perdere per errori di sequencing | Alta | Claude API + `CompetitiveTag` già nel modello |
-| 6.3 | **Tech suggestions** — in base al meta corrente (v0.5) e agli autoloss (4.3), suggerisce slot tech per migliorare matchup specifici. | "Considera 1x Cancella Allenatore contro i mazzi con Stadio dominante" | Alta | Claude API + meta KB |
-| 6.4 | **Matchup analysis AI** — per una coppia mazzo vs archetype, genera analisi testuale: chi ha il piano A, chi ha il vantaggio a premi bassi, come si gestisce la board. | Studia un matchup in 30 secondi invece di 30 minuti su YouTube | Alta | Claude API + meta KB |
-| 6.5 | **Local knowledge base** — file markdown/JSON bundlati nell'app con meta report, spiegazioni degli archetype principali, regole del formato. Usati come contesto aggiuntivo per l'AI. Aggiornati con ogni versione app. | L'AI conosce il meta senza connessione per la KB | Media | File bundlati + RAG semplice |
+| 6.1 | **Deck strategy guide** · Parziale (un'unica risposta di coaching per mazzo, non una guida separata) — per un mazzo importato, genera automaticamente: win condition, setup ideale al T1/T2, risorse chiave. | "Con questo mazzo vuoi setup Dragapult in 2 turni, il pivot è Munkidori" | Alta | Provider BYOK + aggregati anonimizzati |
+| 6.2 | **Sequencing coach** · Parziale (nella stessa risposta, dai soli aggregati locali: nessun `CompetitiveTag` inviato) — dato il mazzo, suggerisce le linee di gioco prioritarie in base ai competitive tag delle carte (draw support, energy acceleration, switching). | Aiuta il player a non perdere per errori di sequencing | Alta | Provider BYOK + aggregati anonimizzati |
+| 6.3 | **Tech suggestions** · Parziale (meta pubblico opzionale nel payload, su consenso) — in base al meta corrente (v0.5) e agli autoloss (4.3), suggerisce slot tech per migliorare matchup specifici. | "Considera 1x Cancella Allenatore contro i mazzi con Stadio dominante" | Alta | Provider BYOK + meta pubblico opzionale |
+| 6.4 | **Matchup analysis AI** · Parziale (matchup aggregati nel payload, non analisi dedicata per coppia) — per una coppia mazzo vs archetype, genera analisi testuale: chi ha il piano A, chi ha il vantaggio a premi bassi, come si gestisce la board. | Studia un matchup in 30 secondi invece di 30 minuti su YouTube | Alta | Provider BYOK + meta pubblico opzionale |
+| 6.5 | **Local knowledge base** · Non implementata — file markdown/JSON bundlati nell'app con meta report, spiegazioni degli archetype principali, regole del formato. Usati come contesto aggiuntivo per l'AI. Aggiornati con ogni versione app. | L'AI conosce il meta senza connessione per la KB | Media | File bundlati + RAG semplice |
 
-Il piano originale propone Claude API. La scelta del servizio e il modello di costo restano da verificare. La base di conoscenza locale può essere consultata offline e alimentare il contesto delle richieste di coaching.
+Il piano originale proponeva Claude API a carico dello sviluppatore; la scelta fatta è BYOK gratuito (astrazione provider tipizzata, Gemini per primo), così nessun costo è imposto a sviluppatore o utente finché l'utente resta nel livello gratuito della propria chiave — sul free tier Google può usare contenuti e risposte per migliorare i prodotti, dichiarato in UI. La base di conoscenza locale (6.5) resta un'idea non implementata.
 
 ---
 
@@ -176,10 +182,10 @@ Il piano originale propone Claude API. La scelta del servizio e il modello di co
 
 | # | Feature | Valore competitivo | Complessità | Note tecniche |
 |---|---|---|---|---|
-| 7.1 | **Import log PTCG Live** · Parziale — incolla il Battle Log nella partita del tracker e salvalo nello storico. Il parser raggruppa i turni dell’esportazione inglese. | Storico oggettivo di ogni partita, non soggettivo | Molto alta — da investigare formato log |
-| 7.2 | **Turn-by-turn analysis** · Parziale — cronologia di preparazione e azioni raggruppate per turno e giocatore. Mostra turni registrati e turno del primo premio quando riconosciuto. Le metriche di setup restano aperte. | Identifica pattern: "perdi quasi sempre quando non apri con Poffin" | Alta — dipende da 7.1 |
-| 7.3 | **Consistency analytics** — dal log, estrae metriche oggettive: turn 1 setup %, dead hand frequency, average prizes per turn. | Valida o smentisce l'intuizione sulla consistenza del mazzo | Alta — dipende da 7.1 |
-| 7.4 | **AI game review** · Sospesa insieme al coaching — invia un log a Claude API per una review della partita: errori di sequencing, plays alternative, momenti chiave. | "Al turno 3 avevi una linea di gioco migliore con X" | Molto alta — dipende da 7.1 + Claude API |
+| 7.1 | **Import log PTCG Live** · Parziale — incolla il Battle Log nella partita del tracker: anteprima di conferma obbligatoria con esito/primo-secondo/premi estratti (proposte, mai applicate in silenzio), avvisi per log troncato o righe non riconosciute, deduplica per hash del log e proposta di variante dalle carte giocate. Parser per l'esportazione inglese; fixture sintetiche dichiarate finché non arrivano log reali anonimizzati. | Storico oggettivo di ogni partita, non soggettivo | Molto alta — da investigare formato log |
+| 7.2 | **Turn-by-turn analysis** · Parziale — cronologia raggruppata per turno e giocatore (anche header senza numero delle esportazioni recenti), più metriche di setup per giocatore: Pokémon attivo e panchina al setup, mulligan, chi ha iniziato, premi e turno del primo premio. Solo ciò che il log dichiara: campi assenti restano vuoti. | Identifica pattern: "perdi quasi sempre quando non apri con Poffin" | Alta — dipende da 7.1 |
+| 7.3 | **Consistency analytics** · Parziale — aggregati per variante dai Battle Log registrati: tasso di mulligan, panchina al setup (e solo-attivo come proxy dichiarato, non "dead hand": dal log non è osservabile), primo premio, premi medi presi/concessi, turni medi, record per Pokémon di apertura. Ogni percentuale con il suo n; partite senza log o non identificabili conteggiate come escluse. | Valida o smentisce l'intuizione sulla consistenza del mazzo | Alta — dipende da 7.1 |
+| 7.4 | **AI game review** · Implementata in v1.2 (Testing lab), da provare con log reali anonimizzati e chiave propria. La richiesta per partita usa anteprima e consenso dedicati; il coaching v0.6 resta separato. | "Al turno 3 avevi una linea di gioco migliore con X" | Molto alta — dipende da 7.1 + v0.6 |
 | 7.5 | **Player profile** · Disponibile — storico dal tracker con risultati per mazzo, formato ed evento e grafico mensile, accessibile dalla Home. | Vede la propria curva di miglioramento | Media — dipende da 4.1 + 7.1 |
 
 > **Note tecniche per v0.7:**
@@ -192,21 +198,132 @@ Il piano originale propone Claude API. La scelta del servizio e il modello di co
 
 | # | Feature | Complessità |
 |---|---|---|
-| 8.1 | **iCloud sync** — ownership, mazzi, match history | Alta |
+| 8.1 | **iCloud sync** · Disponibile opt-in in PR #14, da verificare su Mac/portale/dispositivi — schema GRDB v2 con `card_ownership.updated_at`, provider CloudKit reale (container privato, zona `PTLUserData`, tombstone, merge last-writer-wins deterministico), toggle in Impostazioni con stato onesto. **Nessun upload e nessuna query CloudKit finché il toggle è spento.** Restano: registrazione container/entitlements nel portale Apple, deploy schema Production, prova su due dispositivi. Dettagli in `Docs/03 Architecture/iCloud Sync.md`. | Alta |
 | 8.2 | **Export/import backup** · Disponibile — JSON con mazzi, note, profilo, collezione, partite, Battle Log e valutazioni matchup. Il ripristino unisce i dati e supporta i backup v1 | Bassa |
 | 8.3 | **Condividi mazzo** · Disponibile — decklist, carte mancanti e risultati registrati quando presenti | Bassa |
-| 8.4 | **Widget** — mazzo principale con W/L recente | Media |
+| 8.4 | **Widget** · Disponibile in PR #14, da verificare su Mac/dispositivo — target WidgetKit in `project.yml` (small/medium), mazzo attivo + record reale W–L–T e prossima lega dal calendario personale se l'utente ha registrato un evento futuro (o da una partita futura con nome evento); nessuna data inventata. Snapshot via App Group `group.com.maurosabatino.poketrainerlab` dichiarato in entrambi gli entitlements: registrazione nel portale Apple e firma reale da verificare su Mac/dispositivo, altrimenti il widget resta nello stato vuoto. | Media |
+
+---
+
+### Roadmap vNext — ordine invertito scelto da Mauro (2026-12-19)
+
+Le quattro tappe hanno già una prima implementazione su
+`roadmap/vnext`. Il seguente elenco conserva lo scope originario, non
+rappresenta un piano di lavori ancora da iniziare. Non ci sono date
+promesse. Le differenze rispetto allo scope sono riportate qui e nella
+[Frontend Roadmap](../tasks/frontend-roadmap.md#14-roadmap-vnext--inverted-order-chosen-by-mauro).
+
+| Tappa | Implementato | Resta da verificare o completare |
+|---|---|---|
+| PDF decklist | Anteprima A4, campi giocatore/evento, condivisione e avvisi. | Prima dell'uso in torneo, confronto con il [modulo A4 Play! Pokémon](https://play.pokemon.com/it-it/resources/documents/) e stampa di prova; l’app non invia la lista. |
+| v1.1 Collezione profonda | Posizioni e prelievo/rientro, registro movimenti, prezzi storici, scansione a raffica e backup locale. | OCR di una pila reale; iCloud sincronizza le quantità, non ancora posizioni, registro e sessioni. |
+| v1.2 Testing Lab | Gauntlet, confronto con il meta e review con chiave propria. | Log PTCG Live reali anonimizzati, prova con chiave e disponibilità del campione Limitless. Obiettivi e review restano locali, fuori da backup e iCloud. |
+| v1.3 Giorno lega | Sessioni, variante bloccata, turni, punti campionato manuali e prestiti. | Piano di prova end-to-end con una sessione reale. Restano locali, fuori da backup/iCloud; notifiche prestiti e integrazione con classifiche personali non implementate. |
+
+**Priorità proposta:** prima provare su iPhone i rientri dal dettaglio
+carta e i flussi con la collezione reale; come nuova implementazione,
+estendere prima il backup locale a Giorno lega e Testing Lab
+(punti, prestiti, obiettivi e review), con ripristino senza duplicati.
+La sincronizzazione iCloud della Collezione profonda è una tappa
+separata: richiede merge e prove su due dispositivi. Timer/Live Activity,
+base di conoscenza AI locale e automazione delle ban list restano
+opzioni, non impegni. La pubblicazione su App Store non fa parte
+dell'obiettivo dell'app personale.
+
+- **Coda immediata — PDF ufficiale decklist.** PDF pronto da stampare/
+  condividere dalla variante scelta, nel layout ufficiale corrente:
+  sezioni Pokémon/Allenatore/Energia con quantità, nomi, abbreviazioni set
+  e numeri, totali di sezione e totale 60, campi giocatore/evento richiesti
+  dal modulo. Anteprima, generazione offline, avvisi espliciti per carte
+  non risolte/illegali o totale diverso da 60 (mai correzioni silenziose).
+  Valore: check-in senza trascrivere 60 carte a mano. Dipendenze: export,
+  validazione e snapshot variante esistenti; il modulo ufficiale corrente
+  (campi, lingua, layout) va verificato alla fonte prima di chiamarlo
+  "ufficiale", con versione registrata. Fuori scope: invio della lista e
+  integrazioni account RK9/Limitless.
+- **v1.1 — Collezione profonda.** *Binder/posizione*: luoghi fisici
+  (binder, scatola, deck box) con posizione interna opzionale (pagina/
+  tasca, divisore, scomparto); copie divise tra luoghi, spostamenti, "dove
+  si trova" da dettaglio carta e gap analysis, lista di prelievo per
+  costruire un mazzo e lista di rientro. *Ledger*: registro append-only di
+  acquisti, vendite, scambi, regali, aperture e correzioni (data, stampa,
+  quantità, prezzo/valuta e fonte facoltativi), con riconciliazione delle
+  quantità e correzioni come nuove voci, mai sovrascritture silenziose;
+  registro personale, non consulenza d'investimento. *Price history*:
+  snapshot datati per stampa dalle fonti già usate (prezzi salvati
+  TCGdex/Cardmarket e TCGplayer; minimo CardTrader Zero se l'utente ha
+  attivato il BYOK), etichettati con fonte, valuta e lingua/condizione se
+  disponibili; totali sempre con copertura dichiarata, vuoti mostrati come
+  vuoti, refresh su richiesta dell'utente entro termini e limiti delle
+  fonti, niente scraping né prezzi inventati. *Sweep scan*: sessione di
+  scansione continua per una pila di carte — coda, conferma/correzione di
+  ogni riconoscimento, duplicati segnalati, assegnazione a binder/posizione
+  ed eventuale voce di ledger, annulla batch, ripresa sessione; fallback
+  manuale sempre disponibile. Valore: trovare, prelevare e riporre le copie
+  giuste in minuti, e sapere come ogni carta è arrivata e quanto è valsa
+  nel tempo. Dipendenze: modello ownership per luogo con migrazione che
+  preserva le quantità esistenti, versionamento backup/iCloud, scanner
+  VisionKit (tuning OCR su carte reali ancora aperto).
+- **v1.2 — Testing lab.** *Gauntlet*: insieme curato di archetipi/liste
+  avversarie (da meta pubblicato o manuali), obiettivo di partite per
+  matchup, copertura e risultati per la variante esatta in test, priorità
+  per quota meta e incertezza; ogni risultato finisce nel match tracker.
+  *Diff vs meta*: confronto della variante con snapshot meta e liste
+  pubblicate dell'archetipo — tassi di inclusione, carte del field assenti
+  e viceversa, tech — con dimensione campione, formato e finestra sempre
+  dichiarati; solo descrittivo, nessun verdetto "lista corretta". *AI game
+  review* (ex 7.4): review per partita dal Battle Log PTCG Live con AI
+  BYOK esistente, separando ciò che il log dichiara da ciò che il modello
+  inferisce, payload in anteprima e consenso per richiesta, salvataggio
+  opt-in. Valore: prima di un torneo sapere quali matchup rilevanti sono
+  davvero testati, dove la lista devia dal field e cosa imparare da una
+  sconfitta specifica. Dipendenze: statistiche per variante, snapshot meta
+  e import liste; parser Battle Log ancora su fixture sintetiche (servono
+  log reali anonimizzati prima di fidarsi della review). Fuori scope:
+  motore di simulazione/gioco automatico e verdetti statistici su campioni
+  piccoli.
+- **v1.3 — Giorno lega.** *Modalità torneo*: dal calendario personale si
+  blocca la variante giocata e per ogni turno si registrano in pochi tap
+  tavolo/note pairing, avversario e archetipo, risultato e note, con
+  record in corso allineato a match tracker e classifiche personali;
+  riepilogo di fine giornata; tutto offline (timer di turno/Live Activity
+  è una slice possibile, non un impegno). *CP*: registro stagionale dei
+  Championship Points per evento (data, tipo, piazzamento, punti) inserito
+  manualmente, con totale e storico; eventuale tabella punti bundlata solo
+  se versionata e con fonte, proiezioni etichettate come stime; nessun
+  accesso ad account ufficiali né pretesa di coincidere col record
+  ufficiale. *Carte prestate*: prestiti in uscita e in entrata (stampa,
+  quantità, da/a chi, per quale mazzo/evento, rientro atteso), checklist di
+  rientro e promemoria locali opt-in; le copie prestate restano possedute
+  ma non disponibili per gap analysis finché non rientrano, quelle prese
+  in prestito completano un mazzo senza entrare nell'ownership. Valore:
+  niente della giornata va ricostruito a memoria e nessuna carta sparisce
+  nel deck box di qualcun altro. Dipendenze: calendario personale, match
+  tracker, classifiche personali, PDF in coda immediata per il check-in e
+  v1.1 binder/ledger per i prestiti. Fuori scope: estrazione automatizzata
+  da RK9 o altri sistemi di pairing.
 
 ---
 
 ### Backlog senza versione assegnata
 
-- **Scanner per la collezione** — riconoscere numero e set tramite fotocamera, proporre le stampe corrispondenti e consentire la correzione prima di aggiornare le quantità.
-- **Ban list automatica** — aggiornare gli elenchi per formato e riflettere le nuove restrizioni nella validazione dei mazzi.
-- **Import decklist da URL** — incollare un link Limitless o RK9 e visualizzare un'anteprima prima del salvataggio. Si affianca all'import dal browser tornei (5.2).
-- **Onboarding guidato** — accompagnare il primo avvio fino alla scelta della lingua delle carte e al primo inserimento in collezione o import di un mazzo.
-- **Notifiche** — avvisare per nuovi set e rotazioni imminenti.
-- **Ricerca nel catalogo** — includere le espansioni tra i risultati e aggiornare l'indice delle carte durante la sincronizzazione.
-- **Rilevanza competitiva in collezione** — evidenziare nelle espansioni le carte mancanti che servono nei mazzi e renderle filtrabili.
+- **Onboarding primo valore** · Disponibile — una schermata al primo avvio senza mazzi né collezione: importa un mazzo o apri la collezione. Utenti esistenti non la vedono mai; completamento/skip persistito.
+- **Import decklist da URL** · Disponibile con limiti dichiarati — fetch HTTPS con cap di dimensione e content-type testuale, estrazione da testo/`pre`/`code`, stesso parser e anteprima dell'import manuale, errori onesti per HTTP/rete/pagina senza lista leggibile. Pagine JavaScript e RK9 (termini che vietano l'estrazione automatizzata): incolla il testo.
+- **Ricerca espansioni nel catalogo** · Disponibile — la Search mostra anche le espansioni (nome/abbreviazione/codice) con navigazione all'espansione, accanto ai risultati carta.
+- **Rilevanza competitiva in collezione** · Disponibile — badge "Nei mazzi · xN" (copie massime in un mazzo, per `deckLimitID`, qualsiasi stampa) e filtro "Solo carte nei mazzi" nelle opzioni dell'espansione.
+- **Notifiche rotazione** · Disponibile opt-in — notifiche locali attivate solo dall'utente in Impostazioni, autorizzazione richiesta al toggle; promemoria settimanale finché carte con la marca in rotazione restano nei mazzi. Nessuna data di rotazione è nota all'app e nessuna viene dichiarata.
+- **Scanner per la collezione** · Disponibile in PR #14, da verificare su dispositivo reale — VisionKit (`DataScannerViewController`) legge abbreviazione set e numero stampati, parser/matcher puri nel Domain, aggiunta a collezione o mazzo solo dopo conferma esplicita; dispositivi non supportati, simulatore e permesso negato ricadono su ricerca manuale nome/codice. Tuning OCR su carte reali e permesso fotocamera da provare su device.
+- **Pokédex bidirezionale** · Disponibile in PR #14 con limiti dichiarati, da verificare su Mac — tab Pokédex con le specie presenti nel catalogo locale (numero `dexId` TCGDex salvato nei dettagli carta, ricerca per nome/numero, stampe raggruppate con varianti e possesso) e link "Vedi nel Pokédex" dal dettaglio carta. I nomi delle specie usano la lingua del profilo indipendentemente da quella delle stampe; le stampe giapponesi restano ricercabili. Carte senza `dexId` dichiarato (sync precedenti a questa feature, sole fonti senza il campo) sono escluse e conteggiate in UI: una nuova sincronizzazione le popola, nessuna migrazione DB (dettagli carta in JSON retrocompatibile).
+- **Release readiness** · Disponibile in PR #14, da verificare su Mac/device/portale — privacy policy IT/EN e disclaimer IP in repo e in Impostazioni (Legale, 6 lingue), bozza metadati App Store IT/EN con privacy label ed export compliance (`ITSAppUsesNonExemptEncryption=false`, solo crittografia di sistema), piano screenshot, checklist TestFlight, versione 1.0.0 build 1 in `project.yml`, `PrivacyInfo.xcprivacy` rivisto per Gemini/CloudKit/Limitless/TCGDex (aggiunta ragione UserDefaults `1C8F.1` per l'App Group del widget). App personale di Mauro, mai su App Store: URL privacy, email supporto e metadati store non sono necessari (materiale opzionale in `Docs/release/`). Dettagli in `Docs/release/`.
+- **Accessibilità** · Disponibile in PR #14, da verificare su Mac/device — audit statico (`Docs/architecture/accessibility.md`): label VoiceOver localizzate e righe combinate (Pokédex, lista della spesa, chevron decorativi nascosti), Dynamic Type accessibility (tab bar due righe, picker formato a menu, badge filtri elastico), contrasto AA ricalcolato su tutte le coppie reali con tre token chiari scuriti (Studio accent/textSecondary, Album textSecondary) e test estesi, Reduce Motion su carta fullscreen e toast "copiato", haptics coerenti `.selection`/`.success` via `sensoryFeedback`. Restano: giro VoiceOver e XXL su device, Accessibility Inspector, annuncio VoiceOver del toast.
+- **Performance** · Disponibile in PR #14, da misurare su Mac/device — signpost `PerformanceSignpost` per ricerca/Pokédex/sync/immagini, indici GRDB additivi schema v3, cache e filtri rivisti; tracce Instruments su simulatore con dati sintetici; il freeze intermittente sul dispositivo non è ancora verificato. Dettagli in `Docs/architecture/performance.md`.
+- **Robustezza dati** · Disponibile in PR #14, da verificare su Mac — archivi JSON utente resilienti (`.bak` a ogni salvataggio, quarantena `.corrupt-*` mai cancellata, errore esplicito se primario e backup sono illeggibili, versioni future intoccate), backup del DB prima delle migrazioni, test fuzz su import; percorsi coperti da test il cui esito non è ancora confermato. Dettagli in `Docs/architecture/data-robustness.md`.
+- **UX polish** · Disponibile in PR #14, da verificare su Mac — CardDetail con un'unica struttura Studio pulito per i tre temi (cambiano palette e raggio, non il layout), stati vuoti/errore/caricamento condivisi con `PTLStateView` a contenuto tipizzato, onboarding scrollabile a Dynamic Type grande, stringhe italiane residue in Search/Mazzi localizzate.
+- **Localizzazione QA** · Disponibile in PR #14 — `tools/verify-l10n.sh` con controlli strict (chiavi mancanti, 6 lingue `translated`, placeholder coerenti, niente `%d` nudo) e advisory (lunghezze, orfane), glossario TCG in `Docs/architecture/localization-glossary.md`; catalogo a 711 chiavi in 6 lingue dopo le feature nuove.
+- **Confronto varianti A/B** · Disponibile in PR #14, da verificare su Mac — nella competizione del mazzo: due varianti affiancate con record, n, intervallo di Wilson 95%, split primo/secondo e diff delle liste; confronto descrittivo dichiarato, nessun verdetto statistico forzato (sovrapposizione degli intervalli e avviso campione piccolo espliciti).
+- **Piano acquisti con budget** · Disponibile in PR #14, da verificare su Mac — sulla lista carte mancanti: budget EUR persistito, stime solo dai prezzi Cardmarket già salvati in app per la stampa di riferimento (cache locale, nessuna conversione valuta, carte senza prezzo EUR dichiarate e fuori dal totale, disclaimer spedizione/commissioni), righe ordinate per costo stimato con marcatura nel/oltre budget, link di ricerca CardTrader e Cardmarket per carta (solo URL aperti nel browser, nessuno scraping e nessun prezzo marketplace mostrato).
+- **Calendario personale leghe/tornei** · Disponibile in PR #14, da verificare su Mac/device — eventi personali CRUD (titolo, tipo, inizio, luogo, note, mazzo) salvati solo sul dispositivo (fuori da backup e iCloud, dichiarato in UI), promemoria locali opt-in per evento (1 ora/1 giorno/1 settimana, permesso chiesto solo all'attivazione, negato = evento salvato senza promemoria), entry in Home con prossimo evento e widget alimentato dagli eventi futuri.
+- **Export statistiche CSV/PDF** · Disponibile in PR #14, da verificare su Mac — dalla competizione del mazzo via ShareLink: stesse righe aggregate (varianti, mazzo, avversari, eventi, primo/secondo) in CSV con header stabili e in PDF, ogni riga con n e intervallo di Wilson 95%.
+- **Ban list** · Import manuale validato disponibile in PR #14, automatica saltata dichiarata — nessuna API stabile verificata (pokemon.com solo HTML, Limitless senza endpoint ban, flag TCGDex a livello di set): niente scraping fragile e nessun ban inventato, l'app non spedisce nessuna lista. In Impostazioni si importa un JSON schema v1 validato strict (errori tipizzati, niente import parziali), applicato subito a legalità/badge/filtri; contenuto responsabilità di chi importa. Dettagli in `Docs/architecture/ban-list.md`.
 
 Le idee di interfaccia e fondazione sono raccolte nella [Frontend Roadmap](../tasks/frontend-roadmap.md). I dettagli dei flussi sono in [Collezione](../04%20Features/Collection.md), [Mazzi](../04%20Features/Decks.md) e [Ricerca](../04%20Features/Search.md).

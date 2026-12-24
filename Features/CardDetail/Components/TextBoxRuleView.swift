@@ -1,6 +1,9 @@
+import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct TextBoxRuleView: View {
+    @Environment(\.appTheme) private var appTheme
     let title: String?
     let subtitle: String
     let text: String?
@@ -12,28 +15,28 @@ struct TextBoxRuleView: View {
                 HStack(spacing: 6) {
                     Text(title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PTLColors.primaryText)
+                        .foregroundStyle(appTheme.palette.textPrimary)
 
                     if showRulePill {
-                        Text(verbatim: "Regola")
+                        Text(L10n.CardDetail.rule)
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color(.secondarySystemFill))
+                            .background(appTheme.palette.surfaceMuted)
                             .clipShape(Capsule())
                     }
                 }
             } else if !showRulePill {
                 Text(subtitle)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
 
             if let text, !text.isEmpty {
-                Text(text)
+                Text(verbatim: CardRuleDisplayText.plainText(text))
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

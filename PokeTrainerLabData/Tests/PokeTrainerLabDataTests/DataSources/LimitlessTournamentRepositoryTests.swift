@@ -1,26 +1,46 @@
 import Foundation
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
-final class LimitlessTournamentRepositoryTests: XCTestCase {
+@Suite(.serialized)
+final class LimitlessTournamentRepositoryTests {
+    @Test
     func testPublicAPIMapsStandingsAndPreservesCollectorNumbers() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [LimitlessFixtureProtocol.self]
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
         let repository = LimitlessTournamentRepository(session: session)
-        let page = try await repository.tournaments(page: 1)
-        XCTAssertFalse(page.hasMore)
-        let event = try XCTUnwrap(page.events.first)
-        XCTAssertEqual(event.players, 3)
+        let page = try await repository.tournaments(format: .standard, page: 1)
+        #expect(!(page.hasMore))
+        let event = try #require(page.events.first)
+        #expect((event.players) == 3)
         let standings = try await repository.standings(tournamentID: event.id)
-        XCTAssertEqual(standings.map(\.placing), [1, 2, nil])
-        XCTAssertEqual(standings[0].decklist.map(\.collectorNumber), ["001", "086"])
-        XCTAssertEqual(standings[0].decklist.map(\.section), [.pokemon, .energy])
-        XCTAssertEqual(standings[0].record?.wins, 4)
-        XCTAssertTrue(standings[1].decklist.isEmpty)
+        #expect((standings.map(\.placing)) == [1, 2, nil])
+        #expect((standings[0].decklist.map(\.collectorNumber)) == ["001", "086"])
+        #expect((standings[0].decklist.map(\.section)) == [.pokemon, .energy])
+        #expect((standings[0].record?.wins) == 4)
+        #expect(standings[1].decklist.isEmpty)
     }
 
+    @Test
+    func testExpandedAndGLCQueriesFilterMismatchedFormats() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [LimitlessFixtureProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let repository = LimitlessTournamentRepository(session: session)
+        let expanded = try await repository.tournaments(format: .expanded, page: 1)
+        #expect((expanded.events.map(\.name)) == ["Expanded event"])
+        #expect((expanded.events.first?.format) == .expanded)
+        let glc = try await repository.tournaments(format: .gymLeaderChallenge, page: 1)
+        #expect((glc.events.map(\.format)) == [.gymLeaderChallenge])
+        // Cached per format: the Standard page is a different entry.
+        let standard = try await repository.tournaments(format: .standard, page: 1)
+        #expect((standard.events.first?.format) == .standard)
+    }
+
+    @Test
     func testRateLimitStopsAdditionalRequestsUntilRetryWindow() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [LimitlessFixtureProtocol.self]
@@ -29,8 +49,8 @@ final class LimitlessTournamentRepositoryTests: XCTestCase {
         let repository = LimitlessTournamentRepository(session: session)
         for page in [3, 1] {
             do {
-                _ = try await repository.tournaments(page: page)
-                XCTFail("Expected the rate limit to apply")
+                _ = try await repository.tournaments(format: .standard, page: page)
+                Issue.record(Comment(rawValue: "Expected the rate limit to apply"))
             } catch LimitlessTournamentRepository.APIError.rateLimited {
                 continue
             }
@@ -69,6 +89,20 @@ private final class LimitlessFixtureProtocol: URLProtocol, @unchecked Sendable {
                }},
               {"player":"first","name":"First","placing":3}
             ]
+            """
+        case ("/api/tournaments", "game=PTCG&format=EXPANDED&limit=50&page=1"):
+            status = 200
+            body = """
+            [{"id":"\(Self.tournamentID)","game":"PTCG","format":"EXPANDED",
+            "name":"Expanded event","date":"2026-12-16T00:00:00.000Z","players":9},
+            {"id":"\(Self.tournamentID)","game":"PTCG","format":"STANDARD",
+            "name":"Wrong format","date":"2026-12-16T00:00:00.000Z","players":9}]
+            """
+        case ("/api/tournaments", "game=PTCG&format=GLC&limit=50&page=1"):
+            status = 200
+            body = """
+            [{"id":"\(Self.tournamentID)","game":"PTCG","format":"GLC",
+            "name":"GLC event","date":"2026-12-16T00:00:00.000Z","players":5}]
             """
         case ("/api/tournaments", "game=PTCG&format=STANDARD&limit=50&page=3"):
             status = 429

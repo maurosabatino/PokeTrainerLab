@@ -1,13 +1,15 @@
 import PokeTrainerLabDomain
 import SwiftUI
 import UniformTypeIdentifiers
+import PokeTrainerLabDesignSystem
 
 struct CollectionImportView: View {
+    @Environment(\.appTheme) private var appTheme
     @State private var viewModel: CollectionImportViewModel
     @State private var showFilePicker = false
     @State private var selectedURL: URL?
     private let onImported: () -> Void
-    private let languages = ["it-IT", "en-US", "fr-FR", "de-DE", "es-ES", "pt-BR"].map(CardLanguage.init(identifier:))
+    private let languages = ["it-IT", "en-US", "fr-FR", "de-DE", "es-ES", "pt-BR", "ja-JP"].map(CardLanguage.init(identifier:))
 
     init(
         repository: CollectionImportRepository,
@@ -26,7 +28,7 @@ struct CollectionImportView: View {
         List {
             Section {
                 Text(L10n.CollectionImport.description)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 Picker(L10n.CollectionImport.language, selection: Bindable(viewModel).language) {
                     ForEach(languages, id: \.identifier) { language in
                         Text(language.displayName).tag(language)
@@ -41,7 +43,7 @@ struct CollectionImportView: View {
                 }
                 .disabled(viewModel.isWorking)
                 if let filename = viewModel.filename {
-                    Text(verbatim: filename).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                    Text(verbatim: filename).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
                 }
             } footer: {
                 Text(L10n.CollectionImport.mergeExplanation)
@@ -50,7 +52,7 @@ struct CollectionImportView: View {
                 Section { ProgressView(L10n.CollectionImport.working) }
             }
             if let error = viewModel.errorMessage {
-                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(PTLColors.warning) }
+                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(appTheme.palette.warning) }
             }
             if let plan = viewModel.plan {
                 preview(plan)
@@ -86,11 +88,20 @@ struct CollectionImportView: View {
             Section(L10n.CollectionImport.preview) {
                 LabeledContent(L10n.CollectionImport.printings, value: plan.ownerships.count.formatted())
                 LabeledContent(L10n.CollectionImport.copies, value: plan.copiesCount.formatted())
-                LabeledContent(L10n.CollectionImport.skipped, value: plan.skippedRows.formatted())
+                LabeledContent(L10n.CollectionImport.totalRows, value: plan.totalRows.formatted())
+                LabeledContent(L10n.CollectionImport.zeroQuantity, value: plan.zeroQuantityRows.formatted())
+                LabeledContent(
+                    L10n.CollectionImport.nonCollection, value: plan.nonCollectionRows.formatted()
+                )
+                LabeledContent(L10n.CollectionImport.ledgerEntries, value: plan.ledgerEntries.count.formatted())
+                LabeledContent(
+                    L10n.CollectionImport.syntheticVariants,
+                    value: plan.syntheticVariantIDs.count.formatted()
+                )
                 LabeledContent(L10n.CollectionImport.unresolved, value: plan.issues.count.formatted())
                 if viewModel.didImport {
                     Label(L10n.CollectionImport.success, systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(PTLColors.success)
+                        .foregroundStyle(appTheme.palette.success)
                 } else {
                     Button(L10n.CollectionImport.confirm) {
                         Task {
@@ -104,8 +115,8 @@ struct CollectionImportView: View {
                 }
             }
             if !plan.cards.isEmpty {
-                Section(L10n.CollectionImport.printings) {
-                    ForEach(plan.cards) { card in
+                Section {
+                    ForEach(Array(plan.cards.prefix(100))) { card in
                         HStack {
                             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                                 Text(card.name)
@@ -116,13 +127,15 @@ struct CollectionImportView: View {
                                     ].joined(separator: " · ")
                                 )
                                 .font(.caption)
-                                .foregroundStyle(PTLColors.secondaryText)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                             }
                             Spacer()
                             Text(counts[card.id]?.copiesCount ?? 0, format: .number)
                                 .monospacedDigit()
                         }
                     }
+                } header: {
+                    Text(verbatim: "\(L10n.CollectionImport.printings) · \(plan.cards.count.formatted())")
                 }
             }
             if !plan.issues.isEmpty {
@@ -130,7 +143,11 @@ struct CollectionImportView: View {
                     ForEach(Array(plan.issues.prefix(50))) { issue in
                         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                             Text(verbatim: "\(issue.line) · \(issue.name)")
-                            Text(reason(issue.reason)).font(.caption).foregroundStyle(PTLColors.secondaryText)
+                            Text(reason(issue.reason)).font(.caption).foregroundStyle(appTheme.palette.textSecondary)
+                            if !issue.detail.isEmpty {
+                                Text(verbatim: issue.detail).font(.caption2)
+                                    .foregroundStyle(appTheme.palette.textSecondary)
+                            }
                         }
                     }
                 } header: { Text(L10n.CollectionImport.unresolved) }
@@ -144,6 +161,7 @@ struct CollectionImportView: View {
         case .invalidRow: L10n.CollectionImport.invalidRow
         case .unsupportedLanguage: L10n.CollectionImport.unsupportedLanguage
         case .cardNotFound: L10n.CollectionImport.cardNotFound
+        case .variantNotFound: L10n.CollectionImport.variantNotFound
         }
     }
 }

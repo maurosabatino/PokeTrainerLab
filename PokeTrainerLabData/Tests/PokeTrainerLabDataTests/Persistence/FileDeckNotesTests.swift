@@ -1,9 +1,11 @@
 import Foundation
 import PokeTrainerLabDomain
-import XCTest
+import Testing
 @testable import PokeTrainerLabData
 
-final class FileDeckNotesTests: XCTestCase {
+@Suite(.serialized)
+final class FileDeckNotesTests {
+    @Test
     func testNotesPersistAlongsideLegacyDecksAndAreDeletedWithTheirDeck() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -25,8 +27,8 @@ final class FileDeckNotesTests: XCTestCase {
         let repository = FileDeckRepository(fileURL: file)
         let legacyDeck = try await repository.deck(id: first.id)
         let legacyNote = try await repository.note(for: first.id)
-        XCTAssertEqual(legacyDeck, first)
-        XCTAssertNil(legacyNote)
+        #expect(legacyDeck == first)
+        #expect(legacyNote == nil)
 
         try await repository.save(second)
         let note = DeckNote(deckID: first.id, body: "Turn one\nSet up the Bench.", updatedAt: .distantPast)
@@ -40,18 +42,18 @@ final class FileDeckNotesTests: XCTestCase {
 
         let reopened = FileDeckRepository(fileURL: file)
         let reloadedNote = try await reopened.note(for: first.id)
-        XCTAssertEqual(reloadedNote, note)
+        #expect(reloadedNote == note)
         try await reopened.delete(id: first.id)
         let deletedNote = try await reopened.note(for: first.id)
         let retainedNote = try await reopened.note(for: second.id)
-        XCTAssertNil(deletedNote)
-        XCTAssertEqual(retainedNote?.title, otherNote.title)
+        #expect(deletedNote == nil)
+        #expect((retainedNote?.title) == (otherNote.title))
 
         do {
             try await reopened.save(note)
-            XCTFail("Saving a note for a deleted deck should fail")
+            Issue.record(Comment(rawValue: "Saving a note for a deleted deck should fail"))
         } catch FileDeckRepositoryError.deckNotFound(let id) {
-            XCTAssertEqual(id, first.id)
+            #expect(id == (first.id))
         }
     }
 }

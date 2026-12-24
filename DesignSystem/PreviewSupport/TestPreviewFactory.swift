@@ -1,6 +1,8 @@
 import Foundation
 import PokeTrainerLabDomain
 
+/// Preview fixture with an invented creature: no official names or artwork
+/// in previews/mockups. Real card images come from catalog data at runtime.
 enum TestPreviewFactory {
     static func card() -> PokemonCard {
         PokemonCard(
@@ -9,14 +11,14 @@ enum TestPreviewFactory {
                 variantID: "preview_001",
                 functionalCardID: "preview_functional_001",
                 deckLimitID: "preview_decklimit_001",
-                localizedNameKey: "preview_spinarak",
+                localizedNameKey: "preview_foglietta",
                 archetypeID: "preview_archetype_001"
             ),
-            name: "Spinarak",
+            name: "Foglietta",
             cardType: .pokemon,
             language: CardLanguage.appDefault,
-            setCode: "me3",
-            setAbbreviation: "MEE",
+            setCode: "preview",
+            setAbbreviation: "PRV",
             setIcon: nil,
             regulationMark: nil,
             collectorNumber: CollectorNumber(
@@ -34,7 +36,7 @@ enum TestPreviewFactory {
                 rawSubtype: nil
             ),
             images: CardImages(
-                front: URL(string: "https://storage.googleapis.com/malie-io/tcgl/cards/me3/it_IT/me3_1.png"),
+                front: nil,
                 foil: nil,
                 etch: nil
             ),

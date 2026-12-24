@@ -1,7 +1,10 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerDataCLI
 
-final class MarkdownDataQualityReportRendererTests: XCTestCase {
+@Suite(.serialized)
+final class MarkdownDataQualityReportRendererTests {
+    @Test
     func test_render_containsRequiredSections() {
         let report = DataQualityReport(
             databasePath: "test.sqlite",
@@ -64,10 +67,10 @@ final class MarkdownDataQualityReportRendererTests: XCTestCase {
 
         let markdown = MarkdownDataQualityReportRenderer().render(report)
 
-        XCTAssertTrue(markdown.contains("## Summary"))
-        XCTAssertTrue(markdown.contains("## Errors"))
-        XCTAssertTrue(markdown.contains("## Warnings"))
-        XCTAssertTrue(markdown.contains("## Language Fallback Analysis"))
-        XCTAssertTrue(markdown.contains("## SQL Debug Queries"))
+        #expect(markdown.contains("## Summary"))
+        #expect(markdown.contains("## Errors"))
+        #expect(markdown.contains("## Warnings"))
+        #expect(markdown.contains("## Language Fallback Analysis"))
+        #expect(markdown.contains("## SQL Debug Queries"))
     }
 }

@@ -1,4 +1,6 @@
-import XCTest
+import Foundation
+import GRDB
+import Testing
 import PokeTrainerLabDomain
 @testable import PokeTrainerLabData
 
@@ -70,8 +72,8 @@ private actor MockDataSource: CardDataSource, CardPricingDataSource {
     }
 }
 
-final class SyncOrchestratorTests: XCTestCase {
-
+@Suite(.serialized)
+final class SyncOrchestratorTests {
     private let english = CardLanguage.english
     private let italian = CardLanguage(identifier: "it-IT")
 
@@ -114,6 +116,7 @@ final class SyncOrchestratorTests: XCTestCase {
         )
     }
 
+    @Test
     func test_syncCatalog_persistsForRequestedLanguages() async throws {
         let database = try AppDatabase.inMemory()
         let series = [Series(id: "sv", name: "SV", numberOfSet: 20, sortOrder: 0)]
@@ -130,11 +133,12 @@ final class SyncOrchestratorTests: XCTestCase {
 
         let result = await orchestrator.syncCatalog(languages: [english, italian])
 
-        XCTAssertEqual(result.failures, [])
-        XCTAssertEqual(result.cardsUpserted, 2, "one EN card + one IT card persisted")
-        XCTAssertEqual(result.setsUpserted, 2)
+        #expect((result.failures) == [])
+        #expect((result.cardsUpserted) == 2, Comment(rawValue: "one EN card + one IT card persisted"))
+        #expect((result.setsUpserted) == 2)
     }
 
+    @Test
     func test_syncCatalog_isolatesPerLanguageFailures() async throws {
         let database = try AppDatabase.inMemory()
 
@@ -173,11 +177,12 @@ final class SyncOrchestratorTests: XCTestCase {
         }
         let orchestrator = SyncOrchestrator(dataSource: PartialFail(), database: database)
         let result = await orchestrator.syncCatalog(languages: [CardLanguage(identifier: "it-IT"), .english])
-        XCTAssertEqual(result.failures.count, 1)
-        XCTAssertEqual(result.failures.first?.language.identifier, "it-IT")
-        XCTAssertEqual(result.setsUpserted, 1, "English pass should still run")
+        #expect((result.failures.count) == 1)
+        #expect((result.failures.first?.language.identifier) == "it-IT")
+        #expect((result.setsUpserted) == 1, Comment(rawValue: "English pass should still run"))
     }
 
+    @Test
     func test_syncCatalog_secondRunSkipsUnchangedEntities() async throws {
         let database = try AppDatabase.inMemory()
         let series = [Series(id: "sv", name: "SV", numberOfSet: 20, sortOrder: 0)]
@@ -193,27 +198,65 @@ final class SyncOrchestratorTests: XCTestCase {
         _ = await orchestrator.syncCatalog(languages: [english])
         let second = await orchestrator.syncCatalog(languages: [english])
 
-        XCTAssertEqual(second.cardsUpserted, 0)
-        XCTAssertEqual(second.cardsSkipped, 1)
-        XCTAssertEqual(second.setsUpserted, 0)
-        XCTAssertEqual(second.setsSkipped, 1)
+        #expect((second.cardsUpserted) == 0)
+        #expect((second.cardsSkipped) == 1)
+        #expect((second.setsUpserted) == 0)
+        #expect((second.setsSkipped) == 1)
     }
 
+    @Test
     func test_syncCards_singleSetAndLanguage() async throws {
         let database = try AppDatabase.inMemory()
-        let setRepo = try XCTUnwrap(database.cardSetRepository as? GRDBCardSetRepository)
+        let setRepo = try #require(database.cardSetRepository as? GRDBCardSetRepository)
         try await setRepo.upsert([makeSet("sv10", language: english)])
         let cards = [makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)]
         let mock = MockDataSource(cardsBySetAndLanguage: ["sv10": [english: cards]])
         let orchestrator = SyncOrchestrator(dataSource: mock, database: database)
         let result = await orchestrator.syncCards(setCode: "sv10", language: english)
-        XCTAssertEqual(result.cardsUpserted, 1)
-        XCTAssertTrue(result.failures.isEmpty)
+        #expect((result.cardsUpserted) == 1)
+        #expect(result.failures.isEmpty)
     }
 
+    @Test
+    func test_syncCards_readsMissingPinnedArchetypeWithoutChangingOwnership() async throws {
+        let database = try AppDatabase.inMemory()
+        let setRepo = try #require(database.cardSetRepository as? GRDBCardSetRepository)
+        try await setRepo.upsert([makeSet("30th", language: italian)])
+        let detail = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: Data("""
+        {"id":"30th-001","localId":"001","name":"Exeggcute","category":"Pokemon",
+         "variants":{"normal":true},"hp":50,"set":{"id":"30th","name":"30th Celebration"}}
+        """.utf8))
+        let cards = TCGDexMapper.mapCards(
+            englishDetail: detail, localizedDetail: detail, language: italian,
+            fallbackSetCode: "30th", fallbackSetAbbreviation: "30C"
+        )
+        let card = try #require(cards.first)
+        #expect(card.identity.archetypeID == "0x8ec0aeb3")
+        try await database.dbWriter.write { db in
+            var stale = RecordMappers.record(from: card)
+            stale.archetypeID = nil
+            try stale.insert(db)
+            try RecordMappers.record(from: CardOwnership(variantID: card.id, copiesCount: 2)).insert(db)
+        }
+        let source = MockDataSource(cardsBySetAndLanguage: ["30th": [italian: cards]])
+        let orchestrator = SyncOrchestrator(dataSource: source, database: database)
+        let result = await orchestrator.syncCards(setCode: "30th", language: italian)
+        #expect(result.failures.isEmpty)
+        // The warm read resolves the exact family before sync delta comparison.
+        #expect(result.cardsUpserted == 0)
+        let refreshed = try await database.cardRepository.card(id: card.id, language: italian)
+        #expect(refreshed.identity == card.identity)
+        let ownership = try await database.cardOwnershipRepository.ownership(for: card.id)
+        #expect(ownership?.copiesCount == 2)
+        let repeated = await orchestrator.syncCards(setCode: "30th", language: italian)
+        #expect(repeated.failures.isEmpty)
+        #expect(repeated.cardsUpserted == 0)
+    }
+
+    @Test
     func test_syncCards_persistsPricingWhenDataSourceProvidesIt() async throws {
         let database = try AppDatabase.inMemory()
-        let setRepo = try XCTUnwrap(database.cardSetRepository as? GRDBCardSetRepository)
+        let setRepo = try #require(database.cardSetRepository as? GRDBCardSetRepository)
         try await setRepo.upsert([makeSet("sv10", language: english)])
         let card = makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)
         let pricing = CardPricing(
@@ -239,19 +282,20 @@ final class SyncOrchestratorTests: XCTestCase {
 
         let result = await orchestrator.syncCards(setCode: "sv10", language: english)
 
-        XCTAssertEqual(result.cardsUpserted, 1)
-        XCTAssertTrue(result.failures.isEmpty)
+        #expect((result.cardsUpserted) == 1)
+        #expect(result.failures.isEmpty)
         let storedPricing = try await database.cardPricingRepository.pricing(for: card.id)
-        XCTAssertEqual(storedPricing, pricing)
+        #expect(storedPricing == pricing)
         let pricingCalls = await mock.pricingCalls
-        XCTAssertEqual(pricingCalls.count, 1)
-        XCTAssertEqual(pricingCalls.first?.setCode, "sv10")
-        XCTAssertEqual(pricingCalls.first?.language, english)
+        #expect((pricingCalls.count) == 1)
+        #expect((pricingCalls.first?.setCode) == "sv10")
+        #expect((pricingCalls.first?.language) == english)
     }
 
+    @Test
     func test_syncCards_partialDetailFailures_areAggregatedAndSetIsNotComplete() async throws {
         let database = try AppDatabase.inMemory()
-        let setRepo = try XCTUnwrap(database.cardSetRepository as? GRDBCardSetRepository)
+        let setRepo = try #require(database.cardSetRepository as? GRDBCardSetRepository)
         try await setRepo.upsert([makeSet("sv10", language: english)])
         let obtained = makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)
         let logger = CapturingLogger()
@@ -263,23 +307,24 @@ final class SyncOrchestratorTests: XCTestCase {
 
         let result = await orchestrator.syncCards(setCode: "sv10", language: english)
 
-        XCTAssertEqual(result.cardsUpserted, 1, "obtained cards are still persisted")
-        XCTAssertTrue(result.isPartial)
-        XCTAssertFalse(result.isComplete, "a set below the completeness threshold is not complete")
-        XCTAssertTrue(result.hasFailures, "existing hasFailures callers must not checkpoint this set")
-        XCTAssertEqual(result.failures.count, 1)
-        XCTAssertEqual(result.failures.first?.stage, .cards)
-        XCTAssertEqual(result.failures.first?.setCode, "sv10")
-        let cardsCoverage = try XCTUnwrap(result.coverage.first { $0.scope == .cards })
-        XCTAssertEqual(cardsCoverage.expectedCount, 2)
-        XCTAssertEqual(cardsCoverage.obtainedCount, 1)
-        XCTAssertEqual(cardsCoverage.language, english)
-        XCTAssertEqual(result.detailFailures.map(\.itemID), ["sv10-2"])
-        XCTAssertTrue(logger.warnings.contains { $0.contains("Partial sync") && $0.contains("sv10") })
+        #expect((result.cardsUpserted) == 1, Comment(rawValue: "obtained cards are still persisted"))
+        #expect(result.isPartial)
+        #expect(!(result.isComplete), Comment(rawValue: "a set below the completeness threshold is not complete"))
+        #expect(result.hasFailures, Comment(rawValue: "existing hasFailures callers must not checkpoint this set"))
+        #expect((result.failures.count) == 1)
+        #expect((result.failures.first?.stage) == .cards)
+        #expect((result.failures.first?.setCode) == "sv10")
+        let cardsCoverage = try #require(result.coverage.first { $0.scope == .cards })
+        #expect((cardsCoverage.expectedCount) == 2)
+        #expect((cardsCoverage.obtainedCount) == 1)
+        #expect((cardsCoverage.language) == english)
+        #expect((result.detailFailures.map(\.itemID)) == ["sv10-2"])
+        #expect(logger.warnings.contains { $0.contains("Partial sync") && $0.contains("sv10") })
         let persisted = try await database.cardRepository.cards()
-        XCTAssertEqual(persisted.map(\.id), [obtained.id])
+        #expect((persisted.map(\.id)) == [obtained.id])
     }
 
+    @Test
     func test_syncCards_partialAboveCustomThreshold_isPartialButComplete() async throws {
         let database = try AppDatabase.inMemory()
         let obtained = makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)
@@ -291,12 +336,13 @@ final class SyncOrchestratorTests: XCTestCase {
 
         let result = await orchestrator.syncCards(setCode: "sv10", language: english)
 
-        XCTAssertTrue(result.isPartial, "the gap stays visible above the threshold")
-        XCTAssertTrue(result.isComplete)
-        XCTAssertTrue(result.failures.isEmpty)
-        XCTAssertEqual(result.detailFailures.map(\.itemID), ["sv10-2"])
+        #expect(result.isPartial, Comment(rawValue: "the gap stays visible above the threshold"))
+        #expect(result.isComplete)
+        #expect(result.failures.isEmpty)
+        #expect((result.detailFailures.map(\.itemID)) == ["sv10-2"])
     }
 
+    @Test
     func test_syncCards_pricingFailure_isBestEffortPartialAndLogged() async throws {
         let database = try AppDatabase.inMemory()
         let card = makeCard(baseID: "sv10-1", name: "Bulbasaur", setCode: "sv10", language: english)
@@ -309,14 +355,14 @@ final class SyncOrchestratorTests: XCTestCase {
 
         let result = await orchestrator.syncCards(setCode: "sv10", language: english)
 
-        XCTAssertEqual(result.cardsUpserted, 1)
-        XCTAssertTrue(result.isPartial)
-        XCTAssertTrue(result.isComplete, "pricing must not block card completeness")
-        XCTAssertTrue(result.failures.isEmpty)
-        let pricingCoverage = try XCTUnwrap(result.coverage.first { $0.scope == .pricing })
-        XCTAssertTrue(pricingCoverage.isPartial)
-        XCTAssertEqual(pricingCoverage.requirement, .bestEffort)
-        XCTAssertTrue(logger.warnings.contains { $0.contains("Pricing sync failed") })
+        #expect((result.cardsUpserted) == 1)
+        #expect(result.isPartial)
+        #expect(result.isComplete, Comment(rawValue: "pricing must not block card completeness"))
+        #expect(result.failures.isEmpty)
+        let pricingCoverage = try #require(result.coverage.first { $0.scope == .pricing })
+        #expect(pricingCoverage.isPartial)
+        #expect((pricingCoverage.requirement) == .bestEffort)
+        #expect(logger.warnings.contains { $0.contains("Pricing sync failed") })
     }
 }
 

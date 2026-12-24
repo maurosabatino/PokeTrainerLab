@@ -1,6 +1,6 @@
 import Foundation
 
-enum ExpansionSortMode: String, CaseIterable, Codable, Hashable {
+enum ExpansionSortMode: String, CaseIterable, Codable, Hashable, Sendable {
     case collectorNumber
     case name
     case cardType

@@ -107,7 +107,7 @@ public enum CardTagBuilder {
     }
 
     private static func containsAny(_ text: String, keywords: [String]) -> Bool {
-        keywords.contains { text.contains($0.normalizedForSearch) }
+        keywords.contains { text.contains($0) }
     }
 }
 
@@ -119,5 +119,5 @@ private enum TextKeywords {
         .switching: ["scambia", "switch", "panchina", "bench"],
         .healing: ["cura", "guarisci", "healing", "heal"],
         .disruption: ["scarta", "discard", "avversario", "opponent"]
-    ]
+    ].mapValues { $0.map(\.normalizedForSearch) }
 }

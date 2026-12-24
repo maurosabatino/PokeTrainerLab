@@ -1,7 +1,9 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct SearchFilterSheet: View {
+    @Environment(\.appTheme) private var appTheme
     let activeFiltersCount: Int
     let selectedCardType: CardType?
     let selectedTags: Set<CompetitiveTag>
@@ -19,7 +21,7 @@ struct SearchFilterSheet: View {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                     PTLSettingsSectionCard(
                         systemImage: "line.3.horizontal.decrease",
-                        title: "Filtri",
+                        title: L10n.Search.Filters.title,
                         subtitle: filtersSubtitle
                     ) {
                         VStack(alignment: .leading, spacing: PTLSpacing.md) {
@@ -39,18 +41,18 @@ struct SearchFilterSheet: View {
                 .padding(.top, PTLSpacing.sm)
                 .padding(.bottom, PTLSpacing.xl)
             }
-            .background(PTLColors.appBackground)
-            .navigationTitle("Filtri")
+            .background(appTheme.palette.background)
+            .navigationTitle(L10n.Search.Filters.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if activeFiltersCount > 0 {
-                        Button("Reset") { onResetFilters() }
+                        Button(L10n.Common.reset) { onResetFilters() }
                     }
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fine") { dismiss() }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.Common.done) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }
@@ -63,10 +65,10 @@ struct SearchFilterSheet: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             Text(L10n.Search.formatTitle)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .textCase(.uppercase)
 
-            HStack(spacing: PTLSpacing.xs) {
+            PTLChipFlow() {
                 formatChip(title: L10n.Search.formatAll, formatFilter: .all)
                 formatChip(title: L10n.Search.formatStandard, formatFilter: .standard)
                 formatChip(title: L10n.Search.formatExpanded, formatFilter: .expanded)
@@ -85,12 +87,10 @@ struct SearchFilterSheet: View {
 
     private var filtersSubtitle: String {
         guard activeFiltersCount > 0 else {
-            return "Raffina per tipo carta, trainer e caratteristiche di gioco."
+            return L10n.Search.Filters.subtitle
         }
 
-        return activeFiltersCount == 1
-            ? "1 filtro attivo"
-            : "\(activeFiltersCount) filtri attivi"
+        return L10n.Search.Filters.active(activeFiltersCount)
     }
 }
 

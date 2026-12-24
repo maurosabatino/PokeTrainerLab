@@ -1,10 +1,13 @@
 import PokeTrainerLabData
 import PokeTrainerLabDomain
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLab
 
 @MainActor
-final class HomeViewModelTests: XCTestCase {
+@Suite(.serialized)
+final class HomeViewModelTests {
+    @Test
     func test_activeDeckValidation_usesCompetitiveFormatFromProfile() async throws {
         let catalog = [Self.basicEnergy, Self.rotatedPokemon]
         let deck = Deck(name: "Test", cards: [
@@ -26,26 +29,27 @@ final class HomeViewModelTests: XCTestCase {
 
         let standardModel = try makeViewModel(catalog: catalog, decks: [deck], format: .standard)
         await standardModel.load()
-        XCTAssertEqual(standardModel.activeDeckValidationFormat, .standard)
-        XCTAssertFalse(standardModel.isActiveDeckValid)
-        XCTAssertTrue(standardModel.activeDeckValidationIssues.contains {
+        #expect((standardModel.activeDeckValidationFormat) == .standard)
+        #expect(!(standardModel.isActiveDeckValid))
+        #expect(standardModel.activeDeckValidationIssues.contains {
             if case .illegalInFormat = $0 { return true }
             return false
         })
 
         let expandedModel = try makeViewModel(catalog: catalog, decks: [deck], format: .expanded)
         await expandedModel.load()
-        XCTAssertEqual(expandedModel.activeDeckValidationFormat, .expanded)
-        XCTAssertTrue(expandedModel.activeDeckValidationIssues.isEmpty)
-        XCTAssertTrue(expandedModel.isActiveDeckValid)
+        #expect((expandedModel.activeDeckValidationFormat) == .expanded)
+        #expect(expandedModel.activeDeckValidationIssues.isEmpty)
+        #expect(expandedModel.isActiveDeckValid)
     }
 
+    @Test
     func test_noDeck_hasNoValidationIssuesAndIsNotValid() async throws {
         let model = try makeViewModel(catalog: [Self.basicEnergy], decks: [], format: .standard)
         await model.load()
-        XCTAssertNil(model.activeDeck)
-        XCTAssertTrue(model.activeDeckValidationIssues.isEmpty)
-        XCTAssertFalse(model.isActiveDeckValid)
+        #expect((model.activeDeck) == nil)
+        #expect(model.activeDeckValidationIssues.isEmpty)
+        #expect(!(model.isActiveDeckValid))
     }
 
     private func makeViewModel(
@@ -55,8 +59,6 @@ final class HomeViewModelTests: XCTestCase {
     ) throws -> HomeViewModel {
         HomeViewModel(
             cardRepository: StubCardRepository(catalog: catalog),
-            cardSetRepository: StubHomeCardSetRepository(),
-            cardOwnershipRepository: StubCardOwnershipRepository(),
             deckRepository: StubDeckRepository(decks: decks),
             dashboardData: HomeDashboardDataAdapter(database: try AppDatabase.inMemory()),
             userProfileRepository: StubUserProfileRepository(
@@ -111,18 +113,6 @@ private struct StubCardRepository: CardRepository {
     func cards(setAbbreviation _: String, collectorNumber _: String, language _: CardLanguage) async throws -> [PokemonCard] {
         catalog
     }
-}
-
-private struct StubHomeCardSetRepository: CardSetRepository {
-    func sets(language _: CardLanguage) async throws -> [CardSet] { [] }
-    func setsBySeries(language _: CardLanguage) async throws -> [(Series, [CardSet])] { [] }
-}
-
-private struct StubCardOwnershipRepository: CardOwnershipRepository {
-    func ownerships() async throws -> [CardOwnership] { [] }
-    func ownership(for _: String) async throws -> CardOwnership? { nil }
-    func save(_: CardOwnership) async throws {}
-    func deleteOwnership(for _: String) async throws {}
 }
 
 private struct StubDeckRepository: DeckRepository {

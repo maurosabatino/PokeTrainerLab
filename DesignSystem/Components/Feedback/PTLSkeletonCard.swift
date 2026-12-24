@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct PTLSkeletonCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shimmerPhase: CGFloat = -1
+
     var body: some View {
         PTLCardContainer(
             padding: PTLSpacing.md,
@@ -25,6 +28,24 @@ struct PTLSkeletonCard: View {
                 Spacer()
             }
             .redacted(reason: .placeholder)
+            .overlay {
+                if !reduceMotion {
+                    LinearGradient(
+                        colors: [.clear, PTLColors.overlayText.opacity(0.18), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .offset(x: shimmerPhase * 320)
+                    .allowsHitTesting(false)
+                }
+            }
+            .clipped()
+            .task {
+                guard !reduceMotion else { return }
+                withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
+                    shimmerPhase = 1
+                }
+            }
         }
     }
 }

@@ -4,7 +4,7 @@ import PokeTrainerLabDomain
 /// Builds expansion- and slot-level ownership summaries from the domain use
 /// cases, extracted from `ExpansionViewModel` so the ViewModel only owns
 /// state and actions.
-struct ExpansionOwnershipSummaryBuilder {
+struct ExpansionOwnershipSummaryBuilder: Sendable {
     let buildExpansionMetadataUseCase: BuildExpansionMetadataUseCase
     let buildExpansionOwnershipSummaryUseCase: BuildExpansionOwnershipSummaryUseCase
     let buildSlotOwnershipSummaryUseCase: CardSlotOwnershipSummaryUseCase

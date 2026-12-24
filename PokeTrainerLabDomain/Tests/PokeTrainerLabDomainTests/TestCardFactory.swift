@@ -23,9 +23,12 @@ enum TestCardFactory {
         var pokemonStage: String? = "Basic"
         var retreatCost: Int? = 1
         var hp: Int? = 60
+        var dexIDs: [Int] = []
         var trainerSubtype: TrainerSubtype?
+        var language: CardLanguage = .english
         var attacks: [CardAttack] = []
         var abilities: [CardAbility] = []
+        var archetypeID: String?
     }
 
     static func make(_ config: Config = .init()) -> PokemonCard {
@@ -35,7 +38,8 @@ enum TestCardFactory {
             variantID: config.id,
             functionalCardID: funcID,
             deckLimitID: deckLimitID,
-            localizedNameKey: "loc_\(config.name.lowercased())"
+            localizedNameKey: "loc_\(config.name.lowercased())",
+            archetypeID: config.archetypeID
         )
         var rules: [CardRuleBlock] = config.attacks.map { .attack($0) }
         rules.append(contentsOf: config.abilities.map { .ability($0) })
@@ -44,7 +48,7 @@ enum TestCardFactory {
             identity: identity,
             name: config.name,
             cardType: config.cardType,
-            language: .english,
+            language: config.language,
             setCode: config.setCode,
             setAbbreviation: config.setAbbreviation,
             regulationMark: config.regulationMark,
@@ -59,7 +63,7 @@ enum TestCardFactory {
             sourceMetadata: CardSourceMetadata(provider: .tcgDex),
             images: CardImages(front: nil),
             pokemonDetails: config.cardType == .pokemon
-                ? PokemonDetails(stage: config.pokemonStage, hp: config.hp, retreatCost: config.retreatCost)
+                ? PokemonDetails(stage: config.pokemonStage, hp: config.hp, retreatCost: config.retreatCost, dexIDs: config.dexIDs)
                 : nil,
             trainerDetails: config.cardType == .trainer
                 ? TrainerDetails(subtype: config.trainerSubtype ?? .unknown, rawSubtype: nil)

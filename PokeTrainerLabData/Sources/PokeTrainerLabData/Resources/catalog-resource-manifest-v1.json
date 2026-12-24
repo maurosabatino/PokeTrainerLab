@@ -1,0 +1,268 @@
+{
+  "bundle": "PokeTrainerLabData",
+  "completeGlobalCatalog": false,
+  "resources": [
+    {
+      "bundleName": "malie-finishes-30th.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-30th.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "8a978c257871eb65f0645d98b5c9d6b009ddec14b22d8080a081c0c5dadf825e",
+      "size": 102341
+    },
+    {
+      "bundleName": "malie-finishes-me01.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-me01.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "d8ce4449dc347df93c1fe0c14f0c22891ecbbbf7cc76c7be35b4f16bf7620f8b",
+      "size": 139711
+    },
+    {
+      "bundleName": "malie-finishes-me02.5.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-me02.5.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "a82b83305347d5e80f60628f5aec212f83768555d0c0bf6130d78af0a1ae77c8",
+      "size": 144007
+    },
+    {
+      "bundleName": "malie-finishes-me02.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-me02.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "e7c917d847478c1c01facadace415d3ba25d1d873dde2596c2787e8a5ec389fc",
+      "size": 97419
+    },
+    {
+      "bundleName": "malie-finishes-me03.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-me03.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "afd74ab0cac0a06619eeba9baa4c185cc3beca467c43417b7b0d3be9f3931332",
+      "size": 90201
+    },
+    {
+      "bundleName": "malie-finishes-me04.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-me04.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "5fe84132e6f604b2e29688bc89c529d080ef313238cfbe18f5ffb42820114d4b",
+      "size": 89713
+    },
+    {
+      "bundleName": "malie-finishes-me05.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-me05.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "bbd63198e2fa31dedd9d28cb79794bd76f9de651250f644df522faa578d113ad",
+      "size": 89253
+    },
+    {
+      "bundleName": "malie-finishes-me06.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-me06.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "b2d57e31a37f047f19799a08b5f1ffbee9d3b9263c4cb63c1bcda1d5805d20a6",
+      "size": 97953
+    },
+    {
+      "bundleName": "malie-finishes-mee.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-mee.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "dd6493f7146f14ea883ed465398242ee467f6ac83a41947fed35f640179aa6f2",
+      "size": 5115
+    },
+    {
+      "bundleName": "malie-finishes-mep.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-mep.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "a530dce82e9eeea6e3e9eea4e5d2eb221e5cc8fd58b4a1648005e0654b1436e0",
+      "size": 85671
+    },
+    {
+      "bundleName": "malie-finishes-sv01.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv01.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "ffd530fe19e256d9b901cfe7dae85a271b281a25a5d0a4c9901d6c5b128da19c",
+      "size": 190441
+    },
+    {
+      "bundleName": "malie-finishes-sv02.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv02.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "17fcfa929dbd6707d78e005d417b3356f4e424b70081cbfe8f08f6bf3c4f58c5",
+      "size": 209451
+    },
+    {
+      "bundleName": "malie-finishes-sv03.5.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv03.5.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "300bcc8e60ef94371d891133aceaa6dd7b5496fbc55ed47ede0aaba2e3db29a9",
+      "size": 174185
+    },
+    {
+      "bundleName": "malie-finishes-sv03.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv03.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "5ec16386f8b6be8bfa529bd29f1766d9646e37f9aa160a86ef753d4b3d7b3dc6",
+      "size": 162907
+    },
+    {
+      "bundleName": "malie-finishes-sv04.5.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv04.5.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "a67684f805f29d927e46f57d1f3222133ed96572c74e28c89f29cc21e400547f",
+      "size": 223125
+    },
+    {
+      "bundleName": "malie-finishes-sv04.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv04.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "76d1cd59c8dab25d54ac5a33e7ff0d3473240e3c55f3127a0e3817b2cf3cca4c",
+      "size": 202949
+    },
+    {
+      "bundleName": "malie-finishes-sv05.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv05.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "77323f6ad0792aa5171f08b35ea6c93960876bc2fa7360a2cb99713333e01265",
+      "size": 160435
+    },
+    {
+      "bundleName": "malie-finishes-sv06.5.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv06.5.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "19ed89c3f4e1e18c94d0b7331df9350f570f1493fd87afe154d7d5c6afd47388",
+      "size": 82141
+    },
+    {
+      "bundleName": "malie-finishes-sv06.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv06.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "f863a8f298d73c0b1ff001f931f7d8f3191bb8669c92ed8465a3019e05ee4ae1",
+      "size": 168593
+    },
+    {
+      "bundleName": "malie-finishes-sv07.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv07.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "dde263d7a84b7086be5b1d844f4aa8304ea08e3b044e0ade0f513491a57b51a1",
+      "size": 129893
+    },
+    {
+      "bundleName": "malie-finishes-sv08.5.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv08.5.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "1c408e7605f442146d11381f1d179b5c332ffe648676f6855fc3dd4d99041222",
+      "size": 324541
+    },
+    {
+      "bundleName": "malie-finishes-sv08.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv08.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "fae6457b8dac4eac7152cf4db951eccc855464f025e05ca18b2e88d3e6b61bd9",
+      "size": 186441
+    },
+    {
+      "bundleName": "malie-finishes-sv09.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv09.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "f4178d66a5aabee2793459dfd14456472da628bdc2f9df9e473c2ce0c5e4bae8",
+      "size": 139081
+    },
+    {
+      "bundleName": "malie-finishes-sv10.5b.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv10.5b.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "7ada7aaf8e978aee754e7930779051451448451ed69356b2b003f5dcaa6a94ec",
+      "size": 270118
+    },
+    {
+      "bundleName": "malie-finishes-sv10.5w.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv10.5w.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "84cef3e1029a8d528602df8a16a11522e3c14bbc787ae4c97add60bd9d4dec3d",
+      "size": 271704
+    },
+    {
+      "bundleName": "malie-finishes-sv10.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-sv10.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "63684a916b752d50cb52daf8c4d767fa31de27c357e81548e6abf00e48d1977f",
+      "size": 187247
+    },
+    {
+      "bundleName": "malie-finishes-svp.json",
+      "kind": "overlay",
+      "path": "MalieFinishes/malie-finishes-svp.json",
+      "schema": "malieFinishes",
+      "schemaVersion": 1,
+      "sha256": "fb16dbcfb4d36d01e73101556cf01e0586058468150e7e1952cf5c1bc4a81c2f",
+      "size": 147051
+    },
+    {
+      "bundleName": "malie-historical-reprints-v1.json",
+      "kind": "index",
+      "path": "malie-historical-reprints-v1.json",
+      "schema": "malieReprints",
+      "schemaVersion": 1,
+      "sha256": "73b86a0ac8137f2e71a4ea71b3c09b2cdf166a738f7ed093800edbe327ace986",
+      "size": 8655
+    },
+    {
+      "bundleName": "malie-reprints-v1.json",
+      "kind": "index",
+      "path": "malie-reprints-v1.json",
+      "schema": "malieReprints",
+      "schemaVersion": 1,
+      "sha256": "bb2bbb6641412b0b922a80f5e9a962998e22896cb74ee87fad2577cd8c7b5882",
+      "size": 293220
+    }
+  ],
+  "schemaVersion": 1
+}

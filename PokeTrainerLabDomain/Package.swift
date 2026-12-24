@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "PokeTrainerLabDomain",
     platforms: [
-        .iOS(.v17),
+        .iOS("27.0"),
         .macOS(.v14)
     ],
     products: [
@@ -14,7 +14,8 @@ let package = Package(
     targets: [
         .target(
             name: "PokeTrainerLabDomain",
-            path: "Sources/PokeTrainerLabDomain"
+            path: "Sources/PokeTrainerLabDomain",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "PokeTrainerLabDomainTests",

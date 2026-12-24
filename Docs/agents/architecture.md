@@ -40,7 +40,7 @@ Located at `App/AppDependencyContainer.swift`. Public properties:
 | `syncStateRepository` | `SyncStateRepository` | UserDefaults-backed sync state |
 | `userProfileRepository` | `any UserProfileRepository` | UserProfile read/write |
 | `logger` | `AppLogger` | `ConsoleAppLogger` |
-| `imageDiskCache` | `ImageDiskCache?` | App-level image disk cache |
+| `imagePipeline` | `ImagePipeline?` | App-level image disk cache |
 | `database` | `AppDatabase` | GRDB handle, owned by Data package |
 | `cardDataSource` | `CardDataSource` | Remote data source — currently `TCGDexCardDataSource` |
 
@@ -51,7 +51,7 @@ Factory methods:
 - `makeCollectionImportFileLoader()` — Features-facing CSV file loader adapter
 - `makePreloadExpansionMetadataUseCase()`
 - `makeResolveExpansionMetadataUseCase()`
-- `makeImagePrefetchUseCase()` — returns `nil` when `imageDiskCache == nil`
+- `makeImagePrefetchUseCase()` — returns `nil` when `imagePipeline == nil`
 - `eraseDatabase()` — wipes all rows (Settings → Reset)
 
 ## AppEnvironment

@@ -65,44 +65,11 @@ public actor MalieCardDataSource: CardDataSource {
             throw CardDataSourceError.transport(message: message)
         }
 
-        // Localised payload is optional: when missing the English copy is
-        // returned as-is, ensuring the user at least sees something. The gap
-        // is still reported: absent translation = best-effort partial, failed
-        // fetch = required partial so the set remains retryable.
-        var coverage: [SyncCoverage] = []
-        let localizedCards: [MalieCardDTO]
-        if language == .english {
-            localizedCards = englishCards
-        } else {
-            switch try await loadSetCards(setCode: setCode, language: language, in: index) {
-            case let .payload(cards):
-                localizedCards = cards
-                coverage.append(SyncCoverage(
-                    scope: .localizedCards, language: language, setCode: setCode,
-                    expectedCount: englishCards.count,
-                    obtainedCount: min(cards.count, englishCards.count),
-                    failures: cards.count >= englishCards.count ? [] : [SyncDetailFailure(
-                        scope: .localizedCards, language: language, setCode: setCode,
-                        itemID: setCode, kind: .notFound,
-                        message: "Localised payload has \(cards.count)/\(englishCards.count) cards for \(setCode)"
-                    )],
-                    requirement: .bestEffort
-                ))
-            case .missing:
-                localizedCards = englishCards
-                coverage.append(localizedFailureCoverage(LocalizedFailure(
-                    setCode: setCode, language: language, expectedCount: englishCards.count,
-                    kind: .notFound, requirement: .bestEffort,
-                    message: "No localised payload for \(setCode) in \(language.identifier)"
-                )))
-            case let .failed(message):
-                localizedCards = englishCards
-                coverage.append(localizedFailureCoverage(LocalizedFailure(
-                    setCode: setCode, language: language, expectedCount: englishCards.count,
-                    kind: .transport, requirement: .required, message: message
-                )))
-            }
-        }
+        let localized = try await localizedCards(LocalizedRequest(
+            setCode: setCode, language: language, index: index, englishCards: englishCards
+        ))
+        let localizedCards = localized.cards
+        var coverage = localized.coverage
 
         // The Malie index entry for the language carries the abbreviation we want
         // to attach to every card. Falls back to upper-cased set code.
@@ -134,6 +101,59 @@ public actor MalieCardDataSource: CardDataSource {
             )
         }
         return SyncFetchOutcome(value: cards, coverage: coverage)
+    }
+
+    private struct LocalizedRequest {
+        let setCode: String
+        let language: CardLanguage
+        let index: MalieSetIndexDTO
+        let englishCards: [MalieCardDTO]
+    }
+
+    private struct LocalizedOutcome {
+        let cards: [MalieCardDTO]
+        let coverage: [SyncCoverage]
+    }
+
+    /// Localised payload is optional: when missing the English copy is
+    /// returned as-is, ensuring the user at least sees something. The gap
+    /// is still reported: absent translation = best-effort partial, failed
+    /// fetch = required partial so the set remains retryable.
+    private func localizedCards(_ request: LocalizedRequest) async throws -> LocalizedOutcome {
+        let englishCards = request.englishCards
+        let language = request.language
+        let setCode = request.setCode
+        if language == .english {
+            return LocalizedOutcome(cards: englishCards, coverage: [])
+        }
+        switch try await loadSetCards(setCode: setCode, language: language, in: request.index) {
+        case let .payload(cards):
+            let coverage = SyncCoverage(
+                scope: .localizedCards, language: language, setCode: setCode,
+                expectedCount: englishCards.count,
+                obtainedCount: min(cards.count, englishCards.count),
+                failures: cards.count >= englishCards.count ? [] : [SyncDetailFailure(
+                    scope: .localizedCards, language: language, setCode: setCode,
+                    itemID: setCode, kind: .notFound,
+                    message: "Localised payload has \(cards.count)/\(englishCards.count) cards for \(setCode)"
+                )],
+                requirement: .bestEffort
+            )
+            return LocalizedOutcome(cards: cards, coverage: [coverage])
+        case .missing:
+            let coverage = localizedFailureCoverage(LocalizedFailure(
+                setCode: setCode, language: language, expectedCount: englishCards.count,
+                kind: .notFound, requirement: .bestEffort,
+                message: "No localised payload for \(setCode) in \(language.identifier)"
+            ))
+            return LocalizedOutcome(cards: englishCards, coverage: [coverage])
+        case let .failed(message):
+            let coverage = localizedFailureCoverage(LocalizedFailure(
+                setCode: setCode, language: language, expectedCount: englishCards.count,
+                kind: .transport, requirement: .required, message: message
+            ))
+            return LocalizedOutcome(cards: englishCards, coverage: [coverage])
+        }
     }
 
     // MARK: - Private

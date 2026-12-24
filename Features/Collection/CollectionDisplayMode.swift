@@ -1,6 +1,6 @@
 import Foundation
 
-enum CollectionDisplayMode: String, CaseIterable, Codable, Hashable {
+enum CollectionDisplayMode: String, CaseIterable, Codable, Hashable, Sendable {
     case regular
     case master
 

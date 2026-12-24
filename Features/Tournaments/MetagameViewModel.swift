@@ -5,6 +5,7 @@ import PokeTrainerLabDomain
 @Observable
 @MainActor
 final class MetagameViewModel {
+    private(set) var format: TournamentFormat = .standard
     private(set) var snapshot: MetagameSnapshot?
     private(set) var assessments: [MatchupEntry] = []
     private(set) var matchupError: String?
@@ -15,55 +16,94 @@ final class MetagameViewModel {
     private let matchupRepository: MatchupMatrixRepository?
     private let logger: AppLogger?
 
-    init(repository: TournamentRepository, matchupRepository: MatchupMatrixRepository?, logger: AppLogger?) {
+    init(
+        repository: TournamentRepository, matchupRepository: MatchupMatrixRepository?, logger: AppLogger?,
+        format: TournamentFormat = .standard
+    ) {
         self.repository = repository
         self.matchupRepository = matchupRepository
         self.logger = logger
+        self.format = format
     }
 
-    func load(deckID: Deck.ID?, now: Date = Date()) async {
+    func load(deckID: Deck.ID?, format: TournamentFormat? = nil, now: Date = Date()) async {
+        if let format, format != self.format {
+            self.format = format
+            snapshot = nil
+        }
+        // A format change during a load is applied above; the running load
+        // notices the mismatch and reloads for the new format.
         guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
         matchupError = nil
         defer { isLoading = false }
-        do {
-            try await loadSnapshot(now: now)
-            if let deckID, let matchupRepository {
-                try await loadAssessments(deckID: deckID, repository: matchupRepository)
+        while true {
+            let requestedFormat = self.format
+            do {
+                try await loadSnapshot(format: requestedFormat, now: now)
+                if let deckID, let matchupRepository {
+                    try await loadAssessments(deckID: deckID, repository: matchupRepository)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard requestedFormat == self.format else { continue }
+                logger?.error("Metagame load failed: \(error)")
+                errorMessage = L10n.Tournaments.loadError
+                return
             }
-        } catch is CancellationError {
-            return
-        } catch {
-            logger?.error("Metagame load failed: \(error)")
-            errorMessage = L10n.Tournaments.loadError
+            if requestedFormat == self.format { return }
+            snapshot = nil
         }
     }
 
-    private func loadSnapshot(now: Date) async throws {
+    private func loadSnapshot(format: TournamentFormat, now: Date) async throws {
         let start = now.addingTimeInterval(-30 * 24 * 60 * 60)
-        let first = try await repository.tournaments(page: 1)
+        let events = try await recentEvents(format: format, since: start, now: now)
+        let sampleLimit = 12
+        let candidates = Self.candidates(from: events, window: start...now, limit: 18)
+        let outcome = try await collectSamples(candidates: Array(candidates), sampleLimit: sampleLimit)
+        try Task.checkCancellation()
+        if outcome.samples.isEmpty, let lastFailure = outcome.lastFailure { throw lastFailure }
+        snapshot = BuildMetagameUseCase().execute(
+            samples: outcome.samples, requestedEvents: min(candidates.count, sampleLimit)
+        )
+    }
+
+    private func recentEvents(format: TournamentFormat, since start: Date, now: Date) async throws -> [Tournament] {
+        let first = try await repository.tournaments(format: format, page: 1)
         var events = first.events
         if first.hasMore && (events.last?.date ?? now) >= start {
             do {
-                events += try await repository.tournaments(page: 2).events
+                events += try await repository.tournaments(format: format, page: 2).events
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 logger?.warning("Metagame second tournament page unavailable: \(error)")
             }
         }
+        return events
+    }
 
+    private static func candidates(
+        from events: [Tournament], window: ClosedRange<Date>, limit: Int
+    ) -> ArraySlice<Tournament> {
         var seen = Set<Tournament.ID>()
-        let sampleLimit = 12
-        let requestLimit = 18
-        let candidates = events.filter { event in
-            (start...now).contains(event.date) && seen.insert(event.id).inserted
+        return events.filter { event in
+            window.contains(event.date) && seen.insert(event.id).inserted
         }.sorted {
             if $0.players != $1.players { return $0.players > $1.players }
             return $0.date > $1.date
-        }.prefix(requestLimit)
+        }.prefix(limit)
+    }
 
+    private struct SampleOutcome {
+        let samples: [(event: Tournament, standings: [TournamentStanding])]
+        let lastFailure: (any Error)?
+    }
+
+    private func collectSamples(candidates: [Tournament], sampleLimit: Int) async throws -> SampleOutcome {
         var samples: [(event: Tournament, standings: [TournamentStanding])] = []
         var lastFailure: (any Error)?
         for event in candidates {
@@ -79,9 +119,7 @@ final class MetagameViewModel {
                 lastFailure = error
             }
         }
-        try Task.checkCancellation()
-        if samples.isEmpty, let lastFailure { throw lastFailure }
-        snapshot = BuildMetagameUseCase().execute(samples: samples, requestedEvents: min(candidates.count, sampleLimit))
+        return SampleOutcome(samples: samples, lastFailure: lastFailure)
     }
 
     private func loadAssessments(deckID: Deck.ID, repository: MatchupMatrixRepository) async throws {

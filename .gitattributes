@@ -1,0 +1,7 @@
+# Keep the pinned public-domain vendor sources byte-for-byte identical to upstream.
+# Local wrapper and all first-party files remain subject to normal whitespace checks.
+/PokeTrainerLabData/Sources/PTLLzma/7zTypes.h -whitespace
+/PokeTrainerLabData/Sources/PTLLzma/Compiler.h -whitespace
+/PokeTrainerLabData/Sources/PTLLzma/LzmaDec.c -whitespace
+/PokeTrainerLabData/Sources/PTLLzma/LzmaDec.h -whitespace
+/PokeTrainerLabData/Sources/PTLLzma/Precomp.h -whitespace

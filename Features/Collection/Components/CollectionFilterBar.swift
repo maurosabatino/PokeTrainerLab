@@ -1,7 +1,9 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct CollectionFilterBar: View {
+    @Environment(\.appTheme) private var appTheme
     let selectedCardType: CardType?
     let selectedTags: Set<CompetitiveTag>
     let onSelectCardType: (CardType?) -> Void
@@ -10,10 +12,10 @@ struct CollectionFilterBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.md) {
-            filterSection(title: "Tipo carta") {
-                HStack(spacing: PTLSpacing.xs) {
+            filterSection(title: L10n.Collection.filterCardType) {
+                PTLChipFlow() {
                     PTLChip(
-                        title: "Tutte",
+                        title: L10n.Collection.filterAll,
                         isSelected: selectedCardType == nil
                     ) {
                         onSelectCardType(nil)
@@ -27,14 +29,14 @@ struct CollectionFilterBar: View {
                     }
 
                     PTLChip(
-                        title: "Trainer",
+                        title: L10n.Collection.filterTrainer,
                         isSelected: selectedCardType == .trainer
                     ) {
                         onSelectCardType(.trainer)
                     }
 
                     PTLChip(
-                        title: "Energy",
+                        title: String(localized: "card_type_energy"),
                         isSelected: selectedCardType == .energy
                     ) {
                         onSelectCardType(.energy)
@@ -42,21 +44,21 @@ struct CollectionFilterBar: View {
                 }
             }
 
-            filterSection(title: "Trainer") {
-                HStack(spacing: PTLSpacing.xs) {
-                    tagChip(title: "Aiuto", tag: .supporter)
-                    tagChip(title: "Strumento", tag: .item)
-                    tagChip(title: "Stadio", tag: .stadium)
-                    tagChip(title: "Oggetto Pokémon", tag: .tool)
+            filterSection(title: L10n.Collection.filterTrainer) {
+                PTLChipFlow() {
+                    tagChip(title: L10n.Collection.filterSupporter, tag: .supporter)
+                    tagChip(title: L10n.Collection.filterItem, tag: .item)
+                    tagChip(title: L10n.Collection.filterStadium, tag: .stadium)
+                    tagChip(title: L10n.Collection.filterTool, tag: .tool)
                 }
             }
 
-            filterSection(title: "Gioco") {
-                HStack(spacing: PTLSpacing.xs) {
-                    tagChip(title: "Abilità", tag: .hasAbility)
-                    tagChip(title: "Mosse", tag: .hasAttack)
-                    tagChip(title: "Danno alto", tag: .highDamage)
-                    tagChip(title: "Ritirata 0", tag: .freeRetreat)
+            filterSection(title: L10n.Collection.filterGameplay) {
+                PTLChipFlow() {
+                    tagChip(title: L10n.Collection.filterAbility, tag: .hasAbility)
+                    tagChip(title: L10n.Collection.filterAttacks, tag: .hasAttack)
+                    tagChip(title: L10n.Collection.filterHighDamage, tag: .highDamage)
+                    tagChip(title: L10n.Collection.filterFreeRetreat, tag: .freeRetreat)
                 }
             }
         }
@@ -69,13 +71,10 @@ struct CollectionFilterBar: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             Text(title)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .textCase(.uppercase)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                content()
-                    .padding(.trailing, PTLSpacing.md)
-            }
+            content()
         }
     }
 

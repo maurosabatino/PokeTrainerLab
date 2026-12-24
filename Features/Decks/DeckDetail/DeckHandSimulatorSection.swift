@@ -1,11 +1,13 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 /// Opening-hand simulation for the deck: shuffle, draw 7, re-run with one
 /// tap, then draw further cards from the same shuffled deck. Mulligan is
 /// only flagged when the hand certainly has no Basic Pokémon; ambiguous
 /// catalog stages get an explicit note instead (see `HandSimulation`).
 struct DeckHandSimulatorSection: View {
+    @Environment(\.appTheme) private var appTheme
     let simulation: HandSimulation?
     let onReshuffle: () -> Void
     let onDrawNext: () -> Void
@@ -15,7 +17,7 @@ struct DeckHandSimulatorSection: View {
             Section {
                 if simulation.hand.isEmpty {
                     Text(L10n.Decks.HandSimulator.emptyDeck)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 } else {
                     statusRow(simulation)
                     ForEach(simulation.groupedHand) { group in
@@ -23,11 +25,11 @@ struct DeckHandSimulatorSection: View {
                     }
                     LabeledContent(L10n.Decks.HandSimulator.cardsInHand) {
                         Text(verbatim: "\(simulation.hand.count)")
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                     LabeledContent(L10n.Decks.HandSimulator.cardsInDeck) {
                         Text(verbatim: "\(simulation.remainingDeck.count)")
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
 
@@ -50,41 +52,41 @@ struct DeckHandSimulatorSection: View {
     private func statusRow(_ simulation: HandSimulation) -> some View {
         if simulation.isMulligan {
             Label(L10n.Decks.HandSimulator.mulligan, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(PTLColors.warning)
+                .foregroundStyle(appTheme.palette.warning)
         } else if simulation.basicStatusIsAmbiguous {
             Label(L10n.Decks.HandSimulator.ambiguousBasic, systemImage: "questionmark.circle.fill")
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         } else {
             Label(
                 "\(L10n.Decks.HandSimulator.basicInHand): \(simulation.basicPokemonCount)",
                 systemImage: "checkmark.seal.fill"
             )
-            .foregroundStyle(PTLColors.success)
+            .foregroundStyle(appTheme.palette.success)
         }
     }
 
     private func handRow(_ group: SimulatedHandCardGroup) -> some View {
         HStack {
             Text(verbatim: "\(group.count)x")
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.card.name)
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 if !group.card.setAbbreviation.isEmpty || !group.card.collectorNumber.isEmpty {
                     Text(verbatim: "\(group.card.setAbbreviation) \(group.card.collectorNumber)")
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             if group.card.basicStatus == .basic {
                 Spacer()
                 Text(L10n.Decks.HandSimulator.basicBadge)
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(PTLColors.variantBadgeText)
+                    .foregroundStyle(appTheme.palette.accentText)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(PTLColors.variantBadgeBackground)
+                    .background(appTheme.palette.accentSoft)
                     .clipShape(Capsule())
             }
         }

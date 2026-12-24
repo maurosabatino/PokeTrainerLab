@@ -1,9 +1,12 @@
-import XCTest
+import Foundation
+import Testing
 import PokeTrainerLabDomain
 @testable import PokeTrainerDataCLI
 @testable import PokeTrainerLabData
 
-final class SyncCatalogSummaryTests: XCTestCase {
+@Suite(.serialized)
+final class SyncCatalogSummaryTests {
+    @Test
     func test_recordAggregatesSuccessfulAndFailedSetResults() {
         var summary = SyncCatalogSummary(metadataResult: SyncResult(
             provider: .tcgDex,
@@ -29,16 +32,16 @@ final class SyncCatalogSummaryTests: XCTestCase {
             ]
         ))
 
-        XCTAssertEqual(summary.seriesUpserted, 2)
-        XCTAssertEqual(summary.seriesSkipped, 3)
-        XCTAssertEqual(summary.setsUpserted, 4)
-        XCTAssertEqual(summary.setsSkipped, 5)
-        XCTAssertEqual(summary.totalSetsProcessed, 2)
-        XCTAssertEqual(summary.successfulSets, 1)
-        XCTAssertEqual(summary.failedSets, 1)
-        XCTAssertEqual(summary.totalCardsUpserted, 12)
-        XCTAssertEqual(summary.totalCardsSkipped, 4)
-        XCTAssertEqual(summary.totalFailures, 1)
-        XCTAssertEqual(summary.exitCode, .validationFailed)
+        #expect((summary.seriesUpserted) == 2)
+        #expect((summary.seriesSkipped) == 3)
+        #expect((summary.setsUpserted) == 4)
+        #expect((summary.setsSkipped) == 5)
+        #expect((summary.totalSetsProcessed) == 2)
+        #expect((summary.successfulSets) == 1)
+        #expect((summary.failedSets) == 1)
+        #expect((summary.totalCardsUpserted) == 12)
+        #expect((summary.totalCardsSkipped) == 4)
+        #expect((summary.totalFailures) == 1)
+        #expect((summary.exitCode) == .validationFailed)
     }
 }

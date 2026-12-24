@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class ComputeMatchStatisticsUseCaseTests: XCTestCase {
-
+@Suite(.serialized)
+final class ComputeMatchStatisticsUseCaseTests {
     private let useCase = ComputeMatchStatisticsUseCase()
 
     private func match(
@@ -21,6 +22,7 @@ final class ComputeMatchStatisticsUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func test_overall_aggregatesWinsLossesTies() {
         let matches = [
             match(outcome: .win),
@@ -29,12 +31,13 @@ final class ComputeMatchStatisticsUseCaseTests: XCTestCase {
             match(outcome: .tie)
         ]
         let stats = useCase.overall(matches: matches)
-        XCTAssertEqual(stats.wins, 2)
-        XCTAssertEqual(stats.losses, 1)
-        XCTAssertEqual(stats.ties, 1)
-        XCTAssertEqual(stats.winRate, (2.0 + 0.5) / 4.0, accuracy: 0.0001)
+        #expect((stats.wins) == 2)
+        #expect((stats.losses) == 1)
+        #expect((stats.ties) == 1)
+        #expect(isApproximatelyEqual(stats.winRate, (2.0 + 0.5) / 4.0, accuracy: 0.0001))
     }
 
+    @Test
     func test_byDeck_skipsMatchesWithoutDeckID() {
         let deckA = UUID(), deckB = UUID()
         let matches = [
@@ -44,12 +47,13 @@ final class ComputeMatchStatisticsUseCaseTests: XCTestCase {
             match(deckID: nil, outcome: .win)
         ]
         let grouped = useCase.byDeck(matches: matches)
-        XCTAssertEqual(grouped.entries[deckA]?.wins, 1)
-        XCTAssertEqual(grouped.entries[deckA]?.losses, 1)
-        XCTAssertEqual(grouped.entries[deckB]?.wins, 1)
-        XCTAssertNil(grouped.entries.first(where: { $0.value.wins == 0 && $0.value.losses == 0 })?.value)
+        #expect((grouped.entries[deckA]?.wins) == 1)
+        #expect((grouped.entries[deckA]?.losses) == 1)
+        #expect((grouped.entries[deckB]?.wins) == 1)
+        #expect((grouped.entries.first(where: { $0.value.wins == 0 && $0.value.losses == 0 })?.value) == nil)
     }
 
+    @Test
     func test_byOpponentArchetype_groupsByName() {
         let matches = [
             match(archetype: "Charizard", outcome: .win),
@@ -57,10 +61,11 @@ final class ComputeMatchStatisticsUseCaseTests: XCTestCase {
             match(archetype: "Gardevoir", outcome: .loss)
         ]
         let grouped = useCase.byOpponentArchetype(matches: matches)
-        XCTAssertEqual(grouped.entries[DeckArchetype(name: "Charizard")]?.totalMatches, 2)
-        XCTAssertEqual(grouped.entries[DeckArchetype(name: "Gardevoir")]?.losses, 1)
+        #expect((grouped.entries[DeckArchetype(name: "Charizard")]?.totalMatches) == 2)
+        #expect((grouped.entries[DeckArchetype(name: "Gardevoir")]?.losses) == 1)
     }
 
+    @Test
     func test_byEvent_ignoresEmptyEvent() {
         let matches = [
             match(outcome: .win, event: ""),
@@ -68,23 +73,22 @@ final class ComputeMatchStatisticsUseCaseTests: XCTestCase {
             match(outcome: .loss, event: "Cup1")
         ]
         let grouped = useCase.byEvent(matches: matches)
-        XCTAssertEqual(grouped.entries.count, 1)
-        XCTAssertEqual(grouped.entries["Cup1"]?.totalMatches, 2)
+        #expect((grouped.entries.count) == 1)
+        #expect((grouped.entries["Cup1"]?.totalMatches) == 2)
     }
 
+    @Test
     func test_archetypeAndEventGroupsMergeCapitalizationAndWhitespace() {
         let matches = [
             match(archetype: "Gardevoir ex", outcome: .win, event: "League Cup"),
             match(archetype: " GARDEVOIR EX ", outcome: .tie, event: " league cup ")
         ]
 
-        XCTAssertEqual(
-            useCase.byOpponentArchetype(matches: matches).entries,
-            [DeckArchetype(name: "Gardevoir ex"): MatchStatistics(wins: 1, ties: 1)]
-        )
-        XCTAssertEqual(useCase.byEvent(matches: matches).entries, ["League Cup": MatchStatistics(wins: 1, ties: 1)])
+        #expect((useCase.byOpponentArchetype(matches: matches).entries) == [DeckArchetype(name: "Gardevoir ex"): MatchStatistics(wins: 1, ties: 1)])
+        #expect((useCase.byEvent(matches: matches).entries) == ["League Cup": MatchStatistics(wins: 1, ties: 1)])
     }
 
+    @Test
     func test_byFormat_groups() {
         let matches = [
             match(outcome: .win, format: .standard),
@@ -92,12 +96,13 @@ final class ComputeMatchStatisticsUseCaseTests: XCTestCase {
             match(outcome: .loss, format: .standard)
         ]
         let grouped = useCase.byFormat(matches: matches)
-        XCTAssertEqual(grouped.entries[.standard]?.totalMatches, 2)
-        XCTAssertEqual(grouped.entries[.expanded]?.totalMatches, 1)
-        XCTAssertEqual(grouped.overall.totalMatches, 3)
+        #expect((grouped.entries[.standard]?.totalMatches) == 2)
+        #expect((grouped.entries[.expanded]?.totalMatches) == 1)
+        #expect((grouped.overall.totalMatches) == 3)
     }
 
+    @Test
     func test_emptyStats_returnZeroWinRate() {
-        XCTAssertEqual(MatchStatistics.empty.winRate, 0)
+        #expect((MatchStatistics.empty.winRate) == 0)
     }
 }

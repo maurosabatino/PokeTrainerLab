@@ -1,16 +1,22 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct ExpansionViewOptionsSheet: View {
+    @Environment(\.appTheme) private var appTheme
     let selectedDisplayMode: CollectionDisplayMode
     let selectedSortMode: ExpansionSortMode
     let activeFiltersCount: Int
     let selectedCardType: CardType?
     let selectedTags: Set<CompetitiveTag>
+    @Binding var ownershipFilter: ExpansionOwnershipFilter
+    var ownershipCounts: [ExpansionOwnershipFilter: Int] = [:]
     let onSelectDisplayMode: (CollectionDisplayMode) -> Void
     let onSelectSortMode: (ExpansionSortMode) -> Void
     let onSelectCardType: (CardType?) -> Void
     let onToggleTag: (CompetitiveTag) -> Void
+    var competitiveOnly: Bool = false
+    var onSetCompetitiveOnly: (Bool) -> Void = { _ in }
     let onResetFilters: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -19,27 +25,29 @@ struct ExpansionViewOptionsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                    filtersSection
                     viewSection
                     sortSection
-                    filtersSection
+                    competitiveSection
                 }
                 .padding(.horizontal, PTLSpacing.md)
                 .padding(.top, PTLSpacing.sm)
                 .padding(.bottom, PTLSpacing.xl)
             }
-            .background(PTLColors.appBackground)
-            .navigationTitle("Vista")
+            .background(appTheme.palette.background)
+            .navigationTitle(L10n.Common.view)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     resetButton
                 }
 
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fine") {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.Common.done) {
                         dismiss()
                     }
                     .fontWeight(.semibold)
+                    .accessibilityIdentifier("expansion.filters.done")
                 }
             }
         }
@@ -50,7 +58,7 @@ struct ExpansionViewOptionsSheet: View {
     @ViewBuilder
     private var resetButton: some View {
         if activeFiltersCount > 0 {
-            Button("Reset") {
+            Button(L10n.Common.reset) {
                 onResetFilters()
             }
         }
@@ -59,53 +67,68 @@ struct ExpansionViewOptionsSheet: View {
     private var viewSection: some View {
         PTLSettingsSectionCard(
             systemImage: "eye",
-            title: "Vista",
-            subtitle: "Scegli come leggere il raccoglitore di questa espansione."
+            title: L10n.Common.view,
+            subtitle: L10n.Collection.optionsViewSubtitle
         ) {
-            Picker(
-                "Vista",
-                selection: Binding(
-                    get: { selectedDisplayMode },
-                    set: { onSelectDisplayMode($0) }
-                )
-            ) {
+            PTLChipFlow {
                 ForEach(CollectionDisplayMode.allCases, id: \.self) { mode in
-                    Text(mode.title)
-                        .tag(mode)
+                    PTLChip(title: mode.title, isSelected: mode == selectedDisplayMode) {
+                        onSelectDisplayMode(mode)
+                    }
                 }
             }
-            .pickerStyle(.segmented)
         }
     }
 
     private var sortSection: some View {
         PTLSettingsSectionCard(
             systemImage: "list.bullet",
-            title: "Ordinamento",
-            subtitle: "Scegli come ordinare le carte nella griglia."
+            title: L10n.Collection.sort,
+            subtitle: L10n.Collection.optionsSortSubtitle
         ) {
-            Picker(
-                "Ordinamento",
-                selection: Binding(
-                    get: { selectedSortMode },
-                    set: { onSelectSortMode($0) }
-                )
-            ) {
+            PTLChipFlow {
                 ForEach(ExpansionSortMode.allCases, id: \.self) { mode in
-                    Text(mode.title)
-                        .tag(mode)
+                    PTLChip(title: mode.title, isSelected: mode == selectedSortMode) {
+                        onSelectSortMode(mode)
+                    }
                 }
             }
-            .pickerStyle(.segmented)
+        }
+    }
+
+    private var competitiveSection: some View {
+        PTLSettingsSectionCard(
+            systemImage: "square.stack.3d.up",
+            title: L10n.Collection.Expansion.competitiveTitle,
+            subtitle: L10n.Collection.Expansion.competitiveSubtitle
+        ) {
+            Toggle(
+                L10n.Collection.Expansion.competitiveOnly,
+                isOn: Binding(
+                    get: { competitiveOnly },
+                    set: { onSetCompetitiveOnly($0) }
+                )
+            )
         }
     }
 
     private var filtersSection: some View {
         PTLSettingsSectionCard(
             systemImage: "line.3.horizontal.decrease",
-            title: "Filtri",
+            title: L10n.Common.filters,
             subtitle: filtersSubtitle
         ) {
+            PTLChipFlow {
+                ForEach(ExpansionOwnershipFilter.allCases, id: \.self) { filter in
+                    PTLChip(title: ownershipLabel(filter), isSelected: ownershipFilter == filter) {
+                        ownershipFilter = filter
+                    }
+                    .accessibilityIdentifier("expansion.filters.ownership.\(filter.rawValue)")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.Collection.Expansion.OwnershipFilter.accessibility)
+
             CollectionFilterBar(
                 selectedCardType: selectedCardType,
                 selectedTags: selectedTags,
@@ -116,16 +139,21 @@ struct ExpansionViewOptionsSheet: View {
         }
     }
 
+    private func ownershipLabel(_ filter: ExpansionOwnershipFilter) -> String {
+        guard let count = ownershipCounts[filter] else { return filter.label }
+        return "\(filter.label) \(count)"
+    }
+
     private var filtersSubtitle: String {
         guard activeFiltersCount > 0 else {
-            return "Raffina per tipo carta, trainer e caratteristiche di gioco."
+            return L10n.Collection.optionsFiltersSubtitle
         }
 
         if activeFiltersCount == 1 {
-            return "1 filtro attivo"
+            return L10n.Collection.optionsActiveFilter
         }
 
-        return "\(activeFiltersCount) filtri attivi"
+        return L10n.Collection.optionsActiveFilters(activeFiltersCount)
     }
 }
 
@@ -136,6 +164,7 @@ struct ExpansionViewOptionsSheet: View {
         activeFiltersCount: 2,
         selectedCardType: .pokemon,
         selectedTags: [.hasAbility],
+        ownershipFilter: .constant(.all),
         onSelectDisplayMode: { _ in },
         onSelectSortMode: { _ in },
         onSelectCardType: { _ in },

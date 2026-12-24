@@ -15,6 +15,7 @@ public enum DeckCardEdit: Sendable, Hashable {
 /// every other case leaves the input deck untouched.
 public enum DeckEditResult: Sendable, Hashable {
     case updated(Deck)
+    case unsupportedCatalog(variantID: PokemonCard.ID)
     /// The edit would exceed the copy limit for this `deckLimitID`
     /// (copies are summed across equivalent printings).
     case copyLimitReached(deckLimitID: String, maximum: Int)
@@ -34,11 +35,14 @@ public enum DeckEditResult: Sendable, Hashable {
 /// Nothing is saved when the edit is rejected.
 public struct EditDeckCardsUseCase: Sendable {
     private let resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase
+    private let languagePolicy: DeckLanguagePolicy
 
     public init(
-        resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase()
+        resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase(),
+        languagePolicy: DeckLanguagePolicy = .europe
     ) {
         self.resolveDeckCopyLimitUseCase = resolveDeckCopyLimitUseCase
+        self.languagePolicy = languagePolicy
     }
 
     public func execute(
@@ -75,13 +79,14 @@ public struct EditDeckCardsUseCase: Sendable {
 
     /// Total copies in the deck summed across printings sharing `deckLimitID`.
     public func copiesInDeck(_ deck: Deck, deckLimitID: String) -> Int {
-        deck.cards
-            .filter { $0.deckLimitID == deckLimitID }
-            .reduce(0) { $0 + $1.quantity }
+        Int.saturatedSum(
+            deck.cards.lazy.filter { $0.deckLimitID == deckLimitID }.map { max(0, $0.quantity) }
+        )
     }
 
     /// Whether one more copy of `card` fits under its copy limit.
     public func canAddCopy(of card: PokemonCard, to deck: Deck) -> Bool {
+        guard languagePolicy.allows(card.language) else { return false }
         switch resolveDeckCopyLimitUseCase.execute(card: card) {
         case .unlimited:
             return true
@@ -109,6 +114,7 @@ public struct EditDeckCardsUseCase: Sendable {
     private static let defaultMaximum = 4
 
     private func add(card: PokemonCard, to deck: Deck) -> DeckEditResult {
+        guard languagePolicy.allows(card.language) else { return .unsupportedCatalog(variantID: card.id) }
         guard canAddCopy(of: card, to: deck) else {
             return .copyLimitReached(
                 deckLimitID: card.identity.deckLimitID,
@@ -117,7 +123,7 @@ public struct EditDeckCardsUseCase: Sendable {
         }
         var updatedDeck = deck
         if let index = updatedDeck.cards.firstIndex(where: { $0.variantID == card.id }) {
-            updatedDeck.cards[index].quantity += 1
+            updatedDeck.cards[index].quantity = updatedDeck.cards[index].quantity.saturatedAdding(1)
         } else {
             updatedDeck.cards.append(
                 DeckCard(
@@ -145,11 +151,18 @@ public struct EditDeckCardsUseCase: Sendable {
         guard quantity > 0 else {
             return remove(variantID: variantID, from: deck)
         }
-        let delta = quantity - deckCard.quantity
-        if delta > 0 {
+        if quantity > deckCard.quantity {
+            if let card = catalog.first(where: { $0.id == variantID }), !languagePolicy.allows(card.language) {
+                return .unsupportedCatalog(variantID: variantID)
+            }
             let maximum = maximumCopies(of: deckCard, catalog: catalog)
-            let total = copiesInDeck(deck, deckLimitID: deckCard.deckLimitID)
-            if let maximum, total + delta > maximum {
+            // Recompute the replacement total directly. A malformed
+            // imported negative row must not cancel the new copies or
+            // distort the sum through saturated subtraction.
+            let otherCopies = Int.saturatedSum(deck.cards.indices.lazy
+                .filter { $0 != index && deck.cards[$0].deckLimitID == deckCard.deckLimitID }
+                .map { max(0, deck.cards[$0].quantity) })
+            if let maximum, otherCopies.saturatedAdding(quantity) > maximum {
                 return .copyLimitReached(deckLimitID: deckCard.deckLimitID, maximum: maximum)
             }
         }

@@ -1,265 +1,277 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
+/// Home B dashboard: greeting, active-deck hero, real alerts, next
+/// league carousel, collection progress and latest matches. Catalog
+/// and deck data come from `HomeViewModel`; events, matches and
+/// watchlist alerts from `HomeDashboardViewModel` over the existing
+/// environment repositories. The native toolbar (search + profile
+/// avatar, overflow menu) is unchanged: no custom bar is stacked on it.
 struct HomeView: View {
     @Environment(\.appTheme) private var theme
+    @Environment(\.personalCalendarWorkspace) private var calendarWorkspace
+    @Environment(\.competitionRepository) private var competitionRepository
+    @Environment(\.priceWatchRepository) private var priceWatchRepository
+    @Environment(\.cardPricingProvider) private var cardPricingProvider
+    @Environment(\.cardPricingRepository) private var cardPricingRepository
+    @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
+    @Environment(\.marketplacePreferencesStore) private var marketplaceStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: HomeViewModel
+    @State private var dashboardViewModel = HomeDashboardViewModel()
     @State private var isDiagnosticsPresented = false
+    @State private var isMyCollectionPresented = false
+    /// False until the first local snapshot lands: before that the
+    /// dashboard is a shimmer skeleton, never a spinner over empty
+    /// sections. Refreshes keep the loaded content on screen.
+    @State private var hasLoadedOnce = false
+    /// Retained so the watchlist alert can open the watch cards with
+    /// artwork and card-detail navigation, like the Decks entry.
+    private let cardRepository: CardRepository
+    private let cardOwnershipRepository: CardOwnershipRepository?
+    private let cardSetRepository: (any CardSetRepository)?
+    private let userProfileRepository: any UserProfileRepository
+    private let deckRepository: DeckRepository
     private let logger: AppLogger?
-    private let onOpenCollection: () -> Void
+    private let onOpenExpansions: () -> Void
     private let onOpenDecks: () -> Void
+    private let onLocalSnapshotLoaded: () -> Void
     private let onImportCollection: () -> Void
 
     init(
         cardRepository: CardRepository,
-        cardSetRepository: CardSetRepository,
-        cardOwnershipRepository: CardOwnershipRepository,
         deckRepository: DeckRepository,
         dashboardData: any HomeDashboardDataProviding,
         userProfileRepository: any UserProfileRepository,
+        banListRepository: (any BanListRepository)? = nil,
+        cardOwnershipRepository: CardOwnershipRepository? = nil,
+        cardSetRepository: (any CardSetRepository)? = nil,
         logger: AppLogger? = nil,
-        onOpenCollection: @escaping () -> Void = {},
+        onOpenExpansions: @escaping () -> Void = {},
         onOpenDecks: @escaping () -> Void = {},
-        onImportCollection: @escaping () -> Void = {}
+        onImportCollection: @escaping () -> Void = {},
+        onLocalSnapshotLoaded: @escaping () -> Void = {}
     ) {
         _viewModel = State(initialValue: HomeViewModel(
-            cardRepository: cardRepository, cardSetRepository: cardSetRepository,
-            cardOwnershipRepository: cardOwnershipRepository, deckRepository: deckRepository,
+            cardRepository: cardRepository, deckRepository: deckRepository,
             dashboardData: dashboardData, userProfileRepository: userProfileRepository,
-            logger: logger
+            banListRepository: banListRepository, logger: logger
         ))
+        self.cardRepository = cardRepository
+        self.cardOwnershipRepository = cardOwnershipRepository
+        self.cardSetRepository = cardSetRepository
+        self.userProfileRepository = userProfileRepository
+        self.deckRepository = deckRepository
         self.logger = logger
-        self.onOpenCollection = onOpenCollection
+        self.onOpenExpansions = onOpenExpansions
         self.onOpenDecks = onOpenDecks
         self.onImportCollection = onImportCollection
+        self.onLocalSnapshotLoaded = onLocalSnapshotLoaded
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: PTLSpacing.lg) {
-                    hero
+                LazyVStack(alignment: .leading, spacing: PTLSpacing.section) {
+                    greeting
+                    myCollectionEntry
+                    quickActions
                     if let error = viewModel.errorMessage {
                         Label(error, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
-                            .foregroundStyle(PTLColors.warning)
+                            .foregroundStyle(theme.palette.warning)
                     }
-                    switch theme {
-                    case .studio:
-                        collectionOverview
-                        activeDeck
+                    if hasLoadedOnce {
+                        hero
+                        alerts
+                        upcomingEvents
+                        collectionProgress
+                        recentMatches
                         competitiveOverview
-                        quickActions
-                    case .album:
-                        featuredAlbum
-                        quickActions
-                        activeDeck
-                        competitiveOverview
-                    case .arena:
-                        activeDeck
-                        missingCards
-                        competitiveOverview
-                        quickActions
+                    } else {
+                        loadingSkeleton
                     }
                 }
-                .padding(.horizontal, PTLSpacing.md)
-                .padding(.top, PTLSpacing.sm)
+                .padding(.horizontal, PTLSpacing.screen)
+                .padding(.top, PTLSpacing.md)
                 .padding(.bottom, PTLSpacing.xl)
                 .frame(maxWidth: 780)
                 .frame(maxWidth: .infinity)
             }
             .background(theme.palette.background)
             .navigationTitle(homeTitle)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                AppTopBarToolbarContent()
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { isDiagnosticsPresented = true } label: {
-                        Image(systemName: "chart.bar.xaxis")
+                    AppOverflowMenu {
+                        Button { isDiagnosticsPresented = true } label: {
+                            Label(L10n.Appearance.diagnostics, systemImage: "chart.bar.xaxis")
+                        }
                     }
-                    .accessibilityLabel(L10n.Appearance.diagnostics)
                 }
             }
-            .task { await viewModel.load() }
-            .refreshable { await viewModel.load() }
-            .sheet(isPresented: $isDiagnosticsPresented) { HomeDiagnosticsView(viewModel: viewModel) }
+            .navigationDestination(isPresented: $isMyCollectionPresented) {
+                if let cardOwnershipRepository {
+                    MyCollectionView(
+                        cardRepository: cardRepository,
+                        cardOwnershipRepository: cardOwnershipRepository,
+                        cardSetRepository: cardSetRepository,
+                        cardPricingRepository: cardPricingRepository,
+                        deckRepository: deckRepository,
+                        preferredLanguage: userProfileRepository.load().cardLanguage,
+                        logger: logger
+                    )
+                }
+            }
+            .task { await loadAll() }
+            .refreshable { await loadAll() }
+            .sheet(isPresented: $isDiagnosticsPresented) {
+                HomeDiagnosticsView(viewModel: viewModel)
+            }
         }
     }
 
-    private var homeTitle: String {
-        switch theme {
-        case .studio: L10n.Appearance.studioHome
-        case .album: L10n.Appearance.albumHome
-        case .arena: L10n.Appearance.arenaHome
+    private func loadAll() async {
+        async let home: Void = viewModel.load()
+        async let dashboard: Void = dashboardViewModel.load(dashboardLoadRequest)
+        async let collectionArtwork: Void = viewModel.loadCollectionArtwork(from: cardOwnershipRepository)
+        await home
+        if !Task.isCancelled { hasLoadedOnce = true }
+        if !Task.isCancelled {
+            PerformanceSignpost.event("Home.LocalSnapshotReady")
+            onLocalSnapshotLoaded()
         }
+        _ = await (dashboard, collectionArtwork)
+    }
+
+    private var dashboardLoadRequest: HomeDashboardViewModel.LoadRequest {
+        HomeDashboardViewModel.LoadRequest(
+            personalEventRepository: calendarWorkspace?.repository,
+            matchRepository: competitionRepository,
+            priceWatchRepository: priceWatchRepository,
+            pricingProvider: cardPricingProvider,
+            logger: logger,
+            marketplacePreferences: marketplaceStore?.preferences ?? .default
+        )
+    }
+
+    private var homeTitle: String { theme.homeTitle }
+
+    private var greeting: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            Text(
+                L10n.Home.Dashboard.greeting(
+                    period: viewModel.greetingPeriod,
+                    name: viewModel.displayName
+                )
+            )
+            .font(.title.weight(.semibold))
+            .foregroundStyle(theme.palette.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            Text(Date(), format: .dateTime.weekday(.wide).day().month(.wide))
+                .font(.subheadline)
+                .foregroundStyle(theme.palette.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("home.greeting")
     }
 
     private var hero: some View {
-        HomeHeroView(
-            kicker: theme == .album ? L10n.Appearance.collection : L10n.Appearance.nextDeck,
-            title: heroTitle,
-            subtitle: theme == .album ? viewModel.featuredSet?.name ?? L10n.Appearance.startCollection
-                : viewModel.activeDeck?.name ?? L10n.Appearance.startDeck,
-            cards: theme == .album ? viewModel.featuredCards : viewModel.featuredDeckCard.map { [$0] } ?? viewModel.featuredCards,
-            actionTitle: theme == .album ? L10n.Appearance.explore : L10n.Appearance.openDecks,
-            action: theme == .album ? onOpenCollection : onOpenDecks
+        HomeActiveDeckHeroView(
+            deck: viewModel.activeDeck,
+            mainCard: viewModel.featuredDeckCard,
+            ownedCount: viewModel.activeDeckOwnedCount,
+            totalCount: viewModel.activeDeckTotalCount,
+            format: viewModel.activeDeckValidationFormat,
+            isValid: viewModel.isActiveDeckValid,
+            validationIssueCount: viewModel.activeDeckValidationIssues.count,
+            missingCopies: missingSummary.copies,
+            action: onOpenDecks
         )
-        .overlay(alignment: .topTrailing) {
-            if viewModel.isLoading {
-                ProgressView().padding(PTLSpacing.md)
+    }
+
+    private var loadingSkeleton: some View {
+        VStack(spacing: PTLSpacing.sm) {
+            ForEach(0 ..< 4, id: \.self) { _ in
+                PTLSkeletonCard()
             }
         }
+        .accessibilityHidden(true)
     }
 
-    private var heroTitle: String {
-        switch theme {
-        case .studio: L10n.Appearance.studioHero
-        case .album: L10n.Appearance.albumHero
-        case .arena: viewModel.activeDeck == nil ? L10n.Appearance.arenaHero : L10n.Appearance
-            .missing(viewModel.activeDeckGaps.reduce(0) { $0 + $1.missing })
-        }
+    private var missingSummary: HomeMissingSummary {
+        HomeDashboardBuilder.missingSummary(gaps: viewModel.activeDeckGaps)
     }
 
-    private var collectionOverview: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-            sectionTitle(L10n.Appearance.collection, action: onOpenCollection)
-            PTLCardContainer {
-                HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.md) {
-                    VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                        Text(viewModel.totalOwnedCardsCount, format: .number)
-                            .font(.largeTitle.weight(.bold)).monospacedDigit()
-                        Text(L10n.Appearance.ownedPrintings).font(.caption).foregroundStyle(PTLColors.secondaryText)
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
-                        Text(viewModel.overallProgress, format: .percent.precision(.fractionLength(0)))
-                            .font(.title2.weight(.semibold)).foregroundStyle(theme.palette.accent)
-                        Text(L10n.Appearance.loadedCatalog).font(.caption).foregroundStyle(PTLColors.secondaryText)
-                    }
-                }
-            }
-        }
+    private var alerts: some View {
+        HomeAlertsSectionView(
+            gaps: viewModel.activeDeckGaps,
+            missing: missingSummary,
+            watchAlerts: dashboardViewModel.summary.watchAlerts,
+            watchlistChecked: dashboardViewModel.summary.watchlistChecked,
+            watchlistUnavailable: dashboardViewModel.watchlistUnavailable,
+            priceWatchRepository: priceWatchRepository,
+            cardRepository: cardRepository,
+            cardOwnershipRepository: cardOwnershipRepository,
+            deckRepository: deckRepository,
+            pricingProvider: cardPricingProvider,
+            cardTraderWorkspace: cardTraderWorkspace,
+            logger: logger,
+            onOpenDecks: onOpenDecks
+        )
     }
 
-    private var featuredAlbum: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-            sectionTitle(L10n.Appearance.yourAlbums, action: onOpenCollection)
-            Button(action: onOpenCollection) {
-                PTLCardContainer {
-                    VStack(alignment: .leading, spacing: PTLSpacing.md) {
-                        if let set = viewModel.featuredSet {
-                            Text(set.name).font(.title3.weight(.semibold))
-                            HStack(spacing: PTLSpacing.sm) {
-                                ForEach(viewModel.featuredCards) { card in
-                                    CardThumbnailImageView(card: card)
-                                        .aspectRatio(0.716, contentMode: .fit)
-                                        .frame(maxWidth: 140)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                        } else {
-                            Label(L10n.Appearance.startCollection, systemImage: "rectangle.stack.badge.plus")
-                                .padding(.vertical, PTLSpacing.lg)
-                        }
-                        Label(L10n.Appearance.explore, systemImage: "arrow.right")
-                            .font(.subheadline.weight(.medium)).foregroundStyle(theme.palette.accent)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private var activeDeck: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-            sectionTitle(L10n.Appearance.activeDeck, action: onOpenDecks)
-            Button(action: onOpenDecks) {
-                PTLCardContainer {
-                    HStack(spacing: PTLSpacing.md) {
-                        Image(systemName: "square.stack.3d.up")
-                            .font(.title2).foregroundStyle(theme.palette.accent)
-                            .frame(width: 48, height: 56)
-                            .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: 12))
-                        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                            Text(viewModel.activeDeck?.name ?? L10n.Appearance.startDeck).font(.headline)
-                            if viewModel.activeDeck != nil {
-                                Text(verbatim: "\(viewModel.activeDeckOwnedCount) / \(viewModel.activeDeckTotalCount)")
-                                    .font(.subheadline.monospacedDigit()).foregroundStyle(PTLColors.secondaryText)
-                                ProgressView(
-                                    value: Double(viewModel.activeDeckOwnedCount),
-                                    total: Double(max(1, viewModel.activeDeckTotalCount))
-                                )
-                                .tint(theme.palette.accent)
-                                validationBadges
-                            } else {
-                                Text(L10n.Appearance.openDecks).font(.caption).foregroundStyle(PTLColors.secondaryText)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(PTLColors.secondaryText)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private var validationBadges: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: PTLSpacing.xs) { badges }
-            VStack(alignment: .leading, spacing: PTLSpacing.xs) { badges }
-        }
+    private var upcomingEvents: some View {
+        HomeUpcomingEventsSectionView(
+            events: dashboardViewModel.summary.upcomingEvents,
+            isUnavailable: dashboardViewModel.eventsUnavailable,
+            calendarWorkspace: calendarWorkspace
+        )
     }
 
     @ViewBuilder
-    private var badges: some View {
-        PTLBadge(viewModel.activeDeckValidationFormat.displayName)
-        if viewModel.isActiveDeckValid {
-            PTLBadge(
-                L10n.Decks.Detail.validDeck,
-                foreground: PTLColors.success,
-                background: PTLColors.success.opacity(0.15)
-            )
-        } else {
-            PTLBadge(
-                L10n.Home.validationIssues(viewModel.activeDeckValidationIssues.count),
-                foreground: PTLColors.warning,
-                background: PTLColors.warning.opacity(0.15)
-            )
+    private var myCollectionEntry: some View {
+        if cardOwnershipRepository != nil {
+            HomeCollectionHeroView(
+                artwork: viewModel.collectionArtwork,
+                owned: viewModel.totalOwnedCardsCount,
+                total: viewModel.totalCardsCount
+            ) { isMyCollectionPresented = true }
         }
-        let missingCount = viewModel.activeDeckGaps.reduce(0) { $0 + $1.missing }
-        if missingCount > 0 {
-            PTLBadge(L10n.Appearance.missing(missingCount))
-        }
+    }
+
+    private var collectionProgress: some View {
+        HomeCollectionProgressSectionView(
+            ownedCount: viewModel.totalOwnedCardsCount,
+            totalCount: viewModel.totalCardsCount,
+            progress: viewModel.overallProgress,
+            seriesProgresses: viewModel.seriesProgresses,
+            showsOwnedCount: cardOwnershipRepository == nil,
+            action: {
+                if cardOwnershipRepository != nil { isMyCollectionPresented = true } else { onOpenExpansions() }
+            }
+        )
+    }
+
+    private var recentMatches: some View {
+        HomeRecentMatchesSectionView(
+            recentMatches: dashboardViewModel.summary.recentMatches,
+            trendPoints: dashboardViewModel.summary.trendPoints,
+            statistics: dashboardViewModel.summary.recentStatistics,
+            isUnavailable: dashboardViewModel.matchesUnavailable
+        )
     }
 
     private var competitiveOverview: some View {
         HomeCompetitionOverview(
-            deck: viewModel.activeDeck, format: viewModel.activeDeckValidationFormat, logger: logger
+            deck: viewModel.activeDeck,
+            format: viewModel.activeDeckValidationFormat,
+            logger: logger
         )
-    }
-
-    @ViewBuilder
-    private var missingCards: some View {
-        if !viewModel.activeDeckGaps.isEmpty {
-            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                sectionTitle(L10n.Appearance.findOrTrade, action: onOpenDecks)
-                PTLCardContainer {
-                    VStack(spacing: PTLSpacing.md) {
-                        ForEach(Array(viewModel.activeDeckGaps.prefix(4).enumerated()), id: \.offset) { index, gap in
-                            if index > 0 {
-                                Divider()
-                            }
-                            HStack {
-                                Text(gap.name).font(.subheadline)
-                                Spacer()
-                                Text(L10n.Appearance.missing(gap.missing))
-                                    .font(.caption.weight(.semibold)).foregroundStyle(theme.palette.accent)
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     @ViewBuilder
@@ -273,29 +285,39 @@ struct HomeView: View {
 
     @ViewBuilder
     private var actions: some View {
-        quickAction(L10n.Appearance.explore, icon: "rectangle.stack", action: onOpenCollection)
-        quickAction(L10n.CollectionImport.title, icon: "square.and.arrow.down", action: onImportCollection)
+        quickAction(L10n.Common.Tab.expansions, icon: "square.stack", action: onOpenExpansions)
+        quickAction(
+            L10n.CollectionImport.title,
+            icon: "square.and.arrow.down",
+            action: onImportCollection
+        )
     }
 
-    private func quickAction(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+    private func quickAction(
+        _ title: String, icon: String, action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                .padding(PTLSpacing.md)
-                .foregroundStyle(theme.palette.accent)
-                .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+            HStack(alignment: .center, spacing: PTLSpacing.sm) {
+                Image(systemName: icon)
+                    .font(.headline)
+                    .foregroundStyle(theme.palette.accentText)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(theme.palette.textPrimary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, PTLSpacing.sm)
+            .padding(.vertical, PTLSpacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.gridCardRadius))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-    }
-
-    private func sectionTitle(_ title: String, action: @escaping () -> Void) -> some View {
-        HStack {
-            Text(title).font(.headline)
-            Spacer()
-            Button(action: action) { Image(systemName: "arrow.up.right").font(.subheadline) }
-                .accessibilityLabel(title)
-        }
     }
 }

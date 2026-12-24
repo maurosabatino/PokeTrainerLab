@@ -12,8 +12,14 @@ Deck validation must use `deckLimitID`. See [Card Identity Model](Docs/03%20Arch
 
 Full documentation lives in [`Docs/`](Docs/README.md):
 
-- [Product Operating Model](Docs/01%20Product/Product%20Operating%20Model.md) — vision, persona, roadmap
+- [Atlante delle schermate](Docs/SCREEN_ATLAS.md) — inventario dei flussi e screenshot reali chiari/scuri
+- [Roadmap prodotto](Docs/01%20Product/Product%20Operating%20Model.md#roadmap) — stato delle tappe, verifiche e lavori ancora aperti
 - [Architecture Overview](Docs/03%20Architecture/Overview.md) — layers, modules, dependency flow
 - [Data Flow](Docs/03%20Architecture/DataFlow.md) — loading strategy, caching, threading
 - [Card Identity](Docs/03%20Architecture/CardIdentity.md) — variantID / functionalCardID / deckLimitID
 - [Design System](Docs/03%20Architecture/DesignSystem.md) — PTL tokens and components
+- [Japanese expansion branding](Docs/architecture/japanese-set-branding.md) — reproducible logo and packaging recovery
+- [Shared indexed catalog](Docs/architecture/catalog-archive.md) — per-set data, integrity and reproducible generation
+- [Local Dex catalog audit](Docs/architecture/dex-catalog-audit.md) — optional read-only quality comparison and public-source corroboration
+- [Local TCG Live audit](Docs/architecture/tcgl-local-audit.md) — optional read-only catalog and texture inspection
+- [Japanese printing finishes](Docs/architecture/japanese-finish-corrections.md) — reproducible finish corrections preserving collection identity

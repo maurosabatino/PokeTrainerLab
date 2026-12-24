@@ -4,7 +4,7 @@ struct CollectionModePicker: View {
     @Binding var selectedMode: CollectionDisplayMode
 
     var body: some View {
-        Picker("Vista", selection: $selectedMode) {
+        Picker(L10n.Common.view, selection: $selectedMode) {
             ForEach(CollectionDisplayMode.allCases, id: \.self) { mode in
                 Text(mode.title)
                     .tag(mode)

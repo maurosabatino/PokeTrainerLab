@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd"\>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
@@ -29,6 +29,16 @@
         <string>com.maurosabatino.poketrainerlab.offline.resume</string>
         <string>com.maurosabatino.poketrainerlab.offline.continued</string>
     </array>
+    <key>NSCameraUsageDescription</key>
+    <string>Poké TrainerLab usa la fotocamera per riconoscere il nome e il codice stampati sulle tue carte e proporti la carta corrispondente nel catalogo. Nessuna foto viene salvata o inviata.</string>
+    <!-- Export compliance: only exempt standard encryption is used
+         (HTTPS/TLS, iOS Keychain for the user's AI key, CloudKit).
+         No proprietary or non-exempt cryptography. See
+         Docs/release/app-store-metadata.md. -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UIApplicationSceneManifest</key>

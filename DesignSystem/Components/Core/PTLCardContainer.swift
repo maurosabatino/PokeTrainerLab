@@ -23,7 +23,14 @@ struct PTLCardContainer<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(background ?? appTheme.palette.surface)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius ?? appTheme.cornerRadius))
+            .background(
+                background ?? appTheme.palette.surface,
+                in: RoundedRectangle(cornerRadius: cornerRadius ?? appTheme.cornerRadius)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius ?? appTheme.cornerRadius)
+                    .strokeBorder(appTheme.palette.border.opacity(0.55), lineWidth: 1)
+            }
+            .ptlShadow(.subtle)
     }
 }

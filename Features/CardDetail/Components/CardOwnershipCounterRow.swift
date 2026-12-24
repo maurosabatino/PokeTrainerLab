@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct CardOwnershipCounterRow: View {
     @Environment(\.appTheme) private var appTheme
@@ -13,32 +14,45 @@ struct CardOwnershipCounterRow: View {
         HStack(spacing: PTLSpacing.md) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+                .foregroundStyle(appTheme.palette.textPrimary)
 
             Spacer()
 
-            Button(action: onDecrement) {
-                Image(systemName: "minus.circle.fill")
-                    .font(.title3)
+            // Native Stepper (Foto/Settings pattern): immediate copy
+            // editing with system repeat, accessibility and Glass.
+            Stepper(
+                value: Binding(
+                    get: { copiesCount },
+                    set: { newValue in
+                        if newValue > copiesCount {
+                            onIncrement()
+                        } else if newValue < copiesCount {
+                            onDecrement()
+                        }
+                    }
+                ),
+                in: 0...999
+            ) {
+                Text(copiesCount, format: .number)
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(appTheme.palette.textPrimary)
+                    .frame(minWidth: 28)
+                    .accessibilityLabel(
+                        L10n.Common.Accessibility.ownedCopies(
+                            name: title, count: copiesCount
+                        )
+                    )
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(copiesCount > 0 ? PTLColors.accent(for: appTheme) : PTLColors.secondaryText.opacity(0.35))
-            .disabled(copiesCount == 0 || isUpdating)
-            .accessibilityLabel(L10n.Common.Accessibility.removeCopy(title: title))
-
-            Text(copiesCount, format: .number)
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(PTLColors.primaryText)
-                .frame(minWidth: 28)
-
-            Button(action: onIncrement) {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title3)
+            .fixedSize()
+            .overlay(alignment: .topTrailing) {
+                if isUpdating {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .offset(x: 6, y: -6)
+                        .accessibilityLabel(L10n.Common.loading)
+                }
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(PTLColors.accent(for: appTheme))
-            .disabled(isUpdating)
-            .accessibilityLabel(L10n.Common.Accessibility.addCopy(title: title))
+            .tint(appTheme.palette.accent)
         }
         .padding(.vertical, PTLSpacing.xs)
         .sensoryFeedback(.impact(weight: .light), trigger: copiesCount)

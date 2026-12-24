@@ -2,6 +2,10 @@ import Foundation
 import PokeTrainerLabDomain
 
 enum CLICommand: Equatable {
+    case auditReprints(input: String, output: String)
+    case auditArtworkInventory(database: String, output: String)
+    case validateCatalogResources
+    case validateCatalogSnapshot(directory: String?)
     case reset(database: String)
     case syncMetadata(database: String, language: CardLanguage)
     case syncCards(database: String, set: String, language: CardLanguage)
@@ -28,6 +32,18 @@ struct CLIArguments {
         }
         let options = try parseOptions(Array(arguments.dropFirst()))
         switch commandName {
+        case "audit-artwork-inventory":
+            guard Set(options.keys) == ["database", "output"] else { throw CLIUsageError("Expected --database and --output.") }
+            return CLIArguments(command: .auditArtworkInventory(database: try required("database", in: options), output: try required("output", in: options)))
+        case "audit-reprints":
+            guard Set(options.keys) == ["input", "output"] else { throw CLIUsageError("Expected --input and --output.") }
+            return CLIArguments(command: .auditReprints(input: try required("input", in: options), output: try required("output", in: options)))
+        case "validate-catalog-snapshot":
+            guard options.keys.allSatisfy({ $0 == "directory" }) else { throw CLIUsageError("Unexpected options for validate-catalog-snapshot.") }
+            return CLIArguments(command: .validateCatalogSnapshot(directory: options["directory"]))
+        case "validate-catalog-resources":
+            guard options.isEmpty else { throw CLIUsageError("Unexpected options for validate-catalog-resources.") }
+            return CLIArguments(command: .validateCatalogResources)
         case "reset":
             return CLIArguments(command: .reset(database: try required("database", in: options)))
         case "sync-metadata", "sync-cards", "sync-catalog":
@@ -46,6 +62,10 @@ struct CLIArguments {
     static func usage() -> String {
         """
         Usage:
+          PokeTrainerDataCLI audit-reprints --input <audit.json> --output <report.json>
+          PokeTrainerDataCLI audit-artwork-inventory --database <path> --output <path>
+          PokeTrainerDataCLI validate-catalog-resources
+          PokeTrainerDataCLI validate-catalog-snapshot [--directory <path>]
           PokeTrainerDataCLI reset --database <path>
           PokeTrainerDataCLI sync-metadata --database <path> --language <id>
           PokeTrainerDataCLI sync-cards --database <path> --set <code> --language <id>

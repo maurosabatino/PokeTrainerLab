@@ -64,3 +64,40 @@ public struct CollectionOwnershipSummary: Sendable, Hashable, Codable {
         ownedVariantsCount == 0 && totalOwnedCopiesCount == 0
     }
 }
+
+/// A catalog-wide printing includes the printed language. Set-scoped
+/// CollectionSlotIdentity deliberately omits it; search cannot, because the
+/// same set/number can appear in more than one language.
+public struct CatalogPrintingIdentity: Sendable, Hashable {
+    public let language: CardLanguage
+    public let identity: CollectionSlotIdentity
+
+    public init(card: PokemonCard) {
+        self.init(language: card.language, setCode: card.setCode, number: card.collectorNumber.full,
+                  functionalCardID: card.identity.functionalCardID)
+    }
+
+    public init(summary card: CardSummary) {
+        self.init(language: card.language, setCode: card.setCode, number: card.collectorNumber.full,
+                  functionalCardID: card.identity.functionalCardID)
+    }
+
+    private init(language: CardLanguage, setCode: String, number: String, functionalCardID: String) {
+        self.language = language
+        identity = CollectionSlotIdentity(setCode: setCode, collectorNumber: number, functionalCardID: functionalCardID)
+    }
+}
+
+public struct CatalogPrintingSlot: Sendable, Hashable, Identifiable {
+    public let identity: CatalogPrintingIdentity
+    public let representative: PokemonCard
+    public let variants: [PokemonCard]
+
+    public init(identity: CatalogPrintingIdentity, representative: PokemonCard, variants: [PokemonCard]) {
+        self.identity = identity
+        self.representative = representative
+        self.variants = variants
+    }
+
+    public var id: String { "\(identity.language.identifier)|\(identity.identity.rawValue)" }
+}

@@ -18,10 +18,20 @@ struct DetailBatch<DTO> {
 /// aggregating every failure instead of dropping it. Extracted from
 /// `TCGDexCardDataSource` so the actor stays focused on orchestration and
 /// caching; this type is stateless apart from its injected client.
+///
+/// Concurrency is a sliding window, not closed chunks (performance
+/// audit 2026-12-19): a slow detail no longer stalls the rest of its
+/// chunk, the next request starts as soon as any slot frees. The
+/// window bounds how many tasks one batch enqueues (backpressure —
+/// results are consumed as they land, never one task per request for
+/// a whole set), and the shared `DownloadConcurrencyGate` bounds how
+/// many downloads actually run across concurrent batches and the
+/// image pipeline, whose windows used to sum.
 struct TCGDexDetailFetcher {
     let httpClient: HTTPDataClient
     let endpointBuilder: TCGDexEndpointBuilder
     let maxConcurrentFetches: Int
+    let gate: DownloadConcurrencyGate
 
     static func noEndpointFailure(
         id: String,
@@ -47,31 +57,44 @@ struct TCGDexDetailFetcher {
         var values: [String: DTO] = [:]
         var failures = initialFailures
         let client = httpClient
-        var cursor = 0
+        let downloadGate = gate
         var completed = failures.count
         if completed > 0 { onProgress?(completed) }
-        while cursor < requests.count {
-            try Task.checkCancellation()
-            let end = min(cursor + maxConcurrentFetches, requests.count)
-            let chunk = Array(requests[cursor ..< end])
-            try await withThrowingTaskGroup(of: (String, DTO?, SyncDetailFailure?).self) { group in
-                for request in chunk {
-                    group.addTask {
-                        try await Self.fetchOne(request, client: client, scope: scope, language: language)
-                    }
-                }
-                for try await (itemID, dto, failure) in group {
-                    if let dto {
-                        values[itemID] = dto
-                    }
-                    if let failure {
-                        failures.append(failure)
-                    }
-                    completed += 1
-                    onProgress?(completed)
+        // Sliding window: seed `maxConcurrentFetches` tasks, then start
+        // one replacement per landed result. Progress counts landed
+        // results exactly as the chunked version did. Cancellation
+        // propagates out of the group (children throw, queued gate
+        // waiters are removed by the gate), so no replacement is
+        // started for a cancelled batch and no permit leaks. Values
+        // are retained per batch because the caller zips English and
+        // localized details before mapping; that is bounded by one
+        // set/series list, while in-flight payloads are bounded by
+        // the window.
+        try await withThrowingTaskGroup(of: (String, DTO?, SyncDetailFailure?).self) { group in
+            var nextIndex = 0
+            func enqueueNext(group: inout ThrowingTaskGroup<(String, DTO?, SyncDetailFailure?), Error>) {
+                guard nextIndex < requests.count else { return }
+                let request = requests[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    try await Self.fetchOne(request, client: client, gate: downloadGate, scope: scope, language: language)
                 }
             }
-            cursor = end
+            for _ in 0 ..< min(max(1, maxConcurrentFetches), requests.count) {
+                enqueueNext(group: &group)
+            }
+            for try await (itemID, dto, failure) in group {
+                if let dto {
+                    values[itemID] = dto
+                }
+                if let failure {
+                    failures.append(failure)
+                }
+                completed += 1
+                onProgress?(completed)
+                try Task.checkCancellation()
+                enqueueNext(group: &group)
+            }
         }
         return DetailBatch(values: values, failures: failures.sorted { $0.itemID < $1.itemID })
     }
@@ -106,11 +129,24 @@ struct TCGDexDetailFetcher {
     private static func fetchOne<DTO: TCGDexDetailDTO>(
         _ request: DetailRequest,
         client: HTTPDataClient,
+        gate: DownloadConcurrencyGate,
         scope: SyncCoverageScope,
         language: CardLanguage
     ) async throws -> (String, DTO?, SyncDetailFailure?) {
+        // The permit covers the network fetch only: decoding after the
+        // release lets the next download start while this payload is
+        // parsed, and a cancelled waiter never reaches the client.
+        // `acquire` only throws `CancellationError`.
+        try await gate.acquire(priority: .standard)
+        let data: Data
         do {
-            let data = try await client.data(from: request.url)
+            data = try await client.data(from: request.url)
+        } catch {
+            await gate.release()
+            return try failureOutcome(for: error, request: request, scope: scope, language: language)
+        }
+        await gate.release()
+        do {
             let decoded = try JSONDecoder().decode(DTO.self, from: data)
             guard decoded.detailID == request.id else {
                 throw CardDataSourceError.malformedResponse(
@@ -119,16 +155,28 @@ struct TCGDexDetailFetcher {
             }
             return (request.id, decoded, nil)
         } catch {
-            if Task.isCancelled || error is CancellationError {
-                throw CancellationError()
-            }
-            let failure = SyncDetailFailure(
-                scope: scope, language: language, setCode: request.setCode,
-                itemID: request.id, kind: failureKind(for: error),
-                message: String(describing: error)
-            )
-            return (request.id, nil, failure)
+            return try failureOutcome(for: error, request: request, scope: scope, language: language)
         }
+    }
+
+    /// Cancellation is the one failure that is not aggregated: it
+    /// throws so the whole batch stops instead of reporting every
+    /// remaining detail as failed.
+    private static func failureOutcome<DTO>(
+        for error: Error,
+        request: DetailRequest,
+        scope: SyncCoverageScope,
+        language: CardLanguage
+    ) throws -> (String, DTO?, SyncDetailFailure?) {
+        if Task.isCancelled || error is CancellationError {
+            throw CancellationError()
+        }
+        let failure = SyncDetailFailure(
+            scope: scope, language: language, setCode: request.setCode,
+            itemID: request.id, kind: failureKind(for: error),
+            message: String(describing: error)
+        )
+        return (request.id, nil, failure)
     }
 
     private static func failureKind(for error: Error) -> SyncDetailFailure.Kind {

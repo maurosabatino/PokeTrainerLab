@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import PokeTrainerLabDomain
 
-final class ResolveDeckImportLinesUseCaseTests: XCTestCase {
-
+@Suite(.serialized)
+final class ResolveDeckImportLinesUseCaseTests {
     private let useCase = ResolveDeckImportLinesUseCase()
 
     private func line(_ name: String, setCode: String, collectorNumber: String) -> DeckImportLine {
@@ -12,6 +13,7 @@ final class ResolveDeckImportLinesUseCaseTests: XCTestCase {
         )
     }
 
+    @Test
     func test_happyPath_resolvesLines() async throws {
         let pikachu = TestCardFactory.make(.init(
             id: "pal-001", name: "Pikachu", setCode: "pal", setAbbreviation: "PAL",
@@ -22,31 +24,34 @@ final class ResolveDeckImportLinesUseCaseTests: XCTestCase {
             lines: [line("Pikachu", setCode: "PAL", collectorNumber: "001")],
             repository: repository, language: .english
         )
-        XCTAssertEqual(result.resolvedLines.count, 1)
-        XCTAssertEqual(result.resolvedLines.first?.card.id, "pal-001")
-        XCTAssertTrue(result.issues.isEmpty)
+        #expect((result.resolvedLines.count) == 1)
+        #expect((result.resolvedLines.first?.card.id) == "pal-001")
+        #expect(result.issues.isEmpty)
     }
 
+    @Test
     func test_unknownSet_producesSetNotInCatalogIssue() async throws {
         let repository = InMemoryCardRepository(cards: [], knownAbbreviations: [])
         let importLine = line("X", setCode: "BRS", collectorNumber: "1")
         let result = try await useCase.execute(
             lines: [importLine], repository: repository, language: .english
         )
-        XCTAssertTrue(result.resolvedLines.isEmpty)
-        XCTAssertEqual(result.issues, [.setNotInCatalog(line: importLine)])
+        #expect(result.resolvedLines.isEmpty)
+        #expect((result.issues) == [.setNotInCatalog(line: importLine)])
     }
 
+    @Test
     func test_knownSetButMissingCard_producesCardNotFoundIssue() async throws {
         let repository = InMemoryCardRepository(cards: [], knownAbbreviations: ["BRS"])
         let importLine = line("Ghost", setCode: "BRS", collectorNumber: "99")
         let result = try await useCase.execute(
             lines: [importLine], repository: repository, language: .english
         )
-        XCTAssertTrue(result.resolvedLines.isEmpty)
-        XCTAssertEqual(result.issues, [.cardNotFound(line: importLine)])
+        #expect(result.resolvedLines.isEmpty)
+        #expect((result.issues) == [.cardNotFound(line: importLine)])
     }
 
+    @Test
     func test_nameMismatch_producesWarningButResolves() async throws {
         let card = TestCardFactory.make(.init(
             id: "pal-001", name: "Pikachu", setCode: "pal", setAbbreviation: "PAL",
@@ -57,10 +62,11 @@ final class ResolveDeckImportLinesUseCaseTests: XCTestCase {
         let result = try await useCase.execute(
             lines: [importLine], repository: repository, language: .english
         )
-        XCTAssertEqual(result.resolvedLines.count, 1)
-        XCTAssertEqual(result.issues, [.nameMismatch(line: importLine, resolvedCardName: "Pikachu")])
+        #expect((result.resolvedLines.count) == 1)
+        #expect((result.issues) == [.nameMismatch(line: importLine, resolvedCardName: "Pikachu")])
     }
 
+    @Test
     func test_prefersNonFoilVariant() async throws {
         let nonFoil = TestCardFactory.make(.init(
             id: "pal-001-rg", name: "Pikachu", setCode: "pal", setAbbreviation: "PAL",
@@ -76,6 +82,6 @@ final class ResolveDeckImportLinesUseCaseTests: XCTestCase {
             lines: [line("Pikachu", setCode: "PAL", collectorNumber: "001")],
             repository: repository, language: .english
         )
-        XCTAssertEqual(result.resolvedLines.first?.card.id, "pal-001-rg")
+        #expect((result.resolvedLines.first?.card.id) == "pal-001-rg")
     }
 }

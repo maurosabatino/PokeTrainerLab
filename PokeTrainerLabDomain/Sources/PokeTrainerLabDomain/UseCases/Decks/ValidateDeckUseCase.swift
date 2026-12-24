@@ -9,13 +9,16 @@ public struct ValidateDeckUseCase: Sendable {
 
     private let resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase
     private let resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase
+    private let banLists: FormatBanLists
 
     public init(
         resolveDeckCopyLimitUseCase: ResolveDeckCopyLimitUseCase = ResolveDeckCopyLimitUseCase(),
-        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase()
+        resolveCardFormatLegalityUseCase: ResolveCardFormatLegalityUseCase = ResolveCardFormatLegalityUseCase(),
+        banLists: FormatBanLists = .empty
     ) {
         self.resolveDeckCopyLimitUseCase = resolveDeckCopyLimitUseCase
         self.resolveCardFormatLegalityUseCase = resolveCardFormatLegalityUseCase
+        self.banLists = banLists
     }
 
     public func execute(
@@ -23,7 +26,7 @@ public struct ValidateDeckUseCase: Sendable {
         catalog: [PokemonCard],
         format: DeckFormat = .standard
     ) -> [DeckValidationIssue] {
-        let cardsByVariantID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
+        let cardsByVariantID = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var issues: [DeckValidationIssue] = []
         validateTotalCards(deck: deck, issues: &issues)
@@ -31,7 +34,11 @@ public struct ValidateDeckUseCase: Sendable {
         validateCopyLimits(deck: deck, cardsByVariantID: cardsByVariantID, issues: &issues)
         validateAceSpecLimit(deck: deck, cardsByVariantID: cardsByVariantID, issues: &issues)
         validateRadiantLimit(deck: deck, cardsByVariantID: cardsByVariantID, issues: &issues)
-        validateFormat(deck: deck, format: format, cardsByVariantID: cardsByVariantID, issues: &issues)
+        let legality = DeckPrintingLegality(
+            format: format, bans: banLists.banList(for: format), catalog: catalog,
+            resolver: resolveCardFormatLegalityUseCase
+        )
+        validateFormat(deck: deck, legality: legality, cardsByVariantID: cardsByVariantID, issues: &issues)
         return issues
     }
 
@@ -59,8 +66,8 @@ public struct ValidateDeckUseCase: Sendable {
     ) {
         let groupedCards = Dictionary(grouping: deck.cards, by: \.deckLimitID)
         for (deckLimitID, deckCards) in groupedCards {
-            let quantity = deckCards.reduce(0) { $0 + $1.quantity }
-            guard let representativeCard = deckCards.compactMap({ cardsByVariantID[$0.variantID] }).first else {
+            let quantity = Int.saturatedSum(deckCards.map(\.quantity))
+            guard let representativeCard = deckCards.compactMap { cardsByVariantID[$0.variantID] }.first else {
                 continue
             }
             switch resolveDeckCopyLimitUseCase.execute(card: representativeCard) {
@@ -83,7 +90,7 @@ public struct ValidateDeckUseCase: Sendable {
             guard let card = cardsByVariantID[deckCard.variantID], card.ruleIdentity.contains(.aceSpec) else {
                 return partial
             }
-            return partial + deckCard.quantity
+            return partial.saturatedAdding(deckCard.quantity)
         }
         if quantity > Self.aceSpecMaximum {
             issues.append(.tooManyAceSpec(quantity: quantity, maximum: Self.aceSpecMaximum))
@@ -99,7 +106,7 @@ public struct ValidateDeckUseCase: Sendable {
             guard let card = cardsByVariantID[deckCard.variantID], card.ruleIdentity.contains(.radiant) else {
                 return partial
             }
-            return partial + deckCard.quantity
+            return partial.saturatedAdding(deckCard.quantity)
         }
         if quantity > Self.radiantMaximum {
             issues.append(.tooManyRadiant(quantity: quantity, maximum: Self.radiantMaximum))
@@ -108,21 +115,16 @@ public struct ValidateDeckUseCase: Sendable {
 
     private func validateFormat(
         deck: Deck,
-        format: DeckFormat,
+        legality: DeckPrintingLegality,
         cardsByVariantID: [PokemonCard.ID: PokemonCard],
         issues: inout [DeckValidationIssue]
     ) {
-        // Only Standard is enforced today: Expanded / Unlimited decks are
-        // not flagged (Expanded ban-list coverage is still partial), which
-        // is why this does not simply check every format.
-        guard format == .standard else { return }
         var reportedDeckLimitIDs: Set<String> = []
         for deckCard in deck.cards {
             guard let card = cardsByVariantID[deckCard.variantID],
                   !reportedDeckLimitIDs.contains(card.identity.deckLimitID)
             else { continue }
-            // Shared mark-based legality (Basic Energy always legal).
-            if !resolveCardFormatLegalityUseCase.execute(card: card, format: format) {
+            if legality.isFlagged(card) {
                 reportedDeckLimitIDs.insert(card.identity.deckLimitID)
                 issues.append(.illegalInFormat(cardName: card.name, regulationMark: card.regulationMark))
             }

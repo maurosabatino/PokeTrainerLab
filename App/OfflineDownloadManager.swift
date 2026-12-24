@@ -1,10 +1,24 @@
 import BackgroundTasks
 import Observation
+import PokeTrainerLabData
+import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 import UIKit
 
+/// Cache occupancy split for Settings: set logos/symbols (default offline
+/// payload, current card language) versus everything else, which is card
+/// artwork loaded on demand, for the open set, or for opted-in sets.
+struct ImageCacheStats: Equatable, Sendable {
+    let totalBytes: Int64
+    let brandingBytes: Int64
+    let fileCount: Int
+    var cardImageBytes: Int64 { max(0, totalBytes - brandingBytes) }
+}
+
 /// iOS owns execution time. The pipeline owns checkpoints and can always resume.
+/// Default payload is card data + set logos/symbols; card artwork is bulk
+/// downloaded only for explicitly opted-in sets (`ImageDownloadPolicy`).
 @Observable
 @MainActor
 final class OfflineDownloadManager {
@@ -15,9 +29,12 @@ final class OfflineDownloadManager {
     private(set) var isWaitingForSystem = false
     private(set) var errorMessage: String?
     private(set) var didComplete = false
-    private let container: AppDependencyContainer
+    private(set) var cacheStats: ImageCacheStats?
+    @ObservationIgnored private var container: AppDependencyContainer?
+    @ObservationIgnored private var pendingSystemTask: BGTask?
+    private let startupLogger = ConsoleAppLogger()
     private let imageProgress: ImagePrefetchCoordinator
-    private let checkpoints: OfflineDownloadState
+    let checkpoints: OfflineDownloadState
     private let scheduler: BGTaskScheduler
     @ObservationIgnored private var systemTask: BGTask?
     @ObservationIgnored private var systemRunID = UUID()
@@ -27,7 +44,7 @@ final class OfflineDownloadManager {
     private var registered = false
 
     init(
-        container: AppDependencyContainer, coordinator: BackgroundCardSyncCoordinator,
+        container: AppDependencyContainer? = nil, coordinator: BackgroundCardSyncCoordinator,
         imageProgress: ImagePrefetchCoordinator,
         checkpoints: OfflineDownloadState? = nil, scheduler: BGTaskScheduler = .shared
     ) {
@@ -39,6 +56,15 @@ final class OfflineDownloadManager {
         self.scheduler = scheduler
         isRequested = checkpoints.isRequested
         coordinator.onProgress = { [weak self] value in self?.report(value) }
+    }
+
+    func configure(container: AppDependencyContainer) {
+        self.container = container
+        if let pendingSystemTask {
+            self.pendingSystemTask = nil
+            pendingSystemTask.expirationHandler = nil
+            handle(pendingSystemTask)
+        }
     }
 
     func register() {
@@ -58,19 +84,20 @@ final class OfflineDownloadManager {
             }
         }
         if !success {
-            container.logger.error("Background task registration failed: \(identifier)")
+            startupLogger.error("Background task registration failed: \(identifier)")
         }
     }
 
     /// Called only from the person's download/resume button, while the app is active.
-    func requestOfflineDownload() async {
-        guard !isWaitingForSystem, UIApplication.shared.applicationState == .active else { return }
+    func requestOfflineDownload(recheckImagesFor set: CardSet? = nil) async {
+        guard let container, !isWaitingForSystem, UIApplication.shared.applicationState == .active else { return }
         let language = container.userProfileRepository.load().cardLanguage
+        checkpoints.clearCardArtworkState(for: set)
         checkpoints.request(language: language)
         isRequested = true
         errorMessage = nil
         didComplete = false
-        if #available(iOS 26.0, *), systemTask == nil {
+        if systemTask == nil {
             let request = BGContinuedProcessingTaskRequest(
                 identifier: Self.continuedIdentifier,
                 title: L10n.Offline.title, subtitle: L10n.Offline.preparing
@@ -94,15 +121,15 @@ final class OfflineDownloadManager {
     }
 
     func startForeground(language: CardLanguage) {
-        guard UIApplication.shared.applicationState == .active, !checkpoints.isPaused else { return }
+        guard let container, UIApplication.shared.applicationState == .active, !checkpoints.isPaused else { return }
         if let activeLanguage, activeLanguage != language {
             pause(userInitiated: false)
         }
         activeLanguage = language
-        guard !isWaitingForSystem, systemTask == nil else { return }
+        guard !isWaitingForSystem, systemTask == nil, !coordinator.isRunning else { return }
         let id = UUID()
         foregroundRunID = id
-        let work = startWorker(language: language)
+        let work = startWorker(container: container, language: language)
         Task { [weak self] in
             let success = await work.value
             guard let self, foregroundRunID == id else { return }
@@ -118,9 +145,7 @@ final class OfflineDownloadManager {
         coordinator.stop()
         imageProgress.update(nil)
         scheduler.cancel(taskRequestWithIdentifier: Self.resumeIdentifier)
-        if #available(iOS 26.0, *) {
-            scheduler.cancel(taskRequestWithIdentifier: Self.continuedIdentifier)
-        }
+        scheduler.cancel(taskRequestWithIdentifier: Self.continuedIdentifier)
         finishSystemTask(success: false)
         endLease()
     }
@@ -149,11 +174,28 @@ final class OfflineDownloadManager {
 
     func becameActive() {
         endLease()
-        guard container.syncStateRepository.isSyncCompleted else { return }
+        guard let container, container.syncStateRepository.isSyncCompleted else { return }
         startForeground(language: container.userProfileRepository.load().cardLanguage)
     }
 
     private func handle(_ task: BGTask) {
+        guard let container else {
+            guard pendingSystemTask == nil else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            pendingSystemTask = task
+            task.expirationHandler = { [weak self] in
+                Task { @MainActor in
+                    guard let self, let pending = self.pendingSystemTask else { return }
+                    self.pendingSystemTask = nil
+                    pending.expirationHandler = nil
+                    pending.setTaskCompleted(success: false)
+                    await self.scheduleResume()
+                }
+            }
+            return
+        }
         isWaitingForSystem = false
         guard checkpoints.isRequested, container.syncStateRepository.isSyncCompleted, systemTask == nil else {
             task.setTaskCompleted(success: false)
@@ -169,7 +211,7 @@ final class OfflineDownloadManager {
             Task { @MainActor in
                 guard let self, self.systemRunID == id else { return }
                 // Continued-task expiration also represents a person's Stop action. Never silently restart it.
-                if #available(iOS 26.0, *), self.systemTask is BGContinuedProcessingTask {
+                if self.systemTask is BGContinuedProcessingTask {
                     self.pause()
                 } else {
                     self.coordinator.stop()
@@ -179,12 +221,12 @@ final class OfflineDownloadManager {
                 }
             }
         }
-        if #available(iOS 26.0, *), let continued = task as? BGContinuedProcessingTask {
-            continued.progress.totalUnitCount = 10000
+        if let continued = task as? BGContinuedProcessingTask {
+            continued.progress.totalUnitCount = 10_000
             continued.progress.completedUnitCount = 0
         }
         foregroundRunID = UUID()
-        let work = startWorker(language: language)
+        let work = startWorker(container: container, language: language)
         Task { [weak self] in
             let success = await work.value
             guard let self, systemRunID == id else { return }
@@ -196,15 +238,53 @@ final class OfflineDownloadManager {
         }
     }
 
-    private func startWorker(language: CardLanguage) -> Task<Bool, Never> {
-        guard let imagePrefetch = container.makeImagePrefetchUseCase() else {
-            container.logger.error("Offline image cache unavailable")
-            return Task { false }
+    /// Explicit per-set opt-in from Expansion. Enabling it also starts (or
+    /// resumes) the offline pipeline so the set's artwork is fetched even
+    /// after leaving the set; disabling only stops future bulk downloads
+    /// and never deletes already cached images.
+    func setCardImageOptIn(_ enabled: Bool, for set: CardSet) async {
+        checkpoints.setCardImageOptIn(enabled, for: set)
+        if enabled {
+            await requestOfflineDownload(recheckImagesFor: set)
         }
-        return coordinator.start(BackgroundDownloadConfiguration(
+    }
+
+    var optedInImageSetCount: Int {
+        checkpoints.optedInImageSetCount
+    }
+
+    func refreshCacheStats() async {
+        guard let container, let pipeline = container.imagePipeline else {
+            cacheStats = nil
+            return
+        }
+        let language = container.userProfileRepository.load().cardLanguage
+        let sets = (try? await container.cardSetRepository.sets(language: language)) ?? []
+        let brandingURLs = sets.flatMap { ImageDownloadPolicy.brandingURLs(for: $0) }
+        let usage = await pipeline.usage()
+        cacheStats = ImageCacheStats(
+            totalBytes: usage.totalBytes,
+            brandingBytes: await pipeline.usageBytes(for: brandingURLs),
+            fileCount: usage.fileCount
+        )
+    }
+
+    func clearImageCache() async throws {
+        try await container?.imagePipeline?.clearCache()
+        // Persisted image checkpoints must not survive an empty cache.
+        checkpoints.clearBrandingState()
+        checkpoints.clearCardArtworkState()
+        await refreshCacheStats()
+    }
+
+    private func startWorker(container: AppDependencyContainer, language: CardLanguage) -> Task<Bool, Never> {
+        // No image pipeline (e.g. bundled previews) must not block the data
+        // payload: branding/artwork phases simply skip.
+        coordinator.start(BackgroundDownloadConfiguration(
             orchestrator: container.makeSyncOrchestrator(), cardSetRepository: container.cardSetRepository,
             cardRepository: container.cardRepository, language: language, checkpoints: checkpoints,
-            imagePrefetch: imagePrefetch, imageProgress: imageProgress, logger: container.logger
+            imagePrefetch: container.makeImagePrefetchUseCase(), imageProgress: imageProgress,
+            logger: container.logger
         ))
     }
 
@@ -217,9 +297,7 @@ final class OfflineDownloadManager {
             didComplete = true
             isWaitingForSystem = false
             scheduler.cancel(taskRequestWithIdentifier: Self.resumeIdentifier)
-            if #available(iOS 26.0, *) {
-                scheduler.cancel(taskRequestWithIdentifier: Self.continuedIdentifier)
-            }
+            scheduler.cancel(taskRequestWithIdentifier: Self.continuedIdentifier)
         } else if isRequested, !coordinator.isRunning {
             errorMessage = L10n.Offline.retryMessage
         }
@@ -233,8 +311,8 @@ final class OfflineDownloadManager {
     }
 
     private func report(_ value: BackgroundCardSyncCoordinator.Progress) {
-        if #available(iOS 26.0, *), let task = systemTask as? BGContinuedProcessingTask {
-            let units = Int64(value.fraction * 10000)
+        if let task = systemTask as? BGContinuedProcessingTask {
+            let units = Int64(value.fraction * 10_000)
             task.progress.completedUnitCount = max(task.progress.completedUnitCount, units)
             task.updateTitle(L10n.Offline.title, subtitle: value.currentSetName)
         }
@@ -252,17 +330,13 @@ final class OfflineDownloadManager {
                 scheduler.cancel(taskRequestWithIdentifier: Self.resumeIdentifier)
             }
         } catch {
-            container.logger.warning("Background resume request failed: \(error)")
+            (container?.logger ?? startupLogger).warning("Background resume request failed: \(error)")
             errorMessage = L10n.Offline.scheduledFallback
         }
     }
 
     private func submit(_ request: BGTaskRequest) async throws {
-        if #available(iOS 27.0, *) {
-            try await scheduler.submitTaskRequest(request)
-        } else {
-            try scheduler.submit(request)
-        }
+        try await scheduler.submitTaskRequest(request)
     }
 
     private func endLease() {

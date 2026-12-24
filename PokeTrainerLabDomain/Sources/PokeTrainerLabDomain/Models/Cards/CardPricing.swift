@@ -10,19 +10,28 @@ public struct CardPricing: Sendable, Hashable, Identifiable, Codable {
     public let sourceProvider: CardSourceProvider
     public let refreshedAt: String?
     public let entries: [CardPriceEntry]
+    /// Exact local printing ID -> Cardmarket product. Nil means the feed
+    /// had no detailed variant rows; an empty map means none was verified.
+    public let cardmarketProductIDsByPrinting: [String: Int]?
+    /// Exact provider-supplied blueprint IDs for this printing, independent of BYOK.
+    public let cardTraderBlueprintIDsByPrinting: [String: Int]?
 
     public init(
         variantID: String,
         language: CardLanguage,
         sourceProvider: CardSourceProvider,
         refreshedAt: String? = nil,
-        entries: [CardPriceEntry]
+        entries: [CardPriceEntry],
+        cardmarketProductIDsByPrinting: [String: Int]? = nil,
+        cardTraderBlueprintIDsByPrinting: [String: Int]? = nil
     ) {
         self.variantID = variantID
         self.language = language
         self.sourceProvider = sourceProvider
         self.refreshedAt = refreshedAt
         self.entries = entries
+        self.cardmarketProductIDsByPrinting = cardmarketProductIDsByPrinting
+        self.cardTraderBlueprintIDsByPrinting = cardTraderBlueprintIDsByPrinting
     }
 }
 

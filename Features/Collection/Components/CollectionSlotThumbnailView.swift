@@ -1,7 +1,11 @@
 import SwiftUI
+import PokeTrainerLabData
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
+import UIKit
 
 struct CollectionSlotThumbnailView: View {
+    @Environment(\.appTheme) private var appTheme
     let slot: CardCollectionSlot
     let ownershipSummary: CardCollectionSlotOwnershipSummary?
     let isSelectionModeEnabled: Bool
@@ -20,23 +24,13 @@ struct CollectionSlotThumbnailView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            cardImageContainer
-
-            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                Text(slot.representativeCard.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-
-                Text(metadataText)
-                    .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, PTLSpacing.xxs)
-        }
+        // Artwork-first mosaic cell (`PTLCardGridLayout`): the card
+        // image fills the whole cell at the shared aspect ratio, so
+        // every cell has exactly the same height, and the essential
+        // info floats in the discreet bottom overlay instead of
+        // taking a text block underneath the artwork.
+        cardImageContainer
+            .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
@@ -58,41 +52,27 @@ struct CollectionSlotThumbnailView: View {
     }
 
     private var cardImageContainer: some View {
-        ZStack {
-            CardThumbnailImageView(card: slot.representativeCard)
-                .aspectRatio(0.716, contentMode: .fit)
-                .padding(PTLSpacing.xxs)
-                .background(PTLColors.cardThumbnailBackground)
-                .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.md))
-                .overlay {
-                    RoundedRectangle(cornerRadius: PTLCornerRadius.md)
-                        .strokeBorder(borderColor, lineWidth: isSelected ? 2 : 1)
+        // No frame or mat around the card: the artwork sits full-bleed
+        // on the cell's single shadow, raised higher when owned.
+        // Selection alone keeps an accent border (plus the checkmark);
+        // a filled overlay hid the artwork. Badges ride the top edge
+        // so the bottom stays free for the info overlay.
+        CardThumbnailImageView(card: slot.representativeCard)
+            .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
+                        .strokeBorder(appTheme.palette.accent, lineWidth: 3)
                 }
-                .shadow(
-                    color: PTLColors.cardThumbnailShadow,
-                    radius: 8,
-                    x: 0,
-                    y: 5
-                )
-
-            if isSelectionModeEnabled {
-                RoundedRectangle(cornerRadius: PTLCornerRadius.md)
-                    .fill(isSelected ? PTLColors.selectionOverlay : Color.clear)
             }
-
-            VStack {
-                HStack {
+            .overlay(alignment: .top) {
+                HStack(alignment: .top, spacing: PTLSpacing.xxs) {
                     if isSelectionModeEnabled {
                         PTLSelectionCheckmark(isSelected: isSelected)
                     }
 
-                    Spacer()
-                }
-
-                Spacer()
-
-                HStack {
-                    Spacer()
+                    Spacer(minLength: 0)
 
                     VStack(alignment: .trailing, spacing: PTLSpacing.xxs) {
                         if let ownershipSummary, ownershipSummary.isOwned {
@@ -106,21 +86,27 @@ struct CollectionSlotThumbnailView: View {
                         }
                     }
                 }
+                .padding(PTLCardGridLayout.badgeInset)
             }
-            .padding(PTLSpacing.xs)
-        }
-    }
+            .overlay(alignment: .bottom) {
+                PTLCardGridInfoOverlay {
+                    VStack(alignment: .leading, spacing: PTLCardGridLayout.infoSpacing) {
+                        // Reserved lines: constant overlay height,
+                        // long names wrap instead of truncating.
+                        Text(slot.representativeCard.name)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                            .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
 
-    private var borderColor: Color {
-        if isSelected {
-            return PTLColors.selectionBorder
-        }
-
-        if ownershipSummary?.isOwned == true {
-            return PTLColors.success.opacity(0.55)
-        }
-
-        return PTLColors.cardThumbnailBorder
+                        Text(metadataText)
+                            .font(.caption2)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                            .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+            }
+            .ptlCardArtworkShadow(elevated: ownershipSummary?.isOwned == true)
     }
 
     private var metadataText: String {
@@ -143,49 +129,237 @@ struct CollectionSlotThumbnailView: View {
 }
 
 struct CardThumbnailImageView: View {
-    let card: PokemonCard
+    @Environment(\.appTheme) private var appTheme
+    private let card: CardSummary
+    private let bucket: PTLImageDisplayBucket
+    private let showsVerifiedFinish: Bool
+
+    init(card: PokemonCard, bucket: PTLImageDisplayBucket = .thumbnail, showsVerifiedFinish: Bool = false) {
+        self.init(card: CardSummary(card: card), bucket: bucket, showsVerifiedFinish: showsVerifiedFinish)
+    }
+
+    init(card: CardSummary, bucket: PTLImageDisplayBucket = .thumbnail, showsVerifiedFinish: Bool = false) {
+        self.card = card
+        self.bucket = bucket
+        self.showsVerifiedFinish = showsVerifiedFinish
+    }
 
     var body: some View {
         Group {
-            if let url = card.images.front {
-                CachedAsyncImage(url: url) { phase in
-                    switch phase {
-                    case .empty:
-                        placeholder
-
-                    case let .success(image):
-                        image
-                            .resizable()
-                            .scaledToFit()
-
-                    case .failure:
-                        placeholder
-
-                    @unknown default:
-                        placeholder
-                    }
+            if showsVerifiedFinish || bucket == .detail || bucket == .fullscreen || card.foil?.ballPattern != nil {
+                VerifiedCardFinishFront(card: card, bucket: bucket, preferLive: showsVerifiedFinish) { image, images in
+                    image.resizable().scaledToFit()
+                        .overlay { StaticCardFinishPreview(images: images, bucket: bucket) }
+                        .compositingGroup()
+                } fallback: {
+                    plainArtwork
                 }
+            } else {
+                // Compact catalog browsing does not load masks for every card.
+                // Recover a missing scan lazily from a verified localized front.
+                recoverableArtwork
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius))
+    }
+
+    private var recoverableArtwork: some View {
+        CachedAsyncImage(
+            request: PTLImageRequest(candidates: card.images.frontCandidates, bucket: bucket),
+            load: { [card] pipeline, request in
+                try await CardThumbnailArtwork.load(card: card, request: request, pipeline: pipeline)
+            }
+        ) { phase in
+            if case let .success(image) = phase {
+                image.resizable().scaledToFit()
             } else {
                 placeholder
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: PTLCornerRadius.sm))
+        .id(card)
+    }
+
+    @ViewBuilder
+    private var plainArtwork: some View {
+        if !card.images.frontCandidates.isEmpty {
+            CachedAsyncImage(urls: card.images.frontCandidates, bucket: bucket) { phase in
+                if case let .success(image) = phase {
+                    image.resizable().scaledToFit()
+                } else {
+                    placeholder
+                }
+            }
+            .id(card.images.frontCandidates)
+        } else {
+            placeholder
+        }
     }
 
     private var placeholder: some View {
-        RoundedRectangle(cornerRadius: PTLCornerRadius.sm)
-            .fill(PTLColors.cardSlotPlaceholderBackground)
+        RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius)
+            .fill(appTheme.palette.accentSoft)
             .overlay {
                 VStack(spacing: PTLSpacing.xs) {
                     Text(card.collectorNumber.numerator)
                         .font(.title3.weight(.bold))
-                        .foregroundStyle(PTLColors.cardSlotPlaceholderText)
+                        .foregroundStyle(appTheme.palette.accentText)
 
                     Image(systemName: "rectangle.stack")
                         .font(.title3)
-                        .foregroundStyle(PTLColors.cardSlotPlaceholderText)
+                        .foregroundStyle(appTheme.palette.accentText)
                 }
             }
+    }
+}
+
+/// Compact artwork recovery shares the same validated printing/finish
+/// identity checks as the detailed renderer. Keep the ordinary localized
+/// scan first; only resolve additional provider metadata when it fails.
+/// The grid downloads a front alone through the existing pipeline and
+/// does not start foil/etch work (nor change the requested decode bucket).
+enum CardThumbnailArtwork {
+    typealias Resolver = @Sendable (CardSummary) async -> CardImages?
+
+    static func load(
+        card: CardSummary,
+        request: PTLImageRequest,
+        pipeline: any PTLImagePipeline,
+        malie: Resolver = { await MalieFinishArtwork.images(for: $0) },
+        live: Resolver = { await TCGLiveMaterialArtwork.images(for: $0) }
+    ) async throws -> UIImage {
+        let localized = [card.images.front].compactMap { $0 }.filter { _ in
+            card.images.artworkLanguage == nil || card.images.artworkLanguage == card.language
+        }
+        let fallback = request.candidates.filter { !localized.contains($0) }
+        var attempted = Set<URL>()
+        var lastError: Error = PTLImagePipelineError.noCandidates
+
+        func attempt(_ candidates: [URL]) async throws -> UIImage? {
+            try Task.checkCancellation()
+            let remaining = candidates.filter { attempted.insert($0).inserted }
+            guard !remaining.isEmpty else { return nil }
+            do {
+                return try await pipeline.image(for: PTLImageRequest(
+                    candidates: remaining, bucket: request.bucket, priority: request.priority
+                ))
+            } catch {
+                if Task.isCancelled || error is CancellationError { throw CancellationError() }
+                lastError = error
+                return nil
+            }
+        }
+
+        if let image = try await attempt(localized) { return image }
+        try Task.checkCancellation()
+        if let front = await malie(card)?.front,
+           let image = try await attempt([front]) { return image }
+        try Task.checkCancellation()
+        if let front = await live(card)?.front,
+           let image = try await attempt([front]) { return image }
+        // The catalog's English fallback remains useful when there is no
+        // verified localized source. Never substitute a different printing.
+        if let image = try await attempt(fallback) { return image }
+        throw lastError
+    }
+}
+
+/// Keep the fallback scan until the precisely aligned Malie front is ready.
+struct VerifiedCardFinishFront<Content: View, Fallback: View>: View {
+    let card: CardSummary
+    let bucket: PTLImageDisplayBucket
+    var preferLive = false
+    @ViewBuilder let content: (Image, CardImages) -> Content
+    @ViewBuilder let fallback: () -> Fallback
+
+    @State private var resolved: Resolution?
+
+    private struct Resolution {
+        let id: String
+        let live: CardImages?
+        let malie: CardImages?
+    }
+
+    private var useLive: Bool { preferLive || bucket == .detail || bucket == .fullscreen }
+
+    var body: some View {
+        Group {
+            if let resolved, resolved.id == card.id {
+                if let images = resolved.live, let front = images.front {
+                    CachedAsyncImage(url: front, bucket: bucket) { phase in
+                        switch phase {
+                        case let .success(image):
+                            content(image, images)
+                        case .failure:
+                            malieFallback(resolved.malie)
+                        default:
+                            fallback()
+                        }
+                    }
+                    .id(front)
+                } else {
+                    malieFallback(resolved.malie)
+                }
+            } else {
+                fallback()
+            }
+        }
+        .task(id: card.id) {
+            guard useLive || MalieFinishArtwork.isEligible(card) else { return }
+            let live = useLive ? await TCGLiveMaterialArtwork.images(for: card) : nil
+            let malie = await MalieFinishArtwork.images(for: card)
+            guard !Task.isCancelled else { return }
+            resolved = Resolution(id: card.id, live: live, malie: malie)
+        }
+    }
+
+    @ViewBuilder private func malieFallback(_ images: CardImages?) -> some View {
+        if let images, let front = images.front {
+            CachedAsyncImage(url: front, bucket: bucket) { phase in
+                if case let .success(image) = phase {
+                    content(image, images)
+                } else {
+                    fallback()
+                }
+            }
+            .id(front)
+        } else {
+            fallback()
+        }
+    }
+}
+
+/// One downsampled texture, with no animation, motion access or Metal in thumbnails.
+struct StaticCardFinishPreview: View {
+    let images: CardImages
+    let bucket: PTLImageDisplayBucket
+
+    var body: some View {
+        if let url = images.etch ?? images.foil {
+            CachedAsyncImage(url: url, bucket: bucket) { phase in
+                if case let .success(image) = phase {
+                    if images.etch != nil {
+                        image.resizable().scaledToFit().blendMode(.softLight).opacity(images.opticalProfile == nil ? 0.35 : 0.16)
+                    } else {
+                        // Non-etched standard foils rely on the actual
+                        // whiteplate for their visible pattern at rest.
+                        let standardLive = ["FlatSilver", "SvHolo", "SwHolo"].contains(images.opticalProfile ?? "")
+                        LinearGradient(
+                            colors: [PTLColors.overlayText.opacity(standardLive ? 0.2 : 0),
+                                     PTLColors.overlayText,
+                                     PTLColors.overlayText.opacity(standardLive ? 0.2 : 0)],
+                            startPoint: .bottomLeading, endPoint: .topTrailing
+                        )
+                        .mask { image.resizable().scaledToFit().luminanceToAlpha() }
+                        .blendMode(.screen).opacity(standardLive ? 0.48 : 0.29)
+                    }
+                } else {
+                    Color.clear
+                }
+            }
+            .id(url)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 

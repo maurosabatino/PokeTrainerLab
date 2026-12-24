@@ -1,4 +1,5 @@
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct HomeDiagnosticsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -6,38 +7,46 @@ struct HomeDiagnosticsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    row("Lingua attiva", viewModel.currentLanguage)
-                    row("Series", viewModel.seriesCount)
-                    row("Set (lingua corrente)", viewModel.setsCount)
-                    row("Carte totali (lingua corrente)", viewModel.cardsCount)
-                } header: {
-                    Text(verbatim: "Database overview")
-                }
-
-                Section {
-                    row("Set con logo", viewModel.setsWithLogoCount)
-                    row("Set con symbol", viewModel.setsWithSymbolCount)
-                    row("Set vuoti (0 carte)", viewModel.setsWithZeroCardsCount)
-                    row("Set count ≠ expected", viewModel.setsWithCountMismatchCount)
-                } header: {
-                    Text(verbatim: "Set coverage")
-                }
-
-                Section {
-                    ForEach(viewModel.cardsByProvider, id: \.0) { provider, cnt in
-                        row(provider, cnt)
+                if let diagnostics = viewModel.diagnostics {
+                    Section {
+                        row("Lingua attiva", viewModel.currentLanguage)
+                        row("Series", diagnostics.seriesCount)
+                        row("Set (lingua corrente)", diagnostics.setsCount)
+                        row("Carte totali (lingua corrente)", diagnostics.cardsCount)
+                    } header: {
+                        Text(verbatim: "Database overview")
                     }
-                } header: {
-                    Text(verbatim: "Source provider (lingua corrente)")
+
+                    Section {
+                        row("Set con logo", diagnostics.setsWithLogoCount)
+                        row("Set con symbol", diagnostics.setsWithSymbolCount)
+                        row("Set vuoti (0 carte)", diagnostics.setsWithZeroCardsCount)
+                        row("Set count ≠ expected", diagnostics.setsWithCountMismatchCount)
+                    } header: {
+                        Text(verbatim: "Set coverage")
+                    }
+
+                    Section {
+                        ForEach(diagnostics.cardsByProvider.sorted { $0.key < $1.key }, id: \.0) { provider, cnt in
+                            row(provider, cnt)
+                        }
+                    } header: {
+                        Text(verbatim: "Source provider (lingua corrente)")
+                    }
+                } else if let error = viewModel.diagnosticsErrorMessage {
+                    Text(error)
+                } else {
+                    PTLSkeletonCard()
+                        .accessibilityLabel(L10n.Common.loading)
                 }
             }
             .listStyle(.insetGrouped)
+            .task { await viewModel.loadDiagnostics() }
             .navigationTitle("Diagnostica DB")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Chiudi") {
+                    Button(L10n.Common.close) {
                         dismiss()
                     }
                 }

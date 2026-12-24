@@ -1,40 +1,46 @@
-import XCTest
+import Foundation
+import Testing
 import PokeTrainerLabDomain
 @testable import PokeTrainerLabData
 
-final class TCGDexEndpointBuilderTests: XCTestCase {
+@Suite(.serialized)
+final class TCGDexEndpointBuilderTests {
     private let english = CardLanguage.english
 
+    @Test
     func test_setsListURL_doesNotApplyPocketFilter() throws {
-        let builder = TCGDexEndpointBuilder(baseURL: try XCTUnwrap(URL(string: "https://api.tcgdex.net/v2")))
+        let builder = TCGDexEndpointBuilder(baseURL: try #require(URL(string: "https://api.tcgdex.net/v2")))
 
-        let url = try XCTUnwrap(builder.setsListURL(language: english))
-        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        let url = try #require(builder.setsListURL(language: english))
+        let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
 
-        XCTAssertEqual(components.path, "/v2/en/sets")
-        XCTAssertNil(components.queryItems)
+        #expect((components.path) == "/v2/en/sets")
+        #expect((components.queryItems) == nil)
     }
 
+    @Test
     func test_seriesListURL_excludesPocketSets() throws {
-        let builder = TCGDexEndpointBuilder(baseURL: try XCTUnwrap(URL(string: "https://api.tcgdex.net/v2")))
+        let builder = TCGDexEndpointBuilder(baseURL: try #require(URL(string: "https://api.tcgdex.net/v2")))
 
-        let url = try XCTUnwrap(builder.seriesListURL(language: english))
-        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        let url = try #require(builder.seriesListURL(language: english))
+        let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
 
-        XCTAssertEqual(components.path, "/v2/en/series")
-        XCTAssertEqual(components.queryItems, [URLQueryItem(name: "id", value: "not:tcgp")])
+        #expect((components.path) == "/v2/en/series")
+        #expect((components.queryItems) == [URLQueryItem(name: "id", value: "not:tcgp")])
     }
 
+    @Test
     func test_seriesDetailURL_buildsSeriesDetailPath() throws {
-        let builder = TCGDexEndpointBuilder(baseURL: try XCTUnwrap(URL(string: "https://api.tcgdex.net/v2")))
+        let builder = TCGDexEndpointBuilder(baseURL: try #require(URL(string: "https://api.tcgdex.net/v2")))
 
-        let url = try XCTUnwrap(builder.seriesDetailURL(language: english, seriesID: "me"))
-        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        let url = try #require(builder.seriesDetailURL(language: english, seriesID: "me"))
+        let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
 
-        XCTAssertEqual(components.path, "/v2/en/series/me")
-        XCTAssertNil(components.queryItems)
+        #expect((components.path) == "/v2/en/series/me")
+        #expect((components.queryItems) == nil)
     }
 
+    @Test
     func test_fetchSeries_usesFilteredSeriesListThenSeriesDetail() async throws {
         let httpClient = TCGDexHTTPSpy(responses: [
             "/v2/en/series?id=not:tcgp": #"[{"id":"sv","name":"Scarlet & Violet"}]"#,
@@ -44,13 +50,14 @@ final class TCGDexEndpointBuilderTests: XCTestCase {
 
         let outcome = try await dataSource.fetchSeries(language: english)
 
-        XCTAssertEqual(outcome.value.first?.id, "sv")
-        XCTAssertEqual(outcome.value.first?.numberOfSet, 1)
-        XCTAssertFalse(outcome.isPartial)
-        XCTAssertTrue(outcome.isComplete)
-        XCTAssertEqual(httpClient.requestedURLs.map(\.pathAndQuery), ["/v2/en/series?id=not:tcgp", "/v2/en/series/sv"])
+        #expect((outcome.value.first?.id) == "sv")
+        #expect((outcome.value.first?.numberOfSet) == 1)
+        #expect(!(outcome.isPartial))
+        #expect(outcome.isComplete)
+        #expect((httpClient.requestedURLs.map(\.pathAndQuery)) == ["/v2/en/series?id=not:tcgp", "/v2/en/series/sv"])
     }
 
+    @Test
     func test_syncMetadata_usesHierarchicalSeriesSetsAndDoesNotPersistPocketSets() async throws {
         let httpClient = TCGDexHTTPSpy(responses: [
             "/v2/en/series?id=not:tcgp": #"[{"id":"sv","name":"Scarlet & Violet"}]"#,
@@ -65,15 +72,16 @@ final class TCGDexEndpointBuilderTests: XCTestCase {
         let series = try await database.seriesRepository.all()
         let sets = try await database.cardSetRepository.sets(language: english)
 
-        XCTAssertFalse(result.hasFailures)
-        XCTAssertFalse(result.isPartial)
-        XCTAssertTrue(result.isComplete)
-        XCTAssertEqual(series.map(\.id), ["sv"])
-        XCTAssertEqual(sets.map(\.seriesID), ["sv"])
-        XCTAssertFalse(sets.contains { $0.seriesID == "tcgp" })
-        XCTAssertFalse(httpClient.requestedURLs.map(\.pathAndQuery).contains("/v2/en/sets"))
+        #expect(!(result.hasFailures))
+        #expect(!(result.isPartial))
+        #expect(result.isComplete)
+        #expect((series.map(\.id)) == ["sv"])
+        #expect((sets.map(\.seriesID)) == ["sv"])
+        #expect(!(sets.contains { $0.seriesID == "tcgp" }))
+        #expect(!(httpClient.requestedURLs.map(\.pathAndQuery).contains("/v2/en/sets")))
     }
 
+    @Test
     func test_detailFailuresAreAggregatedIntoCoverageAndSyncResult() async throws {
         // "me" series detail and the "sv01" set detail have no stub response,
         // so both detail requests fail and must be reported, not dropped.
@@ -84,27 +92,27 @@ final class TCGDexEndpointBuilderTests: XCTestCase {
         let dataSource = TCGDexCardDataSource(httpClient: httpClient)
 
         let seriesOutcome = try await dataSource.fetchSeries(language: english)
-        XCTAssertEqual(seriesOutcome.value.count, 2)
-        XCTAssertTrue(seriesOutcome.isPartial)
-        XCTAssertFalse(seriesOutcome.isComplete)
-        let seriesCoverage = try XCTUnwrap(seriesOutcome.coverage.first { $0.scope == .series })
-        XCTAssertEqual(seriesCoverage.expectedCount, 2)
-        XCTAssertEqual(seriesCoverage.obtainedCount, 1)
-        XCTAssertEqual(seriesCoverage.failures.map(\.itemID), ["me"])
+        #expect((seriesOutcome.value.count) == 2)
+        #expect(seriesOutcome.isPartial)
+        #expect(!(seriesOutcome.isComplete))
+        let seriesCoverage = try #require(seriesOutcome.coverage.first { $0.scope == .series })
+        #expect((seriesCoverage.expectedCount) == 2)
+        #expect((seriesCoverage.obtainedCount) == 1)
+        #expect((seriesCoverage.failures.map(\.itemID)) == ["me"])
 
         let database = try AppDatabase.inMemory()
         let orchestrator = SyncOrchestrator(dataSource: dataSource, database: database)
         let result = await orchestrator.syncMetadata(languages: [english])
 
-        XCTAssertTrue(result.isPartial)
-        XCTAssertFalse(result.isComplete)
-        XCTAssertTrue(result.hasFailures)
-        XCTAssertEqual(result.setsUpserted, 1, "fallback set row is persisted but not complete")
-        XCTAssertEqual(Set(result.failures.map(\.stage)), [.series, .sets])
-        XCTAssertEqual(Set(result.detailFailures.map(\.itemID)), ["me", "sv01"])
-        let setsCoverage = try XCTUnwrap(result.coverage.first { $0.scope == .sets })
-        XCTAssertEqual(setsCoverage.expectedCount, 1)
-        XCTAssertEqual(setsCoverage.obtainedCount, 0)
+        #expect(result.isPartial)
+        #expect(!(result.isComplete))
+        #expect(result.hasFailures)
+        #expect((result.setsUpserted) == 1, Comment(rawValue: "fallback set row is persisted but not complete"))
+        #expect(Set(result.failures.map(\.stage)) == [.series, .sets])
+        #expect(Set(result.detailFailures.map(\.itemID)) == ["me", "sv01"])
+        let setsCoverage = try #require(result.coverage.first { $0.scope == .sets })
+        #expect((setsCoverage.expectedCount) == 1)
+        #expect((setsCoverage.obtainedCount) == 0)
     }
 
     private static let seriesDetailJSON = """

@@ -9,7 +9,10 @@ struct LimitlessEventDTO: Decodable {
     let date: Date
     let players: Int
 
-    var event: Tournament { Tournament(id: id, name: name, date: date, players: players) }
+    var event: Tournament? {
+        guard let format = TournamentFormat(apiID: format) else { return nil }
+        return Tournament(id: id, name: name, date: date, players: players, format: format)
+    }
 }
 
 struct LimitlessStandingDTO: Decodable {

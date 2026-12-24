@@ -1,7 +1,9 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import PokeTrainerLabDesignSystem
 
 struct BackupSection: View {
+    @Environment(\.appTheme) private var appTheme
     @Bindable var viewModel: BackupExportViewModel
     @State private var showRestorePicker = false
 
@@ -38,12 +40,12 @@ struct BackupSection: View {
             if let status = viewModel.statusMessage {
                 Text(status)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
             if let error = viewModel.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         } header: {
             Text(L10n.Settings.Backup.sectionTitle)

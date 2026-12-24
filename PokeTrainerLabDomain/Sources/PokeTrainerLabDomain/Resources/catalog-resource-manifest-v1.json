@@ -1,0 +1,25 @@
+{
+  "bundle": "PokeTrainerLabDomain",
+  "completeGlobalCatalog": false,
+  "resources": [
+    {
+      "bundleName": "PokedexSpeciesNames.json",
+      "kind": "index",
+      "path": "PokedexSpeciesNames.json",
+      "schema": "speciesNames",
+      "schemaVersion": 1,
+      "sha256": "0090f0226ca6c458be5fcc2980bd895f3611e1f4bdbdd884fd5e8d4075ca42bc",
+      "size": 165248
+    },
+    {
+      "bundleName": "dex-import-crosswalk-v1.json",
+      "kind": "index",
+      "path": "dex-import-crosswalk-v1.json",
+      "schema": "dexCrosswalk",
+      "schemaVersion": 1,
+      "sha256": "bbc57d1dc916fb263be20ff7d6f9cc0a608e6a4f7e1d7a821a373972cb7a9692",
+      "size": 442465
+    }
+  ],
+  "schemaVersion": 1
+}

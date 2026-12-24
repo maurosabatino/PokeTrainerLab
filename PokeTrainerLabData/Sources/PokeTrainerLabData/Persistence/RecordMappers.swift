@@ -63,7 +63,10 @@ enum RecordMappers {
             logoURL: record.logoURL,
             symbolURL: record.symbolURL,
             seriesID: record.seriesID,
-            sortOrder: record.sortOrder
+            sortOrder: record.sortOrder,
+            verifiedBrandingURLs: RecoveredCatalogArtwork.brandingURLs(
+                set: record.code, language: CardLanguage(identifier: record.language)
+            )
         )
     }
 
@@ -86,6 +89,7 @@ enum RecordMappers {
             rarityIcon: card.rarity?.icon,
             foilType: card.foil?.type,
             foilMask: card.foil?.mask,
+            illustrator: card.illustrator,
             variantID: card.identity.variantID,
             functionalCardID: card.identity.functionalCardID,
             deckLimitID: card.identity.deckLimitID,
@@ -111,7 +115,12 @@ enum RecordMappers {
                 functionalCardID: record.functionalCardID,
                 deckLimitID: record.deckLimitID,
                 localizedNameKey: record.localizedNameKey,
-                archetypeID: record.archetypeID
+                archetypeID: record.archetypeID ?? MalieReprintIndex.effectiveArchetypeID(
+                    id: record.id, variantID: record.variantID, setCode: record.setCode,
+                    numerator: record.collectorNumberNumerator, deckLimitID: record.deckLimitID,
+                    cardType: record.cardType, sourceProvider: record.sourceProvider,
+                    language: CardLanguage(identifier: record.language)
+                )
             ),
             name: record.name,
             cardType: CardType(rawValue: record.cardType.uppercased()),
@@ -128,15 +137,23 @@ enum RecordMappers {
             rarity: record.rarityDesignation.map {
                 CardRarity(designation: $0, icon: record.rarityIcon)
             },
-            foil: record.foilType.map { CardFoil(type: $0, mask: record.foilMask) },
+            illustrator: record.illustrator,
+            foil: PrintingFinishCorrections.shared.foil(
+                record.foilType.map { CardFoil(type: $0, mask: record.foilMask) },
+                provider: CardSourceProvider(rawValue: record.sourceProvider), language: CardLanguage(identifier: record.language),
+                setCode: record.setCode, variantID: record.variantID
+            ),
             ruleIdentity: CardRuleIdentity(
                 marks: Set(decodeJSON([CardRuleMark].self, from: record.ruleMarksJSON) ?? [])
             ),
             sourceMetadata: CardSourceMetadata(
                 provider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex
             ),
-            images: CardImages(
-                front: record.imageFront.flatMap(URL.init(string:)),
+            images: RecoveredCatalogArtwork.images(
+                upstream: record.imageFront.flatMap(URL.init(string:)),
+                provider: CardSourceProvider(rawValue: record.sourceProvider),
+                set: record.setCode, number: record.collectorNumberNumerator,
+                language: CardLanguage(identifier: record.language), variantID: record.variantID,
                 foil: record.imageFoil.flatMap(URL.init(string:)),
                 etch: record.imageEtch.flatMap(URL.init(string:))
             ),
@@ -147,14 +164,77 @@ enum RecordMappers {
         )
     }
 
+    static func summary(from record: PokemonCardSummaryRecord) -> CardSummary {
+        CardSummary(
+            id: record.id,
+            identity: CardIdentity(
+                variantID: record.variantID,
+                functionalCardID: record.functionalCardID,
+                deckLimitID: record.deckLimitID,
+                localizedNameKey: record.localizedNameKey,
+                archetypeID: record.archetypeID ?? MalieReprintIndex.effectiveArchetypeID(
+                    id: record.id, variantID: record.variantID, setCode: record.setCode,
+                    numerator: record.collectorNumberNumerator, deckLimitID: record.deckLimitID,
+                    cardType: record.cardType, sourceProvider: record.sourceProvider,
+                    language: CardLanguage(identifier: record.language)
+                )
+            ),
+            name: record.name,
+            cardType: CardType(rawValue: record.cardType.uppercased()),
+            language: CardLanguage(identifier: record.language),
+            setCode: record.setCode,
+            setAbbreviation: record.setAbbreviation,
+            regulationMark: record.regulationMark,
+            collectorNumber: CollectorNumber(
+                full: record.collectorNumberFull,
+                numerator: record.collectorNumberNumerator,
+                denominator: record.collectorNumberDenominator,
+                numeric: record.collectorNumberNumeric
+            ),
+            rarity: record.rarityDesignation.map {
+                CardRarity(designation: $0, icon: record.rarityIcon)
+            },
+            foil: PrintingFinishCorrections.shared.foil(
+                record.foilType.map { CardFoil(type: $0, mask: record.foilMask) },
+                provider: CardSourceProvider(rawValue: record.sourceProvider), language: CardLanguage(identifier: record.language),
+                setCode: record.setCode, variantID: record.variantID
+            ),
+            illustrator: record.illustrator,
+            sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
+            images: RecoveredCatalogArtwork.images(
+                upstream: record.imageFront.flatMap(URL.init(string:)),
+                provider: CardSourceProvider(rawValue: record.sourceProvider),
+                set: record.setCode, number: record.collectorNumberNumerator,
+                language: CardLanguage(identifier: record.language), variantID: record.variantID,
+                foil: record.imageFoil.flatMap(URL.init(string:)),
+                etch: record.imageEtch.flatMap(URL.init(string:))
+            )
+        )
+    }
+
     // MARK: - Ownership
 
-    static func record(from ownership: CardOwnership) -> CardOwnershipRecord {
-        CardOwnershipRecord(variantID: ownership.variantID, copiesCount: ownership.copiesCount)
+    /// `updatedAt` falls back to `now` for values that carry no timestamp
+    /// (fresh user edits); sync applies pass the remote timestamp through so
+    /// an applied record never looks newer than it is.
+    static func record(from ownership: CardOwnership, now: Date = Date()) -> CardOwnershipRecord {
+        CardOwnershipRecord(
+            variantID: ownership.variantID,
+            copiesCount: ownership.copiesCount,
+            copiesByLanguageJSON: encodeJSON(ownership.copiesByLanguage) ?? "{}",
+            updatedAt: ownership.updatedAt ?? now
+        )
     }
 
     static func domain(from record: CardOwnershipRecord) -> CardOwnership {
-        CardOwnership(variantID: record.variantID, copiesCount: record.copiesCount)
+        CardOwnership(
+            variantID: record.variantID,
+            copiesCount: record.copiesCount,
+            copiesByLanguage: decodeJSON(
+                [String: Int].self, from: record.copiesByLanguageJSON
+            ) ?? [:],
+            updatedAt: record.updatedAt
+        )
     }
 
     // MARK: - Pricing
@@ -165,18 +245,53 @@ enum RecordMappers {
             language: pricing.language.identifier,
             sourceProvider: pricing.sourceProvider.rawValue,
             refreshedAt: pricing.refreshedAt,
-            entriesJSON: encodeJSON(pricing.entries) ?? "[]"
+            entriesJSON: encodeJSON(pricing.entries) ?? "[]",
+            cardmarketProductIDsJSON: encodeJSON(pricing.cardmarketProductIDsByPrinting),
+            cardTraderBlueprintIDsJSON: encodeJSON(pricing.cardTraderBlueprintIDsByPrinting)
         )
     }
 
     static func domain(from record: CardPricingRecord) -> CardPricing {
-        CardPricing(
+        // A historical cache encoded both providers inside the Cardmarket
+        // column. Modern columns are independent; an explicit empty map is
+        // authoritative and must not be replaced with a legacy map.
+        let flatCardmarket = record.cardmarketProductIDsJSON.flatMap {
+            decodeJSON([String: Int].self, from: $0)
+        }
+        let legacy = flatCardmarket == nil ? record.cardmarketProductIDsJSON.flatMap {
+            decodeJSON(LegacyMarketplaceIDs.self, from: $0)
+        } : nil
+        let flatCardTrader = record.cardTraderBlueprintIDsJSON.flatMap {
+            decodeJSON([String: Int].self, from: $0)
+        }
+        return CardPricing(
             variantID: record.variantID,
             language: CardLanguage(identifier: record.language),
             sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
             refreshedAt: record.refreshedAt,
-            entries: decodeJSON([CardPriceEntry].self, from: record.entriesJSON) ?? []
+            entries: decodeJSON([CardPriceEntry].self, from: record.entriesJSON) ?? [],
+            cardmarketProductIDsByPrinting: flatCardmarket ?? legacy?.cardmarket
+                ?? record.cardmarketProductIDsJSON.map { _ in [:] },
+            cardTraderBlueprintIDsByPrinting: flatCardTrader ?? legacy?.cardTrader
+                ?? record.cardTraderBlueprintIDsJSON.map { _ in [:] }
         )
+    }
+
+    private struct LegacyMarketplaceIDs: Decodable {
+        let cardmarket: [String: Int]?
+        let cardTrader: [String: Int]?
+
+        private enum CodingKeys: String, CodingKey {
+            case cardmarket, cardTrader
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            // Decode each provider atomically; an invalid provider must not
+            // discard the other provider or turn into a guessed product ID.
+            cardmarket = try? values.decode([String: Int].self, forKey: .cardmarket)
+            cardTrader = try? values.decode([String: Int].self, forKey: .cardTrader)
+        }
     }
 
     // MARK: - JSON helpers

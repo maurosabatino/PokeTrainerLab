@@ -1,16 +1,32 @@
+import Foundation
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 struct DeckDetailView: View {
-    @Environment(\.deckNoteRepository) private var deckNoteRepository
-    @State private var isNotePresented = false
-    @State private var viewModel: DeckDetailViewModel
+    @Environment(\.appTheme) var appTheme
+    @Environment(\.deckNoteRepository) var deckNoteRepository
+    @Environment(\.cardTraderWorkspace) private var cardTraderWorkspace
+    @Environment(\.leagueDayWorkspace) private var leagueDayWorkspace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
+    @PTLStoredLayout("deckBuilder", default: .grid) var layout
+    @State var selectedSection: DeckSection?
+    @State var missingOnly = false
+    @State private var selectedCard: PokemonCard?
+    @State var isToolsPresented = false
+    @State var isNotePresented = false
+    @State var viewModel: DeckDetailViewModel
     @State private var showCopiedFeedback = false
-    @State private var isAddCardPresented = false
+    @State var isAddCardPresented = false
+    @State var hasLoadedDeck = false
 
     /// Called with the (possibly edited) deck when the detail disappears,
     /// so the deck list can refresh its row without reloading.
-    private let logger: AppLogger?
+    let logger: AppLogger?
+    private let cardRepository: CardRepository
+    private let cardOwnershipRepository: CardOwnershipRepository?
+    private let deckRepository: DeckRepository?
     private let onDeckChanged: ((Deck) -> Void)?
 
     init(
@@ -18,10 +34,14 @@ struct DeckDetailView: View {
         cardRepository: CardRepository,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         deckRepository: DeckRepository? = nil,
+        banListRepository: (any BanListRepository)? = nil,
         logger: AppLogger? = nil,
         onDeckChanged: ((Deck) -> Void)? = nil
     ) {
         self.logger = logger
+        self.cardRepository = cardRepository
+        self.cardOwnershipRepository = cardOwnershipRepository
+        self.deckRepository = deckRepository
         self.onDeckChanged = onDeckChanged
         _viewModel = State(
             initialValue: DeckDetailViewModel(
@@ -29,74 +49,64 @@ struct DeckDetailView: View {
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
                 deckRepository: deckRepository,
+                banListRepository: banListRepository,
                 logger: logger
             )
         )
     }
 
     var body: some View {
-        List {
-            headerSection
-            editMessageSection
-            DeckValidationSection(
-                issues: viewModel.validationIssues,
-                format: viewModel.format,
-                isLoading: viewModel.isLoading
-            )
-            gapSection
-            DeckCompetitionLink(deck: viewModel.deck, format: viewModel.format, logger: logger)
-            if deckNoteRepository != nil {
-                Section {
-                    Button { isNotePresented = true } label: {
-                        Label(L10n.Decks.Notes.section, systemImage: "note.text")
-                    }
-                }
+        GeometryReader { geometry in
+            List {
+                builderHeader
+                editMessageSection
+                unresolvedSection
+                emptyDeckSection
+                cardSections(gridWidth: geometry.size.width)
             }
-            DeckProbabilitySection(
-                options: viewModel.probabilityOptions,
-                selectedDeckLimitID: Bindable(viewModel).selectedProbabilityDeckLimitID,
-                goingFirst: Bindable(viewModel).probabilityGoingFirst,
-                breakdown: viewModel.selectedProbabilityBreakdown
-            )
-            DeckHandSimulatorSection(
-                simulation: viewModel.handSimulation,
-                onReshuffle: { viewModel.simulateHand() },
-                onDrawNext: { viewModel.drawNextCard() }
-            )
-            unresolvedSection
-            emptyDeckSection
-            cardSections
+            .listStyle(.plain)
+            .listSectionSpacing(.compact)
+            .scrollContentBackground(.hidden)
         }
+        .background(appTheme.palette.background)
         .navigationTitle(viewModel.deck.name)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if viewModel.canEdit {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isAddCardPresented = true
-                    } label: {
-                        Label(L10n.Decks.Builder.addCard, systemImage: "plus")
-                    }
-                    .disabled(viewModel.isLoading)
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 DeckExportMenu(
-                    deck: viewModel.deck, list: viewModel.exportText(),
+                    deck: viewModel.deck, cardsByVariantID: viewModel.cardsByVariantID,
+                    list: viewModel.exportText(),
                     gaps: viewModel.relevantGaps, logger: logger, onCopy: exportDeck
                 )
                 .disabled(viewModel.isLoading)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { addCardDock }
         .sheet(isPresented: $isAddCardPresented) {
             DeckCardSearchSheet(viewModel: viewModel)
         }
-        .sheet(isPresented: $isNotePresented) {
-            if let deckNoteRepository {
-                DeckNoteView(deckID: viewModel.deck.id, repository: deckNoteRepository, logger: logger)
+        .sheet(isPresented: $isToolsPresented) {
+            toolsSheet
+        }
+        .navigationDestination(item: $selectedCard) { card in
+            CardDetailView(
+                cardID: card.id, cardLanguage: card.language,
+                cardRepository: cardRepository, cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository, logger: logger
+            )
+        }
+        .task {
+            // Loan-aware gap analysis (v1.3): a failed loan load reads
+            // as no loans rather than blocking the deck screen.
+            let loans = (try? await leagueDayWorkspace?.repository.outstandingLoans()) ?? []
+            await viewModel.load(loans: loans)
+            if !Task.isCancelled { hasLoadedDeck = true }
+        }
+        .onChange(of: viewModel.deck.cards) { _, _ in
+            if let selectedSection, !viewModel.deck.cards.contains(where: { $0.section == selectedSection }) {
+                self.selectedSection = nil
             }
         }
-        .task { await viewModel.load() }
         .onDisappear { onDeckChanged?(viewModel.deck) }
         .overlay {
             if viewModel.isLoading {
@@ -113,27 +123,21 @@ struct DeckDetailView: View {
                     .background(PTLColors.overlayScrim)
                     .clipShape(Capsule())
                     .padding(.bottom, 32)
-                    .transition(.opacity.combined(with: .scale))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale))
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showCopiedFeedback)
+        .sensoryFeedback(.success, trigger: showCopiedFeedback)
     }
 
+}
+
+private extension DeckDetailView {
     // MARK: - Header
 
-    private var headerSection: some View {
+    internal var formatSection: some View {
         Section {
-            LabeledContent(L10n.Decks.Detail.totalCards) {
-                Text(verbatim: "\(viewModel.deck.totalCardsCount)/60")
-                    .foregroundStyle(
-                        viewModel.deck.totalCardsCount == 60 ? Color.primary : Color.orange
-                    )
-            }
-            LabeledContent(L10n.Decks.Detail.pokemon, value: "\(viewModel.deck.pokemonCount)")
-            LabeledContent(L10n.Decks.Detail.trainer, value: "\(viewModel.deck.trainerCount)")
-            LabeledContent(L10n.Decks.Detail.energy, value: "\(viewModel.deck.energyCount)")
-
-            Picker("Formato", selection: Bindable(viewModel).format) {
+            Picker(L10n.Decks.Detail.format, selection: Bindable(viewModel).format) {
                 ForEach(DeckFormat.allCases, id: \.self) { format in
                     Text(format.displayName).tag(format)
                 }
@@ -148,7 +152,7 @@ struct DeckDetailView: View {
         if let editMessage = viewModel.editMessage {
             Section {
                 Label(editMessage, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
         }
     }
@@ -158,7 +162,7 @@ struct DeckDetailView: View {
         if viewModel.deck.cards.isEmpty, !viewModel.isLoading {
             Section {
                 Text(L10n.Decks.Builder.emptyDeck)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
     }
@@ -166,16 +170,28 @@ struct DeckDetailView: View {
     // MARK: - Gap
 
     @ViewBuilder
-    private var gapSection: some View {
+    internal var gapSection: some View {
         if let analysis = viewModel.gapAnalysis, analysis.missingCount > 0, !viewModel.isLoading {
             Section {
-                LabeledContent("Carte possedute") {
-                    Text(verbatim: "\(analysis.totalOwned)/\(analysis.totalRequired)")
-                        .foregroundStyle(.orange)
+                LabeledContent(L10n.Decks.Detail.ownedCards) {
+                    Text(verbatim: "\(analysis.totalAvailable)/\(analysis.totalRequired)")
+                        .foregroundStyle(appTheme.palette.warning)
                 }
 
                 ForEach(viewModel.relevantGaps, id: \.deckLimitID) { gap in
                     gapRow(gap)
+                }
+                if cardTraderWorkspace != nil {
+                    CardTraderDeckCostView(
+                        outcome: viewModel.cardTraderCostOutcome,
+                        isLoading: viewModel.isCalculatingCardTraderCost,
+                        errorMessage: viewModel.cardTraderCostErrorMessage,
+                        onCalculate: {
+                            await viewModel.calculateCardTraderCost(
+                                workspace: cardTraderWorkspace
+                            )
+                        }
+                    )
                 }
             } header: {
                 Text(L10n.Decks.Detail.missingCardsHeader)
@@ -187,15 +203,31 @@ struct DeckDetailView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(gap.name)
-                Text(verbatim: "Hai \(gap.owned), ne servono \(gap.required)")
+                Text(L10n.Decks.Detail.ownedRequired(owned: gap.owned, required: gap.required))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                if gap.lentOut > 0 || gap.borrowedIn > 0 {
+                    Text(verbatim: loanLine(gap))
+                        .font(.caption)
+                        .foregroundStyle(appTheme.palette.warning)
+                }
             }
             Spacer()
             Text(verbatim: "−\(gap.missing)")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(appTheme.palette.warning)
         }
+    }
+
+    private func loanLine(_ gap: CardGap) -> String {
+        var parts: [String] = []
+        if gap.lentOut > 0 {
+            parts.append("\(L10n.LeagueDay.lentOut): \(gap.lentOut)")
+        }
+        if gap.borrowedIn > 0 {
+            parts.append("\(L10n.LeagueDay.borrowedIn): \(gap.borrowedIn)")
+        }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: - Unresolved
@@ -204,58 +236,90 @@ struct DeckDetailView: View {
     private var unresolvedSection: some View {
         let unresolved = viewModel.deck.unresolvedImportLines
         if !unresolved.isEmpty {
-            Section("Non risolte (\(unresolved.count))") {
+            Section(L10n.Decks.Detail.unresolved(unresolved.count)) {
                 ForEach(unresolved, id: \.self) { line in
                     HStack {
                         Text(verbatim: "\(line.quantity)x")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                             .frame(width: 28, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(line.name)
                             Text(verbatim: "\(line.setCode) \(line.collectorNumber)")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(appTheme.palette.textSecondary)
                         }
                         Spacer()
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(appTheme.palette.warning)
                     }
                 }
             }
         }
     }
 
+}
+
+private extension DeckDetailView {
     // MARK: - Card sections
 
-    private var cardSections: some View {
-        ForEach(viewModel.cardsBySection, id: \.section) { sectionEntry in
+    @ViewBuilder
+    private func cardSections(gridWidth: CGFloat) -> some View {
+        let sections = viewModel.cardsBySection.filter { selectedSection == nil || $0.section == selectedSection }
+        let visible = sections.compactMap { section, cards -> (section: DeckSection, cards: [DeckCard])? in
+            let filtered = missingOnly ? cards.filter { viewModel.missingDeckLimitIDs.contains($0.deckLimitID) } : cards
+            return filtered.isEmpty ? nil : (section: section, cards: filtered)
+        }
+        if visible.isEmpty && !viewModel.deck.cards.isEmpty && !viewModel.isLoading {
+            PTLStateView(PTLStateContent(kind: .noResults, title: L10n.Common.noResultsTitle))
+        }
+        ForEach(visible, id: \.section) { sectionEntry in
             Section(sectionEntry.section.displayName) {
-                ForEach(sectionEntry.cards) { deckCard in
-                    cardRow(deckCard)
-                        .swipeActions(edge: .trailing) {
-                            if viewModel.canEdit {
-                                Button(role: .destructive) {
-                                    Task { await viewModel.removeCard(deckCard) }
-                                } label: {
-                                    Label(L10n.Decks.Builder.removeCard, systemImage: "trash")
+                if layout == .grid {
+                    gridRows(sectionEntry.cards, section: sectionEntry.section, width: gridWidth)
+                } else {
+                    ForEach(sectionEntry.cards) { deckCard in
+                        cardRow(deckCard)
+                            .swipeActions(edge: .trailing) {
+                                if viewModel.canEdit {
+                                    Button(role: .destructive) {
+                                        Task { await viewModel.removeCard(deckCard) }
+                                    } label: {
+                                        Label(L10n.Decks.Builder.removeCard, systemImage: "trash")
+                                    }
                                 }
                             }
-                        }
+                    }
                 }
             }
+        }
+    }
+
+    private func gridRows(_ cards: [DeckCard], section: DeckSection, width: CGFloat) -> some View {
+        let minimum: CGFloat = textSize.isAccessibilitySize ? 146 : 103
+        let available = max(0, width - 2 * PTLSpacing.screen)
+        let count = max(1, Int((available + PTLSpacing.sm) / (minimum + PTLSpacing.sm)))
+        let starts = Array(stride(from: 0, to: cards.count, by: count))
+        let identifier = "decks.builder.grid.\(section.rawValue)"
+        return ForEach(starts, id: \.self) { start in
+            DeckBuilderGridRow(
+                cards: Array(cards[start ..< min(start + count, cards.count)]),
+                columnCount: count, viewModel: viewModel
+            ) { selectedCard = $0 }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(start == 0 ? identifier : "\(identifier).\(start)")
         }
     }
 
     private func cardRow(_ deckCard: DeckCard) -> some View {
         HStack {
             Text(verbatim: "\(deckCard.quantity)x")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(appTheme.palette.textSecondary)
                 .frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.cardName(deckCard))
                 Text(verbatim: "\(viewModel.setCode(deckCard)) \(viewModel.collectorNumber(deckCard))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 AlternativePrintingsView(
                     alternatives: viewModel.alternativePrintings(for: deckCard)
                 )
@@ -293,13 +357,13 @@ struct DeckDetailView: View {
             .disabled(viewModel.isSavingEdit || !viewModel.canIncrement(deckCard))
             .accessibilityLabel(L10n.Decks.Builder.increaseQuantity)
         }
-        .foregroundStyle(PTLColors.accent)
+        .foregroundStyle(appTheme.palette.accent)
     }
 
     // MARK: - Export
 
-    private func exportDeck() {
-        UIPasteboard.general.string = viewModel.exportText()
+    private func exportDeck(format: DeckExportFormat) {
+        UIPasteboard.general.string = viewModel.exportText(format: format)
         showCopiedFeedback = true
         Task {
             try? await Task.sleep(for: .seconds(1.5))
@@ -310,15 +374,19 @@ struct DeckDetailView: View {
 
 // MARK: - Alternative printings
 
-private struct AlternativePrintingsView: View {
+struct AlternativePrintingsView: View {
+    @Environment(\.appTheme) var appTheme
     let alternatives: [OwnedAlternativePrinting]
+    var showsHeading = true
 
     var body: some View {
         if !alternatives.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.Decks.Detail.alternativePrintingsHeader)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(PTLColors.success)
+                if showsHeading {
+                    Text(L10n.Decks.Detail.alternativePrintingsHeader)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.success)
+                }
                 ForEach(alternatives) { alternative in
                     Text(
                         L10n.Decks.Detail.alternativePrinting(
@@ -328,7 +396,7 @@ private struct AlternativePrintingsView: View {
                         )
                     )
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
             .padding(.top, 2)

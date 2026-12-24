@@ -17,7 +17,8 @@ public struct FindOwnedAlternativePrintingsUseCase: Sendable {
     public func execute(
         deck: Deck,
         ownerships: [CardOwnership],
-        cardsByVariantID: [String: PokemonCard]
+        cardsByVariantID: [String: PokemonCard],
+        legality: DeckPrintingLegality? = nil
     ) -> [DeckCardAlternativePrintings] {
         let deckVariantIDs = Set(deck.cards.map(\.variantID))
         let ownedByDeckLimitID = buildOwnedAlternativesByDeckLimitID(
@@ -26,13 +27,26 @@ public struct FindOwnedAlternativePrintingsUseCase: Sendable {
             excluding: deckVariantIDs
         )
 
+        let ownedByArchetype = Dictionary(grouping: ownedByDeckLimitID.values.joined().filter {
+            $0.card.identity.archetypeID != nil
+        }, by: { $0.card.identity.archetypeID ?? "" })
+        var shown: Set<PokemonCard.ID> = []
         return deck.cards.compactMap { deckCard in
-            if let card = cardsByVariantID[deckCard.variantID], isBasicEnergy(card) {
-                return nil
+            let current = cardsByVariantID[deckCard.variantID]
+            if let current, isBasicEnergy(current) { return nil }
+            let candidates = ownedByDeckLimitID[deckCard.deckLimitID] ?? []
+            let alternatives: [OwnedAlternativePrinting]
+            if let legality {
+                guard let current else { return nil }
+                let family = current.identity.archetypeID.flatMap { ownedByArchetype[$0] } ?? []
+                alternatives = (candidates + family).sorted(by: areInDisplayOrder).filter {
+                    DeckPrintingLegality.canSubstitute($0.card, for: current)
+                        && legality.isLegal($0.card) && shown.insert($0.card.id).inserted
+                }
+            } else {
+                alternatives = candidates
             }
-            guard let alternatives = ownedByDeckLimitID[deckCard.deckLimitID],
-                  !alternatives.isEmpty
-            else { return nil }
+            guard !alternatives.isEmpty else { return nil }
             return DeckCardAlternativePrintings(
                 deckCardID: deckCard.id,
                 deckLimitID: deckCard.deckLimitID,
@@ -47,13 +61,14 @@ public struct FindOwnedAlternativePrintingsUseCase: Sendable {
         excluding deckVariantIDs: Set<String>
     ) -> [String: [OwnedAlternativePrinting]] {
         var copiesByVariantID: [String: Int] = [:]
-        for ownership in ownerships where ownership.isOwned {
-            copiesByVariantID[ownership.variantID, default: 0] += ownership.copiesCount
+        for ownership in ownerships.dictionaryByVariantID().values where ownership.isOwned {
+            guard let card = cardsByVariantID[ownership.variantID] else { continue }
+            copiesByVariantID[ownership.variantID] = ownership.internationalDeckCopies(catalogLanguage: card.language)
         }
 
         var result: [String: [OwnedAlternativePrinting]] = [:]
         for (variantID, copies) in copiesByVariantID {
-            guard !deckVariantIDs.contains(variantID),
+            guard copies > 0, !deckVariantIDs.contains(variantID),
                   let card = cardsByVariantID[variantID],
                   !isBasicEnergy(card)
             else { continue }

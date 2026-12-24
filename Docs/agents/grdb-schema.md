@@ -4,13 +4,17 @@ Read this when working on: database schema, records, GRDB queries, migrations.
 
 Schema and migrations live in `PokeTrainerLabData/Sources/PokeTrainerLabData/Persistence/`:
 - `AppDatabase.swift` — handle factory (`inMemory()`, `onDisk(at:)`, `eraseAllRows()`)
-- `AppDatabase+Migrations.swift` — single `v1` migration block
+- `AppDatabase+Migrations.swift` — ordered migrations and migration identifiers
 - `Records.swift` — `Codable` record types
 - `RecordMappers.swift` — Record ↔ Domain mappers
 - `Repositories.swift` — `GRDBSeriesRepository`, `GRDBCardSetRepository`, `GRDBCardRepository`, `GRDBCardOwnershipRepository`, `GRDBCardPricingRepository`
 
 Database file (production): `~/Library/Application Support/PokeTrainerLab/poketrainerlab.sqlite`
-Current migration: **v1**. In DEBUG, `eraseDatabaseOnSchemaChange = true`.
+Current migration: **v7**. It backfills the existing `pokemon_card.archetype_id`
+from the bundled Malie/TCGDex crosswalk and adds an index on
+`(archetype_id, language)`. No physical identity or ownership rows are rewritten.
+In DEBUG, `eraseDatabaseOnSchemaChange = true`. The pre-migration backup
+uses the identifiers in `AppDatabase.migrationIdentifiers`.
 
 ## Tables (snake_case, exactly as in `v1`)
 
@@ -40,7 +44,9 @@ Current migration: **v1**. In DEBUG, `eraseDatabaseOnSchemaChange = true`.
 | `series_id` | TEXT NOT NULL | |
 | `sort_order` | INTEGER NOT NULL DEFAULT 0 | |
 
-Index: `card_set_series_id` on `(series_id)`.
+Indexes: `card_set_series_id` on `(series_id)`,
+`card_set_abbreviation_language` on `(abbreviation, language)` (v3),
+`card_set_language_sort` on `(language, sort_order)` (v3).
 
 ### `pokemon_card`
 | Column | Type | Notes |
@@ -75,13 +81,16 @@ Index: `card_set_series_id` on `(series_id)`.
 | `rule_marks_json` | TEXT NOT NULL DEFAULT '[]' | |
 | `rules_json` | TEXT NOT NULL DEFAULT '[]' | |
 
-Indexes: `pokemon_card_set_lang (set_code, language)`, `pokemon_card_deck_limit (deck_limit_id)`, `pokemon_card_functional (functional_card_id)`, `pokemon_card_name (name)`.
+Indexes: `pokemon_card_set_lang (set_code, language)`, `pokemon_card_deck_limit (deck_limit_id)`, `pokemon_card_functional (functional_card_id)`, `pokemon_card_name (name)`, plus v3: `pokemon_card_deck_limit_language (deck_limit_id, language)`, `pokemon_card_set_lang_number (set_code, language, collector_number_numerator)`. Name `LIKE '%…%'` search cannot use a B-tree index; it runs over the in-memory search index.
 
 ### `card_ownership`
 | Column | Type | Notes |
 |---|---|---|
 | `variant_id` | TEXT PK | (`variantID` already encodes language) |
 | `copies_count` | INTEGER NOT NULL DEFAULT 0 | single counter — no foil/etched split |
+| `updated_at` | DATETIME NOT NULL DEFAULT epoch | schema v2; last-write stamp for iCloud sync, epoch = migrated/unknown age |
+
+Index: `card_ownership_updated_at` on `(updated_at)`.
 
 ### `card_pricing`
 | Column | Type | Notes |
@@ -96,6 +105,6 @@ Index: `card_pricing_language` on `(language)`.
 
 ## Migration rule
 
-**Do not add a new `registerMigration` block without explicit user request.** During active development the schema evolves by editing the single `v1` block (DEBUG erases the DB on schema change). Shipped migrations would have to be additive and tested against upgrade paths from prior versions.
+**Do not add a new `registerMigration` block without explicit user request.** Never edit shipped migration blocks: schema changes are new additive `registerMigration` blocks with an upgrade test from a populated prior version (DEBUG erases the DB on schema change, which can mask a broken upgrade locally).
 
-`AppDatabaseMigrationTests` seeds a populated v1 database and reopens it through `AppDatabase`; when a v2 migration is approved, keep seeding at v1 so the test exercises the real upgrade. `card_ownership.updated_at` is intentionally **not** in v1: adding it is a schema-v2 decision (assessment P1.8), not a drive-by column.
+`AppDatabaseMigrationTests` seeds a populated v1 database and reopens it through `AppDatabase`, exercising the real v1 -> current upgrade (ownership preserved, `updated_at` backfilled to epoch, v3 indexes present, applied migrations equal `migrationIdentifiers`); keep seeding at v1. Before any pending migration runs on a disk database, `DatabasePreMigrationBackup` copies it to `Backups/` beside the database file (see `Docs/architecture/data-robustness.md`). `card_ownership.updated_at` landed as schema v2 (assessment P1.8) for iCloud sync conflict resolution: every ownership write stamps it (repository save, CSV import on real change), sync applies preserve the remote timestamp.

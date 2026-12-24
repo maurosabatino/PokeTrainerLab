@@ -8,6 +8,14 @@ extension L10n {
         static let pause = String(localized: "offline.pause")
         static let resume = String(localized: "offline.resume")
         static let images = String(localized: "offline.images")
+        static let branding = String(localized: "offline.branding")
+        static let cacheBranding = String(localized: "offline.cacheBranding")
+        static let cacheCardImages = String(localized: "offline.cacheCardImages")
+        static let cardImagesNote = String(localized: "offline.cardImagesNote")
+
+        static func optedInSets(_ count: Int) -> String {
+            String(format: String(localized: "offline.optedInSets"), Int64(count))
+        }
         static let information = String(localized: "offline.information")
         static let waiting = String(localized: "offline.waiting")
         static let complete = String(localized: "offline.complete")

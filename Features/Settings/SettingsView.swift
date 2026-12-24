@@ -1,16 +1,27 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct SettingsView: View {
     @Environment(\.appTheme) private var appTheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let offlineDownloads: OfflineDownloadManager?
+    private let deckRepository: DeckRepository
+    private let cardRepository: CardRepository
+    private let cardSetRepository: CardSetRepository
+    private let cardOwnershipRepository: CardOwnershipRepository
+    private let userProfileRepository: any UserProfileRepository
     private let appearance: AppAppearance
     private let collectionImportRepository: any CollectionImportRepository
     private let fileLoader: any CollectionImportFileLoading
     private let logger: AppLogger
     private let onCollectionImported: () -> Void
+    private let userDataSyncEngine: any UserDataSyncEngine
+    private let banListRepository: any BanListRepository
+    private let aiCoachingWorkspace: AICoachingWorkspace
+    private let cardTraderWorkspace: CardTraderWorkspace
+    private let marketplacePreferencesStore: MarketplacePreferencesStore
     let syncStateRepository: SyncStateRepository
-    let imageCache: ImageDiskCache?
     let onDatabaseReset: () -> Void
     let onResyncRequested: () -> Void
     let onLanguageChanged: () -> Void
@@ -19,15 +30,13 @@ struct SettingsView: View {
     @State private var backupViewModel: BackupExportViewModel
     @State private var showAlreadyUpdatedAlert = false
     @State private var showDatabaseResetConfirmation = false
-    @State private var showImageCacheClearConfirmation = false
     @State private var showLanguageDownloadAlert = false
     @State private var pendingLanguage: CardLanguage?
-    @State private var cachedImageCount = 0
-    @State private var cachedImageBytes: Int64 = 0
+    @State private var displayNameDraft: String?
     @State private var errorMessage: String?
 
     init(
-        container: AppDependencyContainer,
+        dependencies: SettingsDependencies,
         onLanguageChanged: @escaping () -> Void,
         onDatabaseReset: @escaping () -> Void,
         onResyncRequested: @escaping () -> Void,
@@ -35,40 +44,51 @@ struct SettingsView: View {
         offlineDownloads: OfflineDownloadManager? = nil
     ) {
         self.offlineDownloads = offlineDownloads
-        appearance = container.appearance
-        collectionImportRepository = container.makeCollectionImportRepository()
-        fileLoader = container.makeCollectionImportFileLoader()
-        logger = container.logger
+        deckRepository = dependencies.deckRepository
+        cardRepository = dependencies.cardRepository
+        cardSetRepository = dependencies.cardSetRepository
+        cardOwnershipRepository = dependencies.cardOwnershipRepository
+        userProfileRepository = dependencies.userProfileRepository
+        appearance = dependencies.appearance
+        collectionImportRepository = dependencies.collectionImportRepository
+        fileLoader = dependencies.fileLoader
+        logger = dependencies.logger
         self.onCollectionImported = onCollectionImported
-        syncStateRepository = container.syncStateRepository
-        imageCache = container.imageDiskCache
+        userDataSyncEngine = dependencies.userDataSyncEngine
+        banListRepository = dependencies.banListRepository
+        aiCoachingWorkspace = dependencies.aiCoachingWorkspace
+        cardTraderWorkspace = dependencies.cardTraderWorkspace
+        marketplacePreferencesStore = dependencies.marketplacePreferencesStore
+        syncStateRepository = dependencies.syncStateRepository
         self.onLanguageChanged = onLanguageChanged
         self.onDatabaseReset = onDatabaseReset
         self.onResyncRequested = onResyncRequested
         _userProfileViewModel = State(
             initialValue: UserProfileViewModel(
-                userProfileRepository: container.userProfileRepository,
-                syncOrchestrator: container.makeCardSyncService(),
-                cardRepository: container.cardRepository
+                userProfileRepository: dependencies.userProfileRepository,
+                syncOrchestrator: dependencies.cardSyncService,
+                cardRepository: dependencies.cardRepository
             )
         )
         _backupViewModel = State(
             initialValue: BackupExportViewModel(
-                cardRepository: container.cardRepository,
-                cardOwnershipRepository: container.cardOwnershipRepository,
-                deckRepository: container.deckRepository,
-                userProfileRepository: container.userProfileRepository,
-                deckNoteRepository: container.deckNoteRepository,
-                competitionRepository: container.competitionBackupRepository,
-                logger: container.logger
+                cardRepository: dependencies.cardRepository,
+                cardOwnershipRepository: dependencies.cardOwnershipRepository,
+                deckRepository: dependencies.deckRepository,
+                userProfileRepository: dependencies.userProfileRepository,
+                deckNoteRepository: dependencies.deckNoteRepository,
+                competitionRepository: dependencies.competitionBackupRepository,
+                deepCollectionRepository: dependencies.deepCollectionRepository,
+                logger: dependencies.logger
             )
         )
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        List {
                 profiloSection
+
+                PlayProfileSection(viewModel: userProfileViewModel)
 
                 if let offlineDownloads {
                     OfflineDownloadSection(manager: offlineDownloads)
@@ -76,6 +96,8 @@ struct SettingsView: View {
 
                 Section(L10n.Appearance.title) {
                     AppearancePicker(appearance: appearance)
+                        .listRowBackground(appTheme.palette.background)
+                        .listRowSeparator(.hidden)
                 }
 
                 Section(L10n.CollectionImport.title) {
@@ -93,43 +115,76 @@ struct SettingsView: View {
 
                 BackupSection(viewModel: backupViewModel)
 
+                CloudSyncSection(engine: userDataSyncEngine)
+
+                BanListSection(repository: banListRepository, logger: logger)
+
+                AICoachingSection(workspace: aiCoachingWorkspace)
+
+                MarketplaceSection(store: marketplacePreferencesStore)
+
+                CardTraderSection(workspace: cardTraderWorkspace)
+
+                RotationNotificationsSection(
+                    deckRepository: deckRepository,
+                    cardRepository: cardRepository,
+                    userProfileRepository: userProfileRepository,
+                    logger: logger
+                )
+
                 Section(L10n.Settings.Database.sectionTitle) {
                     Button(L10n.Settings.Database.updateButton) {
                         handleDatabaseUpdate()
                     }
-                    .foregroundStyle(appTheme.palette.accent)
+                    .foregroundStyle(appTheme.palette.accentText)
 
                     if let version = syncStateRepository.syncedVersion {
                         LabeledContent(L10n.Settings.Database.versionLabel, value: "\(version)")
                             .font(.caption)
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
 
+                HelpSection()
+
+                LegalSection()
+
+                NavigationLink(L10n.Settings.Audit.title) {
+                    CatalogAuditView(service: CatalogAuditService(cards: cardRepository, sets: cardSetRepository,
+                                                                 ownership: cardOwnershipRepository))
+                }
+                .accessibilityIdentifier("settings.catalogAudit")
+
+                CatalogHealthSection(
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    logger: logger
+                )
+
                 Section(L10n.Settings.Debug.sectionTitle) {
-                    LabeledContent(L10n.Settings.Debug.imageCacheLabel, value: "\(cachedImageCount)")
-                        .foregroundStyle(PTLColors.secondaryText)
-
-                    LabeledContent(
-                        L10n.Settings.Debug.imageCacheSizeLabel,
-                        value: ByteCountFormatter.string(fromByteCount: cachedImageBytes, countStyle: .file)
-                    )
-                    .foregroundStyle(PTLColors.secondaryText)
-
-                    Button(L10n.Settings.Debug.clearImageCacheButton, role: .destructive) {
-                        showImageCacheClearConfirmation = true
-                    }
-
                     Button(L10n.Settings.Debug.resetDatabaseButton, role: .destructive) {
                         showDatabaseResetConfirmation = true
                     }
                 }
             }
+            .listSectionSpacing(.custom(PTLSpacing.lg))
             .scrollContentBackground(.hidden)
             .background(appTheme.palette.background)
             .navigationTitle(L10n.Settings.title)
-            .task { await refreshImageCacheStats() }
-            .task { await userProfileViewModel.loadDownloadedLanguages() }
+            .navigationBarTitleDisplayMode(.inline)
+            .task {
+                displayNameDraft = userProfileViewModel.profile.displayName
+                await userProfileViewModel.loadDownloadedLanguages()
+            }
+            .onDisappear {
+                if let displayNameDraft { userProfileViewModel.updateDisplayName(displayNameDraft) }
+            }
+            // Editing first/last name in the Play! section syncs the
+            // display name; keep this section's draft in step so the
+            // onDisappear save above cannot resurrect the old name.
+            .onChange(of: userProfileViewModel.profile.displayName) { _, newName in
+                if displayNameDraft != newName { displayNameDraft = newName }
+            }
             .alert(L10n.Settings.Database.alreadyUpdatedTitle, isPresented: $showAlreadyUpdatedAlert) {
                 Button(L10n.Common.ok) {}
             } message: {
@@ -154,23 +209,6 @@ struct SettingsView: View {
                 Text(L10n.Settings.Profile.downloadConfirmMessage(pendingLanguage?.displayName ?? ""))
             }
             .confirmationDialog(
-                L10n.Settings.Debug.clearImageCacheDialogTitle,
-                isPresented: $showImageCacheClearConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button(L10n.Settings.Debug.clearImageCacheDialogButton, role: .destructive) {
-                    Task {
-                        do {
-                            try await handleImageCacheClear()
-                        } catch {
-                            errorMessage = L10n.Settings.Debug.clearImageCacheError(error.localizedDescription)
-                        }
-                    }
-                }
-            } message: {
-                Text(L10n.Settings.Debug.clearImageCacheDialogMessage)
-            }
-            .confirmationDialog(
                 L10n.Settings.Debug.resetDatabaseDialogTitle,
                 isPresented: $showDatabaseResetConfirmation,
                 titleVisibility: .visible
@@ -181,13 +219,22 @@ struct SettingsView: View {
             } message: {
                 Text(L10n.Settings.Debug.resetDatabaseDialogMessage)
             }
-        }
     }
 
     // MARK: - Profilo section
 
     private var profiloSection: some View {
         Section(L10n.Settings.Profile.sectionTitle) {
+            LabeledContent(L10n.Settings.Profile.displayNameLabel) {
+                TextField(
+                    L10n.Settings.Profile.displayNamePlaceholder,
+                    text: Binding(get: { displayNameDraft ?? "" }, set: { displayNameDraft = $0 })
+                )
+                .multilineTextAlignment(.trailing)
+                .textInputAutocapitalization(.words)
+                .onSubmit { if let displayNameDraft { userProfileViewModel.updateDisplayName(displayNameDraft) } }
+            }
+
             if userProfileViewModel.isChangingLanguage {
                 languageDownloadProgress
             } else {
@@ -195,29 +242,37 @@ struct SettingsView: View {
             }
 
             LabeledContent(L10n.Settings.Profile.competitiveFormatLabel) {
-                Picker(L10n.Settings.Profile.competitiveFormatLabel, selection: competitiveFormatBinding) {
-                    ForEach(DeckFormat.allCases, id: \.self) { format in
-                        Text(format.rawValue.capitalized).tag(format)
-                    }
+                // Segmented control truncates at accessibility Dynamic Type
+                // sizes; the menu style keeps every format readable there.
+                if dynamicTypeSize.isAccessibilitySize {
+                    competitiveFormatPicker.pickerStyle(.menu)
+                } else {
+                    competitiveFormatPicker.pickerStyle(.segmented)
                 }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
             }
 
             if let syncWarning = userProfileViewModel.syncWarning {
                 Label(syncWarning, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(PTLColors.warning)
+                    .foregroundStyle(appTheme.palette.warning)
             }
 
             LabeledContent(L10n.Settings.Profile.appLanguageLabel) {
                 Text(L10n.Settings.Profile.appLanguageNote)
                     .font(.caption)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     .multilineTextAlignment(.trailing)
             }
         }
+    }
+
+    private var competitiveFormatPicker: some View {
+        Picker(L10n.Settings.Profile.competitiveFormatLabel, selection: competitiveFormatBinding) {
+            ForEach(DeckFormat.allCases, id: \.self) { format in
+                Text(format.rawValue.capitalized).tag(format)
+            }
+        }
+        .labelsHidden()
     }
 
     private var errorAlertBinding: Binding<Bool> {
@@ -274,7 +329,7 @@ struct SettingsView: View {
             }
             ProgressView()
                 .progressViewStyle(.linear)
-                .tint(PTLColors.accent(for: appTheme))
+                .tint(appTheme.palette.accent)
         }
         .padding(.vertical, PTLSpacing.xxs)
     }
@@ -298,16 +353,6 @@ struct SettingsView: View {
         // Always trigger a fresh resync so new sets fetched from the CDN are picked up.
         syncStateRepository.resetSync()
         onResyncRequested()
-    }
-
-    private func handleImageCacheClear() async throws {
-        try await imageCache?.clearCache()
-        await refreshImageCacheStats()
-    }
-
-    private func refreshImageCacheStats() async {
-        cachedImageCount = await imageCache?.cachedCount ?? 0
-        cachedImageBytes = await imageCache?.diskUsageBytes ?? 0
     }
 
     private func handleDatabaseReset() {

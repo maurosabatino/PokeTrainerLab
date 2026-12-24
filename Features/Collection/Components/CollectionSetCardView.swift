@@ -1,8 +1,10 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct CollectionSetCardView: View {
     @Environment(\.appTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let summary: CollectionSetSummary
     private var cardSet: CardSet {
         summary.cardSet
@@ -13,32 +15,35 @@ struct CollectionSetCardView: View {
     }
 
     private var total: Int {
-        summary.metadata?.regularSlotsCount ?? cardSet.recordsCount
+        summary.totalCount
     }
 
     var body: some View {
         Group {
-            if theme == .album {
+            if theme == .album || dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: PTLSpacing.md) {
                     logoIcon
                         .frame(maxWidth: .infinity)
                         .frame(height: 100)
                         .padding(PTLSpacing.sm)
-                        .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: 16))
+                        .background(theme.palette.accentSoft, in: RoundedRectangle(cornerRadius: theme.gridCardRadius))
                     details
                     progress
                 }
             } else {
                 HStack(spacing: PTLSpacing.md) {
-                    logoIcon.frame(width: theme == .arena ? 62 : 86, height: 64)
+                    logoIcon
+                        .frame(width: 60, height: 44)
+                        .padding(PTLSpacing.xs)
+                        .background(theme.palette.accentSoft, in: RoundedRectangle(cornerRadius: theme.gridCardRadius))
                     VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                         details
                         progress
                     }
-                    if theme == .arena {
+                    if theme == .arena, !dynamicTypeSize.isAccessibilitySize {
                         Text(completion, format: .percent.precision(.fractionLength(0)))
-                            .font(.headline.monospacedDigit())
-                            .foregroundStyle(theme.palette.accent)
+                            .font(.headline.weight(.semibold)).monospacedDigit()
+                            .foregroundStyle(theme.palette.accentText)
                     }
                 }
             }
@@ -55,13 +60,27 @@ struct CollectionSetCardView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-            Text(cardSet.name)
-                .font(theme == .album ? .headline : .subheadline.weight(.semibold))
-                .foregroundStyle(PTLColors.primaryText)
+            Text(cardSet.displayName)
+                .font(PTLTypography.headline)
+                .foregroundStyle(theme.palette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: "\(owned) / \(total)")
+            if let secondaryName = cardSet.secondaryName {
+                Text(verbatim: secondaryName)
+                    .font(.caption)
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .lineLimit(1)
+            }
+            HStack(spacing: PTLSpacing.xs) {
+                Text(verbatim: "\(owned) / \(total)")
+                if cardSet.language == .japanese {
+                    Text(verbatim: "JP")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(theme.palette.accentSoft, in: Capsule())
+                }
+            }
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
         }
     }
 
@@ -71,21 +90,7 @@ struct CollectionSetCardView: View {
     }
 
     private var logoIcon: some View {
-        CachedAsyncImage(url: imageURL(from: cardSet.logoURL ?? cardSet.symbolURL)) { phase in
-            if case let .success(image) = phase {
-                image.resizable().scaledToFit()
-            } else {
-                Image(systemName: "rectangle.stack")
-                    .font(.largeTitle.weight(.ultraLight))
-                    .foregroundStyle(theme.palette.accent.opacity(0.6))
-            }
-        }
-    }
-
-    private func imageURL(from raw: String?) -> URL? {
-        guard let raw, !raw.isEmpty else { return nil }
-        let hasExtension = [".webp", ".png", ".jpg", ".jpeg"].contains(where: raw.hasSuffix)
-        return URL(string: hasExtension ? raw : raw + ".webp")
+        SetBrandingView(cardSet: cardSet)
     }
 }
 

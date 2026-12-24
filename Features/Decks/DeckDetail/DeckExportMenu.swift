@@ -3,24 +3,60 @@ import SwiftUI
 
 struct DeckExportMenu: View {
     @Environment(\.competitionRepository) private var repository
+    @Environment(\.userProfileRepository) private var userProfileRepository
     @State private var statistics: MatchStatistics?
+    @State private var isShareQRPresented = false
+    @State private var isDeckListPDFPresented = false
 
     let deck: Deck
+    let cardsByVariantID: [String: PokemonCard]
     let list: String
     let gaps: [CardGap]
     let logger: AppLogger?
-    let onCopy: () -> Void
+    let onCopy: (DeckExportFormat) -> Void
 
     var body: some View {
         Menu {
-            Button(action: onCopy) {
-                Label(L10n.Decks.Competition.copyDeck, systemImage: "doc.on.doc")
+            Button { onCopy(.ptcgl) } label: {
+                Label(L10n.Decks.Competition.copyDeckPTCGL, systemImage: "doc.on.doc")
+            }
+            Button { onCopy(.limitless) } label: {
+                Label(L10n.Decks.Competition.copyDeckLimitless, systemImage: "doc.on.doc")
             }
             ShareLink(item: report) {
                 Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")
             }
+            ShareLink(
+                item: DeckFileExporter.CSV(deck: deck, cardsByVariantID: cardsByVariantID),
+                preview: SharePreview(Text(L10n.Decks.Export.csv))
+            ) {
+                Label(L10n.Decks.Export.csv, systemImage: "tablecells")
+            }
+            ShareLink(
+                item: DeckFileExporter.JSON(deck: deck, cardsByVariantID: cardsByVariantID, logger: logger),
+                preview: SharePreview(Text(L10n.Decks.Export.json))
+            ) {
+                Label(L10n.Decks.Export.json, systemImage: "curlybraces")
+            }
+            Button { isShareQRPresented = true } label: {
+                Label(L10n.DeckShare.menu, systemImage: "qrcode")
+            }
+            Button { isDeckListPDFPresented = true } label: {
+                Label(L10n.Decks.PDFExport.menu, systemImage: "doc.richtext")
+            }
+            .accessibilityIdentifier("deckListPDF.open")
         } label: {
-            Label(L10n.Decks.Competition.shareDeck, systemImage: "square.and.arrow.up")
+            Image(systemName: "square.and.arrow.up")
+        }
+        .accessibilityLabel(L10n.Decks.Competition.shareDeck)
+        .sheet(isPresented: $isShareQRPresented) {
+            DeckShareQRView(deck: deck, cardsByVariantID: cardsByVariantID)
+        }
+        .sheet(isPresented: $isDeckListPDFPresented) {
+            OfficialDeckListExportView(
+                deck: deck, cardsByVariantID: cardsByVariantID,
+                userProfileRepository: userProfileRepository, logger: logger
+            )
         }
         .task(id: deck.id) {
             do {

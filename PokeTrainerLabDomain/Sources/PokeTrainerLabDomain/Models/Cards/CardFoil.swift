@@ -17,6 +17,22 @@ public struct CardFoil: Sendable, Hashable, Codable {
     public var isRainbow: Bool { normalizedType.contains("rainbow") }
     public var isAceFoil: Bool { normalizedType == "ace_foil" }
 
+    public enum BallPattern: String, Sendable {
+        case pokeBall, masterBall
+    }
+
+    /// Explicit standard-size parallel variant from the catalog. A plain
+    /// reverse, an additional stamp, or an unknown variant is not evidence.
+    public var ballPattern: BallPattern? {
+        let tokens = type.normalizedForSearch.split(separator: "+", omittingEmptySubsequences: false)
+        guard tokens.count == 2, tokens.first == "reverse", let descriptor = tokens.last else { return nil }
+        switch descriptor {
+        case "foil-pokeball", "foil-poke-ball", "subtype-pokeball", "subtype-poke-ball": return .pokeBall
+        case "foil-masterball", "foil-master-ball", "subtype-masterball", "subtype-master-ball": return .masterBall
+        default: return nil
+        }
+    }
+
     /// Stable sort priority used by collection slot rendering — regular first,
     /// then alternative finishes in a consistent order.
     public var sortPriority: Int {

@@ -4,7 +4,7 @@ import PokeTrainerLabDomain
 /// Pre-warms expansion metadata for a list of sets in parallel. App-level
 /// because it ties together a Domain use case + an infrastructure cache store
 /// + an `AppLogger`.
-struct PreloadExpansionMetadataUseCase {
+struct PreloadExpansionMetadataUseCase: Sendable {
     /// Bounded so a cold start doesn't fan out one decode per set.
     private let maxConcurrentLoads: Int
     private let cardRepository: CardRepository
@@ -23,10 +23,10 @@ struct PreloadExpansionMetadataUseCase {
         self.logger = logger
     }
 
-    func execute(
-        sets: [CardSet],
-        onMetadataResolved: ((ExpansionComputedMetadata) async -> Void)? = nil
-    ) async -> ExpansionMetadataPreloadResult {
+    @concurrent
+    func execute(sets: [CardSet]) async -> ExpansionMetadataPreloadResult {
+        let interval = PerformanceSignpost.begin("Collection.Metadata")
+        defer { PerformanceSignpost.end("Collection.Metadata", interval) }
         var metadata: [ExpansionComputedMetadata] = []
         var failures: [ExpansionMetadataPreloadFailure] = []
 
@@ -38,6 +38,10 @@ struct PreloadExpansionMetadataUseCase {
                 group.addTask { await resolveMetadata(for: nextSet) }
             }
             for await (set, result) in group {
+                guard !Task.isCancelled else {
+                    group.cancelAll()
+                    break
+                }
                 if nextIndex < sets.count {
                     let nextSet = sets[nextIndex]
                     nextIndex += 1
@@ -46,7 +50,6 @@ struct PreloadExpansionMetadataUseCase {
                 switch result {
                 case let .success(resolved):
                     metadata.append(resolved)
-                    if let onMetadataResolved { await onMetadataResolved(resolved) }
                 case let .failure(error):
                     failures.append(ExpansionMetadataPreloadFailure(
                         setID: set.id, setCode: set.code, message: String(describing: error)
@@ -59,15 +62,21 @@ struct PreloadExpansionMetadataUseCase {
 
     private func resolveMetadata(for set: CardSet) async -> (CardSet, Result<ExpansionComputedMetadata, Error>) {
         do {
+            try Task.checkCancellation()
             if let cached = try await resolveExpansionMetadataUseCase.cachedMetadata(for: set) {
                 logger?.debug("Using cached metadata for set \(set.code)")
                 return (set, .success(cached))
             }
             logger?.debug("Preloading metadata for set \(set.code)")
-            let cards = try await cardRepository.cards(set: set)
-            let resolved = try await resolveExpansionMetadataUseCase.execute(set: set, cards: cards)
+            let interval = PerformanceSignpost.begin("Collection.MetadataCacheMiss")
+            defer { PerformanceSignpost.end("Collection.MetadataCacheMiss", interval) }
+            let summaries = try await cardRepository.cardSummaries(set: set)
+            try Task.checkCancellation()
+            let resolved = try await resolveExpansionMetadataUseCase.executeOnCacheMiss(set: set, summaries: summaries)
             logger?.info("Preloaded metadata for set \(set.code)")
             return (set, .success(resolved))
+        } catch is CancellationError {
+            return (set, .failure(CancellationError()))
         } catch {
             logger?.warning("Failed preloading metadata for set \(set.code): \(error)")
             return (set, .failure(error))

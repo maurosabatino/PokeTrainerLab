@@ -1,5 +1,6 @@
 import SwiftUI
 import PokeTrainerLabDomain
+import PokeTrainerLabDesignSystem
 
 // MARK: - EnergyType
 
@@ -15,6 +16,7 @@ extension EnergyType {
         case .darkness: "Buio"
         case .metal: "Metallo"
         case .dragon: "Drago"
+        case .fairy: "Folletto"
         case .colorless: "Incolore"
         case .unknown: "?"
         }
@@ -32,33 +34,12 @@ extension EnergyType {
         case .metal: PTLColors.energyMetal
         case .colorless: PTLColors.energyColorless
         case .dragon: PTLColors.energyDragon
+        case .fairy: PTLColors.energyFairy
         case .unknown: Color.secondary
         }
     }
 
-    var energyLetter: String {
-        switch self {
-        case .grass: "E"
-        case .fire: "F"
-        case .water: "A"
-        case .lightning: "T"
-        case .psychic: "P"
-        case .fighting: "L"
-        case .darkness: "B"
-        case .metal: "M"
-        case .dragon: "D"
-        case .colorless: "N"
-        case .unknown: "?"
-        }
-    }
 
-    private var needsDarkLabel: Bool {
-        self == .colorless || self == .lightning || self == .metal
-    }
-
-    var energyLabelColor: Color {
-        needsDarkLabel ? PTLColors.energyLabelDark : PTLColors.overlayText
-    }
 }
 
 // MARK: - CardType
@@ -97,7 +78,26 @@ extension CardRarity {
         case "AMAZING_RARE": "Rara Stupenda"
         case "RADIANT_RARE": "Rara Radiant"
         case "TRAINER_GALLERY_RARE_HOLO": "Gallery Rara"
-        default: designation
+        // Italian catalog designations and 30th Celebration rarities:
+        // without these the stats breakdown showed raw keys such as
+        // COMUNE / PIKACHU_RARE / RGB_RARE.
+        case "COMUNE": "Comune"
+        case "NON_COMUNE": "Non Comune"
+        case "RARA": "Rara"
+        case "RARA_OLO", "RARA_OLOGRAFICA": "Rara Olo."
+        case "RARA_DOPPIA": "Doppio Rara"
+        case "RARA_ILLUSTRAZIONE": "Illus. Rara"
+        case "RARA_ILLUSTRAZIONE_SPECIALE": "Illus. Spec. Rara"
+        case "RARA_ULTRA": "Ultra Rara"
+        case "RARA_IPER": "Iper Rara"
+        case "PIKACHU_RARE": "Rara Pikachu"
+        case "RGB_RARE": "Rara RGB"
+        case "FUTURISTIC_RARE": "Rara Futuristica"
+        default:
+            // Never surface a raw SCREAMING_SNAKE key in the UI.
+            designation
+                .replacingOccurrences(of: "_", with: " ")
+                .localizedCapitalized
         }
     }
 }
@@ -161,14 +161,23 @@ struct EnergyCircle: View {
     var size: CGFloat = 22
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(type.energyColor)
-
-            Text(type.energyLetter)
-                .font(.system(size: size * 0.48, weight: .black, design: .rounded))
-                .foregroundStyle(type.energyLabelColor)
+        Group {
+            if type == .unknown {
+                Circle()
+                    .fill(type.energyColor)
+                    .overlay {
+                        Text(verbatim: "?")
+                            .font(.system(size: size * 0.48, weight: .black, design: .rounded))
+                            .foregroundStyle(PTLColors.overlayText)
+                    }
+            } else {
+                Image("energy-\(type.rawValue)")
+                    .resizable()
+                    .scaledToFit()
+            }
         }
         .frame(width: size, height: size)
+        .accessibilityLabel(type.italianName)
+        .accessibilityIdentifier("energy.symbol.\(type.rawValue)")
     }
 }

@@ -1,5 +1,6 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 struct CardDetailHeroView: View {
     @Environment(\.appTheme) private var theme
@@ -12,30 +13,30 @@ struct CardDetailHeroView: View {
     var body: some View {
         Group {
             switch theme {
-            case .album:
+            case .album, .vetroProfondo, .notteHolo, .oceano, .tramonto:
                 VStack(spacing: PTLSpacing.lg) {
                     thumbnail(width: 240)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, PTLSpacing.lg)
                         .background {
-                            RoundedRectangle(cornerRadius: 32)
+                            RoundedRectangle(cornerRadius: PTLCornerRadius.tabBar)
                                 .fill(LinearGradient(
-                                    colors: [theme.palette.tint, PTLColors.holoCyan.opacity(0.12), theme.palette.tint],
+                                    colors: [theme.palette.accentSoft, PTLColors.holoCyan.opacity(0.12), theme.palette.accentSoft],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 ))
                         }
                     cardInfo
                 }
-            case .studio:
+            case .studio, .editoriale, .foresta:
                 VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                     cardInfo
                     thumbnail(width: 190)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, PTLSpacing.md)
-                        .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+                        .background(theme.palette.accentSoft, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
                 }
-            case .arena:
+            case .arena, .arcade:
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: PTLSpacing.md) {
                         thumbnail(width: 100)
@@ -47,17 +48,17 @@ struct CardDetailHeroView: View {
                     }
                 }
                 .padding(PTLSpacing.md)
-                .background(theme.palette.tint, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
+                .background(theme.palette.accentSoft, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
             }
         }
     }
 
     private func thumbnail(width: CGFloat) -> some View {
         Button(action: onThumbnailTapped) {
-            CardThumbnailImageView(card: card)
+            CardThumbnailImageView(card: card, bucket: .detail)
                 .frame(width: width, height: width * 1.4)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .shadow(color: theme.palette.accent.opacity(0.18), radius: 16, y: 10)
+                .clipShape(RoundedRectangle(cornerRadius: theme.gridCardRadius))
+                .ptlShadow(.card)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.CardDetail.openFullscreen)
@@ -68,13 +69,13 @@ struct CardDetailHeroView: View {
             Text(verbatim: [card.cardType.italianName, card.pokemonDetails?.italianStage]
                 .compactMap { $0 }.joined(separator: " · "))
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(theme.palette.accent)
+                .foregroundStyle(theme.palette.accentText)
             Text(card.name)
-                .font(.system(theme == .arena ? .title2 : .largeTitle, design: theme == .studio ? .serif : .default).bold())
+                .font(PTLTypography.largeTitle)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: "\(card.setAbbreviation) · \(card.collectorNumber.full)")
                 .font(.subheadline)
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(theme.palette.textSecondary)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: PTLSpacing.xs) { badges }
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) { badges }
@@ -85,7 +86,7 @@ struct CardDetailHeroView: View {
                 Image(systemName: "square.stack.fill")
             }
             .font(.subheadline.weight(.semibold).monospacedDigit())
-            .foregroundStyle(theme.palette.accent)
+            .foregroundStyle(theme.palette.accentText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -99,7 +100,7 @@ struct CardDetailHeroView: View {
             PTLBadge(foil.italianTypeName)
         }
         if let mark = card.regulationMark {
-            PTLBadge("Reg. \(mark)", foreground: theme.palette.accent, background: theme.palette.tint)
+            PTLBadge("Reg. \(mark)", foreground: theme.palette.accentText, background: theme.palette.accentSoft)
         }
     }
 }

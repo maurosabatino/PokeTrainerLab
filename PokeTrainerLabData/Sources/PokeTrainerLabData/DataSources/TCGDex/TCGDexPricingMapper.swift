@@ -6,32 +6,37 @@ extension TCGDexMapper {
         englishDetail: TCGDexCardDetailDTO,
         language: CardLanguage
     ) -> CardPricing? {
-        guard let baseID = englishDetail.id?.nonEmpty,
-              let pricing = englishDetail.pricing else { return nil }
+        guard let baseID = englishDetail.id?.nonEmpty else { return nil }
+        let baseVariantID = "\(baseID)_\(language.identifier)"
+        let productIDs = cardmarketProductIDsByPrinting(englishDetail, baseVariantID: baseVariantID)
+        let blueprintIDs = cardTraderBlueprintIDsByPrinting(englishDetail, baseVariantID: baseVariantID)
+        let pricing = englishDetail.pricing
 
         var entries: [CardPriceEntry] = []
-        if let cardmarket = pricing.cardmarket {
+        if let cardmarket = pricing?.cardmarket {
             entries.append(contentsOf: mapCardmarketPricing(cardmarket))
         }
-        if let tcgPlayer = pricing.tcgplayer {
+        if let tcgPlayer = pricing?.tcgplayer {
             entries.append(contentsOf: mapTCGPlayerPricing(tcgPlayer))
         }
-        guard !entries.isEmpty else { return nil }
+        guard !entries.isEmpty || productIDs != nil || blueprintIDs != nil else { return nil }
 
         let refreshedAt = entries.compactMap(\.updatedAt).max()
         return CardPricing(
-            variantID: "\(baseID)_\(language.identifier)",
+            variantID: baseVariantID,
             language: language,
             sourceProvider: .tcgDex,
             refreshedAt: refreshedAt,
-            entries: entries
+            entries: entries,
+            cardmarketProductIDsByPrinting: productIDs,
+            cardTraderBlueprintIDsByPrinting: blueprintIDs
         )
     }
 
     static func mapCardmarketPricing(_ dto: TCGDexCardmarketPricingDTO) -> [CardPriceEntry] {
         let currency = dto.unit?.nonEmpty ?? "EUR"
         var entries: [CardPriceEntry] = []
-        if dto.average != nil || dto.low != nil || dto.trend != nil {
+        if [dto.average, dto.low, dto.trend, dto.average1, dto.average7, dto.average30].contains(where: { $0 != nil }) {
             entries.append(CardPriceEntry(
                 market: .cardmarket,
                 currencyCode: currency,
@@ -45,7 +50,8 @@ extension TCGDexMapper {
                 average30: dto.average30
             ))
         }
-        if dto.averageHolo != nil || dto.lowHolo != nil || dto.trendHolo != nil {
+        if [dto.averageHolo, dto.lowHolo, dto.trendHolo, dto.average1Holo, dto.average7Holo, dto.average30Holo]
+            .contains(where: { $0 != nil }) {
             entries.append(CardPriceEntry(
                 market: .cardmarket,
                 currencyCode: currency,

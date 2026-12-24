@@ -1,9 +1,11 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import PokeTrainerLabDesignSystem
 
 /// Decks that play the card shown in Card Detail (exact printing or a playable
 /// equivalent with the same `deckLimitID`). Tapping a row opens the deck.
 struct CardDeckUsageSection<DeckDestination: View>: View {
+    @Environment(\.appTheme) private var appTheme
     let usages: [CardDeckUsage]
     @ViewBuilder let deckDestination: (Deck) -> DeckDestination
 
@@ -12,7 +14,7 @@ struct CardDeckUsageSection<DeckDestination: View>: View {
             if usages.isEmpty {
                 Text(L10n.CardDetail.decksEmpty)
                     .font(.subheadline)
-                    .foregroundStyle(PTLColors.secondaryText)
+                    .foregroundStyle(appTheme.palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VStack(spacing: 0) {
@@ -37,22 +39,22 @@ struct CardDeckUsageSection<DeckDestination: View>: View {
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 Text(verbatim: usage.deck.name)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PTLColors.primaryText)
+                    .foregroundStyle(appTheme.palette.textPrimary)
                 HStack(spacing: PTLSpacing.sm) {
                     Text(L10n.CardDetail.decksRequiredCopies(usage.requiredQuantity))
                         .font(.caption)
-                        .foregroundStyle(PTLColors.secondaryText)
+                        .foregroundStyle(appTheme.palette.textSecondary)
                     if !usage.usesExactPrinting {
                         Text(L10n.CardDetail.decksEquivalentPrinting)
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(PTLColors.secondaryText)
+                            .foregroundStyle(appTheme.palette.textSecondary)
                     }
                 }
             }
             Spacer()
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(PTLColors.secondaryText)
+                .foregroundStyle(appTheme.palette.textSecondary)
         }
         .padding(.vertical, PTLSpacing.sm)
         .contentShape(Rectangle())

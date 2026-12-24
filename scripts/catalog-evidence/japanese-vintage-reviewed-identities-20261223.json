@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "artworkPairs": [
+    {
+      "reference": {
+        "url": "https://images.pokemontcg.io/neo2/74_hires.png",
+        "sha256": "535b3357f88ee7d87b37fafbc8d86d31544d7a3704cfd31363ae9289adca7429",
+        "identity": "English Neo Discovery 74/75, Kabuto artwork, comparison only"
+      },
+      "provenance": "https://bulbapedia.bulbagarden.net/wiki/Ruin_Wall_(TCG)",
+      "explanation": "Two Japanese art prints are Kabuto and Aerodactyl; English only Kabuto. Match the Kabuto art to the comparison reference. The other of exactly two Japanese scans is Aerodactyl.",
+      "matchingPrinting": "ja-JP|neo2|54|neo2-054_ja-JP",
+      "otherPrinting": "ja-JP|neo2|57|neo2-057_ja-JP",
+      "candidates": [
+        {"url":"https://pokeka-chart.com/assets/card-images/neo2054.jpg","sha256":"d79bbfa048f5ac762d08ef9edb329eeb156ad818e98495192724be4666b7e0da","page":"https://pcg-search.com/card/neo/neo2054.php"},
+        {"url":"https://pokeka-chart.com/assets/card-images/neo2055.jpg","sha256":"e39bd490bd83a58d36d76c6b1e5efc8f4311f08589d6babad2f620cdb7bc5fa2","page":"https://pcg-search.com/card/neo/neo2055.php"}
+      ]
+    }
+  ],
+  "visuallyReviewedPrintings": [
+    {
+      "key":"ja-JP|web1|32|web1-032_ja-JP__normal+stamp-1st-edition",
+      "url":"https://pcg-search.com/img/web/web0032.png",
+      "sha256":"de3b0c61ebdaf0ee7dc4f588557270942779dece4fb84d45513ca222f3db0696",
+      "page":"https://pcg-search.com/card/web/web0032.php",
+      "identity":"ポケモン再転送, Pokémon Card Web 032/048, visible 1 EDITION mark bottom right",
+      "explanation":"Source metadata confirms original set, card number and title; the decoded scan visibly contains the edition stamp. Not an unlimited reference."
+    }
+  ]
+}

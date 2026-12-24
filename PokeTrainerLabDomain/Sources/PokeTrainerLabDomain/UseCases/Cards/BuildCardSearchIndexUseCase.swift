@@ -6,9 +6,20 @@ public struct BuildCardSearchIndexUseCase: Sendable {
     public init() {}
 
     public func execute(cards: [PokemonCard]) -> [PokemonCard.ID: CardSearchIndex] {
-        Dictionary(uniqueKeysWithValues: cards.map { card in
-            (card.id, buildIndex(for: card))
-        })
+        // Duplicate ids can arrive from a corrupted/duplicated catalog:
+        // first occurrence wins instead of trapping the whole search tab.
+        Dictionary(cards.map { ($0.id, buildIndex(for: $0)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    public func buildCancellable(cards: [PokemonCard]) async throws -> [PokemonCard.ID: CardSearchIndex] {
+        var index: [PokemonCard.ID: CardSearchIndex] = [:]
+        index.reserveCapacity(cards.count)
+        for (offset, card) in cards.enumerated() {
+            if offset.isMultiple(of: 256) { try Task.checkCancellation() }
+            if index[card.id] == nil { index[card.id] = buildIndex(for: card) }
+        }
+        try Task.checkCancellation()
+        return index
     }
 
     public func execute(card: PokemonCard) -> CardSearchIndex {
@@ -100,6 +111,7 @@ public struct BuildCardSearchIndexUseCase: Sendable {
             card.language.identifier,
             card.cardType.rawValue,
             card.rarity?.designation,
+            card.illustrator,
             card.trainerDetails?.rawSubtype,
             card.sourceMetadata.rawTags.joined(separator: " "),
             card.pokemonDetails?.stage,

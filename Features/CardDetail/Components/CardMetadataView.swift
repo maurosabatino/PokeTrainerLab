@@ -3,32 +3,64 @@ import PokeTrainerLabDomain
 
 struct CardMetadataView: View {
     let card: PokemonCard
+    var flat = false
+    let onOpenRelated: (CardDetailRelatedDestination) -> Void
 
     var body: some View {
+        if flat {
+            rows
+        } else {
+            rows
+                .padding(16)
+                .background(.gray.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private var rows: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.CardDetail.metadataTitle)
                 .font(.headline)
 
-            metadataRow(title: "Tipo", value: card.cardType.localizedName)
-            metadataRow(title: "Lingua", value: card.language.identifier)
-            metadataRow(title: "Set", value: card.setCode)
-            metadataRow(title: "Numero", value: card.collectorNumber.full)
+            metadataRow(title: L10n.CardDetail.type, value: card.cardType.localizedName)
+            ForEach(Array(Set(card.pokemonDetails?.dexIDs ?? [])).sorted(), id: \.self) { dexID in
+                metadataLink(
+                    title: L10n.Pokedex.title,
+                    value: PokedexSpeciesNames.name(
+                        dexID: dexID,
+                        languageCode: Bundle.main.preferredLocalizations.first ?? "en"
+                    ) ?? L10n.Pokedex.dexNumberLabel(dexID),
+                    destination: .pokemon(dexID),
+                    identifier: "cardLens.pokemonLink.\(dexID)"
+                )
+            }
+            metadataRow(title: L10n.CardDetail.language, value: card.language.identifier)
+            metadataRow(title: L10n.CardDetail.set, value: card.setCode)
+            metadataRow(title: L10n.CardDetail.number, value: card.collectorNumber.full)
 
             if let regulationMark = card.regulationMark {
-                metadataRow(title: "Regulation mark", value: regulationMark)
+                metadataRow(title: L10n.CardDetail.regulationMark, value: regulationMark)
             }
 
-            if let rarity = card.rarity {
-                metadataRow(title: "Rarità", value: rarity.designation)
+            if let rarity = CardPrintingPresentation.rarityLabel(for: card) {
+                metadataRow(title: L10n.CardDetail.rarity, value: rarity)
             }
 
-            if let foil = card.foil {
-                metadataRow(title: "Foil", value: foil.type)
+            if let illustrator = card.illustrator, !illustrator.normalizedForSearch.isEmpty {
+                metadataLink(
+                    title: L10n.CardDetail.lensIllustrator,
+                    value: illustrator,
+                    destination: .illustrator(illustrator),
+                    identifier: "cardLens.illustratorLink"
+                )
+            }
+
+            if let finish = CardPrintingPresentation.finishLabel(for: card) {
+                metadataRow(title: L10n.MyCollection.Filter.finish, value: finish)
             }
 
             if !card.ruleIdentity.marks.isEmpty {
                 metadataRow(
-                    title: "Rule marks",
+                    title: L10n.CardDetail.ruleMarks,
                     value: card.ruleIdentity.marks
                         .map(\.localizedName)
                         .sorted()
@@ -38,29 +70,57 @@ struct CardMetadataView: View {
 
             if !card.sourceMetadata.rawTags.isEmpty {
                 metadataRow(
-                    title: "Source tags",
+                    title: L10n.CardDetail.sourceTags,
                     value: card.sourceMetadata.rawTags.joined(separator: ", ")
                 )
             }
         }
-        .padding()
-        .background(.gray.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        // The flat presentation must not clip the unpadded first/last rows.
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func metadataRow(
-        title: String,
-        value: String
-    ) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .foregroundStyle(.secondary)
-
-            Spacer()
-
+    private func metadataRow(title: String, value: String) -> some View {
+        row(title: title) {
             Text(value)
                 .fontWeight(.semibold)
                 .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func metadataLink(
+        title: String,
+        value: String,
+        destination: CardDetailRelatedDestination,
+        identifier: String
+    ) -> some View {
+        Button { onOpenRelated(destination) } label: {
+            row(title: title) {
+                HStack(spacing: 4) {
+                    Text(value)
+                        .fontWeight(.semibold)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(.tint)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func row<Value: View>(title: String, @ViewBuilder value: () -> Value) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            value()
         }
         .font(.subheadline)
     }

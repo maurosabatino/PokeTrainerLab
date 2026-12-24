@@ -1,9 +1,14 @@
 import PokeTrainerLabDomain
 import SwiftUI
+import UniformTypeIdentifiers
+import PokeTrainerLabDesignSystem
 
 struct DeckImportView: View {
     @Environment(\.appTheme) private var appTheme
     @State private var viewModel: DeckImportViewModel
+    @State private var isShareImportPresented = false
+    @State private var isPhotoImportPresented = false
+    @State private var isFileImportPresented = false
     @Environment(\.dismiss) private var dismiss
 
     private let previewsTournamentDeck: Bool
@@ -13,6 +18,7 @@ struct DeckImportView: View {
         cardRepository: CardRepository,
         deckRepository: DeckRepository,
         userProfileRepository: any UserProfileRepository,
+        decklistURLFetcher: (any DecklistURLFetcher)? = nil,
         logger: AppLogger? = nil,
         tournamentDecklist: [DeckImportLine] = [],
         initialDeckName: String = "",
@@ -23,6 +29,7 @@ struct DeckImportView: View {
                 cardRepository: cardRepository,
                 deckRepository: deckRepository,
                 userProfileRepository: userProfileRepository,
+                decklistURLFetcher: decklistURLFetcher,
                 logger: logger,
                 tournamentDecklist: tournamentDecklist,
                 initialDeckName: initialDeckName
@@ -35,39 +42,45 @@ struct DeckImportView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Nome mazzo") {
-                    TextField("es. Dragapult ex", text: Bindable(viewModel).deckName)
+                Section(L10n.Decks.Import.nameSection) {
+                    TextField(L10n.Decks.Import.namePlaceholder, text: Bindable(viewModel).deckName)
                 }
 
-                if previewsTournamentDeck, case let .resolved(deck, _, _) = viewModel.state {
+                if previewsTournamentDeck, case let .resolved(deck, _, _, _) = viewModel.state {
                     summarySection(deck: deck)
                 }
 
+                if !previewsTournamentDeck { urlSection }
+                if !previewsTournamentDeck { alternativeImportSection }
+
                 textSection
 
-                if case let .resolved(deck, resolvedLines, issues) = viewModel.state {
+                if case let .resolved(deck, resolvedLines, issues, diagnostics) = viewModel.state {
                     if !previewsTournamentDeck { summarySection(deck: deck) }
-                    resolvedSection(deck: deck, resolvedLines: resolvedLines, issues: issues)
+                    resolvedSection(
+                        deck: deck, resolvedLines: resolvedLines,
+                        issues: issues, diagnostics: diagnostics
+                    )
                 }
 
                 if let error = viewModel.saveError {
-                    Text(error).foregroundStyle(PTLColors.warning)
+                    Text(error).foregroundStyle(appTheme.palette.warning)
                 }
 
                 if case let .error(message) = viewModel.state {
                     Section {
                         Text(message)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(appTheme.palette.danger)
                             .font(.footnote)
                     }
                 }
             }
             .disabled(viewModel.isSaving)
-            .navigationTitle("Importa mazzo")
+            .navigationTitle(L10n.Decks.Import.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annulla") { dismiss() }
+                    Button(L10n.Common.cancel) { dismiss() }
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
@@ -75,10 +88,83 @@ struct DeckImportView: View {
                 }
             }
         }
+        .sheet(isPresented: $isShareImportPresented) {
+            DeckShareImportView { payload in viewModel.applySharedPayload(payload) }
+        }
+        .sheet(isPresented: $isPhotoImportPresented) {
+            DeckPhotoImportView { text in viewModel.applyPhotoText(text) }
+        }
+        .fileImporter(
+            isPresented: $isFileImportPresented,
+            allowedContentTypes: [.text, .commaSeparatedText, .json],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case let .success(urls):
+                if let url = urls.first { viewModel.importFile(from: url) }
+            case let .failure(error):
+                viewModel.fileSelectionFailed(error)
+            }
+        }
         .task {
             if previewsTournamentDeck, case .idle = viewModel.state { await viewModel.importDeck() }
         }
         .interactiveDismissDisabled(viewModel.isSaving)
+    }
+
+    private var alternativeImportSection: some View {
+        Section {
+            Button {
+                isShareImportPresented = true
+            } label: {
+                Label(L10n.DeckShare.importTitle, systemImage: "qrcode.viewfinder")
+            }
+            Button {
+                isPhotoImportPresented = true
+            } label: {
+                Label(L10n.DeckPhotoImport.title, systemImage: "text.viewfinder")
+            }
+            Button {
+                isFileImportPresented = true
+            } label: {
+                Label(L10n.Decks.Import.fileButton, systemImage: "doc.badge.plus")
+            }
+            if let fileError = viewModel.fileError {
+                Label(fileError, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(appTheme.palette.warning)
+            }
+        } footer: {
+            Text(L10n.Decks.Import.fileFooter)
+        }
+    }
+
+    private var urlSection: some View {
+        Section {
+            HStack(spacing: PTLSpacing.sm) {
+                TextField(L10n.Decks.Import.urlPlaceholder, text: Bindable(viewModel).urlText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                if viewModel.isFetchingURL {
+                    ProgressView()
+                } else {
+                    Button(L10n.Decks.Import.urlFetch) {
+                        Task { [weak viewModel = viewModel] in await viewModel?.fetchDecklistFromURL() }
+                    }
+                    .disabled(!viewModel.canFetchURL)
+                }
+            }
+            if let urlError = viewModel.urlError {
+                Label(urlError, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(appTheme.palette.warning)
+            }
+        } header: {
+            Text(L10n.Decks.Import.urlSectionTitle)
+        } footer: {
+            Text(L10n.Decks.Import.urlFooter)
+        }
     }
 
     private var textSection: some View {
@@ -94,6 +180,7 @@ struct DeckImportView: View {
                     .font(.caption.weight(.semibold))
                 Text(L10n.Decks.Import.formatPtcgl)
                 Text(L10n.Decks.Import.formatItalian)
+                Text(L10n.Decks.Import.formatFile)
 
                 pasteButton
                     .padding(.top, 4)
@@ -111,7 +198,7 @@ struct DeckImportView: View {
         }
         .labelStyle(.titleAndIcon)
         .buttonBorderShape(.capsule)
-        .tint(PTLColors.accent(for: appTheme))
+        .tint(appTheme.palette.accent)
     }
 
     @ViewBuilder
@@ -119,7 +206,7 @@ struct DeckImportView: View {
         if case .loading = viewModel.state {
             ProgressView()
         } else if case .resolved = viewModel.state {
-            Button("Salva") {
+            Button(L10n.Decks.Import.save) {
                 Task { [weak viewModel = viewModel] in
                     guard let viewModel else { return }
                     if let deck = await viewModel.saveDeck() {
@@ -131,7 +218,7 @@ struct DeckImportView: View {
             .disabled(viewModel.isSaving)
             .accessibilityIdentifier("tournament.saveDeck")
         } else {
-            Button("Importa") {
+            Button(L10n.Decks.importAction) {
                 Task { [weak viewModel = viewModel] in await viewModel?.importDeck() }
             }
             .disabled(!viewModel.canImport)
@@ -142,12 +229,14 @@ struct DeckImportView: View {
     private func resolvedSection(
         deck: Deck,
         resolvedLines: [DeckResolvedImportLine],
-        issues: [DeckImportResolutionIssue]
+        issues: [DeckImportResolutionIssue],
+        diagnostics: DeckImportViewModel.ImportDiagnostics
     ) -> some View {
         cardsBySection(resolvedLines: resolvedLines, unresolvedLines: deck.unresolvedImportLines)
+        diagnosticsSections(diagnostics)
 
         if !issues.isEmpty {
-            Section("Avvisi (\(issues.count))") {
+            Section(L10n.Decks.Import.warnings(issues.count)) {
                 ForEach(issues, id: \.self) { issue in
                     nameMismatchRow(issue)
                 }
@@ -156,24 +245,24 @@ struct DeckImportView: View {
     }
 
     private func summarySection(deck: Deck) -> some View {
-        Section("Riepilogo") {
-            LabeledContent("Carte risolte") {
+        Section(L10n.Decks.Import.summary) {
+            LabeledContent(L10n.Decks.Import.resolvedCards) {
                 Text(verbatim: "\(deck.totalCardsCount)/60")
                     .foregroundStyle(
                         deck.totalCardsCount == 60 && deck.unresolvedImportLines.isEmpty
-                            ? Color.primary : Color.orange
+                            ? appTheme.palette.textPrimary : appTheme.palette.warning
                     )
             }
-            LabeledContent("Pokémon", value: "\(deck.pokemonCount)")
-            LabeledContent("Trainer", value: "\(deck.trainerCount)")
-            LabeledContent("Energia", value: "\(deck.energyCount)")
+            LabeledContent(L10n.Decks.Detail.pokemon, value: "\(deck.pokemonCount)")
+            LabeledContent(L10n.Decks.Detail.trainer, value: "\(deck.trainerCount)")
+            LabeledContent(L10n.Decks.Detail.energy, value: "\(deck.energyCount)")
 
             if !deck.unresolvedImportLines.isEmpty {
                 Label(
-                    "\(deck.unresolvedImportLines.count) carte non trovate nel catalogo",
+                    L10n.Decks.Import.unresolvedCount(deck.unresolvedImportLines.count),
                     systemImage: "exclamationmark.triangle.fill"
                 )
-                .foregroundStyle(.orange)
+                .foregroundStyle(appTheme.palette.warning)
                 .font(.footnote)
             }
         }
@@ -184,10 +273,13 @@ struct DeckImportView: View {
         resolvedLines: [DeckResolvedImportLine],
         unresolvedLines: [DeckImportLine]
     ) -> some View {
-        let sections: [DeckSection] = [.pokemon, .trainer, .energy]
+        let sections: [DeckSection] = [.pokemon, .trainer, .energy, .unknown]
 
         ForEach(sections, id: \.self) { section in
-            let resolved = resolvedLines.filter { $0.importLine.section == section }
+            // Resolved cards group by catalog type, so a card imported
+            // under the wrong (or no) header previews in its real
+            // section; unresolved lines keep their imported section.
+            let resolved = resolvedLines.filter { resolvedSection(for: $0) == section }
             let unresolved = unresolvedLines.filter { $0.section == section }
 
             if !resolved.isEmpty || !unresolved.isEmpty {
@@ -227,14 +319,78 @@ struct DeckImportView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.name)
                     .font(.subheadline)
-                Text(verbatim: "\(line.setCode) \(line.collectorNumber) — non trovata")
+                Text(L10n.Decks.Import.notFoundRow(setCode: line.setCode, collectorNumber: line.collectorNumber))
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(appTheme.palette.warning)
             }
             Spacer()
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(appTheme.palette.warning)
                 .font(.caption)
+        }
+    }
+
+    private func resolvedSection(for line: DeckResolvedImportLine) -> DeckSection {
+        switch line.card.cardType {
+        case .pokemon: .pokemon
+        case .trainer: .trainer
+        case .energy: .energy
+        case .unknown: line.importLine.section
+        }
+    }
+
+    /// Ignored lines, count warnings and unknown-section lines are
+    /// always visible in the preview: nothing is lost silently.
+    @ViewBuilder
+    private func diagnosticsSections(
+        _ diagnostics: DeckImportViewModel.ImportDiagnostics
+    ) -> some View {
+        if !diagnostics.warnings.isEmpty {
+            Section(L10n.Decks.Import.diagnosticsTitle) {
+                ForEach(Array(diagnostics.warnings.enumerated()), id: \.offset) { entry in
+                    Label(warningText(entry.element), systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(appTheme.palette.warning)
+                }
+            }
+        }
+        if !diagnostics.unknownLines.isEmpty {
+            Section {
+                ForEach(diagnostics.unknownLines, id: \.self) { line in
+                    Text(verbatim: "\(line.quantity)x \(line.name)")
+                        .font(.footnote)
+                }
+            } header: {
+                Text(L10n.Decks.Import.unknownLines(diagnostics.unknownLines.count))
+            } footer: {
+                Text(L10n.Decks.Import.unknownLinesFooter)
+            }
+        }
+        if !diagnostics.ignoredLines.isEmpty {
+            Section {
+                ForEach(Array(diagnostics.ignoredLines.prefix(50).enumerated()), id: \.offset) { entry in
+                    Text(verbatim: entry.element)
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text(L10n.Decks.Import.ignoredLines(diagnostics.ignoredLines.count))
+            } footer: {
+                Text(L10n.Decks.Import.ignoredLinesFooter)
+            }
+        }
+    }
+
+    private func warningText(_ warning: DeckImportWarning) -> String {
+        switch warning {
+        case let .sectionCountMismatch(section, declared, actual):
+            L10n.Decks.Import.warningSectionCount(
+                section: section.displayName, declared: declared, actual: actual
+            )
+        case let .totalCountMismatch(declared, actual):
+            L10n.Decks.Import.warningTotalCount(declared: declared, actual: actual)
+        case .inputTruncated:
+            L10n.Decks.Import.warningTruncated
         }
     }
 
@@ -242,7 +398,7 @@ struct DeckImportView: View {
     private func nameMismatchRow(_ issue: DeckImportResolutionIssue) -> some View {
         if case let .nameMismatch(line, resolvedCardName) = issue {
             Label(
-                "\"\(line.name)\" importato come \"\(resolvedCardName)\"",
+                L10n.Decks.Import.nameMismatch(imported: line.name, resolved: resolvedCardName),
                 systemImage: "info.circle"
             )
             .foregroundStyle(.secondary)

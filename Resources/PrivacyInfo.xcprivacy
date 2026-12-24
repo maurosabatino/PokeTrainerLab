@@ -1,17 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Privacy manifest (assessment 2026-12-15, §7).
-  Dichiarazioni basate su grep del codice al 2026-12-15:
+  Privacy manifest (assessment 2026-12-15, §7; rivisto 2026-12-17 per
+  release readiness, vedi Docs/release/app-store-metadata.md).
+  Dichiarazioni basate su grep del codice al 2026-12-17:
   - Nessun tracking, nessuna analytics, nessun SDK di terze parti oltre
-    GRDB: NSPrivacyTracking=false, nessun dominio di tracking, nessun
-    tipo di dato raccolto (i dati utente restano on-device; le uniche
-    chiamate di rete sono verso TCGDex per il catalogo e le immagini,
-    senza identificatori utente).
+    GRDB: NSPrivacyTracking=false, nessun dominio di tracking. Dati
+    utente on-device; chiamate di rete verso TCGDex (catalogo/immagini,
+    senza identificatori) e Limitless (meta pubblico).
+  - Coaching AI opt-in (v0.6, chiave gratuita dell'utente): solo dopo
+    anteprima e consenso per singola richiesta, aggregati anonimizzati
+    di gioco vengono inviati a Google Gemini. Dichiarati sotto come
+    OtherDataTypes, scopo App Functionality, non collegati
+    all'identita', nessun tracking. La chiave API resta nel Portachiavi
+    del dispositivo e non e' un dato raccolto dall'app. Da confermare
+    con le privacy label App Store al primo archive con la feature.
+  - iCloud opt-in (CloudKit, spento di default): dati di gioco nel
+    database PRIVATO dell'utente, nessuno accesso dello sviluppatore,
+    nessuna query con toggle spento: non e' un dato raccolto dallo
+    sviluppatore e non aggiunge voci a NSPrivacyCollectedDataTypes.
+    Da ricontrollare nelle privacy label App Store al primo archive.
   - UserDefaults (preferenze, profilo, stato sync/offline, tema):
-    ragione CA92.1, dati accessibili solo all'app stessa. Gli suiteName
-    usati in preview/test non sono App Group, quindi 1C8F.1 non si
-    applica.
+    ragione CA92.1, dati accessibili solo all'app stessa. Lo snapshot
+    del widget usa la suite App Group group.com.maurosabatino.
+    poketrainerlab (Shared/WidgetSnapshotStore.swift): ragione 1C8F.1
+    per accedere alle informazioni condivise nel gruppo. Gli suiteName
+    di preview/test restano fuori da entrambe le ragioni.
   - File timestamp: ImageDiskCache legge dimensione e data di modifica
     dei file nella cache dell'app per il cap LRU: ragione C617.1
     (file dentro il container dell'app).
@@ -26,7 +40,20 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>
@@ -35,6 +62,7 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+				<string>1C8F.1</string>
 			</array>
 		</dict>
 		<dict>
