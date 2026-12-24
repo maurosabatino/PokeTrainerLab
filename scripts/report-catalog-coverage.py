@@ -55,6 +55,13 @@ def main():
             issue('P1',r['language']+'/'+r['code'],'Identità numeriche ambigue/alias',str(r.get('provider_roster_count'))+' slot','TCGdex+publisher','Normalizzare padding reversibile; corroborare gameplay, stampa, set e lingua','Zero merge ambiguo; preservare ID ownership')
     en=data['english_only_set_candidates_not_verified_italian_release'];add(f"\n**EN-only:** {len(en)} codici nell’indice EN ma non IT. Candidati scope, non set italiani mancanti: {', '.join(r['code'] for r in en)}.")
     alt=data.get('english_alternate_checks',[]);add(f"Probe alternativo EN stesso codice: {len(alt)} set, esiti {dict(count(alt,lambda x:x['status']))}. La fonte inglese può corroborare exact printing con edizione e fallback EN dichiarato, non crea una nuova stampa IT.")
+    if alt:
+        same=[r for r in alt if r['italian_provider_index_present'] and (r.get('actual_roster_count') or 0)>0]
+        outside=[r for r in alt if not r['italian_provider_index_present'] and (r.get('actual_roster_count') or 0)>0]
+        add(f"EN alternativo su identico codice IT: {len(same)} roster non vuoti, {total(same,'actual_roster_count')} slot, {sum(r['english_roster_vs_it_qa_candidates']['exact_provider_ids'] for r in same)} ID esatti presenti in QA-IT, {sum(len(r['english_roster_vs_it_qa_candidates']['missing_exact_slots']) for r in same)} candidati EN assenti. Scope solo EN: {len(outside)} roster non vuoti, {total(outside,'actual_roster_count')} slot. Non è conferma di stampa italiana.")
+        for r in same:
+            if r['english_roster_vs_it_qa_candidates']['missing_exact_slots']:
+                issue('P2','IT/'+r['code'],'Roster EN contiene ID+numero assenti da IT; release IT non provata',str(r['actual_roster_count'])+' EN slots','TCGdex EN + publisher','Corroborare distribuzione/lingua e dettaglio, eventuale fallback EN esplicito','Zero falsi positivi italiani')
     for r in en:issue('P2','EN/'+r['code'],'Assente indice IT, possibile distribuzione esclusiva o fallback EN',str(r['total'])+' dichiarati','TCGdex EN + publisher/Limitless','Verificare release region/lingua e separare metadata lingua vs artwork fallback','No stampa IT inventata')
     scope=d/'international-scope/international-scope.json'
     if scope.exists():
