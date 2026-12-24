@@ -410,6 +410,7 @@ extension CardDetailView {
             deepRepository: deepCollectionRepository,
             cardOwnershipRepository: cardOwnershipRepository,
             variants: viewModel.variants,
+            pricing: viewModel.pricing,
             copiesCount: viewModel.copiesCount(for:),
             variantTitle: viewModel.variantTitle(for:),
             logger: logger

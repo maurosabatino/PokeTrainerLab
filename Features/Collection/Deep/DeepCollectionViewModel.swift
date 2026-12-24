@@ -110,7 +110,8 @@ final class DeepCollectionViewModel {
             async let localOwnership = cardOwnershipRepository?.ownerships() ?? []
             async let localDecks = deckRepository?.decks() ?? []
             let snapshot = try await Self.prepareSnapshot(
-                archive: archive, ownerships: localOwnership, decks: localDecks, repository: cardRepository
+                archive: archive, ownerships: localOwnership, decks: localDecks, repository: cardRepository,
+                pricingRepository: cardPricingRepository
             )
             try Task.checkCancellation()
             locations = snapshot.archive.locations
@@ -139,13 +140,32 @@ final class DeepCollectionViewModel {
     }
 
     private nonisolated static func prepareSnapshot(
-        archive: DeepCollectionBackup, ownerships: [CardOwnership], decks: [Deck], repository: CardRepository
+        archive: DeepCollectionBackup, ownerships: [CardOwnership], decks: [Deck],
+        repository: CardRepository, pricingRepository: CardPricingRepository?
     ) async throws -> Snapshot {
         let interval = PerformanceSignpost.begin("DeepCollection.Snapshot")
         defer { PerformanceSignpost.end("DeepCollection.Snapshot", interval) }
         var sorted = archive
         sorted.locations.sort { ($0.sortOrder, $0.name.lowercased()) < ($1.sortOrder, $1.name.lowercased()) }
         sorted.ledger.sort { ($0.occurredAt, $0.createdAt) < ($1.occurredAt, $1.createdAt) }
+        // Previously captured Cardmarket observations may belong to a
+        // different physical printing. Preserve the stored archive, but
+        // exclude observations for a currently quarantined product family
+        // from the collection valuation and history shown to the user.
+        if let pricingRepository {
+            let cardmarketBaseIDs = Set(sorted.priceSnapshots.lazy
+                .filter { $0.source == .tcgdexCardmarket }
+                .map { $0.variantID.components(separatedBy: "__")[0] })
+            if !cardmarketBaseIDs.isEmpty {
+                let latest = try? await pricingRepository.pricing(variantIDs: Array(cardmarketBaseIDs))
+                try Task.checkCancellation()
+                let unverified = Set((latest ?? []).filter { $0.cardmarketIdentityUnverified == true }.map(\.variantID))
+                sorted.priceSnapshots.removeAll { snapshot in
+                    snapshot.source == .tcgdexCardmarket
+                        && (latest == nil || unverified.contains(snapshot.variantID.components(separatedBy: "__")[0]))
+                }
+            }
+        }
         sorted.priceSnapshots.sort { $0.capturedAt < $1.capturedAt }
         sorted.sweepSessions.sort { $0.updatedAt > $1.updatedAt }
         let ids = Set(ownerships.map(\.variantID))

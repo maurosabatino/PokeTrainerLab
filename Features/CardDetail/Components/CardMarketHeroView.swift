@@ -312,7 +312,7 @@ struct CardMarketHeroView<WatchContent: View>: View {
             }
             if historyAvailable {
                 CardMarketHistorySection(
-                    snapshots: projection?.history(from: history, selection: selection) ?? [],
+                    snapshots: projection?.history(from: history, selection: selection, pricing: pricing) ?? [],
                     variants: actualVariants, selectedCard: card
                 )
             }
@@ -421,7 +421,9 @@ struct CardMarketHeroView<WatchContent: View>: View {
                 if selection.isCardmarketEnabled, isSelected || !cardmarket.isEmpty {
                     if cardmarket.isEmpty {
                         providerHeader(.cardmarket, currency: "EUR", printing: printing)
-                        Text(isLoadingPricing ? L10n.CardDetail.pricesLoading : L10n.CardDetail.noPrices)
+                        Text(isLoadingPricing ? L10n.CardDetail.pricesLoading
+                             : pricing?.cardmarketIdentityUnverified == true
+                                ? L10n.CardDetail.cardmarketIdentityUnverified : L10n.CardDetail.noPrices)
                             .font(.caption)
                             .foregroundStyle(appTheme.palette.textSecondary)
                     } else {

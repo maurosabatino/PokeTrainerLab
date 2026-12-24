@@ -21,11 +21,11 @@ settings:
   base:
     SWIFT_VERSION: 5.10
     IPHONEOS_DEPLOYMENT_TARGET: 27.0
-    # Consolidated personal release 1.0.0; build 3 includes historical
-    # reprints. Increment build per installed release.
+    # Personal patch 1.0.1; build 4 follows the definitive 1.0.0 (3).
+    # Increment build per installed release.
     # Base settings apply to app, widget and tests.
-    MARKETING_VERSION: 1.0.0
-    CURRENT_PROJECT_VERSION: 3
+    MARKETING_VERSION: 1.0.1
+    CURRENT_PROJECT_VERSION: 4
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
 targets:

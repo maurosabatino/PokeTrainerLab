@@ -11135,6 +11135,47 @@
         }
       }
     },
+    "card_detail.pricing.cardmarketIdentityUnverified" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preis für diese Druckvariante nicht verifiziert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price not verified for this printing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio no verificado para esta impresión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix non vérifié pour cette impression"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prezzo non verificato per questa stampa"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preço não verificado para esta impressão"
+          }
+        }
+      }
+    },
     "card_detail.pricing.noPrices" : {
       "extractionState" : "stale",
       "localizations" : {
