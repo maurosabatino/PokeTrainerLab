@@ -236,6 +236,10 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         // tombstone generated for them, prior state entry preserved.
         var validRemote: [SyncRecordEnvelope] = []
         var invalidIDs: Set<String> = []
+        // The resolver sees sanitized envelopes. Retain the fact that the
+        // raw remote value differed so timestamp/payload sanitization can
+        // heal an existing exact record even if it is the merge winner.
+        var sanitizedRemoteIDs: Set<String> = []
         for envelope in remoteRaw {
             if unavailableKinds.contains(envelope.kind) {
                 continue
@@ -243,6 +247,9 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             switch SyncEnvelopeMapper.validated(envelope, now: now) {
             case .valid(let validated):
                 validRemote.append(validated)
+                if envelope.id == validated.id && envelope != validated {
+                    sanitizedRemoteIDs.insert(validated.id)
+                }
             case .invalid(let reason):
                 invalidIDs.insert(
                     SyncEnvelopeMapper.canonicalID(kind: envelope.kind, recordID: envelope.recordID)
@@ -323,7 +330,8 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         try checkGeneration(passGeneration)
 
         let toPush = merged.filter {
-            remoteByID[$0.id] != $0 && !outcome.skippedIDs.contains($0.id)
+            (remoteByID[$0.id] != $0 || sanitizedRemoteIDs.contains($0.id))
+                && !outcome.skippedIDs.contains($0.id)
         } + orphanPush
         if !toPush.isEmpty {
             try await provider.push(toPush)
