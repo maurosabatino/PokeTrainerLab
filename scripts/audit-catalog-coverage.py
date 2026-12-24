@@ -578,7 +578,8 @@ def main():
         candidates = set(paper_maps["en"]) - set(paper_maps["it"])
         candidates |= {row["code"] for row in rows
                        if row["language"] == "it-IT" and row["code"] in paper_maps["en"]
-                       and row["coverage_class"] != "provider_roster_ids_covered"}
+                       and (row["coverage_class"] != "provider_roster_ids_covered"
+                            or (row.get("provider_roster_count") or 0) < ((row.get("provider_index") or {}).get("total") or 0))}
         by_key = {(row["language"],row["code"]): row for row in rows}
         for offset,code in enumerate(sorted(candidates),1):
             value, proof = fetch.get(f"{API}/en/sets/{quote(safe_token(code), safe='')}")
