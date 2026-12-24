@@ -55,6 +55,26 @@ struct ReplaceDeckPrintingUseCaseTests {
                                 catalog: catalog, legality: legality) == .invalidQuantity)
     }
 
+    @Test func equivalentPrintingsUseInjectedRegionalPolicy() {
+        let source = card("source", language: .japanese), target = card("target", language: .japanese)
+        let row = entry(source, quantity: 2), deck = Deck(name: "Regional", cards: [row])
+        let catalog = [source, target]
+        let europe = DeckPrintingLegality(format: .standard, catalog: catalog)
+        let japan = DeckPrintingLegality(format: .standard, catalog: catalog, languagePolicy: DeckLanguagePolicy(allowedLanguageCodes: ["ja"]))
+        #expect(useCase.candidates(for: row, in: deck, catalog: catalog, ownership: nil, legality: europe).isEmpty)
+        #expect(useCase.candidates(for: row, in: deck, catalog: catalog, ownership: nil, legality: japan).map(\.id) == [target.id])
+    }
+
+    @Test func distinctCopyLimitGroupBoundsReplacementBeforeSelection() {
+        let source = card("source")
+        let target = TestCardFactory.make(.init(id: "target", name: "Dreepy", setCode: "target", deckLimitID: "legacy-name-key", archetypeID: "same"))
+        let row = entry(source, quantity: 3), deck = Deck(name: "Imported", cards: [row, entry(target, quantity: 3)])
+        let catalog = [source, target]
+        let legality = DeckPrintingLegality(format: .standard, catalog: catalog)
+        #expect(useCase.candidates(for: row, in: deck, catalog: catalog, ownership: nil, legality: legality).first?.maximumQuantity == 1)
+        #expect(useCase.execute(deck: deck, sourceID: row.id, targetID: target.id, quantity: 2, catalog: catalog, legality: legality) == .copyLimitReached)
+    }
+
     @Test func fullReplacementRemovesSourceAndPreservesUnresolvedImports() {
         let source = card("source"), target = card("target")
         let row = entry(source, quantity: 4)

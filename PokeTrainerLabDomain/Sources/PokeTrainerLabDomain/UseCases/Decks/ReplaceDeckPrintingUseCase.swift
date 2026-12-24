@@ -7,6 +7,7 @@ public struct DeckReplacementCandidate: Sendable, Hashable, Identifiable {
     public let ownedCopies: Int?
     public let copiesInDeck: Int
     public let availableOwnedCopies: Int?
+    public let maximumQuantity: Int
     public var id: String { card.id }
 }
 
@@ -28,17 +29,20 @@ public struct ReplaceDeckPrintingUseCase: Sendable {
         ownership: [String: CardOwnership]?, loans: [CardLoan] = [],
         legality: DeckPrintingLegality
     ) -> [DeckReplacementCandidate] {
-        guard deck.cards.contains(where: { $0.id == entry.id }),
-              let source = catalog.first(where: { $0.id == entry.variantID }) else { return [] }
+        guard let current = deck.cards.first(where: { $0.id == entry.id }),
+              let source = catalog.first(where: { $0.id == current.variantID }) else { return [] }
         var seen = Set<String>()
         return catalog.compactMap { target -> DeckReplacementCandidate? in
             guard seen.insert(target.id).inserted, target.id != source.id,
                   equivalent(target, source), legality.isLegal(target) else { return nil }
+            let maximum = maximumQuantity(for: target, replacing: current, in: deck)
+            guard maximum > 0 else { return nil }
             let inDeck = copies(of: target.id, in: deck)
             let owned = ownership.map { $0[target.id]?.internationalDeckCopies(catalogLanguage: target.language) ?? 0 }
             let lent = Int.saturatedSum(loans.lazy.filter { $0.variantID == target.id && $0.direction == .lentOut }.map(\.outstandingQuantity))
             return DeckReplacementCandidate(card: target, ownedCopies: owned, copiesInDeck: inDeck,
-                                            availableOwnedCopies: owned.map { max(0, $0.saturatedSubtracting(inDeck).saturatedSubtracting(lent)) })
+                                            availableOwnedCopies: owned.map { max(0, $0.saturatedSubtracting(inDeck).saturatedSubtracting(lent)) },
+                                            maximumQuantity: maximum)
         }.sorted {
             let a = $0.availableOwnedCopies ?? 0, b = $1.availableOwnedCopies ?? 0
             if a != b { return a > b }
@@ -63,12 +67,7 @@ public struct ReplaceDeckPrintingUseCase: Sendable {
         if quantity == entry.quantity { draft.cards.remove(at: sourceIndex) }
         else { draft.cards[sourceIndex].quantity -= quantity }
 
-        // The name-level limit is unchanged for the usual case. If the
-        // equivalent printing carries a different canonical name key,
-        // enforce its limit after removing the replaced copies.
-        if target.identity.deckLimitID != entry.deckLimitID,
-           case let .maximum(maximum) = ResolveDeckCopyLimitUseCase().execute(card: target),
-           EditDeckCardsUseCase().copiesInDeck(draft, deckLimitID: target.identity.deckLimitID).saturatedAdding(quantity) > maximum {
+        guard quantity <= maximumQuantity(for: target, replacing: entry, in: deck) else {
             return .copyLimitReached
         }
         if let index = draft.cards.firstIndex(where: { $0.variantID == targetID }) {
@@ -83,6 +82,17 @@ public struct ReplaceDeckPrintingUseCase: Sendable {
         return .updated(draft)
     }
 
+    /// Replacing the same card-name group leaves its total unchanged. A
+    /// differently keyed equivalent must fit the destination group's limit.
+    private func maximumQuantity(for target: PokemonCard, replacing entry: DeckCard, in deck: Deck) -> Int {
+        guard target.identity.deckLimitID != entry.deckLimitID,
+              case let .maximum(maximum) = ResolveDeckCopyLimitUseCase().execute(card: target) else {
+            return max(0, entry.quantity)
+        }
+        let count = EditDeckCardsUseCase().copiesInDeck(deck, deckLimitID: target.identity.deckLimitID)
+        return max(0, min(entry.quantity, maximum.saturatedSubtracting(count)))
+    }
+
     private func copies(of variantID: String, in deck: Deck) -> Int {
         Int.saturatedSum(deck.cards.lazy.filter { $0.variantID == variantID }.map { max(0, $0.quantity) })
     }
@@ -91,8 +101,10 @@ public struct ReplaceDeckPrintingUseCase: Sendable {
         // Basic Energy has a canonical type/name group and is interchangeable;
         // otherwise use the exact same mechanical predicate as deck legality.
         if candidate.energyDetails?.kind == .basic, source.energyDetails?.kind == .basic {
-            return candidate.language.isInternationalDeckLanguage && candidate.identity.deckLimitID == source.identity.deckLimitID
+            return candidate.identity.deckLimitID == source.identity.deckLimitID
         }
-        return DeckPrintingLegality.canSubstitute(candidate, for: source)
+        // Legality is checked by the injected format/policy; do not hardcode a region here.
+        return FindCatalogPrintingsUseCase.isSamePhysicalPrinting(candidate, source)
+            || CardReprintEquivalence.matches(source, candidate)
     }
 }
