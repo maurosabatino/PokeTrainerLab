@@ -36,6 +36,51 @@ final class RecoveredCatalogArtworkTests {
         #expect((got.frontCandidates.last?.host) == "img.cardcorpus.com")
     }
     @Test
+    func testVerifiedEnglishEditionScanWinsOverLocalizedBaseButNotSiblingVariants() throws {
+        let local = try #require(URL(string: "https://assets.tcgdex.net/it/sv/sv08/050/high.webp"))
+        let stamp = try #require(URL(string: "https://media.pokumon.com/card-images/special-print-20261209/0510.webp"))
+        let variant = "sv08-050_it-IT__normal+stamp-horizons"
+        let exact = RecoveredCatalogArtwork.images(
+            upstream: local, provider: .tcgDex, set: "sv08", number: "050",
+            language: .italian, variantID: variant, foil: local, etch: local
+        )
+        #expect(exact.frontCandidates == [stamp])
+        #expect(exact.artworkLanguage == .english)
+        #expect(exact.foil == nil)
+        #expect(exact.etch == nil)
+        let reopened = RecoveredCatalogArtwork.images(
+            upstream: exact.front, provider: .tcgDex, set: "sv08", number: "050",
+            language: .italian, variantID: variant
+        )
+        #expect(reopened == exact)
+        let english = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "sv08", number: "50",
+            language: .english, variantID: "sv08-050_en-US__normal+stamp-horizons"
+        )
+        #expect(english.front == stamp)
+        #expect(english.artworkLanguage == .english)
+
+        for sibling in ["sv08-050_it-IT", "sv08-050_it-IT__reverse", "sv08-050_it-IT__normal+stamp-other"] {
+            let other = RecoveredCatalogArtwork.images(
+                upstream: local, provider: .tcgDex, set: "sv08", number: "050",
+                language: .italian, variantID: sibling
+            )
+            #expect(!other.frontCandidates.contains(stamp))
+            #expect(other.artworkLanguage != .english)
+        }
+        let wrongNumber = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "sv08", number: "051",
+            language: .italian, variantID: variant
+        )
+        #expect(!wrongNumber.frontCandidates.contains(stamp))
+        let japanese = RecoveredCatalogArtwork.images(
+            upstream: nil, provider: .tcgDex, set: "sv08", number: "050",
+            language: .japanese, variantID: "sv08-050_ja-JP__normal+stamp-horizons"
+        )
+        #expect(!japanese.frontCandidates.contains(stamp))
+    }
+
+    @Test
     func testExactJapaneseEditionArtworkDoesNotLeakAcrossVariants() {
         let normal = RecoveredCatalogArtwork.images(
             upstream: nil, provider: .tcgDex, set: "PMCG1", number: "071",

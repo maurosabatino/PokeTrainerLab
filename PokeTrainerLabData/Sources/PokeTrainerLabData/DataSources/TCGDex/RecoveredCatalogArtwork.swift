@@ -10,7 +10,8 @@ enum RecoveredCatalogArtwork {
     private static let allowedHosts: Set<String> = [
         "img.cardcorpus.com", "assets.tcgdex.net", "images.pokemontcg.io",
         "cdn.pokemon-france.com", "www.pokemon.com", "s3.limitlesstcg.com",
-        "limitlesstcg.nyc3.cdn.digitaloceanspaces.com", "pokeka-chart.com", "pcg-search.com"
+        "limitlesstcg.nyc3.cdn.digitaloceanspaces.com", "pokeka-chart.com", "pcg-search.com",
+        "media.pokumon.com"
     ]
 
     private static func asset(_ value: String) -> URL? {
@@ -19,6 +20,11 @@ enum RecoveredCatalogArtwork {
               let host = url.host, allowedHosts.contains(host.lowercased()) else { return nil }
         if host == "pokeka-chart.com", !url.path.hasPrefix("/assets/card-images/") { return nil }
         if host == "pcg-search.com", !url.path.hasPrefix("/img/") { return nil }
+        if host == "media.pokumon.com" {
+            guard url.query == nil,
+                  url.path.range(of: #"^/card-images/special-print-[0-9]{8}/[0-9]+[.]webp$"#,
+                                 options: .regularExpression) != nil else { return nil }
+        }
         return url
     }
 
@@ -72,6 +78,23 @@ enum RecoveredCatalogArtwork {
         return (exact ?? lookupShard(language: language, key: canonical)?.localizedEntries[canonical]).flatMap(asset)
     }
 
+    /// Recovered variant-specific references can be localized separately
+    /// from the card. Do not select a base English image for an edition ID.
+    private static func printingArtwork(set: String, number: String, language: CardLanguage, variantID: String) -> URL? {
+        let key = "\(language.identifier)|\(set.lowercased())|\(normalizedNumber(number))|\(variantID)"
+        return store.shard(language: language.identifier, code: set.lowercased())?.printings[key]?.compactMap(asset).first
+    }
+
+    private static func englishVariantID(_ variantID: String, language: CardLanguage) -> String? {
+        guard language != .english, language.isInternationalDeckLanguage,
+              let separator = variantID.range(of: "__"),
+              !variantID[separator.upperBound...].isEmpty else { return nil }
+        let base = String(variantID[..<separator.lowerBound])
+        let locale = "_\(language.identifier)"
+        guard base.hasSuffix(locale) else { return nil }
+        return String(base.dropLast(locale.count)) + "_\(CardLanguage.english.identifier)" + String(variantID[separator.lowerBound...])
+    }
+
     static func images(
         upstream: URL?, provider: CardSourceProvider?, set: String, number: String,
         language: CardLanguage, variantID: String? = nil, foil: URL? = nil, etch: URL? = nil
@@ -81,9 +104,17 @@ enum RecoveredCatalogArtwork {
         guard provider == .tcgDex else { return CardImages(front: original, foil: foil, etch: etch) }
         // An edition-specific image is never reused on a sibling finish.
         if let variantID {
-            let key = "\(language.identifier)|\(set.lowercased())|\(normalizedNumber(number))|\(variantID)"
-            if let exact = store.shard(language: language.identifier, code: set.lowercased())?.printings[key]?.compactMap(asset).first {
+            if let exact = printingArtwork(set: set, number: number, language: language, variantID: variantID) {
                 return CardImages(front: exact, foil: foil, etch: etch, artworkLanguage: language)
+            }
+            // An authentic English edition-specific image is preferable
+            // to a localized base card that lacks the selected stamp.
+            // Preserve the actual artwork language for the detail badge.
+            if let englishID = englishVariantID(variantID, language: language),
+               let exact = printingArtwork(set: set, number: number, language: .english, variantID: englishID) {
+                // A proof of the front does not verify the optical layers
+                // of a different language/finish. Do not reuse those masks.
+                return CardImages(front: exact, artworkLanguage: .english)
             }
         }
         if let exact = localArtwork(set: set, number: number, language: language) {
