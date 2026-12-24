@@ -125,6 +125,7 @@ struct MacFullCardDetail: View {
                             HStack(alignment: .top) {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(selected.name).font(.largeTitle.bold())
+                                        .accessibilityIdentifier("mac.detail.card.\(selected.id)")
                                     Text("\(selected.setAbbreviation) · \(selected.collectorNumber.full)").foregroundStyle(.secondary)
                                     if let detail {
                                         HStack(spacing: 8) {

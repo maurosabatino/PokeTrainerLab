@@ -404,11 +404,11 @@ struct MacWorkspaceView: View {
                 }
                 Text("Inizia a esplorare").font(.title2.bold())
                 ForEach(model.groups[.italian]?.first?.sets.prefix(5).map { $0 } ?? []) { set in
-                    Button { destination = .expansion(set) } label: {
+                    Button { openExpansion(set) } label: {
                         HStack(spacing: 14) {
                             MacRemoteArtwork(candidates: set.brandingURLCandidates).frame(width: 90, height: 42)
                             Text(set.name); Spacer(); Image(systemName: "chevron.right")
-                        }.padding(8)
+                        }.padding(8).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("mac.home.set.\(set.code)")
                 }
                 Button("iCloud · Mazzi e collezione", systemImage: "icloud.and.arrow.down") {
@@ -418,6 +418,14 @@ struct MacWorkspaceView: View {
             }.padding(28)
         }.navigationTitle("Home")
     }
+    private func openExpansion(_ set: CardSet) {
+        // Reveal the destination before selecting it in the native source list.
+        let language = set.language.identifier
+        expandedSidebarGroups.insert("language.\(language)")
+        expandedSidebarGroups.insert("series.\(language).\(set.seriesID)")
+        destination = .expansion(set)
+    }
+
     private func dashboardTile(_ title: String, value: Int, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(title, systemImage: icon).foregroundStyle(.secondary)

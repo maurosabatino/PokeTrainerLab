@@ -9,7 +9,10 @@ struct MacWorkspaceSidebar: View {
     @Binding var expandedSidebarGroups: Set<String>
 
     var body: some View {
-        List(selection: $destination) {
+        List(selection: Binding(get: { destination }, set: { selection in
+            // Hiding a selected row during disclosure must not navigate away.
+            if let selection { destination = selection }
+        })) {
             Section {
                 Label("Home", systemImage: "house").tag(MacWorkspaceModel.Destination.home)
                 Label("Collezione", systemImage: "books.vertical").tag(MacWorkspaceModel.Destination.collection)

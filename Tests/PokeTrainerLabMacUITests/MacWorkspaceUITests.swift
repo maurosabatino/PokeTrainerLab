@@ -46,6 +46,16 @@ final class MacWorkspaceUITests: XCTestCase {
         set.click()
         let count = app.descendants(matching: .any)["mac.catalog.count"].firstMatch
         XCTAssertTrue(count.waitForExistence(timeout: 30))
+        // A collapsed group hides its selected child, not the current workspace.
+        let international = app.buttons["mac.sidebar.group.language.it-IT"]
+        let series = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "mac.sidebar.group.series.it-IT.")).firstMatch
+        XCTAssertTrue(series.waitForExistence(timeout: 10))
+        international.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.5)).click()
+        XCTAssertTrue(series.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(count.exists)
+        international.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5)).click()
+        XCTAssertTrue(series.waitForExistence(timeout: 10))
+        XCTAssertTrue(count.exists)
         let firstCard = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "mac.card.")).firstMatch
         XCTAssertTrue(firstCard.waitForExistence(timeout: 30))
         XCTAssertFalse(app.descendants(matching: .any)["mac.inspector.close"].exists)
@@ -53,17 +63,12 @@ final class MacWorkspaceUITests: XCTestCase {
         let name = app.descendants(matching: .any)["mac.inspector.cardName"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 15))
         let label = name.label
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Native macOS catalog and card inspector"
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        let printingID = String(firstCard.identifier.dropFirst("mac.card.".count))
+        XCTAssertFalse(printingID.isEmpty)
         app.buttons["Apri dettaglio completo"].firstMatch.click()
         XCTAssertTrue(app.buttons["Indietro"].firstMatch.waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts[label].firstMatch.exists)
-        let detail = XCTAttachment(screenshot: app.screenshot())
-        detail.name = "Full card detail"
-        detail.lifetime = .keepAlways
-        add(detail)
+        let fullName = app.descendants(matching: .any)["mac.detail.card.\(printingID)"].firstMatch
+        XCTAssertTrue(fullName.waitForExistence(timeout: 15), "The full detail must show the identical printing")
         app.buttons["Indietro"].firstMatch.click()
         XCTAssertTrue(name.waitForExistence(timeout: 15))
         XCTAssertEqual(name.label, label)
