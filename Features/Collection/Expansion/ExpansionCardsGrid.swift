@@ -2,7 +2,7 @@ import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 
-struct ExpansionCardsGrid: View {
+struct CardBrowserGrid<Slot: CardBrowserItem, Destination: View>: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.ptlImagePipeline) private var imagePipeline
@@ -18,18 +18,22 @@ struct ExpansionCardsGrid: View {
     let editLanguage: CardLanguage
     let countFor: (PokemonCard) -> Int
     let updateCopies: (PokemonCard, Int) -> Void
-    let slots: [CardCollectionSlot]
+    let slots: [Slot]
     let ownershipBySlotID: [String: CardCollectionSlotOwnershipSummary]
     let relevanceByDeckLimitID: [String: CompetitiveRelevance]
     let isSelecting: Bool
     let selectedSlotIDs: Set<String>
-    let onOpen: (CardCollectionSlot) -> Void
+    let onOpen: (Slot) -> Void
+    let destination: (Slot) -> Destination
     let onSelect: (String) -> Void
     let onBeginSelection: (String) -> Void
     @Binding var isDragSelecting: Bool
     let onDragBegin: (String) -> Void
     let onDragUpdate: (String) -> Void
     let onDragEnd: () -> Void
+    var allowsSelection = true
+    var identifierPrefix = "expansion.card"
+    var onAppearSlot: (Slot) -> Void = { _ in }
     /// Cell frames for drag hit-testing, held in a reference box so
     /// preference updates never invalidate the grid: storing them in
     /// `@State` fed a preference -> state -> body -> preference loop
@@ -60,7 +64,10 @@ struct ExpansionCardsGrid: View {
             ForEach(slots.enumerated(), id: \.element.id) { index, slot in
                 slotCell(slot)
                     .background(cellFrameReporter(slot.id))
-                    .onAppear { schedulePrefetch(after: index) }
+                    .onAppear {
+                        schedulePrefetch(after: index)
+                        onAppearSlot(slot)
+                    }
             }
         }
         .coordinateSpace(name: Self.gridCoordinateSpace)
@@ -87,12 +94,12 @@ struct ExpansionCardsGrid: View {
     /// `ImageDownloadPolicy`, this only looks one window ahead of
     /// where the user actually scrolled).
     private func schedulePrefetch(after index: Int) {
-        let fingerprint = "\(slots.count)|\(slots.first?.id ?? "")"
+        let fingerprint = "\(slots.count)|\(slots.first?.id ?? "")|\(slots.last?.id ?? "")"
         guard prefetchBox.shouldSchedule(anchor: index, fingerprint: fingerprint) else {
             return
         }
         let urls = PTLImagePrefetchWindow.urls(in: slots, after: index) {
-            $0.representativeCard.images.front
+            $0.browserCard.images.front
         }
         guard !urls.isEmpty else { return }
         let pipeline = imagePipeline
@@ -115,7 +122,7 @@ struct ExpansionCardsGrid: View {
         })
     }
 
-    private static let gridCoordinateSpace = "expansionCardsGrid"
+    private static var gridCoordinateSpace: String { "cardBrowserGrid" }
 
     @ViewBuilder
     private func cellFrameReporter(_ slotID: String) -> some View {
@@ -166,7 +173,7 @@ struct ExpansionCardsGrid: View {
     }
 
     @ViewBuilder
-    private func slotCell(_ slot: CardCollectionSlot) -> some View {
+    private func slotCell(_ slot: Slot) -> some View {
         if layout == .list {
             HStack(spacing: PTLSpacing.xxs) {
                 openSlotButton(slot)
@@ -188,9 +195,9 @@ struct ExpansionCardsGrid: View {
         return ExpansionCachedPriceLookup.request(for: slots, preferences: marketplaceStore?.preferences ?? .default)
     }
 
-    private func cachedPrice(for slot: CardCollectionSlot) -> Double? {
+    private func cachedPrice(for slot: Slot) -> Double? {
         guard cachedPricePreferences == (marketplaceStore?.preferences ?? .default) else { return nil }
-        return cachedPrices[slot.representativeCard.identity.variantID]
+        return cachedPrices[slot.browserCard.identity.variantID]
     }
 
     private func loadCachedPrices() async {
@@ -240,42 +247,42 @@ struct ExpansionCardsGrid: View {
         layout == .list && !isSelecting && listOptions.quickEdit && canEdit
     }
 
-    private func openSlotButton(_ slot: CardCollectionSlot) -> some View {
-        Button {
-            if isSelecting {
-                onSelect(slot.id)
+    private func openSlotButton(_ slot: Slot) -> some View {
+        Group {
+            if allowsSelection {
+                Button {
+                    if isSelecting { onSelect(slot.id) } else { onOpen(slot) }
+                } label: { slotContent(slot) }
+                .contextMenu {
+                    if !isSelecting {
+                        Button { onBeginSelection(slot.id) } label: {
+                            Label(L10n.Collection.selectCardsAccessibility, systemImage: "checkmark.circle")
+                        }
+                    }
+                }
             } else {
-                onOpen(slot)
+                // Native NavigationLink with the exact current browsing model;
+                // repeated artist routes cannot resolve through a previous page's path.
+                NavigationLink { destination(slot) } label: { slotContent(slot) }
             }
-        } label: {
-            slotContent(slot)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("expansion.card.\(slot.representativeCard.id)")
-        .contextMenu {
-            if !isSelecting {
-                Button {
-                    onBeginSelection(slot.id)
-                } label: {
-                    Label(L10n.Collection.selectCardsAccessibility, systemImage: "checkmark.circle")
-                }
-            }
-        }
+        .accessibilityIdentifier("\(identifierPrefix).\(slot.browserCard.id)")
     }
 
     @ViewBuilder
-    private func slotContent(_ slot: CardCollectionSlot) -> some View {
-        let relevance = relevanceByDeckLimitID[slot.representativeCard.identity.deckLimitID]
+    private func slotContent(_ slot: Slot) -> some View {
+        let relevance = relevanceByDeckLimitID[slot.browserCard.identity.deckLimitID]
         let isSelected = isSelecting && selectedSlotIDs.contains(slot.id)
         switch layout {
         case .grid:
-            ExpansionArtworkCell(
+            CardBrowserArtworkCell(
                 slot: slot, ownership: ownershipBySlotID[slot.id], options: gridOptions,
                 isSelecting: isSelecting, isSelected: isSelected, relevance: relevance,
                 graysMissingArtwork: graysMissingArtwork, cachedPrice: cachedPrice(for: slot)
             )
         case .list:
-            ExpansionCardRowView(
+            CardBrowserRow(
                 slot: slot, ownershipSummary: ownershipBySlotID[slot.id],
                 relevance: relevance, options: listOptions, isSelectionModeEnabled: isSelecting,
                 isSelected: isSelected, showsInlineEditor: showsInlineEditor,
@@ -284,8 +291,8 @@ struct ExpansionCardsGrid: View {
         }
     }
 
-    private func quickControls(_ slot: CardCollectionSlot) -> some View {
-        let count = slot.variants.reduce(0) { partial, card in partial.saturatedAdding(countFor(card)) }
+    private func quickControls(_ slot: Slot) -> some View {
+        let count = slot.browserEditingVariants.reduce(0) { partial, card in partial.saturatedAdding(countFor(card)) }
         return HStack(spacing: 0) {
             quickControl(slot, delta: -1)
             if listOptions.showQuantity {
@@ -296,7 +303,7 @@ struct ExpansionCardsGrid: View {
                 .foregroundStyle(appTheme.palette.textSecondary)
                 .accessibilityLabel(ExpansionPresentationText.copiesInLanguage)
                 .accessibilityValue("\(count) · \(editLanguage.shortCode)")
-                .accessibilityIdentifier("expansion.quickEdit.count.\(slot.representativeCard.id)")
+                .accessibilityIdentifier("expansion.quickEdit.count.\(slot.browserCard.id)")
             }
             quickControl(slot, delta: 1)
         }
@@ -304,10 +311,10 @@ struct ExpansionCardsGrid: View {
     }
 
     @ViewBuilder
-    private func quickControl(_ slot: CardCollectionSlot, delta: Int) -> some View {
+    private func quickControl(_ slot: Slot, delta: Int) -> some View {
         let label = delta < 0 ? L10n.Deep.Bulk.removeOne : L10n.Deep.Bulk.addOne
-        let eligible = delta < 0 ? slot.variants.filter { countFor($0) > 0 } : slot.variants
-        if slot.hasMultipleVariants {
+        let eligible = delta < 0 ? slot.browserEditingVariants.filter { countFor($0) > 0 } : slot.browserEditingVariants
+        if slot.browserHasMultipleVariants {
             Menu {
                 Section(ExpansionPresentationText.choosePrinting) {
                     ForEach(eligible, id: \.id) { card in
@@ -329,7 +336,7 @@ struct ExpansionCardsGrid: View {
             .accessibilityIdentifier(quickControlID(slot, delta: delta))
         } else {
             Button {
-                updateCopies(slot.representativeCard, delta)
+                if let card = slot.browserEditingVariants.first { updateCopies(card, delta) }
             } label: {
                 quickIcon(delta)
             }
@@ -350,8 +357,8 @@ struct ExpansionCardsGrid: View {
             .contentShape(Rectangle())
     }
 
-    private func quickControlID(_ slot: CardCollectionSlot, delta: Int) -> String {
-        "expansion.quickEdit.\(delta < 0 ? "remove" : "add").\(slot.representativeCard.id)"
+    private func quickControlID(_ slot: Slot, delta: Int) -> String {
+        "expansion.quickEdit.\(delta < 0 ? "remove" : "add").\(slot.browserCard.id)"
     }
 
     private func printingChoice(_ card: PokemonCard) -> String {
@@ -414,5 +421,43 @@ private struct ExpansionCellFramePreferenceKey: PreferenceKey {
 
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
         value.merge(nextValue()) { _, new in new }
+    }
+}
+
+/// Every non-editable catalog or collection surface delegates rendering to
+/// this exact grid/list/binder implementation. The expansion browser uses
+/// the same renderers with its existing drag-selection and edit callbacks.
+struct CardBrowserContent<Slot: CardBrowserItem, Destination: View>: View {
+    let slots: [Slot]
+    let ownership: [String: CardCollectionSlotOwnershipSummary]
+    let presentation: ExpansionPresentation
+    @Binding var page: Int
+    let identifierPrefix: String
+    let destination: (Slot) -> Destination
+    var onAppearSlot: (Slot) -> Void = { _ in }
+
+    var body: some View {
+        if presentation.layout == .binder {
+            CardBrowserBinder(
+                slots: slots, visibleSlotIDs: Set(slots.map(\.id)),
+                ownedSlotIDs: Set(ownership.values.filter(\.isOwned).map(\.slotID)),
+                options: presentation.binder, graysMissingArtwork: presentation.graysMissingArtwork,
+                page: $page, onOpen: { _ in }, destination: destination,
+                identifierPrefix: "\(identifierPrefix).binder", knownOwnershipIDs: Set(ownership.keys), usesNavigationLink: true, onAppearSlot: onAppearSlot
+            )
+        } else {
+            CardBrowserGrid(
+                layout: presentation.layout == .list ? .list : .grid,
+                gridOptions: presentation.grid, listOptions: presentation.list,
+                graysMissingArtwork: presentation.graysMissingArtwork,
+                canEdit: false, isEditing: false, editLanguage: .appDefault,
+                countFor: { _ in 0 }, updateCopies: { _, _ in }, slots: slots,
+                ownershipBySlotID: ownership, relevanceByDeckLimitID: [:],
+                isSelecting: false, selectedSlotIDs: [], onOpen: { _ in }, destination: destination, onSelect: { _ in },
+                onBeginSelection: { _ in }, isDragSelecting: .constant(false),
+                onDragBegin: { _ in }, onDragUpdate: { _ in }, onDragEnd: {},
+                allowsSelection: false, identifierPrefix: identifierPrefix, onAppearSlot: onAppearSlot
+            )
+        }
     }
 }

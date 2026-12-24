@@ -32,7 +32,8 @@ final class SearchViewModel {
     /// competitive format is deliberately not preselected.
     var selectedFormatFilter: CardFormatFilter = .all
 
-    private(set) var results: [PokemonCard] = []
+    private(set) var printingResults: [CatalogPrintingSlot] = []
+    var results: [PokemonCard] { printingResults.map(\.representative) }
     private(set) var totalCardResults = 0
     private(set) var expansionResults: [CardSet] = []
     private(set) var totalExpansionResults = 0
@@ -46,7 +47,7 @@ final class SearchViewModel {
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
-    var isCardResultsTruncated: Bool { totalCardResults > results.count }
+    var isCardResultsTruncated: Bool { totalCardResults > printingResults.count }
     var isExpansionResultsTruncated: Bool { totalExpansionResults > expansionResults.count }
 
     var hasActiveFilters: Bool {
@@ -165,16 +166,25 @@ final class SearchViewModel {
     ) async throws -> CardSearchCatalog {
         let normalized = illustrator.normalizedForSearch
         let summaries = try await repository.cardSummaries()
-        let matches = summaries.filter { $0.illustrator?.normalizedForSearch == normalized }
+        let credited = summaries.filter { $0.illustrator?.normalizedForSearch == normalized }
         try Task.checkCancellation()
-        guard !matches.isEmpty else { return .empty }
+        guard !credited.isEmpty else { return .empty }
+        // Metadata can omit the artist on a finish row. Keep only uncredited
+        // siblings of a positively identified printing, never another artist.
+        let identities = Set(credited.map(CatalogPrintingIdentity.init(summary:)))
+        func eligibleCredit(_ value: String?) -> Bool {
+            let credit = value?.normalizedForSearch ?? ""
+            return credit.isEmpty || credit == normalized
+        }
+        let matches = summaries.filter { summary in
+            identities.contains(CatalogPrintingIdentity(summary: summary)) && eligibleCredit(summary.illustrator)
+        }
         let cards = try await repository.cards(
             variantIDs: Set(matches.map(\.id)), deckLimitIDs: [], functionalCardIDs: []
         )
         let selected = Set(matches.map { ArtistPrinting(id: $0.id, language: $0.language) })
         let exact = cards.filter { card in
-            selected.contains(ArtistPrinting(id: card.id, language: card.language))
-                && card.illustrator?.normalizedForSearch == normalized
+            selected.contains(ArtistPrinting(id: card.id, language: card.language)) && eligibleCredit(card.illustrator)
         }
             .sorted { lhs, rhs in
                 if lhs.setCode != rhs.setCode { return lhs.setCode < rhs.setCode }
@@ -311,7 +321,7 @@ final class SearchViewModel {
         let banLists: FormatBanLists
 
         struct Output: Sendable {
-            let cards: FilterCardsUseCase.Output
+            let cards: FilterCardsUseCase.PrintingOutput
             let expansions: FilterCardSetsUseCase.Output
             let global: GlobalSearchUseCase.Results
         }
@@ -325,7 +335,7 @@ final class SearchViewModel {
                 tags: criteria.tags,
                 formatFilter: criteria.formatFilter
             )
-            guard let cards = FilterCardsUseCase(banLists: banLists).execute(
+            guard let cards = FilterCardsUseCase(banLists: banLists).executeGrouped(
                 cards: cards, index: index, filter: filter,
                 limit: criteria.limit
             ) else { return nil }
@@ -346,7 +356,7 @@ final class SearchViewModel {
         searchGeneration += 1
         let generation = searchGeneration
         guard isSearchActive else {
-            results = []
+            printingResults = []
             totalCardResults = 0
             expansionResults = []
             totalExpansionResults = 0
@@ -401,7 +411,7 @@ final class SearchViewModel {
             return
         }
         // One atomic publish: sections never show different keystrokes.
-        results = output.cards.cards
+        printingResults = output.cards.slots
         totalCardResults = output.cards.totalCount
         expansionResults = output.expansions.sets
         totalExpansionResults = output.expansions.totalCount

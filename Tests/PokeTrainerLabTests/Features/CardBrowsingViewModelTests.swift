@@ -184,6 +184,27 @@ final class CardBrowsingViewModelTests {
     }
 
     @Test
+    func test_refreshAfterRelatedPushPreservesSelectedFinishAndRefreshesCopies() async throws {
+        let regular = LensCardRepository.printing(138)
+        let reverse = LensCardRepository.printing(138, finish: "reverse")
+        let repository = RecordingOwnershipRepository(rows: [
+            CardOwnership(variantID: reverse.id, copiesByLanguage: [CardLanguage.appDefault.identifier: 1])
+        ])
+        let model = CardDetailViewModel(
+            cardID: regular.id, cardLanguage: .appDefault,
+            cardRepository: LensCardRepository(printings: [regular, reverse]), cardOwnershipRepository: repository
+        )
+        await model.load()
+        model.selectPrinting(reverse)
+        try await repository.save(CardOwnership(variantID: reverse.id, copiesByLanguage: [CardLanguage.appDefault.identifier: 4]))
+        await model.refreshVisibleOwnership()
+        #expect(model.card?.id == reverse.id)
+        #expect(model.copiesCount(for: reverse) == 4)
+        #expect(model.copiesCount(for: regular) == 0)
+        #expect(Set(model.variants.map(\.id)) == [regular.id, reverse.id])
+    }
+
+    @Test
     func test_lensSwitchKeepsCopiesScopedAndIgnoresLateQuote() async {
         let first = LensCardRepository.printing(138)
         let second = LensCardRepository.printing(141)

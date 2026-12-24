@@ -141,6 +141,25 @@ final class CardDetailViewModel {
         }
     }
 
+    /// Returning from an artist/species push must keep the card and the
+    /// selected finishing/stamp. Refresh only ownership rather than rerunning
+    /// the initial card selection and rebuilding its printing groups.
+    func refreshVisibleOwnership() async {
+        guard let card, let cardOwnershipRepository else { return }
+        do {
+            let refreshed = try await loadOwnerships(
+                for: lensPrintings, loadedCard: card, repository: cardOwnershipRepository
+            )
+            try Task.checkCancellation()
+            guard self.card?.identity.variantID == card.identity.variantID else { return }
+            ownershipsByVariantID = refreshed
+        } catch is CancellationError {
+            return
+        } catch {
+            logger?.warning("Failed refreshing card ownership after navigation: \(error)")
+        }
+    }
+
     /// Deck usage is shown only when a deck repository was injected.
     var showsDeckUsage: Bool { deckRepository != nil }
 

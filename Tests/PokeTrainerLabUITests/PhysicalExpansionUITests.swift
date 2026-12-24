@@ -649,6 +649,85 @@ final class PhysicalExpansionUITests: XCTestCase {
         app.buttons["xmark"].tap()
     }
 
+    func testArtistUsesSharedGridListAndBinderWithPushNavigation() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "me05", query: "PBL")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap(); search.typeText("085")
+        let card = app.descendants(matching: .any)["expansion.card.me05-085_it-IT"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        XCTAssertTrue(app.navigationBars["Fomantis"].waitForExistence(timeout: 20))
+        app.buttons["cardLens.sheet"].tap()
+        XCTAssertTrue(app.buttons["cardLens.tab.collection"].waitForExistence(timeout: 10))
+        app.buttons["cardLens.tab.collection"].tap()
+        let info = app.scrollViews["cardLens.content.collection"]
+        XCTAssertTrue(info.waitForExistence(timeout: 10))
+        let artist = app.buttons["cardLens.illustratorLink"]
+        for _ in 0..<15 where !artist.isHittable { info.swipeUp() }
+        XCTAssertTrue(artist.isHittable)
+        artist.tap()
+        let artistBar = app.navigationBars["Jiro Sasumo"]
+        XCTAssertTrue(artistBar.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.tabBars.buttons["Espansioni"].isHittable)
+        let count = app.staticTexts["search.results.count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 45))
+        let initialCount = count.label
+        XCTAssertNotEqual(initialCount, "0 risultati")
+
+        let overflow = artistBar.buttons["toolbar.overflow"]
+        func openOptions() {
+            XCTAssertTrue(overflow.waitForExistence(timeout: 10))
+            overflow.tap()
+            let settings = app.buttons["search.presentation.open"]
+            if settings.exists { settings.tap() } else { app.buttons["Personalizza vista"].tap() }
+            XCTAssertTrue(app.segmentedControls["expansion.presentation.layout"].waitForExistence(timeout: 10))
+        }
+        let layouts = app.segmentedControls["expansion.presentation.layout"]
+        openOptions()
+        let modes = ["Griglia", "Lista", "Binder"]
+        let original = modes.first { layouts.buttons[$0].exists && layouts.buttons[$0].isSelected } ?? "Griglia"
+        layouts.buttons["Griglia"].tap()
+        let columns = app.segmentedControls["expansion.presentation.grid.columns"]
+        XCTAssertTrue(columns.waitForExistence(timeout: 10))
+        let originalColumns = ["2", "3", "4"].first { columns.buttons[$0].isSelected } ?? "3"
+        columns.buttons["4"].tap()
+        app.buttons["expansion.presentation.done"].tap()
+        XCTAssertTrue(count.waitForExistence(timeout: 10))
+        let results = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "search.result."))
+        XCTAssertTrue(results.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(count.label, initialCount)
+        Thread.sleep(forTimeInterval: 3)
+        let grid = XCTAttachment(screenshot: app.screenshot())
+        grid.name = "Jiro Sasumo shared four-column grid"; grid.lifetime = .keepAlways; add(grid)
+        openOptions()
+        layouts.buttons["Lista"].tap()
+        app.buttons["expansion.presentation.done"].tap()
+        XCTAssertTrue(results.firstMatch.waitForExistence(timeout: 10))
+        let list = XCTAttachment(screenshot: app.screenshot())
+        list.name = "Jiro Sasumo shared list with artwork"; list.lifetime = .keepAlways; add(list)
+        openOptions()
+        layouts.buttons["Binder"].tap()
+        app.buttons["expansion.presentation.done"].tap()
+        XCTAssertTrue(app.buttons["expansion.binder.next"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        let binder = XCTAttachment(screenshot: app.screenshot())
+        binder.name = "Jiro Sasumo shared binder"; binder.lifetime = .keepAlways; add(binder)
+        openOptions()
+        layouts.buttons["Griglia"].tap()
+        columns.buttons[originalColumns].tap()
+        layouts.buttons[original].tap()
+        app.buttons["expansion.presentation.done"].tap()
+        XCTAssertTrue(artistBar.buttons["BackButton"].waitForExistence(timeout: 10))
+        artistBar.buttons["BackButton"].tap()
+        XCTAssertTrue(app.navigationBars["Fomantis"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["cardLens.artwork"].isHittable)
+    }
+
     func testCardMetadataLinksToExactIllustratorAndPokedex() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -681,6 +760,8 @@ final class PhysicalExpansionUITests: XCTestCase {
         artist.tap()
         let artistBar = app.navigationBars["AKIRA EGAWA"]
         XCTAssertTrue(artistBar.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.tabBars.buttons["Espansioni"].isHittable, "Artist must push outside the Info sheet")
+        XCTAssertFalse(app.buttons["cardLens.closeSheet"].exists)
         XCTAssertTrue(app.staticTexts["search.results.count"].waitForExistence(timeout: 45))
         let artistSearch = app.searchFields.matching(NSPredicate(format: "placeholderValue == %@", "Cerca le carte di questo illustratore")).firstMatch
         XCTAssertTrue(artistSearch.waitForExistence(timeout: 15))
@@ -698,23 +779,61 @@ final class PhysicalExpansionUITests: XCTestCase {
         if !artistBack.isHittable { artistBar.buttons["Chiudi"].tap() }
         XCTAssertTrue(artistBack.waitForExistence(timeout: 10))
         artistBack.tap()
-        XCTAssertTrue(artist.waitForExistence(timeout: 15))
-        XCTAssertTrue(artist.isHittable, "Native back should preserve the metadata scroll position")
-
+        XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["cardLens.artwork"].isHittable)
+        XCTAssertFalse(app.buttons["cardLens.closeSheet"].exists)
+        app.buttons["cardLens.sheet"].tap()
+        XCTAssertTrue(app.buttons["cardLens.tab.collection"].waitForExistence(timeout: 10))
+        app.buttons["cardLens.tab.collection"].tap()
         let species = app.buttons["cardLens.pokemonLink.637"]
-        for _ in 0..<4 where !species.isHittable { info.swipeDown() }
+        for _ in 0..<15 where !species.isHittable { info.swipeUp() }
         XCTAssertTrue(species.isHittable)
         species.tap()
         let printings = app.staticTexts["Stampe"]
         XCTAssertTrue(app.staticTexts["#0637"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.tabBars.buttons["Espansioni"].isHittable, "Pokédex must push outside the Info sheet")
+        XCTAssertFalse(app.buttons["cardLens.closeSheet"].exists)
         XCTAssertTrue(printings.waitForExistence(timeout: 20))
         let pokedexShot = XCTAttachment(screenshot: app.screenshot())
         pokedexShot.name = "Linked Pokédex species"
         pokedexShot.lifetime = .keepAlways; add(pokedexShot)
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(species.waitForExistence(timeout: 15))
-        app.buttons["cardLens.closeSheet"].tap()
-        XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["cardLens.artwork"].isHittable)
+    }
+
+    func testSharedBrowserGlobalSearchAndOwnedCollection() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        let global = app.buttons["topbar.search"]
+        XCTAssertTrue(global.waitForExistence(timeout: 45))
+        global.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        search.tap(); search.typeText("Fomantis")
+        let count = app.staticTexts["search.results.count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 45))
+        let found = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "search.result.")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 20))
+        found.tap()
+        XCTAssertTrue(app.navigationBars["Fomantis"].waitForExistence(timeout: 20))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Global search grouped card detail"; shot.lifetime = .keepAlways; add(shot)
+
+        // Reopening retains the normal Home entry point and the real QA collection.
+        app.terminate()
+        app.launch()
+        let collection = app.buttons["home.myCollection"]
+        XCTAssertTrue(collection.waitForExistence(timeout: 45))
+        collection.tap()
+        let owned = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "myCollection.card.")).firstMatch
+        XCTAssertTrue(owned.waitForExistence(timeout: 40))
+        let ownedBrowser = XCTAttachment(screenshot: app.screenshot())
+        ownedBrowser.name = "Owned collection shared browser"; ownedBrowser.lifetime = .keepAlways; add(ownedBrowser)
+        owned.tap()
+        XCTAssertTrue(app.buttons["cardLens.artwork"].waitForExistence(timeout: 20))
     }
 
     func testCompactMarketUsesRealFinishAndHistoryOnlyInMarket() throws {

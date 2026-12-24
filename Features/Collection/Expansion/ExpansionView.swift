@@ -99,7 +99,7 @@ struct ExpansionView: View {
                 ExpansionStatsView(setName: route.setName, stats: route.stats)
             }
             .sheet(isPresented: $isPresentationSheetPresented) {
-                ExpansionPresentationSheet(
+                CardBrowserPresentationSheet(
                     presentation: $presentation,
                     sampleSlots: Array(viewModel.binderSlots.prefix(25)),
                     ownedSlotIDs: viewModel.binderOwnedIDs
@@ -264,14 +264,14 @@ struct ExpansionView: View {
             }
             .padding(.top, PTLSpacing.lg)
         } else if presentation.layout == .binder, !viewModel.isSelectionModeEnabled, !viewModel.binderSlots.isEmpty {
-            ExpansionBinderView(
+            CardBrowserBinder(
                 slots: viewModel.binderSlots,
                 visibleSlotIDs: viewModel.binderVisibleIDs,
                 ownedSlotIDs: viewModel.binderOwnedIDs,
                 options: presentation.binder,
                 graysMissingArtwork: presentation.graysMissingArtwork,
                 page: $binderPage,
-                onOpen: openCard
+                onOpen: openCard, destination: { _ in EmptyView() }
             )
         } else if viewModel.filteredSlots.isEmpty {
             PTLStateView(
@@ -448,7 +448,7 @@ struct ExpansionView: View {
     }
 
     private var cardsContent: some View {
-        ExpansionCardsGrid(
+        CardBrowserGrid(
             layout: presentation.layout == .list ? .list : .grid,
             gridOptions: presentation.grid,
             listOptions: presentation.list,
@@ -466,6 +466,7 @@ struct ExpansionView: View {
             isSelecting: viewModel.isSelectionModeEnabled,
             selectedSlotIDs: viewModel.selectedSlotIDs,
             onOpen: openCard,
+            destination: { _ in EmptyView() },
             onSelect: { viewModel.toggleSelection(slotID: $0) },
             onBeginSelection: {
                 viewModel.enterSelectionMode()

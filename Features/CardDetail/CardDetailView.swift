@@ -24,6 +24,8 @@ struct CardDetailView: View {
     @State var isSheetFullscreenPresented = false
     @State var lensRequest: CardLensSection?
     @State var activeSection: CardLensSection?
+    @State private var queuedRelatedDestination: CardDetailRelatedDestination?
+    @State private var relatedRoute: CardDetailRelatedDestination?
     @State var comparisonRequest: CardComparisonRequest?
     @State var lensDetent: PresentationDetent = .large
     @State var comparisonSelection: PokemonCard?
@@ -85,7 +87,11 @@ struct CardDetailView: View {
         .toolbar { lensToolbar }
         .task {
             viewModel.configure(deepRepository: deepCollectionRepository)
-            await viewModel.load(loadSupplementary: false)
+            if viewModel.card == nil {
+                await viewModel.load(loadSupplementary: false)
+            } else {
+                await viewModel.refreshVisibleOwnership()
+            }
         }
         .task(id: viewModel.card?.identity.variantID) {
             guard viewModel.card != nil else { return }
@@ -113,7 +119,10 @@ struct CardDetailView: View {
         }
         .onDisappear { browseTask?.cancel() }
         .fullScreenCover(isPresented: $isFullscreenPresented) { fullscreenArtwork }
-        .sheet(item: $lensRequest, onDismiss: { activeSection = nil }, content: { initial in
+        .navigationDestination(item: $relatedRoute) { destination in
+            relatedDestination(destination)
+        }
+        .sheet(item: $lensRequest, onDismiss: finishLensDismissal, content: { initial in
             if let card = viewModel.card {
                 lensSheet(card: card, initial: initial)
                     .presentationDetents([.medium, .large], selection: $lensDetent)
@@ -124,6 +133,26 @@ struct CardDetailView: View {
         .sheet(item: $comparisonRequest, onDismiss: { comparisonSelection = nil }, content: { initial in
             comparisonSheet(initial: initial.printing)
         })
+    }
+
+    /// The Info sheet owns its own temporary presentation, not the app's
+    /// navigation path. Dismiss it first; onDismiss pushes the typed route
+    /// onto the NavigationStack that already owns this card detail.
+    func openRelated(_ destination: CardDetailRelatedDestination) {
+        guard relatedRoute == nil, queuedRelatedDestination == nil else { return }
+        if lensRequest != nil {
+            queuedRelatedDestination = destination
+            lensRequest = nil
+        } else {
+            relatedRoute = destination
+        }
+    }
+
+    private func finishLensDismissal() {
+        activeSection = nil
+        guard let destination = queuedRelatedDestination else { return }
+        queuedRelatedDestination = nil
+        relatedRoute = destination
     }
 
     @ViewBuilder
@@ -139,7 +168,6 @@ struct CardDetailView: View {
                 logger: logger,
                 illustrator: illustrator
             )
-            .toolbar(.visible, for: .navigationBar)
         case let .pokemon(dexID):
             PokedexSpeciesLoaderView(
                 dexID: dexID,
@@ -149,7 +177,6 @@ struct CardDetailView: View {
                 preferredLanguage: userProfileRepository?.load().cardLanguage ?? viewModel.card?.language,
                 logger: logger
             )
-            .toolbar(.visible, for: .navigationBar)
         }
     }
 
@@ -303,15 +330,8 @@ struct CardDetailView: View {
             PTLCardContainer {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                     ForEach(dexIDs, id: \.self) { dexID in
-                        NavigationLink {
-                            PokedexSpeciesLoaderView(
-                                dexID: dexID,
-                                cardRepository: cardRepository,
-                                cardOwnershipRepository: cardOwnershipRepository,
-                                deckRepository: deckRepository,
-                                preferredLanguage: userProfileRepository?.load().cardLanguage ?? card.language,
-                                logger: logger
-                            )
+                        Button {
+                            openRelated(.pokemon(dexID))
                         } label: {
                             HStack(spacing: PTLSpacing.sm) {
                                 Image(systemName: "book.closed")

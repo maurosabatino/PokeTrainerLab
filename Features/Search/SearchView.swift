@@ -8,8 +8,11 @@ struct SearchView: View {
     @State private var viewModel: SearchViewModel
     @State private var isFiltersPresented = false
     @State private var isScannerPresented = false
-    @PTLStoredLayout("search") private var layout
-    @State private var ownedCopiesByVariantID: [String: Int] = [:]
+    @State private var presentation: ExpansionPresentation
+    @State private var binderPage = 0
+    @State private var isPresentationSheetPresented = false
+    @State private var ownershipBySlotID: [String: CardCollectionSlotOwnershipSummary] = [:]
+    private let presentationStore = ExpansionPresentationStore()
 
     private let cardRepository: CardRepository
     private let cardSetRepository: (any CardSetRepository)?
@@ -39,6 +42,10 @@ struct SearchView: View {
         // Scoped navigation is active before the first render. Starting it
         // from onChange(initial:) would restart/cancel its initial load.
         _hasRequestedSearch = State(initialValue: illustrator?.normalizedForSearch.isEmpty == false)
+        let saved = presentationStore.load(scope: "search")
+        _presentation = State(initialValue: saved)
+        let pageKey = "search.\(illustrator?.normalizedForSearch ?? "")"
+        _binderPage = State(initialValue: saved.binder.rememberPage ? presentationStore.page(scope: pageKey) : 0)
         _viewModel = State(
             initialValue: SearchViewModel(
                 cardRepository: cardRepository,
@@ -95,12 +102,17 @@ struct SearchView: View {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     AppOverflowMenu {
-                        PTLLayoutPicker(
-                            layout: $layout,
-                            viewLabel: L10n.Common.view,
-                            listLabel: L10n.Common.layoutList,
-                            gridLabel: L10n.Common.layoutGrid
-                        )
+                        Picker(L10n.Common.view, selection: $presentation.layout) {
+                            ForEach(ExpansionCardLayout.allCases, id: \.self) { mode in
+                                Text(ExpansionPresentationText.title(mode)).tag(mode)
+                            }
+                        }
+                        Button {
+                            isPresentationSheetPresented = true
+                        } label: {
+                            Label(String(localized: "expansion.presentation.title"), systemImage: "slider.horizontal.3")
+                        }
+                        .accessibilityIdentifier("search.presentation.open")
                         if viewModel.illustrator == nil {
                             Button {
                                 isScannerPresented = true
@@ -120,6 +132,22 @@ struct SearchView: View {
                     logger: logger
                 )
             }
+            .sheet(isPresented: $isPresentationSheetPresented) {
+                CardBrowserPresentationSheet(
+                    presentation: $presentation,
+                    sampleSlots: Array(viewModel.printingResults.prefix(25)),
+                    ownedSlotIDs: Set(ownershipBySlotID.values.filter(\.isOwned).map(\.slotID)),
+                    isExpansion: false
+                )
+            }
+            .onChange(of: presentation) { _, value in
+                presentationStore.save(value, scope: "search")
+                presentationStore.savePage(value.binder.rememberPage ? binderPage : 0, scope: binderScope)
+            }
+            .onChange(of: binderPage) { _, value in
+                if presentation.binder.rememberPage { presentationStore.savePage(value, scope: binderScope) }
+            }
+            .onChange(of: viewModel.searchText) { _, _ in binderPage = 0 }
             .sheet(isPresented: $isFiltersPresented) {
                 SearchFilterSheet(
                     activeFiltersCount: viewModel.activeFiltersCount,
@@ -139,9 +167,7 @@ struct SearchView: View {
                 if hasRequestedSearch { await viewModel.load() }
             }
             .task(id: viewModel.criteria) { await viewModel.updateResults() }
-            .task(id: visibleOwnershipVariantIDs) {
-                await loadOwnedCopies(for: visibleOwnershipVariantIDs)
-            }
+            .task(id: visibleOwnershipVariantIDs) { await loadOwnership() }
     }
 
     @ViewBuilder
@@ -155,7 +181,7 @@ struct SearchView: View {
             .background(appTheme.palette.background)
         } else if !viewModel.isSearchActive {
             idleState
-        } else if viewModel.results.isEmpty, viewModel.expansionResults.isEmpty,
+        } else if viewModel.printingResults.isEmpty, viewModel.expansionResults.isEmpty,
                   viewModel.globalResults.isEmpty {
             // While the debounce/computation runs, empty means "not yet",
             // not "no match": never flash the no-results state per key.
@@ -202,7 +228,7 @@ struct SearchView: View {
             if !viewModel.expansionResults.isEmpty {
                 expansionResultsList
             }
-            if viewModel.results.isEmpty, viewModel.isLoading {
+            if viewModel.printingResults.isEmpty, viewModel.isLoading {
                 PTLInlineLoadingText(text: L10n.Search.loadingCards)
                     .padding(PTLSpacing.md)
             } else if let errorMessage = viewModel.errorMessage {
@@ -328,27 +354,19 @@ struct SearchView: View {
         .background(appTheme.palette.background)
     }
 
-    /// One scroll view and one lazy grid for every presentation, the
-    /// Collection/Decks pattern: toggling list/mosaic only changes the
-    /// columns and the cell content, so scroll position and cell
-    /// identity survive instead of the branch swap destroying both
-    /// (performance audit 2026-12-19). The album theme keeps its
-    /// adaptive tiles as the list presentation.
+    /// One shared rendering surface for free search, illustrator search,
+    /// the Pokédex and owned collection; no overlay tiles or icon-only rows.
     private var cardResults: some View {
         ScrollView {
-            LazyVGrid(
-                columns: cardColumns,
-                spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.md
-            ) {
-                ForEach(viewModel.results) { card in
-                    NavigationLink { cardDetail(card) } label: {
-                        cardCell(card)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("search.result.\(card.id)")
-                }
-            }
-            .padding(layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.screen)
+            CardBrowserContent(
+                slots: viewModel.printingResults,
+                ownership: ownershipBySlotID,
+                presentation: presentation,
+                page: $binderPage,
+                identifierPrefix: "search.result", destination: { cardDetail($0) }
+            )
+            .padding(.horizontal, presentation.layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md)
+            .padding(.vertical, PTLSpacing.sm)
             if viewModel.illustrator != nil, viewModel.isCardResultsTruncated {
                 Button(L10n.Search.showMore) { viewModel.showMoreArtistResults() }
                     .buttonStyle(.glass)
@@ -362,91 +380,45 @@ struct SearchView: View {
         .safeAreaInset(edge: .top, spacing: 0) { resultsCountBanner }
     }
 
-    private var cardColumns: [GridItem] {
-        switch layout {
-        case .grid:
-            PTLCollectionLayout.gridColumns
-        case .list:
-            appTheme == .album
-                ? [GridItem(.adaptive(minimum: 135), spacing: PTLCardGridLayout.columnSpacing)]
-                : [GridItem(.flexible())]
-        }
-    }
+    private var binderScope: String { "search.\(viewModel.illustrator?.normalizedForSearch ?? "")" }
 
-    @ViewBuilder
-    private func cardCell(_ card: PokemonCard) -> some View {
-        if layout == .grid {
-            SearchResultGridCellView(
-                card: card,
-                ownedCopies: ownedCopiesByVariantID[card.id] ?? 0
-            )
-        } else if appTheme == .album {
-            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                // No holo blend overlay per cell: `.blendMode`
-                // forces an offscreen compositing pass for every
-                // visible tile while scrolling (slice J).
-                CardThumbnailImageView(card: card)
-                    .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
-                Text(card.name)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textPrimary)
-                    .lineLimit(PTLCardGridLayout.nameLineLimit, reservesSpace: true)
-                Text(verbatim: "\(card.setCode) · \(card.collectorNumber.full)")
-                    .font(.caption2)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    .lineLimit(PTLCardGridLayout.metadataLineLimit, reservesSpace: true)
-            }
-            .padding(PTLSpacing.xs)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                appTheme.palette.surface,
-                in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
-            )
-        } else {
-            HStack(spacing: PTLSpacing.sm) {
-                SearchResultRowView(card: card)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, PTLSpacing.md)
-            .padding(.vertical, PTLSpacing.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                appTheme.palette.surface,
-                in: RoundedRectangle(cornerRadius: appTheme.cornerRadius)
-            )
-        }
-    }
-
-    /// The mosaic needs only the badges for capped results; do not
-    /// read the owner's entire collection as soon as the keyboard opens.
     private var visibleOwnershipVariantIDs: Set<String> {
-        layout == .grid ? Set(viewModel.results.map(\.id)) : []
+        Set(viewModel.printingResults.flatMap { $0.variants.map(\.id) })
     }
 
-    private func loadOwnedCopies(for ids: Set<String>) async {
+    private func loadOwnership() async {
+        let slots = viewModel.printingResults
+        let ids = visibleOwnershipVariantIDs
         guard let cardOwnershipRepository, !ids.isEmpty else {
-            ownedCopiesByVariantID = [:]
+            ownershipBySlotID = [:]
             return
         }
         do {
-            let ownerships = try await cardOwnershipRepository.ownerships(for: ids)
+            let records = try await cardOwnershipRepository.ownerships(for: ids)
+            let counts = records.dictionaryByVariantID().mapValues(\.copiesCount)
             try Task.checkCancellation()
-            ownedCopiesByVariantID = ownerships.dictionaryByVariantID().mapValues(\.copiesCount)
+            guard ids == visibleOwnershipVariantIDs else { return }
+            ownershipBySlotID = Dictionary(uniqueKeysWithValues: slots.map { slot in
+                let copies = slot.variants.map { max(0, counts[$0.id] ?? 0) }
+                return (slot.id, CardCollectionSlotOwnershipSummary(
+                    slotID: slot.id, ownedVariantsCount: copies.filter { $0 > 0 }.count,
+                    totalVariantsCount: copies.count, totalOwnedCopiesCount: Int.saturatedSum(copies)
+                ))
+            })
         } catch is CancellationError {
             return
         } catch {
-            logger?.error("Failed loading owned copies for search grid: \(error)")
+            logger?.error("Failed loading owned copies for search browser: \(error)")
         }
     }
 
-    private func cardDetail(_ card: PokemonCard) -> some View {
-        CardDetailView(
+    private func cardDetail(_ slot: CatalogPrintingSlot) -> some View {
+        let card = slot.representative
+        return CardDetailView(
             cardID: card.id, cardLanguage: card.language,
-            browseCards: viewModel.results.map { CardSummary(card: $0) }, cardRepository: cardRepository,
-            cardOwnershipRepository: cardOwnershipRepository, deckRepository: deckRepository, logger: logger
+            browseCards: viewModel.printingResults.map { CardSummary(card: $0.representative) },
+            cardRepository: cardRepository, cardOwnershipRepository: cardOwnershipRepository,
+            deckRepository: deckRepository, logger: logger
         )
     }
 
@@ -454,8 +426,8 @@ struct SearchView: View {
         Text(
             viewModel.isCardResultsTruncated
                 ? (viewModel.illustrator == nil
-                    ? L10n.Search.resultsTruncated(shown: viewModel.results.count, total: viewModel.totalCardResults)
-                    : L10n.Search.resultsShowing(shown: viewModel.results.count, total: viewModel.totalCardResults))
+                    ? L10n.Search.resultsTruncated(shown: viewModel.printingResults.count, total: viewModel.totalCardResults)
+                    : L10n.Search.resultsShowing(shown: viewModel.printingResults.count, total: viewModel.totalCardResults))
                 : L10n.Search.resultsCount(viewModel.totalCardResults)
         )
             .font(.caption.weight(.medium))

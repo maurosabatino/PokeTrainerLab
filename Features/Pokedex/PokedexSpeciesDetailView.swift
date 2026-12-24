@@ -14,7 +14,10 @@ struct PokedexSpeciesDetailView: View {
     @Environment(\.pokedexEnrichmentRepository) private var enrichmentRepository
     /// Linked printings were a mosaic before the toggle existed, so the
     /// stored choice defaults to grid to keep the current presentation.
-    @PTLStoredLayout("pokedexLinkedCards", default: .grid) private var layout
+    @State private var presentation: ExpansionPresentation
+    @State private var binderPage = 0
+    @State private var isPresentationSheetPresented = false
+    private let presentationStore = ExpansionPresentationStore()
     @State private var enrichmentViewModel: PokedexEnrichmentViewModel
 
     /// Species as handed over by the entry point; may be summary-only
@@ -45,6 +48,10 @@ struct PokedexSpeciesDetailView: View {
         deckRepository: DeckRepository? = nil,
         logger: AppLogger? = nil
     ) {
+        let saved = presentationStore.load(scope: "pokedexLinkedCards")
+        _presentation = State(initialValue: saved)
+        _binderPage = State(initialValue: saved.binder.rememberPage
+            ? presentationStore.page(scope: "pokedexLinkedCards.\(species.dexID)") : 0)
         self.species = species
         self.catalogSpecies = catalogSpecies
         self.catalogViewModel = catalogViewModel
@@ -102,17 +109,28 @@ struct PokedexSpeciesDetailView: View {
                         .font(PTLTypography.headline)
                         .foregroundStyle(appTheme.palette.accent)
                     Spacer()
-                    PTLLayoutToggle(
-                        layout: $layout,
-                        listLabel: L10n.Common.layoutList,
-                        gridLabel: L10n.Common.layoutGrid
-                    )
+                    Menu {
+                        Picker(L10n.Common.view, selection: $presentation.layout) {
+                            ForEach(ExpansionCardLayout.allCases, id: \.self) { mode in
+                                Text(ExpansionPresentationText.title(mode)).tag(mode)
+                            }
+                        }
+                        Button {
+                            isPresentationSheetPresented = true
+                        } label: {
+                            Label(String(localized: "expansion.presentation.title"), systemImage: "slider.horizontal.3")
+                        }
+                        .accessibilityIdentifier("pokedex.presentation.open")
+                    } label: {
+                        Label(ExpansionPresentationText.title(presentation.layout), systemImage: "slider.horizontal.3")
+                            .font(.subheadline)
+                    }
                 }
                 printingsSection
             }
             .padding(
                 .horizontal,
-                layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
+                presentation.layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.md
             )
             .padding(.top, PTLSpacing.md)
             .padding(.bottom, PTLSpacing.lg)
@@ -123,6 +141,21 @@ struct PokedexSpeciesDetailView: View {
         .navigationTitle(displayName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await enrichmentViewModel.load(repository: enrichmentRepository) }
+        .sheet(isPresented: $isPresentationSheetPresented) {
+            CardBrowserPresentationSheet(
+                presentation: $presentation,
+                sampleSlots: Array(resolvedSpecies.printings.prefix(25)),
+                ownedSlotIDs: Set(resolvedSpecies.printings.filter(\.isOwned).map(\.id)),
+                isExpansion: false
+            )
+        }
+        .onChange(of: presentation) { _, value in
+            presentationStore.save(value, scope: "pokedexLinkedCards")
+            presentationStore.savePage(value.binder.rememberPage ? binderPage : 0, scope: binderScope)
+        }
+        .onChange(of: binderPage) { _, value in
+            if presentation.binder.rememberPage { presentationStore.savePage(value, scope: binderScope) }
+        }
     }
 
     /// Printings of the resolved species. A summary-only species
@@ -136,10 +169,10 @@ struct PokedexSpeciesDetailView: View {
         if resolvedSpecies.isSummaryOnly {
             if printingsRefreshPending {
                 LazyVGrid(
-                    columns: layout == .grid
+                    columns: presentation.layout == .grid
                         ? PTLCollectionLayout.gridColumns
                         : [GridItem(.flexible())],
-                    spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.sm
+                    spacing: presentation.layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.sm
                 ) {
                     ForEach(0 ..< 6, id: \.self) { _ in
                         PTLSkeletonCard()
@@ -165,30 +198,13 @@ struct PokedexSpeciesDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {
-            // One lazy grid for both presentations, the
-            // Collection/Decks pattern: toggling only changes the
-            // columns and the cell content, so the enclosing scroll
-            // position and cell identity survive the toggle
-            // (performance audit 2026-12-19).
-            LazyVGrid(
-                columns: layout == .grid
-                    ? PTLCollectionLayout.gridColumns
-                    : [GridItem(.flexible())],
-                spacing: layout == .grid ? PTLCardGridLayout.rowSpacing : PTLSpacing.sm
-            ) {
-                ForEach(resolvedSpecies.printings) { printing in
-                    NavigationLink {
-                        cardDetail(printing)
-                    } label: {
-                        if layout == .grid {
-                            printingCell(printing)
-                        } else {
-                            printingRow(printing)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            CardBrowserContent(
+                slots: resolvedSpecies.printings,
+                ownership: printingOwnership,
+                presentation: presentation,
+                page: $binderPage,
+                identifierPrefix: "pokedex.printing", destination: { cardDetail($0) }
+            )
         }
     }
 
@@ -301,85 +317,15 @@ struct PokedexSpeciesDetailView: View {
         )
     }
 
-    private func printingCell(_ printing: PokedexPrinting) -> some View {
-        let card = printing.representative
-        let slot = CardCollectionSlot(
-            identity: CollectionSlotIdentity(
-                setCode: card.setCode, collectorNumber: card.collectorNumber.full,
-                functionalCardID: card.identity.functionalCardID
-            ),
-            representativeCard: card, variants: printing.variants
-        )
-        return VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-            ExpansionArtworkCell(
-                slot: slot,
-                ownership: CardCollectionSlotOwnershipSummary(
-                    slotID: slot.id, ownedVariantsCount: printing.isOwned ? 1 : 0,
-                    totalVariantsCount: printing.variants.count, totalOwnedCopiesCount: printing.ownedCopies
-                ),
-                options: ExpansionGridOptions(showName: true),
-                isSelecting: false, isSelected: false, relevance: nil
-            )
-            Text(verbatim: "\(setLabel(card)) · \(card.collectorNumber.full)")
-                .font(.caption2)
-                .foregroundStyle(appTheme.palette.textSecondary)
-                .lineLimit(1, reservesSpace: true)
-            HStack(spacing: PTLSpacing.xxs) {
-                if printing.isOwned {
-                    PTLOwnershipBadge(copiesCount: printing.ownedCopies)
-                } else {
-                    Text(L10n.Pokedex.notOwned)
-                }
-                if printing.variants.count > 1 {
-                    Text(L10n.Pokedex.variantsCount(printing.variants.count))
-                }
-            }
-            .font(.caption2)
-            .foregroundStyle(appTheme.palette.textSecondary)
-            .lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
-    }
+    private var binderScope: String { "pokedexLinkedCards.\(species.dexID)" }
 
-    private func printingRow(_ printing: PokedexPrinting) -> some View {
-        let card = printing.representative
-        return HStack(spacing: PTLSpacing.md) {
-            CardThumbnailImageView(card: card, bucket: .rowThumbnail)
-                .frame(width: 46, height: 64)
-            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                Text(card.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textPrimary)
-                    .lineLimit(2)
-                Text(verbatim: "\(setLabel(card)) · \(card.collectorNumber.full)")
-                    .font(.caption)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                if printing.variants.count > 1 {
-                    Text(L10n.Pokedex.variantsCount(printing.variants.count))
-                        .font(.caption)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                }
-            }
-            Spacer(minLength: 0)
-            if printing.ownedCopies > 0 {
-                PTLOwnershipBadge(copiesCount: printing.ownedCopies)
-            } else {
-                Text(L10n.Pokedex.notOwned)
-                    .font(.caption)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-            }
-        }
-        .padding(PTLSpacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            appTheme.palette.surface,
-            in: RoundedRectangle(cornerRadius: appTheme.gridCardRadius)
-        )
-        .accessibilityElement(children: .combine)
-    }
-
-    private func setLabel(_ card: PokemonCard) -> String {
-        card.setAbbreviation.isEmpty ? card.setCode.uppercased() : card.setAbbreviation
+    private var printingOwnership: [String: CardCollectionSlotOwnershipSummary] {
+        Dictionary(uniqueKeysWithValues: resolvedSpecies.printings.map { printing in
+            (printing.id, CardCollectionSlotOwnershipSummary(
+                slotID: printing.id, ownedVariantsCount: printing.isOwned ? 1 : 0,
+                totalVariantsCount: printing.variants.count, totalOwnedCopiesCount: printing.ownedCopies
+            ))
+        })
     }
 
     private func cardDetail(_ printing: PokedexPrinting) -> some View {

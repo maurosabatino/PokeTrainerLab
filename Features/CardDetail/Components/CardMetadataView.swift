@@ -4,6 +4,7 @@ import PokeTrainerLabDomain
 struct CardMetadataView: View {
     let card: PokemonCard
     var flat = false
+    let onOpenRelated: (CardDetailRelatedDestination) -> Void
 
     var body: some View {
         if flat {
@@ -93,7 +94,7 @@ struct CardMetadataView: View {
         destination: CardDetailRelatedDestination,
         identifier: String
     ) -> some View {
-        NavigationLink(value: destination) {
+        Button { onOpenRelated(destination) } label: {
             row(title: title) {
                 HStack(spacing: 4) {
                     Text(value)

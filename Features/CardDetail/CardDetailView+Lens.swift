@@ -310,9 +310,6 @@ extension CardDetailView {
             .foregroundStyle(appTheme.palette.textPrimary)
             .background(appTheme.palette.background)
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: CardDetailRelatedDestination.self) { destination in
-                relatedDestination(destination)
-            }
         }
         .tint(appTheme.palette.accent)
     }
@@ -419,7 +416,7 @@ extension CardDetailView {
         )
         .id(card.identity.variantID)
         Divider()
-        CardMetadataView(card: card, flat: true)
+        CardMetadataView(card: card, flat: true, onOpenRelated: openRelated)
     }
 
     @ViewBuilder

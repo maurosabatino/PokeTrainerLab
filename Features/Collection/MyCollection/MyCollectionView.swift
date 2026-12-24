@@ -12,7 +12,10 @@ import PokeTrainerLabDesignSystem
 /// instantly.
 struct MyCollectionView: View {
     @Environment(\.appTheme) private var appTheme
-    @PTLStoredLayout("myCollection", default: .grid) private var layout
+    @State private var presentation: ExpansionPresentation
+    @State private var binderPage = 0
+    @State private var isPresentationSheetPresented = false
+    private let presentationStore = ExpansionPresentationStore()
     @State private var viewModel: MyCollectionViewModel
     @State private var isFiltersPresented = false
 
@@ -41,6 +44,9 @@ struct MyCollectionView: View {
         preferredLanguage: CardLanguage = .appDefault,
         logger: AppLogger? = nil
     ) {
+        let saved = presentationStore.load(scope: "myCollection", ownedCollection: true)
+        _presentation = State(initialValue: saved)
+        _binderPage = State(initialValue: saved.binder.rememberPage ? presentationStore.page(scope: "myCollection") : 0)
         self.cardRepository = cardRepository
         self.cardSetRepository = cardSetRepository
         self.cardOwnershipRepository = cardOwnershipRepository
@@ -68,7 +74,21 @@ struct MyCollectionView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: L10n.MyCollection.searchPrompt
             )
-            .navigationDestination(for: CardRoute.self) { detail(for: $0) }
+            .sheet(isPresented: $isPresentationSheetPresented) {
+                CardBrowserPresentationSheet(
+                    presentation: $presentation,
+                    sampleSlots: Array(viewModel.visibleItems.prefix(25)),
+                    ownedSlotIDs: Set(viewModel.visibleItems.map(\.id)), isExpansion: false
+                )
+            }
+            .onChange(of: presentation) { _, value in
+                presentationStore.save(value, scope: "myCollection")
+                presentationStore.savePage(value.binder.rememberPage ? binderPage : 0, scope: "myCollection")
+            }
+            .onChange(of: binderPage) { _, value in
+                if presentation.binder.rememberPage { presentationStore.savePage(value, scope: "myCollection") }
+            }
+            .onChange(of: viewModel.searchText) { _, _ in binderPage = 0 }
             .toolbar { toolbarContent }
             .sheet(isPresented: $isFiltersPresented) {
                 MyCollectionFiltersSheet(viewModel: viewModel)
@@ -99,12 +119,17 @@ struct MyCollectionView: View {
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
             AppOverflowMenu {
-                PTLLayoutPicker(
-                    layout: $layout,
-                    viewLabel: L10n.Common.view,
-                    listLabel: L10n.Common.layoutList,
-                    gridLabel: L10n.Common.layoutGrid
-                )
+                Picker(L10n.Common.view, selection: $presentation.layout) {
+                    ForEach(ExpansionCardLayout.allCases, id: \.self) { mode in
+                        Text(ExpansionPresentationText.title(mode)).tag(mode)
+                    }
+                }
+                Button {
+                    isPresentationSheetPresented = true
+                } label: {
+                    Label(String(localized: "expansion.presentation.title"), systemImage: "slider.horizontal.3")
+                }
+                .accessibilityIdentifier("myCollection.presentation.open")
                 Menu {
                     ForEach(MyCollectionSort.allCases, id: \.self) { sort in
                         Button {
@@ -301,26 +326,21 @@ struct MyCollectionView: View {
 
     // MARK: - Presentations (lazy + paginated prefix)
 
-    /// One lazy grid for both presentations (the Collection/Decks/
-    /// Pokedex pattern): toggling list/mosaic only changes columns
-    /// and cell content, so scroll position, cell identity and the
-    /// loaded artwork phase survive instead of the branch swap
-    /// destroying all three (slice J).
+    /// Reuse the catalog renderer without replacing the collection's
+    /// ownership grouping, sorting, filter or incremental data loading.
     private var cardsGrid: some View {
-        LazyVGrid(
-            columns: layout == .grid
-                ? PTLCollectionLayout.gridColumns
-                : [GridItem(.flexible())],
-            spacing: layout == .grid ? PTLSpacing.md : PTLSpacing.sm
-        ) {
-            ForEach(viewModel.visibleItems) { item in
-                NavigationLink(value: CardRoute(item.representative.summary)) {
-                    MyCollectionCardView(item: item, layout: layout)
-                }
-                .buttonStyle(.plain)
-                .onAppear { viewModel.loadMoreIfNeeded(currentItemID: item.id) }
-            }
-        }
+        let items = Array(viewModel.visibleItems)
+        let ownership = Dictionary(uniqueKeysWithValues: items.map { item in
+            (item.id, CardCollectionSlotOwnershipSummary(
+                slotID: item.id, ownedVariantsCount: item.variantCount,
+                totalVariantsCount: item.variantCount, totalOwnedCopiesCount: item.totalCopies
+            ))
+        })
+        return CardBrowserContent(
+            slots: items, ownership: ownership, presentation: presentation, page: $binderPage,
+            identifierPrefix: "myCollection.card", destination: { detail(for: CardRoute($0.representative.summary)) },
+            onAppearSlot: { viewModel.loadMoreIfNeeded(currentItemID: $0.id) }
+        )
     }
 
     private func detail(for route: CardRoute) -> some View {

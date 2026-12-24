@@ -117,6 +117,10 @@ enum CardPrintingPresentation {
     /// unknown/unavailable source fields omit the finish rather than
     /// representing it as known non-foil.
     static func finishLabel(for card: PokemonCard) -> String? {
+        finishLabel(for: CardSummary(card: card))
+    }
+
+    static func finishLabel(for card: CardSummary) -> String? {
         guard let foil = card.foil else { return nil }
         let parts = foil.type.split(separator: "+").map { token(String($0)) }
         guard let base = parts.first else { return nil }
@@ -125,7 +129,7 @@ enum CardPrintingPresentation {
         // Publisher checklist calls the main 30th set's stamped standard
         // physical printing foil. Some TCGDex records still use "normal"
         // for its legacy primary descriptor; fix the DISPLAY only.
-        let officialStampedStandard = card.sourceMetadata.provider == .tcgDex
+        let officialStampedStandard = card.sourceProvider == .tcgDex
             && card.setCode.lowercased() == "30th"
             && !card.identity.variantID.contains("__")
             && base == "normal" && anniversaryStamp

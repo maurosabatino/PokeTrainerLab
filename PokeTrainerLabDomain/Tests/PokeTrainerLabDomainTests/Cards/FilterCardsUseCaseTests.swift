@@ -129,6 +129,29 @@ final class FilterCardsUseCaseTests {
     }
 
     @Test
+    func test_groupedSearchCapsPrintingsNotVariantsAndSeparatesLanguages() throws {
+        let regular = TestCardFactory.make(.init(id: "base", name: "Pineco", language: .italian))
+        let reverse = TestCardFactory.make(.init(id: "reverse", name: "Pineco", foil: .init(type: "reverse"), language: .italian))
+        let english = TestCardFactory.make(.init(id: "english", name: "Pineco", language: .english))
+        let different = TestCardFactory.make(.init(id: "different", name: "Pineco", functionalCardID: "different", language: .italian))
+        let cards = [reverse, english, regular, different]
+        let index = indexUseCase.execute(cards: cards)
+        let first = try #require(filterUseCase.executeGrouped(
+            cards: cards, index: index, filter: .init(query: "pineco"), limit: 1
+        ))
+        #expect(first.totalCount == 3)
+        #expect(first.slots.count == 1)
+        #expect(first.slots.first?.representative.id == regular.id)
+        #expect(first.slots.first?.variants.map(\.id) == [regular.id, reverse.id])
+        let complete = try #require(filterUseCase.executeGrouped(
+            cards: cards, index: index, filter: .init(query: "pineco"), limit: 3
+        ))
+        #expect(complete.slots.count == 3)
+        #expect(Set(complete.slots.map(\.id)).count == 3)
+        #expect(complete.slots.map(\.representative.id) == ["base", "english", "different"])
+    }
+
+    @Test
     func test_cappedExecute_materializesLimitButCountsEveryMatch() {
         let cards = (0..<5).map { TestCardFactory.make(.init(id: "p\($0)", name: "Pineco \($0)")) }
         let index = indexUseCase.execute(cards: cards)

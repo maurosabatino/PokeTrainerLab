@@ -69,6 +69,51 @@ public struct FilterCardsUseCase: Sendable {
         return Output(cards: matched, totalCount: totalCount)
     }
 
+    public struct PrintingOutput: Sendable, Equatable {
+        public let slots: [CatalogPrintingSlot]
+        public let totalCount: Int
+    }
+
+    /// Search limits physical printings, not finish rows. Count all unique
+    /// matching identities, but retain full variants only for the first page
+    /// of identities. Stable first-seen ordering matches the input catalog.
+    public func executeGrouped(
+        cards: [PokemonCard], index: [PokemonCard.ID: CardSearchIndex], filter: CardFilter, limit: Int
+    ) -> PrintingOutput? {
+        let normalizedQuery = filter.query.normalizedForSearch
+        let cap = max(0, limit)
+        var seen = Set<CatalogPrintingIdentity>()
+        var order: [CatalogPrintingIdentity] = []
+        for (offset, card) in cards.enumerated() {
+            if offset.isMultiple(of: 512), Task.isCancelled { return nil }
+            guard let cardIndex = index[card.id],
+                  self.matches(card: card, index: cardIndex, filter: filter, normalizedQuery: normalizedQuery)
+            else { continue }
+            let identity = CatalogPrintingIdentity(card: card)
+            if seen.insert(identity).inserted, order.count < cap { order.append(identity) }
+        }
+        let selected = Set(order)
+        var matches: [CatalogPrintingIdentity: [PokemonCard]] = [:]
+        if !selected.isEmpty {
+            // A filter selects the printing; other finishes in that exact
+            // printing remain available without consuming the result cap.
+            for (offset, card) in cards.enumerated() {
+                if offset.isMultiple(of: 512), Task.isCancelled { return nil }
+                let identity = CatalogPrintingIdentity(card: card)
+                if selected.contains(identity) { matches[identity, default: []].append(card) }
+            }
+        }
+        let slots = order.compactMap { identity -> CatalogPrintingSlot? in
+            let variants = (matches[identity] ?? []).sorted {
+                let left = $0.foil?.sortPriority ?? 0, right = $1.foil?.sortPriority ?? 0
+                return left == right ? $0.id < $1.id : left < right
+            }
+            guard let representative = variants.first else { return nil }
+            return CatalogPrintingSlot(identity: identity, representative: representative, variants: variants)
+        }
+        return PrintingOutput(slots: slots, totalCount: seen.count)
+    }
+
     // MARK: - Matchers
 
     private func matches(

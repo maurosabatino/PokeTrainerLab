@@ -4,9 +4,9 @@ import SwiftUI
 
 /// Read-only content of the list cell. Quantity buttons are siblings of
 /// the Navigation action so editing cannot accidentally open card detail.
-struct ExpansionCardRowView: View {
+struct CardBrowserRow<Slot: CardBrowserItem>: View {
     @Environment(\.appTheme) private var appTheme
-    let slot: CardCollectionSlot
+    let slot: Slot
     let ownershipSummary: CardCollectionSlotOwnershipSummary?
     let relevance: CompetitiveRelevance?
     let options: ExpansionListOptions
@@ -24,7 +24,7 @@ struct ExpansionCardRowView: View {
             thumbnail
             VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                 if options.showName {
-                    Text(slot.representativeCard.name)
+                    Text(slot.browserCard.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(appTheme.palette.textPrimary)
                         .lineLimit(options.isCompact ? 1 : 2)
@@ -34,6 +34,12 @@ struct ExpansionCardRowView: View {
                         .font(.caption)
                         .foregroundStyle(appTheme.palette.textSecondary)
                         .lineLimit(options.isCompact ? 1 : 2)
+                }
+                if options.showName, slot.browserShowsIllustrator, let illustrator = slot.browserCard.illustrator {
+                    Text(illustrator)
+                        .font(.caption)
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .lineLimit(1)
                 }
                 if options.showPrice {
                     Text(cachedPrice?.formatted(.currency(code: "EUR")) ?? "—")
@@ -66,7 +72,7 @@ struct ExpansionCardRowView: View {
     }
 
     private var thumbnail: some View {
-        CardThumbnailImageView(card: slot.representativeCard, bucket: .rowThumbnail)
+        CardThumbnailImageView(card: slot.browserCard, bucket: .rowThumbnail)
             .saturation(ExpansionPresentation.desaturatesArtwork(
                 enabled: graysMissingArtwork, isOwned: ownershipSummary?.isOwned
             ) ? 0 : 1)
@@ -77,29 +83,32 @@ struct ExpansionCardRowView: View {
     }
 
     private var metadataText: String {
-        let card = slot.representativeCard
+        let card = slot.browserCard
         var parts: [String] = []
-        if options.showSetCode, !card.setAbbreviation.isEmpty { parts.append(card.setAbbreviation) }
+        if options.showSetCode { parts.append(card.setAbbreviation.isEmpty ? card.setCode.uppercased() : card.setAbbreviation) }
         if options.showNumber { parts.append(card.collectorNumber.full) }
+        if slot.browserShowsCopyCount, options.showQuantity, slot.browserHasMultipleVariants {
+            parts.append(L10n.MyCollection.variantsBadge(slot.browserVariantCount))
+        }
         // Unambiguous finish only; a grouped row can contain several finishes.
-        if options.showFinish, !slot.hasMultipleVariants, let finish = CardPrintingPresentation.finishLabel(for: card) {
+        if options.showFinish, !slot.browserHasMultipleVariants, let finish = CardPrintingPresentation.finishLabel(for: card) {
             parts.append(finish)
         }
         return parts.joined(separator: " · ")
     }
 
     private var accessibilityLabel: String {
-        let card = slot.representativeCard
+        let card = slot.browserCard
         let ownership = ownershipSummary?.isOwned == true
             ? L10n.Common.Accessibility.ownedCopies(name: card.name, count: ownershipSummary?.totalOwnedCopiesCount ?? 0)
             : L10n.Common.Accessibility.notOwned(name: card.name)
-        var parts = [ownership, card.collectorNumber.full]
+        var parts = [ownership, card.setAbbreviation, card.collectorNumber.full]
         if let relevance {
             parts.append(L10n.Collection.Expansion.inDecksAccessibility(
                 copies: relevance.requiredCopies, decks: relevance.deckNames.joined(separator: ", ")
             ))
         }
-        if options.showFinish, !slot.hasMultipleVariants, let finish = CardPrintingPresentation.finishLabel(for: card) {
+        if options.showFinish, !slot.browserHasMultipleVariants, let finish = CardPrintingPresentation.finishLabel(for: card) {
             parts.append(finish)
         }
         if options.showPrice, let cachedPrice {

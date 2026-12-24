@@ -2,6 +2,48 @@ import Foundation
 import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 
+/// The common card browser draws only the lightweight catalog projection.
+/// Expansion editing optionally retains its real variants; owned collection
+/// items need not decode or reconstruct full PokemonCard payloads to render.
+protocol CardBrowserItem: Identifiable, Hashable where ID == String {
+    var browserCard: CardSummary { get }
+    var browserVariantCount: Int { get }
+    var browserEditingVariants: [PokemonCard] { get }
+    var browserShowsCopyCount: Bool { get }
+    var browserShowsIllustrator: Bool { get }
+}
+
+extension CardBrowserItem {
+    var browserEditingVariants: [PokemonCard] { [] }
+    var browserShowsCopyCount: Bool { false }
+    var browserShowsIllustrator: Bool { false }
+    var browserHasMultipleVariants: Bool { browserVariantCount > 1 }
+}
+
+extension CardCollectionSlot: CardBrowserItem {
+    var browserCard: CardSummary { CardSummary(card: representativeCard) }
+    var browserVariantCount: Int { variantsCount }
+    var browserEditingVariants: [PokemonCard] { variants }
+}
+
+extension MyCollectionDisplayItem: CardBrowserItem {
+    var browserCard: CardSummary { representative.summary }
+    var browserVariantCount: Int { variantCount }
+    var browserShowsCopyCount: Bool { true }
+    var browserShowsIllustrator: Bool { true }
+}
+
+extension PokedexPrinting: CardBrowserItem {
+    var browserCard: CardSummary { CardSummary(card: representative) }
+    var browserVariantCount: Int { variants.count }
+    var browserShowsCopyCount: Bool { true }
+}
+
+extension CatalogPrintingSlot: CardBrowserItem {
+    var browserCard: CardSummary { CardSummary(card: representative) }
+    var browserVariantCount: Int { variants.count }
+}
+
 enum ExpansionCardLayout: String, Codable, CaseIterable {
     case grid, list, binder
 }
@@ -113,6 +155,42 @@ struct ExpansionPresentationStore {
         defaults.set(max(0, page), forKey: key(set) + ".page")
     }
 
+    /// Reuse the same configuration for cross-set browsers while keeping
+    /// independent saved choices. Migrate each screen's previous list/grid
+    /// selection, without touching any existing per-expansion preferences.
+    func load(scope: String, defaultLayout: ExpansionCardLayout = .grid, ownedCollection: Bool = false) -> ExpansionPresentation {
+        if let data = defaults.data(forKey: scopeKey(scope)),
+           let saved = try? JSONDecoder().decode(ExpansionPresentation.self, from: data) {
+            return saved
+        }
+        let oldKey = PTLCollectionLayout.storageKey(screenID: scope)
+        let layout = defaults.string(forKey: oldKey).flatMap(ExpansionCardLayout.init(rawValue:)) ?? defaultLayout
+        var value = ExpansionPresentation(layout: layout)
+        value.grid.showName = ownedCollection
+        value.grid.showNumber = true
+        value.grid.showSetCode = true
+        value.grid.showOwnership = true
+        value.grid.priceVisible = ownedCollection
+        value.list.showSetCode = true
+        value.list.showPrice = ownedCollection
+        return value
+    }
+
+    func save(_ value: ExpansionPresentation, scope: String) {
+        guard let data = try? JSONEncoder().encode(value) else { return }
+        defaults.set(data, forKey: scopeKey(scope))
+    }
+
+    func page(scope: String) -> Int { max(0, defaults.integer(forKey: scopeKey(scope) + ".page")) }
+
+    func savePage(_ value: Int, scope: String) {
+        defaults.set(max(0, value), forKey: scopeKey(scope) + ".page")
+    }
+
+    private func scopeKey(_ scope: String) -> String {
+        "pokeTrainerLab.cardBrowser.presentation.v1.\(scope)"
+    }
+
     private func key(_ set: CardSet) -> String {
         "pokeTrainerLab.expansion.presentation.v1.\(set.language.identifier).\(set.code)"
     }
@@ -152,9 +230,9 @@ enum ExpansionCachedPriceLookup {
         var ids: Set<String> { cardTraderIDs.union(cardmarketIDs) }
     }
 
-    static func request(for slots: [CardCollectionSlot], preferences: MarketplacePreferences) -> Request {
+    static func request<Slot: CardBrowserItem>(for slots: [Slot], preferences: MarketplacePreferences) -> Request {
         let cardTraderIDs = Set(slots.compactMap { slot -> String? in
-            let card = slot.representativeCard
+            let card = slot.browserCard
             return preferences.isEnabled(.cardTrader, for: card.language) ? card.identity.variantID : nil
         })
         return Request(cardTraderIDs: cardTraderIDs, cardmarketIDs: ids(for: slots, preferences: preferences),
@@ -190,11 +268,11 @@ enum ExpansionCachedPriceLookup {
         cardmarket.merging(cardTrader) { _, preferred in preferred }
     }
 
-    static func ids(for slots: [CardCollectionSlot], preferences: MarketplacePreferences) -> Set<String> {
+    static func ids<Slot: CardBrowserItem>(for slots: [Slot], preferences: MarketplacePreferences) -> Set<String> {
         Set(slots.compactMap { slot in
-            let card = slot.representativeCard
+            let card = slot.browserCard
             let priceID = "\(card.setCode)-\(card.collectorNumber.numerator)_\(card.language.identifier)"
-            guard card.sourceMetadata.provider == .tcgDex, card.identity.variantID == priceID,
+            guard card.sourceProvider == .tcgDex, card.identity.variantID == priceID,
                   preferences.isEnabled(.cardmarket, for: card.language) else { return nil }
             return priceID
         })

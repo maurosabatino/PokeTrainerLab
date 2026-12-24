@@ -2,9 +2,9 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 
-struct ExpansionArtworkCell: View {
+struct CardBrowserArtworkCell<Slot: CardBrowserItem>: View {
     @Environment(\.appTheme) private var theme
-    let slot: CardCollectionSlot
+    let slot: Slot
     let ownership: CardCollectionSlotOwnershipSummary?
     let options: ExpansionGridOptions
     let isSelecting: Bool
@@ -17,14 +17,16 @@ struct ExpansionArtworkCell: View {
         VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
             artwork
             if options.showName {
-                Text(slot.representativeCard.name)
+                Text(slot.browserCard.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(theme.palette.textPrimary)
                     .lineLimit(1, reservesSpace: true)
             }
             ExpansionGridMetadata(
                 options: options, numberText: numberText, isOwned: ownership?.isOwned == true,
-                priceText: cachedPrice?.formatted(.currency(code: "EUR")) ?? "—"
+                priceText: cachedPrice?.formatted(.currency(code: "EUR")) ?? "—",
+                ownedCopies: slot.browserShowsCopyCount ? ownership?.totalOwnedCopiesCount : nil,
+                variants: slot.browserShowsCopyCount && slot.browserHasMultipleVariants ? slot.browserVariantCount : nil
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -37,7 +39,7 @@ struct ExpansionArtworkCell: View {
         Color.clear
             .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
             .overlay {
-                CardThumbnailImageView(card: slot.representativeCard)
+                CardThumbnailImageView(card: slot.browserCard)
                     .saturation(ExpansionPresentation.desaturatesArtwork(
                         enabled: graysMissingArtwork, isOwned: ownership?.isOwned
                     ) ? 0 : 1)
@@ -58,17 +60,21 @@ struct ExpansionArtworkCell: View {
     }
 
     private var numberText: String {
-        let card = slot.representativeCard
-        return [options.showSetCode ? card.setAbbreviation : nil, options.showNumber ? card.collectorNumber.full : nil]
+        let card = slot.browserCard
+        let setCode = card.setAbbreviation.isEmpty ? card.setCode.uppercased() : card.setAbbreviation
+        return [options.showSetCode ? setCode : nil, options.showNumber ? card.collectorNumber.full : nil]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var accessibilityLabel: String {
-        let card = slot.representativeCard
+        let card = slot.browserCard
         let ownedText = ownership?.isOwned == true
             ? L10n.Common.Accessibility.ownedCopies(name: card.name, count: ownership?.totalOwnedCopiesCount ?? 0)
             : L10n.Common.Accessibility.notOwned(name: card.name)
-        var text = [ownedText, card.collectorNumber.full]
+        var text = [ownedText, card.setAbbreviation, card.collectorNumber.full]
+        if slot.browserHasMultipleVariants {
+            text.append(L10n.MyCollection.variantsBadge(slot.browserVariantCount))
+        }
         if options.priceVisible {
             text.append(ExpansionPresentationText.cachedPrice)
             text.append(cachedPrice?.formatted(.currency(code: "EUR")) ?? ExpansionPresentationText.noPrice)
@@ -91,6 +97,8 @@ struct ExpansionGridMetadata: View {
     let numberText: String
     let isOwned: Bool
     let priceText: String
+    var ownedCopies: Int?
+    var variants: Int?
 
     var body: some View {
         if options.priceVisible || options.showOwnership || !numberText.isEmpty {
@@ -129,6 +137,16 @@ struct ExpansionGridMetadata: View {
             }
             if options.showOwnership {
                 Spacer(minLength: 0)
+                if let variants {
+                    Text(L10n.MyCollection.variantsBadge(variants))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(theme.palette.textSecondary)
+                }
+                if let ownedCopies, isOwned {
+                    Text(ownedCopies, format: .number)
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(theme.palette.successText)
+                }
                 Image(systemName: isOwned ? "checkmark.circle.fill" : "circle")
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(isOwned ? theme.palette.successText : theme.palette.textSecondary)

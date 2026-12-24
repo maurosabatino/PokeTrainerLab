@@ -170,6 +170,25 @@ final class SearchViewModelTests {
     }
 
     @Test
+    func test_artistScopeGroupsPhysicalVariantsButNotDistinctLanguages() async {
+        let base = makeCard(id: "base", name: "Pineco", illustrator: "Jiro Sasumo", language: .italian,
+                            functionalCardID: "same")
+        let reverse = makeCard(id: "reverse", name: "Pineco", illustrator: "JIRO SASUMO", language: .italian,
+                               functionalCardID: "same", foil: CardFoil(type: "reverse"))
+        let english = makeCard(id: "english", name: "Pineco", illustrator: "Jiro Sasumo", language: .english,
+                               functionalCardID: "same")
+        let uncredited = makeCard(id: "uncredited", name: "Pineco", language: .italian,
+                                  functionalCardID: "same", foil: CardFoil(type: "holo"))
+        let otherArtist = makeCard(id: "other", name: "Pineco", illustrator: "Other", language: .italian,
+                                   functionalCardID: "same", foil: CardFoil(type: "holo"))
+        let model = SearchViewModel(cardRepository: StubCardRepository(cards: [base, reverse, english, uncredited, otherArtist]), illustrator: "Jiro Sasumo")
+        await model.load()
+        #expect(model.totalCardResults == 2)
+        #expect(model.printingResults.count == 2)
+        #expect(model.printingResults.first(where: { $0.representative.language == .italian })?.variants.count == 3)
+    }
+
+    @Test
     func test_artistScopePaginatesAllMatchesAndResetsPageOnRefinement() async {
         let cards = (0..<450).map { makeCard(id: "\($0)", name: "Pineco \($0)", illustrator: "Arita") }
         let model = SearchViewModel(cardRepository: StubCardRepository(cards: cards), illustrator: "arita")
@@ -212,17 +231,18 @@ final class SearchViewModelTests {
 
     private func makeCard(
         id: String, name: String, illustrator: String? = nil,
-        language: CardLanguage = .english, rules: [CardRuleBlock] = []
+        language: CardLanguage = .english, functionalCardID: String? = nil, foil: CardFoil? = nil,
+        rules: [CardRuleBlock] = []
     ) -> PokemonCard {
         PokemonCard(
             id: id,
             identity: CardIdentity(
-                variantID: id, functionalCardID: id, deckLimitID: id,
+                variantID: id, functionalCardID: functionalCardID ?? id, deckLimitID: id,
                 localizedNameKey: id, archetypeID: id
             ),
             name: name, cardType: .pokemon, language: language, setCode: "sv01",
             collectorNumber: CollectorNumber(full: "001", numerator: "001", denominator: "", numeric: 1),
-            illustrator: illustrator,
+            illustrator: illustrator, foil: foil,
             sourceMetadata: CardSourceMetadata(provider: .tcgDex), images: CardImages(front: nil), rules: rules
         )
     }

@@ -36,6 +36,27 @@ final class ExpansionPresentationTests {
     }
 
     @Test
+    func testSharedBrowserMigratesLayoutAndPersistsDifferentScopes() throws {
+        let suite = "CardBrowserPreferences.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("list", forKey: "ptl.layout.search")
+        let store = ExpansionPresentationStore(defaults: defaults)
+        var saved = store.load(scope: "search")
+        #expect(saved.layout == .list)
+        #expect(saved.grid.showSetCode)
+        saved.layout = .binder
+        saved.grid.columns = 4
+        saved.grid.priceVisible = true
+        store.save(saved, scope: "search")
+        store.savePage(3, scope: "search.ak ira")
+        #expect(store.load(scope: "search") == saved)
+        #expect(store.page(scope: "search.ak ira") == 3)
+        #expect(store.load(scope: "pokedexLinkedCards").layout == .grid)
+        #expect(store.load(scope: "myCollection", ownedCollection: true).grid.priceVisible)
+    }
+
+    @Test
     func testGrayscaleDefaultsAndIndependentLayoutPreferences() throws {
         // Pre-feature JSON contains no grayscale preference; saved layout and
         // column settings must survive decoding intact.

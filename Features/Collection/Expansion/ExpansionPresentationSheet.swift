@@ -2,22 +2,24 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 
-struct ExpansionPresentationSheet: View {
+struct CardBrowserPresentationSheet<Slot: CardBrowserItem>: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding private var presentation: ExpansionPresentation
     @State private var draft: ExpansionPresentation
 
-    private let sampleSlots: [CardCollectionSlot]
+    private let sampleSlots: [Slot]
     private let ownedSlotIDs: Set<String>
+    private let isExpansion: Bool
     private var palette: PTLColors.ThemePalette { appTheme.palette }
 
-    init(presentation: Binding<ExpansionPresentation>, sampleSlots: [CardCollectionSlot], ownedSlotIDs: Set<String>) {
+    init(presentation: Binding<ExpansionPresentation>, sampleSlots: [Slot], ownedSlotIDs: Set<String>, isExpansion: Bool = true) {
         _presentation = presentation
         _draft = State(initialValue: presentation.wrappedValue)
         self.sampleSlots = sampleSlots
         self.ownedSlotIDs = ownedSlotIDs
+        self.isExpansion = isExpansion
     }
 
     var body: some View {
@@ -32,11 +34,13 @@ struct ExpansionPresentationSheet: View {
                     }
                     option("expansion.presentation.gray_missing_artwork", isOn: $draft.graysMissingArtwork, id: "grayMissingArtwork")
                     preview
-                    Text(String(localized: "expansion.presentation.preferences_hint"))
+                    if isExpansion {
+                        Text(String(localized: "expansion.presentation.preferences_hint"))
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
+                    }
                 }
                 .padding(.horizontal, PTLSpacing.md)
                 .padding(.top, PTLSpacing.sm)
@@ -72,7 +76,7 @@ struct ExpansionPresentationSheet: View {
 
     private var layoutPicker: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            sectionHeading("expansion.presentation.this_expansion")
+            if isExpansion { sectionHeading("expansion.presentation.this_expansion") }
             Picker(
                 L10n.Common.view,
                 selection: $draft.layout
@@ -130,7 +134,9 @@ struct ExpansionPresentationSheet: View {
                 option("expansion.presentation.finish", isOn: $draft.list.showFinish, id: "list.finish")
                 option("expansion.presentation.price", isOn: $draft.list.showPrice, id: "list.price")
                 option("expansion.presentation.quantity", isOn: $draft.list.showQuantity, id: "list.quantity")
-                option("expansion.presentation.quick_edit", isOn: $draft.list.quickEdit, id: "list.quickEdit")
+                if isExpansion {
+                    option("expansion.presentation.quick_edit", isOn: $draft.list.quickEdit, id: "list.quickEdit")
+                }
             }
         }
     }
@@ -319,10 +325,10 @@ private struct BinderPocketPicker: View {
     }
 }
 
-private struct ExpansionPresentationPreview: View {
+private struct ExpansionPresentationPreview<Slot: CardBrowserItem>: View {
     @Environment(\.appTheme) private var appTheme
     let presentation: ExpansionPresentation
-    let sampleSlots: [CardCollectionSlot]
+    let sampleSlots: [Slot]
     let ownedSlotIDs: Set<String>
 
     private var palette: PTLColors.ThemePalette { appTheme.palette }
@@ -348,7 +354,7 @@ private struct ExpansionPresentationPreview: View {
         let columns = options.effectiveColumns
         return LazyVGrid(columns: tracks(columns, spacing: PTLSpacing.xs), alignment: .leading, spacing: 0) {
             ForEach(sampleSlots.prefix(columns)) { slot in
-                let card = slot.representativeCard
+                let card = slot.browserCard
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     artwork(slot)
                     if options.showName {
@@ -368,9 +374,9 @@ private struct ExpansionPresentationPreview: View {
         }
     }
 
-    private func listPreview(_ slot: CardCollectionSlot) -> some View {
+    private func listPreview(_ slot: Slot) -> some View {
         let options = presentation.list
-        let card = slot.representativeCard
+        let card = slot.browserCard
         let metadata = [
             numberLine(card, includeNumber: options.showNumber, includeCode: options.showSetCode),
             options.showFinish ? (card.foil?.italianTypeName ?? "—") : ""
@@ -450,8 +456,8 @@ private struct ExpansionPresentationPreview: View {
         Array(repeating: GridItem(.flexible(minimum: 0), spacing: spacing, alignment: .top), count: columns)
     }
 
-    private func artwork(_ slot: CardCollectionSlot) -> some View {
-        let card = slot.representativeCard
+    private func artwork(_ slot: Slot) -> some View {
+        let card = slot.browserCard
         return CardThumbnailImageView(card: card)
             .saturation(ExpansionPresentation.desaturatesArtwork(
                 enabled: presentation.graysMissingArtwork, isOwned: ownedSlotIDs.contains(slot.id)
@@ -468,7 +474,7 @@ private struct ExpansionPresentationPreview: View {
             .accessibilityHidden(true)
     }
 
-    private func numberLine(_ card: PokemonCard, includeNumber: Bool, includeCode: Bool) -> String {
+    private func numberLine(_ card: CardSummary, includeNumber: Bool, includeCode: Bool) -> String {
         [
             includeCode ? (card.setAbbreviation.isEmpty ? card.setCode.uppercased() : card.setAbbreviation) : "",
             includeNumber ? card.collectorNumber.full : ""

@@ -3,16 +3,21 @@ import PokeTrainerLabDesignSystem
 import PokeTrainerLabDomain
 import SwiftUI
 
-struct ExpansionBinderView: View {
+struct CardBrowserBinder<Slot: CardBrowserItem, Destination: View>: View {
     @Environment(\.appTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let slots: [CardCollectionSlot]
+    let slots: [Slot]
     let visibleSlotIDs: Set<String>
     let ownedSlotIDs: Set<String>
     let options: ExpansionBinderOptions
     let graysMissingArtwork: Bool
     @Binding var page: Int
-    let onOpen: (CardCollectionSlot) -> Void
+    let onOpen: (Slot) -> Void
+    let destination: (Slot) -> Destination
+    var identifierPrefix = "expansion.binder.slot"
+    var knownOwnershipIDs: Set<String>? = nil
+    var usesNavigationLink = false
+    var onAppearSlot: (Slot) -> Void = { _ in }
 
     @State private var dragWidth: CGFloat = 0
     @State private var jumpNumber = ""
@@ -67,7 +72,8 @@ struct ExpansionBinderView: View {
         .sheet(isPresented: $isJumpPresented) {
             NavigationStack {
                 Form {
-                    TextField(BinderPageL10n.numberPrompt, text: $jumpNumber)
+                    TextField(identifierPrefix == "expansion.binder.slot" ? BinderPageL10n.numberPrompt
+                        : "\(String(localized: "expansion.presentation.set_code")) · \(BinderPageL10n.numberPrompt)", text: $jumpNumber)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                         .onChange(of: jumpNumber) { _, _ in isNumberNotFound = false }
@@ -214,24 +220,28 @@ struct ExpansionBinderView: View {
     }
 
     @ViewBuilder
-    private func cardPocket(_ slot: CardCollectionSlot) -> some View {
+    private func cardPocket(_ slot: Slot) -> some View {
         let visible = visibleSlotIDs.contains(slot.id)
         let owned = ownedSlotIDs.contains(slot.id)
+        let ownershipKnown = knownOwnershipIDs?.contains(slot.id) ?? true
         if visible {
-            Button {
-                onOpen(slot)
-            } label: {
-                pocketContent(slot, owned: owned)
+            Group {
+                if usesNavigationLink {
+                    NavigationLink { destination(slot) } label: { pocketContent(slot, owned: owned || !ownershipKnown) }
+                } else {
+                    Button { onOpen(slot) } label: { pocketContent(slot, owned: owned || !ownershipKnown) }
+                }
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(owned
-                ? "\(number(slot)), \(slot.representativeCard.name)"
-                : "\(number(slot)), \(L10n.Common.Accessibility.notOwned(name: slot.representativeCard.name))")
-            .accessibilityIdentifier("expansion.binder.slot.\(slot.id)")
+            .accessibilityLabel(owned || !ownershipKnown
+                ? "\(number(slot)), \(slot.browserCard.name)"
+                : "\(number(slot)), \(L10n.Common.Accessibility.notOwned(name: slot.browserCard.name))")
+            .accessibilityIdentifier("\(identifierPrefix).\(slot.id)")
+            .onAppear { onAppearSlot(slot) }
         } else {
-            pocketContent(slot, owned: owned)
+            pocketContent(slot, owned: owned || !ownershipKnown)
                 .opacity(0.27)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -239,10 +249,10 @@ struct ExpansionBinderView: View {
     }
 
     @ViewBuilder
-    private func pocketContent(_ slot: CardCollectionSlot, owned: Bool) -> some View {
+    private func pocketContent(_ slot: Slot, owned: Bool) -> some View {
         if owned {
             pocketArtwork(slot)
-        } else if slot.representativeCard.images.front != nil {
+        } else {
             pocketArtwork(slot)
                 .saturation(graysMissingArtwork ? 0 : 1)
                 .opacity(graysMissingArtwork ? 0.55 : 1)
@@ -258,13 +268,11 @@ struct ExpansionBinderView: View {
                         .padding(3)
                         .accessibilityHidden(true)
                 }
-        } else {
-            pocketPlaceholder(number: number(slot))
         }
     }
 
-    private func pocketArtwork(_ slot: CardCollectionSlot) -> some View {
-        CardThumbnailImageView(card: slot.representativeCard)
+    private func pocketArtwork(_ slot: Slot) -> some View {
+        CardThumbnailImageView(card: slot.browserCard)
             .aspectRatio(PTLCardGridLayout.artworkAspectRatio, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -305,8 +313,8 @@ struct ExpansionBinderView: View {
             .contentShape(Rectangle())
     }
 
-    private func number(_ slot: CardCollectionSlot) -> String {
-        slot.representativeCard.collectorNumber.numerator
+    private func number(_ slot: Slot) -> String {
+        slot.browserCard.collectorNumber.numerator
     }
 
     private func move(by offset: Int) {
@@ -324,12 +332,21 @@ struct ExpansionBinderView: View {
     private func jumpToNumber() {
         let query = ExpansionBinderPagination.normalizedNumber(jumpNumber)
         guard !query.isEmpty else { return }
-        let index = slots.firstIndex {
-            let collector = $0.representativeCard.collectorNumber
-            return ExpansionBinderPagination.normalizedNumber(collector.full) == query
+        let indices = slots.indices.filter { index in
+            let card = slots[index].browserCard
+            let collector = card.collectorNumber
+            let numberMatches = ExpansionBinderPagination.normalizedNumber(collector.full) == query
                 || ExpansionBinderPagination.normalizedNumber(collector.numerator) == query
+            let qualifiedMatches = [card.setAbbreviation, card.setCode].filter { !$0.isEmpty }.contains { set in
+                [collector.full, collector.numerator].contains { number in
+                    ExpansionBinderPagination.normalizedNumber(set + " " + number) == query
+                }
+            }
+            return numberMatches || qualifiedMatches
         }
-        if let index {
+        // Number alone is unambiguous in an expansion. Across sets require
+        // set+number whenever multiple slots have the same number.
+        if let index = indices.first, identifierPrefix == "expansion.binder.slot" || indices.count == 1 {
             setPage(pagination.page(containing: index))
             isJumpPresented = false
         } else {
