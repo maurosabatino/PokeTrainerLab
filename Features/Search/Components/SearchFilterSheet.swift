@@ -68,7 +68,7 @@ struct SearchFilterSheet: View {
                 .foregroundStyle(appTheme.palette.textSecondary)
                 .textCase(.uppercase)
 
-            HStack(spacing: PTLSpacing.xs) {
+            PTLChipFlow() {
                 formatChip(title: L10n.Search.formatAll, formatFilter: .all)
                 formatChip(title: L10n.Search.formatStandard, formatFilter: .standard)
                 formatChip(title: L10n.Search.formatExpanded, formatFilter: .expanded)

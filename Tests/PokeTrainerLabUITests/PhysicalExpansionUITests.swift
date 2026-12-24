@@ -148,6 +148,37 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertEqual(search.value as? String, "MCD24")
     }
 
+    func testExpansionFilterChipsUseFullWidthAndNativeControls() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "sv10.5b", query: "BLK")
+        let filters = app.buttons["expansion.filters.open"]
+        XCTAssertTrue(filters.waitForExistence(timeout: 20))
+        filters.tap()
+        let all = app.buttons["expansion.filters.ownership.all"]
+        let owned = app.buttons["expansion.filters.ownership.owned"]
+        let missing = app.buttons["expansion.filters.ownership.missing"]
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        XCTAssertTrue(owned.exists)
+        XCTAssertTrue(missing.exists)
+        let heading = app.staticTexts["Filtri"].firstMatch
+        XCTAssertTrue(heading.exists)
+        XCTAssertLessThan(all.frame.minX, heading.frame.minX - 20)
+        XCTAssertGreaterThanOrEqual(all.frame.height, 44)
+        XCTAssertEqual(all.frame.height, owned.frame.height, accuracy: 1)
+        XCTAssertEqual(all.frame.height, missing.frame.height, accuracy: 1)
+        XCTAssertEqual(all.frame.midY, owned.frame.midY, accuracy: 1)
+        XCTAssertEqual(all.frame.midY, missing.frame.midY, accuracy: 1)
+        XCTAssertTrue(all.isHittable && owned.isHittable && missing.isHittable)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Full-width glass filter chips"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.buttons["expansion.filters.done"].tap()
+    }
+
     func testGrayscaleGridAndPersistedOwnershipFilter() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -177,8 +208,7 @@ final class PhysicalExpansionUITests: XCTestCase {
         let filters = app.buttons["expansion.filters.open"]
         XCTAssertTrue(filters.waitForExistence(timeout: 10))
         filters.tap()
-        let ownership = app.segmentedControls["expansion.filters.ownership"]
-        let missing = ownership.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mancanti")).firstMatch
+        let missing = app.buttons["expansion.filters.ownership.missing"]
         XCTAssertTrue(missing.waitForExistence(timeout: 10))
         missing.tap()
         app.buttons["expansion.filters.done"].tap()
@@ -193,7 +223,7 @@ final class PhysicalExpansionUITests: XCTestCase {
         filters.tap()
         XCTAssertTrue(missing.waitForExistence(timeout: 10))
         XCTAssertTrue(missing.isSelected)
-        ownership.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tutte")).firstMatch.tap()
+        app.buttons["expansion.filters.ownership.all"].tap()
         app.buttons["expansion.filters.done"].tap()
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         options.tap()

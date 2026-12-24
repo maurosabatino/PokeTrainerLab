@@ -15,10 +15,10 @@ public struct PTLSettingsSectionCard<Content: View>: View {
     }
 
     public var body: some View {
-        HStack(alignment: .top, spacing: PTLSpacing.md) {
-            icon
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            HStack(alignment: .top, spacing: PTLSpacing.md) {
+                icon
 
-            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                 VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
                     Text(title)
                         .font(PTLTypography.headline)
@@ -29,9 +29,11 @@ public struct PTLSettingsSectionCard<Content: View>: View {
                         .foregroundStyle(appTheme.palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-
-                content
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(PTLSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)

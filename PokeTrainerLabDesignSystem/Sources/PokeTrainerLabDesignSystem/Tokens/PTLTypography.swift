@@ -22,7 +22,7 @@ public enum PTLTypography {
     public static let captionSemibold = Font.caption.weight(.semibold)
     /// Capsule badges and chips: text is always present, never color alone.
     public static let badge = Font.caption.weight(.semibold)
-    public static let chip = Font.subheadline.weight(.semibold)
+    public static let chip = Font.footnote.weight(.semibold)
     public static let footnote = Font.footnote
     public static let footnoteSemibold = Font.footnote.weight(.semibold)
     /// Section kickers/overlines; pair with tracking at the call site.

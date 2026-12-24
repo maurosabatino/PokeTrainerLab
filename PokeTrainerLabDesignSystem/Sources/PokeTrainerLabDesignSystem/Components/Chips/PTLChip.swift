@@ -13,35 +13,30 @@ public struct PTLChip: View {
     }
 
     public var body: some View {
+        styledButton
+            .buttonBorderShape(.capsule)
+            .controlSize(.regular)
+            .frame(minHeight: 44)
+            .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            .sensoryFeedback(.selection, trigger: isSelected)
+    }
+
+    private var button: some View {
         Button(action: action) {
             Text(title)
                 .font(PTLTypography.chip)
-                .foregroundStyle(foregroundColor)
-                .padding(.horizontal, PTLSpacing.md)
-                .frame(minHeight: 44)
-                .background(backgroundColor)
-                .clipShape(Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(borderColor, lineWidth: 1)
-                }
+                .frame(minHeight: 34)
         }
-        .buttonStyle(PTLPressedButtonStyle())
-        .ptlAnimation(PTLMotion.quick, value: isSelected)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .sensoryFeedback(.selection, trigger: isSelected)
     }
 
-    private var foregroundColor: Color {
-        isSelected ? appTheme.palette.accentText : appTheme.palette.textPrimary
-    }
-
-    private var backgroundColor: Color {
-        isSelected ? appTheme.palette.accentSoft : appTheme.palette.surfaceMuted
-    }
-
-    private var borderColor: Color {
-        isSelected ? appTheme.palette.accent.opacity(0.35) : Color.clear
+    @ViewBuilder
+    private var styledButton: some View {
+        if isSelected {
+            button.ptlProminentButtonStyle()
+                .tint(appTheme.palette.accent)
+        } else {
+            button.buttonStyle(.glass)
+        }
     }
 }
 

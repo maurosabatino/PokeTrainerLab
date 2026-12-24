@@ -70,19 +70,13 @@ struct ExpansionViewOptionsSheet: View {
             title: L10n.Common.view,
             subtitle: L10n.Collection.optionsViewSubtitle
         ) {
-            Picker(
-                L10n.Common.view,
-                selection: Binding(
-                    get: { selectedDisplayMode },
-                    set: { onSelectDisplayMode($0) }
-                )
-            ) {
+            PTLChipFlow {
                 ForEach(CollectionDisplayMode.allCases, id: \.self) { mode in
-                    Text(mode.title)
-                        .tag(mode)
+                    PTLChip(title: mode.title, isSelected: mode == selectedDisplayMode) {
+                        onSelectDisplayMode(mode)
+                    }
                 }
             }
-            .pickerStyle(.segmented)
         }
     }
 
@@ -92,19 +86,13 @@ struct ExpansionViewOptionsSheet: View {
             title: L10n.Collection.sort,
             subtitle: L10n.Collection.optionsSortSubtitle
         ) {
-            Picker(
-                L10n.Collection.sort,
-                selection: Binding(
-                    get: { selectedSortMode },
-                    set: { onSelectSortMode($0) }
-                )
-            ) {
+            PTLChipFlow {
                 ForEach(ExpansionSortMode.allCases, id: \.self) { mode in
-                    Text(mode.title)
-                        .tag(mode)
+                    PTLChip(title: mode.title, isSelected: mode == selectedSortMode) {
+                        onSelectSortMode(mode)
+                    }
                 }
             }
-            .pickerStyle(.segmented)
         }
     }
 
@@ -130,13 +118,16 @@ struct ExpansionViewOptionsSheet: View {
             title: L10n.Common.filters,
             subtitle: filtersSubtitle
         ) {
-            Picker(L10n.Collection.Expansion.OwnershipFilter.accessibility, selection: $ownershipFilter) {
+            PTLChipFlow {
                 ForEach(ExpansionOwnershipFilter.allCases, id: \.self) { filter in
-                    Text(verbatim: ownershipLabel(filter)).tag(filter)
+                    PTLChip(title: ownershipLabel(filter), isSelected: ownershipFilter == filter) {
+                        ownershipFilter = filter
+                    }
+                    .accessibilityIdentifier("expansion.filters.ownership.\(filter.rawValue)")
                 }
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("expansion.filters.ownership")
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.Collection.Expansion.OwnershipFilter.accessibility)
 
             CollectionFilterBar(
                 selectedCardType: selectedCardType,

@@ -13,7 +13,7 @@ struct CollectionFilterBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PTLSpacing.md) {
             filterSection(title: L10n.Collection.filterCardType) {
-                HStack(spacing: PTLSpacing.xs) {
+                PTLChipFlow() {
                     PTLChip(
                         title: L10n.Collection.filterAll,
                         isSelected: selectedCardType == nil
@@ -36,7 +36,7 @@ struct CollectionFilterBar: View {
                     }
 
                     PTLChip(
-                        title: "Energy",
+                        title: String(localized: "card_type_energy"),
                         isSelected: selectedCardType == .energy
                     ) {
                         onSelectCardType(.energy)
@@ -45,7 +45,7 @@ struct CollectionFilterBar: View {
             }
 
             filterSection(title: L10n.Collection.filterTrainer) {
-                HStack(spacing: PTLSpacing.xs) {
+                PTLChipFlow() {
                     tagChip(title: L10n.Collection.filterSupporter, tag: .supporter)
                     tagChip(title: L10n.Collection.filterItem, tag: .item)
                     tagChip(title: L10n.Collection.filterStadium, tag: .stadium)
@@ -54,7 +54,7 @@ struct CollectionFilterBar: View {
             }
 
             filterSection(title: L10n.Collection.filterGameplay) {
-                HStack(spacing: PTLSpacing.xs) {
+                PTLChipFlow() {
                     tagChip(title: L10n.Collection.filterAbility, tag: .hasAbility)
                     tagChip(title: L10n.Collection.filterAttacks, tag: .hasAttack)
                     tagChip(title: L10n.Collection.filterHighDamage, tag: .highDamage)
@@ -74,10 +74,7 @@ struct CollectionFilterBar: View {
                 .foregroundStyle(appTheme.palette.textSecondary)
                 .textCase(.uppercase)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                content()
-                    .padding(.trailing, PTLSpacing.md)
-            }
+            content()
         }
     }
 
