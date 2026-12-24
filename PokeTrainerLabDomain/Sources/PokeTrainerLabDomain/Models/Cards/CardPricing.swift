@@ -15,6 +15,8 @@ public struct CardPricing: Sendable, Hashable, Identifiable, Codable {
     public let cardmarketProductIDsByPrinting: [String: Int]?
     /// Exact provider-supplied blueprint IDs for this printing, independent of BYOK.
     public let cardTraderBlueprintIDsByPrinting: [String: Int]?
+    /// Explicit unverified source association; nil for historical caches.
+    public let cardmarketIdentityUnverified: Bool?
 
     public init(
         variantID: String,
@@ -23,7 +25,8 @@ public struct CardPricing: Sendable, Hashable, Identifiable, Codable {
         refreshedAt: String? = nil,
         entries: [CardPriceEntry],
         cardmarketProductIDsByPrinting: [String: Int]? = nil,
-        cardTraderBlueprintIDsByPrinting: [String: Int]? = nil
+        cardTraderBlueprintIDsByPrinting: [String: Int]? = nil,
+        cardmarketIdentityUnverified: Bool? = nil
     ) {
         self.variantID = variantID
         self.language = language
@@ -32,6 +35,7 @@ public struct CardPricing: Sendable, Hashable, Identifiable, Codable {
         self.entries = entries
         self.cardmarketProductIDsByPrinting = cardmarketProductIDsByPrinting
         self.cardTraderBlueprintIDsByPrinting = cardTraderBlueprintIDsByPrinting
+        self.cardmarketIdentityUnverified = cardmarketIdentityUnverified
     }
 }
 
@@ -89,5 +93,45 @@ public struct CardPriceEntry: Sendable, Hashable, Codable {
         self.average1 = average1
         self.average7 = average7
         self.average30 = average30
+    }
+}
+
+
+/// Guards an unresolved Cardmarket product/printing association. A large
+/// disparity alone is not proof of an incorrect price: it warrants hiding
+/// an aggregate only when the catalog also contains a named promotional
+/// stamp, for which the marketplace has a separate product identity.
+public enum CardmarketPrintingSafety {
+    public static func isNamedPromoSibling(_ id: String, baseID: String) -> Bool {
+        guard id.hasPrefix(baseID + "__") else { return false }
+        let suffix = id.dropFirst(baseID.count + 2)
+        return suffix.split(separator: "+").contains {
+            $0.hasPrefix("stamp-") && $0 != "stamp-1st-edition"
+        }
+    }
+
+    /// The one-day average is a lower-confidence signal than verified
+    /// identity evidence. Require both the low and trend to disagree by
+    /// an order of magnitude; do not infer a corrected price from it.
+    public static func hasSuspectAggregate(_ entries: [CardPriceEntry]) -> Bool {
+        entries.contains { entry in
+            guard entry.market == .cardmarket,
+                  entry.variant == nil || entry.variant == "normal" || entry.variant == "standard",
+                  let low = entry.low, let trend = entry.trend, let daily = entry.average1,
+                  low.isFinite, trend.isFinite, daily.isFinite, daily > 0 else { return false }
+            return low / daily > 10 && trend / daily > 10
+        }
+    }
+
+    /// Remove only Cardmarket prices and links. Preserve other sources,
+    /// exact CardTrader mappings and timestamps. Empty IDs intentionally
+    /// disable the fallback from an older aggregate product ID.
+    public static func quarantine(_ pricing: CardPricing) -> CardPricing {
+        CardPricing(variantID: pricing.variantID, language: pricing.language,
+                    sourceProvider: pricing.sourceProvider, refreshedAt: pricing.refreshedAt,
+                    entries: pricing.entries.filter { $0.market != .cardmarket },
+                    cardmarketProductIDsByPrinting: [:],
+                    cardTraderBlueprintIDsByPrinting: pricing.cardTraderBlueprintIDsByPrinting,
+                    cardmarketIdentityUnverified: true)
     }
 }

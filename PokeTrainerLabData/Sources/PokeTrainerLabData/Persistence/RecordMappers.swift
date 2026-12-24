@@ -246,7 +246,8 @@ enum RecordMappers {
             sourceProvider: pricing.sourceProvider.rawValue,
             refreshedAt: pricing.refreshedAt,
             entriesJSON: encodeJSON(pricing.entries) ?? "[]",
-            cardmarketProductIDsJSON: encodeJSON(pricing.cardmarketProductIDsByPrinting),
+            cardmarketProductIDsJSON: pricing.cardmarketIdentityUnverified == true
+                ? encodeJSON(CardmarketIdentityState.unverified) : encodeJSON(pricing.cardmarketProductIDsByPrinting),
             cardTraderBlueprintIDsJSON: encodeJSON(pricing.cardTraderBlueprintIDsByPrinting)
         )
     }
@@ -255,6 +256,9 @@ enum RecordMappers {
         // A historical cache encoded both providers inside the Cardmarket
         // column. Modern columns are independent; an explicit empty map is
         // authoritative and must not be replaced with a legacy map.
+        let identityState = record.cardmarketProductIDsJSON.flatMap {
+            decodeJSON(CardmarketIdentityState.self, from: $0)
+        }
         let flatCardmarket = record.cardmarketProductIDsJSON.flatMap {
             decodeJSON([String: Int].self, from: $0)
         }
@@ -264,7 +268,7 @@ enum RecordMappers {
         let flatCardTrader = record.cardTraderBlueprintIDsJSON.flatMap {
             decodeJSON([String: Int].self, from: $0)
         }
-        return CardPricing(
+        let pricing = CardPricing(
             variantID: record.variantID,
             language: CardLanguage(identifier: record.language),
             sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
@@ -275,6 +279,13 @@ enum RecordMappers {
             cardTraderBlueprintIDsByPrinting: flatCardTrader ?? legacy?.cardTrader
                 ?? record.cardTraderBlueprintIDsJSON.map { _ in [:] }
         )
+        return identityState == .unverified ? CardmarketPrintingSafety.quarantine(pricing) : pricing
+    }
+
+    // An explicit JSON string state cannot be mistaken for a product ID
+    // dictionary by either current or older decoders. No schema change.
+    private enum CardmarketIdentityState: String, Codable {
+        case unverified = "unverified-printing"
     }
 
     private struct LegacyMarketplaceIDs: Decodable {

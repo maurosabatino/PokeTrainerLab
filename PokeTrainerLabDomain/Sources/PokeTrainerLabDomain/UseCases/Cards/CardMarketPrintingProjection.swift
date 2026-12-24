@@ -38,17 +38,16 @@ public struct CardMarketPrintingProjection: Sendable {
     public func rows(from pricing: CardPricing?, selection: MarketplaceCatalogSelection) -> [Row] {
         guard let pricing, pricing.variantID == baseID, pricing.language == language,
               pricing.sourceProvider == .tcgDex, base != nil else { return [] }
+        let safePricing = Self.unverifiedAggregate(pricing, variants: variants)
+            ? CardmarketPrintingSafety.quarantine(pricing) : pricing
         var result: [String: Row] = [:]
-        for entry in pricing.entries {
+        for entry in safePricing.entries {
             guard entry.market != .cardmarket || selection.isCardmarketEnabled,
                   Self.usableMetrics(entry) > 0,
                   let card = resolve(market: entry.market, label: entry.variant) else { continue }
-            if entry.market == .cardmarket,
-               let rawProduct = entry.productID, let product = Int(rawProduct),
-               let confirmed = pricing.cardmarketProductIDsByPrinting?[card.identity.variantID],
-               confirmed != product {
-                // A different product cannot inherit the price-guide bucket.
-                continue
+            if entry.market == .cardmarket, let map = safePricing.cardmarketProductIDsByPrinting {
+                guard let confirmed = map[card.identity.variantID], confirmed > 0,
+                      let rawProduct = entry.productID, Int(rawProduct) == confirmed else { continue }
             }
             let row = Row(card: card, entry: entry)
             if let old = result[row.id] {
@@ -66,13 +65,31 @@ public struct CardMarketPrintingProjection: Sendable {
         }
     }
 
+    private static func unverifiedAggregate(_ pricing: CardPricing, variants: [PokemonCard]) -> Bool {
+        CardmarketPrintingSafety.hasSuspectAggregate(pricing.entries)
+            && variants.contains {
+                $0.sourceMetadata.provider == .tcgDex
+                    && CardmarketPrintingSafety.isNamedPromoSibling($0.identity.variantID, baseID: pricing.variantID)
+            }
+    }
+
     /// Normalize historical provider buckets into the matching physical
     /// printing only for presentation. Distinct currencies, languages and
     /// conditions remain distinct series even for the same provider.
     public func history(
         from snapshots: [PriceSnapshot],
-        selection: MarketplaceCatalogSelection
+        selection: MarketplaceCatalogSelection,
+        pricing: CardPricing? = nil
     ) -> [PriceSnapshot] {
+        let suppressCardmarket = pricing.map {
+            $0.variantID == baseID && $0.language == language && $0.sourceProvider == .tcgDex
+                && ($0.cardmarketIdentityUnverified == true || Self.unverifiedAggregate($0, variants: variants))
+        } ?? variants.contains {
+            // While a mixed named-stamp group has no current pricing
+            // evidence, an old unscoped CM history is not safe to show.
+            $0.sourceMetadata.provider == .tcgDex
+                && CardmarketPrintingSafety.isNamedPromoSibling($0.identity.variantID, baseID: baseID)
+        }
         var result: [String: PriceSnapshot] = [:]
         for snapshot in snapshots {
             guard Self.positive(snapshot.amount) != nil else { continue }
@@ -84,7 +101,8 @@ public struct CardMarketPrintingProjection: Sendable {
                 }) else { continue }
                 card = exact
             case .tcgdexCardmarket, .tcgdexTCGplayer:
-                guard snapshot.source != .tcgdexCardmarket || selection.isCardmarketEnabled,
+                guard snapshot.source != .tcgdexCardmarket
+                        || (selection.isCardmarketEnabled && !suppressCardmarket),
                       snapshot.variantID == baseID,
                       snapshot.languageCode == language.identifier,
                       let match = resolve(

@@ -22,7 +22,7 @@ extension TCGDexMapper {
         guard !entries.isEmpty || productIDs != nil || blueprintIDs != nil else { return nil }
 
         let refreshedAt = entries.compactMap(\.updatedAt).max()
-        return CardPricing(
+        let result = CardPricing(
             variantID: baseVariantID,
             language: language,
             sourceProvider: .tcgDex,
@@ -31,6 +31,50 @@ extension TCGDexMapper {
             cardmarketProductIDsByPrinting: productIDs,
             cardTraderBlueprintIDsByPrinting: blueprintIDs
         )
+        return cardmarketIdentityUnverified(englishDetail) ? CardmarketPrintingSafety.quarantine(result) : result
+    }
+
+    /// Evidence refers to the same Cardmarket product, not just a label
+    /// supplied by TCGdex. If the ordinary reverse and a named stamp
+    /// receive contradictory standard/reverse price buckets, withhold the
+    /// Cardmarket association rather than guessing that IDs were swapped.
+    static func cardmarketIdentityUnverified(_ detail: TCGDexCardDetailDTO) -> Bool {
+        let variants = detail.variantsDetailed ?? []
+        func isNamedStamp(_ row: TCGDexVariantDetailDTO) -> Bool {
+            (row.stamp ?? []).contains { !$0.isEmpty && $0 != "1st-edition" }
+        }
+        let named = variants.filter(isNamedStamp)
+        guard !named.isEmpty, variants.contains(where: { !isNamedStamp($0) }) else { return false }
+        if let prices = detail.pricing?.cardmarket,
+           CardmarketPrintingSafety.hasSuspectAggregate(mapCardmarketPricing(prices)) {
+            return true
+        }
+        func hasReversePrices(_ dto: TCGDexCardmarketPricingDTO) -> Bool {
+            [dto.lowHolo, dto.trendHolo, dto.averageHolo, dto.average1Holo,
+             dto.average7Holo, dto.average30Holo].contains {
+                guard let value = $0 else { return false }
+                return value.isFinite && value > 0
+            }
+        }
+        let ordinaryReverse = variants.filter {
+            $0.type == "reverse" && ($0.stamp ?? []).isEmpty
+                && $0.subtype?.nonEmpty == nil && $0.foil?.nonEmpty == nil
+        }
+        return ordinaryReverse.contains { reverse in
+            guard let price = reverse.pricing?.cardmarket,
+                  let id = price.idProduct, id > 0,
+                  reverse.cardmarketIDSources == [id],
+                  !hasReversePrices(price) else { return false }
+            return named.contains { stamp in
+                guard let stampPrice = stamp.pricing?.cardmarket,
+                      let stampID = stampPrice.idProduct, stampID > 0, stampID != id,
+                      stamp.cardmarketIDSources == [stampID], hasReversePrices(stampPrice),
+                      variants.filter({ $0.cardmarketIDSources.contains(stampID) }).allSatisfy({
+                          isNamedStamp($0) && $0.type != "reverse"
+                      }) else { return false }
+                return true
+            }
+        }
     }
 
     static func mapCardmarketPricing(_ dto: TCGDexCardmarketPricingDTO) -> [CardPriceEntry] {
