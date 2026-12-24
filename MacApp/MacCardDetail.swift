@@ -36,29 +36,53 @@ struct MacCardInspector: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(selected.name).font(.title.bold()).accessibilityIdentifier("mac.inspector.cardName")
-                        Text("\(selected.setAbbreviation) · \(selected.collectorNumber.full)").foregroundStyle(.secondary)
-                    }
+                    Text("Dettaglio carta").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                     Spacer()
                     Button(action: onOpen) { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                         .help("Apri dettaglio completo")
                     Button(action: onClose) { Image(systemName: "xmark") }
                         .help("Chiudi inspector")
                 }
+                ZStack {
+                    GeometryReader { geo in
+                        MacCardArtwork(images: selected.images, maximumDimension: 120)
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .scaleEffect(1.35)
+                            .blur(radius: 40)
+                            .opacity(0.36)
+                            .overlay(.regularMaterial.opacity(0.25))
+                            .clipped()
+                    }.allowsHitTesting(false).accessibilityHidden(true)
+                    MacOpticalCard(card: selected)
+                        .frame(maxWidth: 250).padding(22)
+                        .onTapGesture(count: 2, perform: onOpen)
+                }
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(selected.name).font(.title2.weight(.semibold))
+                        .accessibilityIdentifier("mac.inspector.cardName")
+                    Text("\(selected.setAbbreviation) · \(selected.collectorNumber.full)")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if let detail, let mark = CardPrintingPresentation.raritySymbol(for: detail.card) {
+                        HStack(spacing: 5) {
+                            CardRarityMark(symbol: mark)
+                            Text(CardPrintingPresentation.rarityLabel(for: detail.card) ?? detail.card.rarity?.designation ?? "—")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Button("Apri dettaglio completo", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
+                    .buttonStyle(.bordered).frame(maxWidth: .infinity)
                 Picker("Sezione", selection: $tab) {
                     Text("Stampe").tag(MacDetailTab.printings); Text("Collezione").tag(MacDetailTab.collection)
                     Text("Gioco").tag(MacDetailTab.game); Text("Mercato").tag(MacDetailTab.market)
                 }.pickerStyle(.segmented).labelsHidden()
-                MacOpticalCard(card: selected).frame(maxWidth: 270).frame(maxWidth: .infinity)
-                    .onTapGesture(count: 2, perform: onOpen)
                 if let detail {
                     MacDetailPanels(model: model, detail: detail, tab: tab, onSelect: onSelect)
                 } else if let failure {
                     Text(failure).foregroundStyle(.secondary)
                 } else { ProgressView() }
-                Button("Apri dettaglio completo", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
-                    .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
             }.padding(18)
         }
         .navigationTitle("Carta")
@@ -239,8 +263,7 @@ struct MacDetailPanels: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.06)) }
+        .modifier(MacStudioPanel())
     }
 
     private var identity: some View {
@@ -322,7 +345,7 @@ struct MacDetailPanels: View {
                     LabeledContent(CardLanguage(identifier: language).localizedName, value: (owned.copiesByLanguage[language] ?? 0).formatted())
                 }
             }
-            Text("Archivio del Mac, non ancora sincronizzato con iPhone.").font(.caption).foregroundStyle(.secondary)
+            Text(model.cloudSyncEnabled ? model.cloudSyncStatusText : "Archivio locale del Mac.").font(.caption).foregroundStyle(.secondary)
         }
     }
 

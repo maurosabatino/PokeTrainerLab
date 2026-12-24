@@ -29,9 +29,9 @@ struct MacDeckBuilder: View {
     var body: some View {
         NavigationStack {
             HSplitView {
-                search.frame(minWidth: 250, idealWidth: 300)
-                canvas.frame(minWidth: 380, idealWidth: 610)
-                alternatives.frame(minWidth: 230, idealWidth: 290)
+                search.frame(minWidth: 250, idealWidth: 300).background(.regularMaterial)
+                canvas.frame(minWidth: 380, idealWidth: 610).background { MacStudioStage() }
+                alternatives.frame(minWidth: 230, idealWidth: 290).background(.regularMaterial)
             }
             .navigationTitle("Deck Builder")
             .toolbar {

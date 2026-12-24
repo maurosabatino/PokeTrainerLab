@@ -29,7 +29,6 @@ struct MacWorkspaceView: View {
     @State private var cloudRefreshTask: Task<Void, Never>?
     @State private var model = MacWorkspaceModel()
     @State private var artworkCache = MacArtworkCache()
-    @Environment(\.appTheme) private var theme
     @State private var destination: MacWorkspaceModel.Destination? = .home
     @State private var selectedCard: CardSummary?
     @State private var selectedPocket: PocketCard?
@@ -43,7 +42,7 @@ struct MacWorkspaceView: View {
     @State private var pickingImport = false
     @State private var importPlan: CollectionImportPlan?
     @State private var preparingImport = false
-    @State private var expandedLanguages: Set<CardLanguage> = [.italian]
+    @State private var expandedSidebarGroups: Set<String> = ["language.it-IT"]
     @AppStorage("mac.layout") private var layout = MacCatalogLayout.grid
     @AppStorage("mac.density") private var density = 156.0
     @AppStorage("mac.ownershipFilter") private var ownershipFilter = 0
@@ -174,15 +173,15 @@ struct MacWorkspaceView: View {
 
     private var workspace: some View {
         NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 205, ideal: 255, max: 320)
+            sidebar.navigationSplitViewColumnWidth(min: 205, ideal: 238, max: 320)
         } detail: {
-            content.background(theme.palette.background.opacity(0.72))
+            content.background { MacStudioStage() }
         }
         .navigationSplitViewStyle(.balanced)
         .inspector(isPresented: inspectorPresented) {
             inspector
-                .background(theme.palette.background.opacity(0.4))
-                .inspectorColumnWidth(min: 290, ideal: 340, max: 490)
+                .background(.regularMaterial)
+                .inspectorColumnWidth(min: 290, ideal: 355, max: 490)
         }
         .toolbar {
             if destination == .collection {
@@ -201,56 +200,7 @@ struct MacWorkspaceView: View {
     }
 
     private var sidebar: some View {
-        List(selection: $destination) {
-            Section {
-                Label("Home", systemImage: "house").tag(MacWorkspaceModel.Destination.home)
-            }
-            Section("Catalogo") {
-                ForEach([CardLanguage.italian, .japanese], id: \.self) { language in
-                    DisclosureGroup(isExpanded: Binding(get: { expandedLanguages.contains(language) }, set: { value in
-                        if value { expandedLanguages.insert(language) } else { expandedLanguages.remove(language) }
-                    })) {
-                        ForEach(model.groups[language] ?? []) { group in
-                            DisclosureGroup(group.series.name) {
-                                ForEach(group.sets) { set in
-                                    HStack(spacing: 7) {
-                                        MacRemoteArtwork(candidates: set.brandingURLCandidates, maximumDimension: 120, placeholder: "rectangle.stack")
-                                            .frame(width: 32, height: 22)
-                                        Text(set.name).lineLimit(1)
-                                    }
-                                    .tag(MacWorkspaceModel.Destination.expansion(set))
-                                    .accessibilityIdentifier("mac.set.\(set.code)")
-                                }
-                            }
-                        }
-                    } label: {
-                        Label(language == .italian ? "Internazionale" : "Giapponese",
-                              systemImage: language == .italian ? "globe.europe.africa" : "globe.asia.australia")
-                    }
-                }
-                DisclosureGroup {
-                    ForEach(model.pocketSections) { section in
-                        DisclosureGroup("Serie \(section.series)") {
-                            ForEach(section.sets) { set in
-                                HStack {
-                                    MacRemoteArtwork(candidates: set.logoCandidates, maximumDimension: 120, placeholder: "rectangle.stack")
-                                        .frame(width: 32, height: 22)
-                                    Text(set.name).lineLimit(1)
-                                }.tag(MacWorkspaceModel.Destination.pocket(set.code))
-                            }
-                        }
-                    }
-                } label: { Label("Pocket", systemImage: "iphone") }
-            }
-            Section("Workspace") {
-                Label("Collezione", systemImage: "books.vertical").tag(MacWorkspaceModel.Destination.collection)
-                Label("Mazzi", systemImage: "square.stack.3d.up").tag(MacWorkspaceModel.Destination.decks)
-                Label("Mercato", systemImage: "chart.line.uptrend.xyaxis").tag(MacWorkspaceModel.Destination.market)
-            }
-        }
-        .listStyle(.sidebar)
-        .accessibilityIdentifier("mac.sidebar")
-        .navigationTitle("Poké TrainerLab")
+        MacWorkspaceSidebar(model: model, destination: $destination, expandedSidebarGroups: $expandedSidebarGroups)
     }
 
     @ViewBuilder private var content: some View {
@@ -296,40 +246,71 @@ struct MacWorkspaceView: View {
         let owned = model.cards.filter { $0.variants.contains { model.copies($0) > 0 } }.count
         let variants = model.cards.reduce(0) { $0 + $1.variants.count }
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 18) {
-                MacRemoteArtwork(candidates: set.brandingURLCandidates, maximumDimension: 400, placeholder: "rectangle.stack")
-                    .frame(width: 132, height: 70)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(set.name).font(.largeTitle.bold()).lineLimit(2)
-                    Text([set.abbreviation, set.releaseDate, set.legalStandard ? "Standard" : nil].compactMap { $0 }.joined(separator: " · "))
-                        .foregroundStyle(.secondary)
-                    HStack(spacing: 16) {
-                        Label("\(model.cards.count) carte", systemImage: "rectangle.stack")
-                        Label("\(variants) finiture", systemImage: "sparkles")
-                        Label("\(owned) possedute", systemImage: "checkmark.circle")
-                    }.font(.caption).foregroundStyle(.secondary)
-                    ProgressView(value: Double(owned), total: Double(max(1, model.cards.count)))
-                        .tint(.accentColor).frame(maxWidth: 240)
-                    if set.expectedCardCount > 0 {
-                        Text("\(owned)/\(set.expectedCardCount) · checklist dichiarata")
-                            .font(.caption2).foregroundStyle(.secondary)
-                    }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) {
+                    expansionIdentity(set)
+                    Spacer(minLength: 12)
+                    Divider().frame(height: 74)
+                    expansionStatistics(owned: owned, total: model.cards.count, variants: variants,
+                                        expected: set.expectedCardCount)
                 }
-                Spacer(minLength: 0)
-            }.padding(20)
+                VStack(alignment: .leading, spacing: 14) {
+                    expansionIdentity(set)
+                    expansionStatistics(owned: owned, total: model.cards.count, variants: variants,
+                                        expected: set.expectedCardCount)
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
+            Divider()
             browser
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Cerca carte o artista")
         .navigationTitle(set.name)
     }
 
+    private func expansionIdentity(_ set: CardSet) -> some View {
+        HStack(spacing: 16) {
+            MacRemoteArtwork(candidates: set.brandingURLCandidates, maximumDimension: 400, placeholder: "rectangle.stack")
+                .frame(width: 112, height: 64)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(set.name).font(.title2.weight(.semibold)).lineLimit(2)
+                HStack(spacing: 7) {
+                    Text(set.abbreviation).font(.caption.weight(.semibold)).monospacedDigit()
+                        .padding(.horizontal, 6).padding(.vertical, 3)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                    Text([set.releaseDate, set.legalStandard ? "Standard" : nil].compactMap { $0 }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func expansionStatistics(owned: Int, total: Int, variants: Int, expected: Int) -> some View {
+        HStack(spacing: 15) {
+            MacStudioProgressRing(owned: owned, total: max(1, total))
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 14) {
+                    MacStudioMetric(title: "Carte", value: total)
+                    MacStudioMetric(title: "Possedute", value: owned)
+                    MacStudioMetric(title: "Finiture", value: variants)
+                }
+                if expected > 0 {
+                    Text("Checklist dichiarata: \(expected)").font(.caption2).foregroundStyle(.secondary)
+                }
+            }.fixedSize()
+        }
+    }
+
     private var collection: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(destination == .market ? "Mercato" : "La mia collezione").font(.largeTitle.bold())
+                Text(destination == .market ? "Mercato" : "La mia collezione").font(.title2.weight(.semibold))
                 Text("Archivio Mac locale · \(model.ownership.values.reduce(0) { $0 + $1.copiesCount }) copie")
                     .foregroundStyle(.secondary)
-            }.padding(20)
+            }.padding(24)
+            Divider()
             browser
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Cerca carte o artista")
@@ -341,7 +322,7 @@ struct MacWorkspaceView: View {
             HStack(spacing: 14) {
                 Picker("Vista", selection: $layout) {
                     ForEach(MacCatalogLayout.allCases, id: \.self) { item in Label(item.title, systemImage: item.icon).tag(item) }
-                }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 300)
+                }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 235)
                 Spacer(minLength: 4)
                 Menu {
                     Picker("Possesso", selection: $ownershipFilter) {
@@ -351,15 +332,19 @@ struct MacWorkspaceView: View {
                     Toggle("Prezzi Cardmarket", isOn: $cardmarketEnabled)
                 } label: { Label("Filtri", systemImage: "line.3.horizontal.decrease") }
                 if layout != .list {
-                    Slider(value: $density, in: 105...225).frame(width: 94)
-                        .accessibilityLabel("Dimensione carte")
+                    HStack(spacing: 6) {
+                        Image(systemName: "square.grid.3x3").font(.caption).foregroundStyle(.secondary)
+                        Slider(value: $density, in: 105...225).frame(width: 86)
+                            .accessibilityLabel("Dimensione carte")
+                        Image(systemName: "square.grid.2x2").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-            }.padding(.horizontal, 20)
+            }.padding(.horizontal, 20).padding(.vertical, 8)
             HStack {
                 Text("\(filteredCards.count) risultati").font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("mac.catalog.count")
                 Spacer()
-            }.padding(.horizontal, 20)
+            }.padding(.horizontal, 24)
             if filteredCards.isEmpty {
                 ContentUnavailableView("Nessuna carta", systemImage: "rectangle.stack")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -379,10 +364,10 @@ struct MacWorkspaceView: View {
                 }
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: density, maximum: density + 40), spacing: 14)], spacing: 17) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: density, maximum: density + 40), spacing: 20)], spacing: 22) {
                         ForEach(filteredCards) { group in tile(group) }
-                    }.padding(20)
-                }.background(layout == .binder ? Color.black.opacity(0.10) : .clear)
+                    }.padding(24)
+                }.background(layout == .binder ? Color.black.opacity(0.12) : .clear)
             }
         }.padding(.top, 5)
     }
@@ -392,22 +377,8 @@ struct MacWorkspaceView: View {
         let copies = group.variants.reduce(0) { $0 + model.copies($1) }
         let selected = selectedCard.map { CardPrintingIdentity(summary: $0) == group.id } ?? false
         return Button { selectedCard = card } label: {
-        VStack(alignment: .leading, spacing: 6) {
-            MacCardThumbnail(card: card)
-                .saturation((layout == .binder || grayMissing) && copies == 0 ? 0 : 1)
-                .opacity((layout == .binder || grayMissing) && copies == 0 ? 0.6 : 1)
-                .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
-            HStack {
-                Text(card.collectorNumber.numerator).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                Text(card.name).font(.caption.weight(.medium)).lineLimit(1)
-                Spacer(minLength: 2)
-                if copies > 0 { Text(copies.formatted()).font(.caption2.weight(.semibold)).padding(4).background(.tint.opacity(0.15), in: Circle()) }
-            }
-        }
-        .padding(7)
-        .background(selected ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.07), lineWidth: selected ? 2 : 1) }
-        .contentShape(Rectangle())
+            MacStudioCardTile(card: card, copies: copies, selected: selected,
+                              dimmed: (layout == .binder || grayMissing) && copies == 0)
         }
         .buttonStyle(.plain)
         .simultaneousGesture(TapGesture(count: 2).onEnded { open(card) })
@@ -420,8 +391,11 @@ struct MacWorkspaceView: View {
     private var home: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text("Poké TrainerLab").font(.largeTitle.bold())
-                Text("Il tuo spazio di allenamento e collezione.").foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("La tua raccolta").font(.largeTitle.weight(.semibold))
+                    Text("Esplora il catalogo, organizza le carte e prepara i tuoi mazzi.")
+                        .foregroundStyle(.secondary)
+                }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 205))], spacing: 16) {
                     dashboardTile("Carte internazionali", value: model.counts[CardLanguage.italian.identifier] ?? 0, icon: "globe.europe.africa")
                     dashboardTile("Carte giapponesi", value: model.counts[CardLanguage.japanese.identifier] ?? 0, icon: "globe.asia.australia")
@@ -449,13 +423,13 @@ struct MacWorkspaceView: View {
             Label(title, systemImage: icon).foregroundStyle(.secondary)
             Text(value.formatted()).font(.largeTitle.weight(.semibold)).monospacedDigit()
         }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+            .modifier(MacStudioPanel())
     }
 
     private var deckLibrary: some View {
         VStack(alignment: .leading) {
             HStack {
-                Text("Mazzi").font(.largeTitle.bold())
+                Text("Mazzi").font(.title2.weight(.semibold))
                 Spacer()
                 Button("Nuovo mazzo", systemImage: "plus") {
                     newDeck = true; deckEditor = Deck(name: "Nuovo mazzo")
@@ -485,7 +459,7 @@ struct MacWorkspaceView: View {
                 HStack {
                     MacRemoteArtwork(candidates: set.logoCandidates).frame(width: 120, height: 65)
                     VStack(alignment: .leading) {
-                        Text(set.name).font(.largeTitle.bold())
+                        Text(set.name).font(.title2.weight(.semibold))
                         Text("\(set.code) · \(set.cardCount) carte digitali").foregroundStyle(.secondary)
                     }
                 }.padding(20)
@@ -495,6 +469,8 @@ struct MacWorkspaceView: View {
                             Button { selectedPocket = card } label: {
                                 VStack {
                                     MacRemoteArtwork(candidates: card.imageCandidates).aspectRatio(63 / 88, contentMode: .fit)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .shadow(color: .black.opacity(0.18), radius: 5, y: 3)
                                     Text("\(card.numberLabel) · \(card.name)").font(.caption).lineLimit(1)
                                 }
                             }.buttonStyle(.plain).padding(5)
