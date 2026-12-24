@@ -68,6 +68,20 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
         ))
     }
 
+    /// One actor-isolated load and write. Unlike saveAll, never overwrites
+    /// an existing local deck; a repeat bootstrap is a no-op.
+    public func insertMissingCloudDecks(_ decks: [Deck]) async throws -> Int {
+        let envelope = try loadEnvelope()
+        var ids = Set(envelope.decks.map(\.id))
+        let missing = decks.filter { ids.insert($0.id).inserted }
+        guard !missing.isEmpty else { return 0 }
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: (envelope.decks + missing).sorted { $0.name < $1.name },
+            notes: envelope.notes
+        ))
+        return missing.count
+    }
+
     public func delete(id: Deck.ID) async throws {
         try await deleteAll(ids: [id])
     }

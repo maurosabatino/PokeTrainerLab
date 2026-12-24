@@ -69,10 +69,15 @@ public enum UserDataSyncAvailability: Sendable, Hashable {
 
 /// Boundary the CloudKit provider implements. The engine only touches the
 /// provider after the user opted in; nothing is uploaded before that.
-public protocol UserDataSyncProvider: Sendable {
+public protocol UserDataSyncReadProvider: Sendable {
     func availability() async -> UserDataSyncAvailability
-    func push(_ records: [SyncRecordEnvelope]) async throws
     func pull(since: Date?) async throws -> [SyncRecordEnvelope]
+}
+
+/// The read-only bootstrap receives only the parent capability. It cannot
+/// upload even accidentally and does not create sync state/tombstones.
+public protocol UserDataSyncProvider: UserDataSyncReadProvider {
+    func push(_ records: [SyncRecordEnvelope]) async throws
 }
 
 /// Honest sync state for Settings: off, unavailable with a reason, idle with

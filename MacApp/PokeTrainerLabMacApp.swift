@@ -42,7 +42,7 @@ private struct MacSettings: View {
             }
             Section("Archivio") {
                 Label("Dati locali separati da iPhone", systemImage: "externaldrive")
-                Text("La sincronizzazione iCloud verrà attivata dopo una verifica dedicata.").font(.caption).foregroundStyle(.secondary)
+                Text("Apri Home → iCloud per leggere e importare solo i dati mancanti. La sincronizzazione bidirezionale resta disattivata.").font(.caption).foregroundStyle(.secondary)
             }
         }.formStyle(.grouped).frame(width: 480).padding(10)
     }

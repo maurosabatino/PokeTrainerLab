@@ -38,11 +38,17 @@ test:
 	xcodebuild test -scheme $(PROJECT_NAME) CODE_SIGNING_ALLOWED=NO -destination '$(DESTINATION)'
 
 # Native macOS app: local ad-hoc signing, no iOS installation or CloudKit access.
-.PHONY: mac-build mac-run mac-test
+.PHONY: mac-build mac-run mac-test mac-cloud-build
 mac-build: generate
 	xcodebuild build -project $(PROJECT_NAME).xcodeproj -scheme $(MAC_SCHEME) \
 		-configuration $(MAC_CONFIGURATION) -destination 'platform=macOS' \
-		-derivedDataPath $(MAC_DERIVED_DATA) CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+		-derivedDataPath $(MAC_DERIVED_DATA) CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS=
+
+# Real Apple Development signature for opt-in CloudKit preview only.
+mac-cloud-build: generate
+	xcodebuild build -project $(PROJECT_NAME).xcodeproj -scheme $(MAC_SCHEME) \
+		-configuration $(MAC_CONFIGURATION) -destination 'platform=macOS' \
+		-derivedDataPath $(MAC_DERIVED_DATA) -allowProvisioningUpdates
 
 mac-run: mac-build
 	open $(MAC_APP)
@@ -51,7 +57,7 @@ mac-test: generate
 	xcodebuild test -project $(PROJECT_NAME).xcodeproj -scheme $(MAC_SCHEME) \
 		-configuration $(MAC_CONFIGURATION) -destination 'platform=macOS' \
 		-derivedDataPath $(MAC_DERIVED_DATA) -parallel-testing-enabled NO \
-		CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+		CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS=
 
 # Release on a physical device (performance checks must run optimized,
 # never Debug): `make devices` lists paired devices and their identifiers,

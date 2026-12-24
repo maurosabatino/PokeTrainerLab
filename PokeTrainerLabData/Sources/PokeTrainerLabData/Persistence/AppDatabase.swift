@@ -93,6 +93,13 @@ public final class AppDatabase: @unchecked Sendable {
         public let hasSymbol: Bool
     }
 
+    /// Lightweight identity-only projection for read-only restore diagnostics.
+    public func catalogVariantIDs() async throws -> Set<String> {
+        try await dbWriter.read { db in
+            Set(try String.fetchAll(db, sql: "SELECT DISTINCT variant_id FROM pokemon_card"))
+        }
+    }
+
     public func cardCount(language: String) async throws -> Int {
         try await dbWriter.read {
             try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM pokemon_card WHERE language = ?", arguments: [language]) ?? 0

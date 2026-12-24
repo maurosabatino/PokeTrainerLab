@@ -108,6 +108,8 @@ targets:
         product: PokeTrainerLabData
     sources:
       - path: MacApp
+        excludes:
+          - PokeTrainerLabMac.entitlements
       - path: PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Tokens/PTLColors.swift
       - path: PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Tokens/ThemeRegistry.swift
       - path: PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Tokens/AppTheme.swift
@@ -128,6 +130,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         MACOSX_DEPLOYMENT_TARGET: 14.0
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: MacApp/PokeTrainerLabMac.entitlements
         DEVELOPMENT_TEAM: 8CA7MUH5E9
     scheme:
       testTargets:

@@ -67,6 +67,15 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         return envelopes.filter { $0.updatedAt > since }
     }
 
+    fileprivate func pullStrictSnapshot(since: Date?) async throws -> [SyncRecordEnvelope] {
+        let records = try await fetchAllRecords()
+        let knownRecords = records.filter { $0.recordType == Self.recordType }
+        let envelopes = knownRecords.compactMap(Self.envelope(from:))
+        guard envelopes.count == knownRecords.count else { throw CloudKitReadOnlySnapshotError.malformedRecord }
+        guard let since else { return envelopes }
+        return envelopes.filter { $0.updatedAt > since }
+    }
+
     // MARK: - Record mapping (internal for tests)
 
     static func record(from envelope: SyncRecordEnvelope, zoneID: CKRecordZone.ID) -> CKRecord {
@@ -195,8 +204,9 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         let collector = ZoneChangesCollector()
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ZoneChangesPage, Error>) in
             operation.recordWasChangedBlock = { _, result in
-                if case .success(let record) = result {
-                    collector.append(record)
+                switch result {
+                case .success(let record): collector.append(record)
+                case .failure(let error): collector.fail(error)
                 }
             }
             operation.recordZoneFetchResultBlock = { _, result in
@@ -213,16 +223,21 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
             operation.fetchRecordZoneChangesResultBlock = { result in
                 switch result {
                 case .success:
-                    // A zone that does not exist yet means nothing was ever
-                    // pushed; the fetch result block already reported it.
-                    continuation.resume(returning: collector.page)
+                    // An operation reporting success can still contain a
+                    // per-zone or per-record failure. Never treat that as a
+                    // complete snapshot (particularly not an empty cloud).
+                    if let failure = collector.error {
+                        if token == nil, let ckError = failure as? CKError, ckError.code == .zoneNotFound {
+                            continuation.resume(returning: ZoneChangesPage(records: [], changeToken: nil, moreComing: false))
+                        } else { continuation.resume(throwing: failure) }
+                    } else { continuation.resume(returning: collector.page) }
                 case .failure(let error):
-                    if let ckError = error as? CKError, ckError.code == .zoneNotFound {
+                    if token == nil, let ckError = error as? CKError, ckError.code == .zoneNotFound {
                         continuation.resume(returning: ZoneChangesPage(
                             records: [], changeToken: nil, moreComing: false
                         ))
                     } else {
-                        continuation.resume(throwing: collector.failure ?? error)
+                        continuation.resume(throwing: collector.error ?? error)
                     }
                 }
             }
@@ -237,7 +252,12 @@ private final class ZoneChangesCollector: @unchecked Sendable {
     private var records: [CKRecord] = []
     private var changeToken: CKServerChangeToken?
     private var moreComing = false
-    private(set) var failure: Error?
+    private var failure: Error?
+    var error: Error? {
+        lock.lock()
+        defer { lock.unlock() }
+        return failure
+    }
 
     func append(_ record: CKRecord) {
         lock.lock()
@@ -254,7 +274,7 @@ private final class ZoneChangesCollector: @unchecked Sendable {
 
     func fail(_ error: Error) {
         lock.lock()
-        failure = error
+        if failure == nil { failure = error }
         lock.unlock()
     }
 
@@ -273,4 +293,18 @@ private extension Array {
             Array(self[$0..<Swift.min($0 + size, count)])
         }
     }
+}
+
+/// Structurally read-only provider: no modify operation, no push method.
+public struct CloudKitReadOnlySnapshotProvider: UserDataSyncReadProvider {
+    private let provider: CloudKitUserDataSyncProvider
+    public init(containerIdentifier: String = CloudKitUserDataSyncProvider.containerIdentifier) {
+        provider = CloudKitUserDataSyncProvider(containerIdentifier: containerIdentifier)
+    }
+    public func availability() async -> UserDataSyncAvailability { await provider.availability() }
+    public func pull(since: Date?) async throws -> [SyncRecordEnvelope] { try await provider.pullStrictSnapshot(since: since) }
+}
+public enum CloudKitReadOnlySnapshotError: Error, LocalizedError {
+    case malformedRecord
+    public var errorDescription: String? { "Snapshot CloudKit incompleto: record con struttura non valida." }
 }

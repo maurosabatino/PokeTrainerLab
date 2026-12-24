@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Security
 import PokeTrainerLabData
 import PokeTrainerLabDomain
 
@@ -62,6 +63,10 @@ final class MacWorkspaceModel {
     var selectionError: String?
     private(set) var counts: [String: Int] = [:]
     private(set) var writing = false
+    private(set) var cloudPlan: UserDataBootstrapPlan?
+    private(set) var cloudBusy = false
+    private(set) var cloudError: String?
+    private(set) var cloudResult: UserDataBootstrapResult?
     private var services: Services?
     private var startInProgress = false
     private let pocket = BundledPocketCatalogRepository()
@@ -69,7 +74,7 @@ final class MacWorkspaceModel {
     private struct Services: Sendable {
         let cards: any CardRepository
         let sets: any CardSetRepository
-        let decks: any DeckRepository
+        let decks: FileDeckRepository
         let ownership: any CardOwnershipRepository
         let pricing: any CardPricingRepository
         let priceProvider: TCGDexCardPricingProvider
@@ -156,6 +161,73 @@ final class MacWorkspaceModel {
             from: pricing, selection: MarketplaceCatalogSelection(isCardTraderEnabled: false, isCardmarketEnabled: cardmarket))
         try Task.checkCancellation()
         return Detail(card: card, variants: variants, reprints: reprints, priceRows: rows)
+    }
+
+    private static func hasCloudEntitlement() -> Bool {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let containers = SecTaskCopyValueForEntitlement(task, "com.apple.developer.icloud-container-identifiers" as CFString, nil) as? [String],
+              let services = SecTaskCopyValueForEntitlement(task, "com.apple.developer.icloud-services" as CFString, nil) as? [String] else { return false }
+        return containers.contains(CloudKitUserDataSyncProvider.containerIdentifier) && services.contains("CloudKit")
+    }
+
+    /// Explicit action only. Reports are aggregates; neither the private
+    /// payloads nor CloudKit account identifiers are exported.
+    func prepareCloudPreview() async {
+        guard let services, !cloudBusy, !writing else { return }
+        cloudBusy = true; defer { cloudBusy = false }
+        cloudError = nil; cloudPlan = nil
+        do {
+            guard Self.hasCloudEntitlement() else {
+                throw MacCloudPreviewError.unsigned
+            }
+            let localDecks = try await services.decks.decks()
+            let localOwnership = try await services.ownership.ownerships()
+            let ids = try await services.database.catalogVariantIDs()
+            let reader = UserDataReadOnlyBootstrap(provider: CloudKitReadOnlySnapshotProvider())
+            let plan = try await reader.preview(localDecks: localDecks, localOwnership: localOwnership, catalogVariantIDs: ids)
+            try Task.checkCancellation()
+            cloudPlan = plan
+            try writeCloudDiagnostic(report: plan.report, error: nil)
+        } catch {
+            if Task.isCancelled { return }
+            cloudError = error.localizedDescription
+            try? writeCloudDiagnostic(report: nil, error: error.localizedDescription)
+        }
+    }
+
+    func importCloudMissing() async {
+        guard let services, let plan = cloudPlan, !cloudBusy, !writing else { return }
+        cloudBusy = true; writing = true
+        do {
+            cloudResult = try await UserDataReadOnlyBootstrap.importMissing(plan, deckRepository: services.decks, database: services.database)
+            ownership = try await services.ownership.ownerships().dictionaryByVariantID()
+            decks = try await services.decks.decks()
+        } catch { cloudError = error.localizedDescription }
+        writing = false; cloudBusy = false
+        if cloudError == nil { await prepareCloudPreview() }
+    }
+
+    private struct CloudDiagnostic: Codable {
+        let checkedAt: Date
+        let environment: String
+        let status: String
+        let report: UserDataBootstrapReport?
+        let error: String?
+    }
+    private func writeCloudDiagnostic(report: UserDataBootstrapReport?, error: String?) throws {
+        let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                               appropriateFor: nil, create: true).appendingPathComponent("PokeTrainerLabMac")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        let diagnostic = CloudDiagnostic(checkedAt: Date(), environment: "Development",
+                                         status: error == nil ? "read-only" : "failed", report: report, error: error)
+        try encoder.encode(diagnostic).write(to: root.appendingPathComponent("CloudPreview.json"), options: .atomic)
+    }
+
+    private enum MacCloudPreviewError: LocalizedError {
+        case unsigned
+        var errorDescription: String? { "Questa build non dispone della firma CloudKit. Usa make mac-cloud-build." }
     }
 
     func refreshPrice(for summary: CardSummary) async throws {
@@ -246,7 +318,8 @@ final class MacWorkspaceModel {
     }
 
     func save(_ session: DeckEditingSession, new: Bool) async throws {
-        guard let services else { return }
+        guard let services, !writing else { throw CocoaError(.fileWriteUnknown) }
+        writing = true; defer { writing = false }
         let current = try await services.decks.deck(id: session.original.id)
         guard new ? current == nil : current == session.original else {
             throw CocoaError(.fileWriteFileExists)

@@ -42,3 +42,21 @@ Build macOS Debug riuscita. Build iOS QA Release riuscita durante le modifiche c
 
 - Inspector contestuale: `NavigationSplitView` a due colonne + `.inspector(isPresented:)` nativo. Nessuna colonna a destra senza carta selezionata; chiusura esplicita nella toolbar e nello stesso inspector, selezione azzerata solo alla chiusura o cambio destinazione.
 - Ricerca: il parser SPM condiviso riconosce codice/sigla + numero esatto (ad es. PAR 183, PAR-183, SV04 0183); verificato su iOS QA con Crustle e riutilizzato nel catalogo/editor desktop.
+
+## iCloud: prima fase, bootstrap in sola lettura
+
+Il target macOS dichiara lo stesso container `iCloud.com.maurosabatino.poketrainerlab`, separatamente dall'App ID iOS e senza App Group iOS. Firma Apple Development e ambiente Development esplicito:
+
+```sh
+make mac-cloud-build
+# Opt-in diagnostico: apertura dell'anteprima, nessun push.
+open -n build/MacNative/Build/Products/Debug/PokeTrainerLabMac.app --args --icloud-readonly-preview
+```
+
+`make mac-build` e `make mac-test` mantengono la firma ad hoc e rimuovono l'entitlement cloud **solo per queste build**: il runtime controlla il capability prima di inizializzare CKContainer. La firma reale è obbligatoria per il test cloud.
+
+**Flusso nell'app:** Home → iCloud · Anteprima in sola lettura → Verifica iCloud. Il reader SPM ha solo `availability` e `pull`, senza capability di push. Le pagine CloudKit con errore parziale non vengono considerate snapshot completi. Il confronto valida gli stessi envelope del motore iOS e mostra conteggi aggregati (mazzi, copie, varianti, conflitti, orfani catalogo, tombstone e altri kind). Il report locale `CloudPreview.json` contiene solo aggregati e stato, nessun nome, ID o payload. La copia locale è separata e richiede conferma esplicita: aggiunge mazzi/ownership mancanti, ricontrolla l'esistenza nella scrittura, ignora i tombstone e non sovrascrive i dati esistenti. Non salva last-synced state e non avvia il motore bidirezionale.
+
+**Verifica:** 24 test Swift Testing (bootstrap, CloudSync ed engine) verdi, incluso il caso di correzione timestamp futuro; build Mac con Apple Development riuscita. L'ultima sync dell'iPhone è stata verificata dal solo stato aggregato (nessun dato personale committato). La lettura CloudKit Mac fallisce con `Invalid bundle ID for container` anche con profilo Mac rigenerato; una build di prova con lo stesso bundle ID iOS ha ricevuto lo stesso errore e non è stata adottata. Mac mantiene il proprio App ID. Apple documenta il controllo dell'associazione in [TN3164](https://developer.apple.com/documentation/technotes/tn3164-debugging-the-synchronization-of-nspersistentcloudkitcontainer). Verificare nel Developer Portal: Identifiers → App ID Mac → iCloud → Edit → container esistente; salvare l'associazione corretta, non crearne uno nuovo. I dati iPhone non sono stati modificati.
+
+**Gate per la fase bidirezionale:** autorizzazione server verificata, confronto snapshot con iPhone, import esplicito + verifica di convergenza; test su copie controllate e verifica identità account, conflitti concorrenti, revisioni CloudKit e tombstone, prima di dare all'app Mac qualunque capability di scrittura remota. Nessuna cancellazione o upload automatico in questa beta.

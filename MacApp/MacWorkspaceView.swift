@@ -34,6 +34,8 @@ struct MacWorkspaceView: View {
     @State private var selectedDeck: Deck?
     @State private var deckEditor: Deck?
     @State private var newDeck = false
+    @State private var showingCloudPreview = false
+    @State private var didRunProbe = false
     @State private var pickingImport = false
     @State private var importPlan: CollectionImportPlan?
     @State private var preparingImport = false
@@ -102,7 +104,19 @@ struct MacWorkspaceView: View {
             }
         }
         .environment(\.macArtworkCache, artworkCache)
-        .task { await model.start() }
+        .sheet(isPresented: $showingCloudPreview) {
+            MacCloudPreviewView(model: model)
+                .interactiveDismissDisabled(model.cloudBusy)
+        }
+        .task {
+            await model.start()
+            // Explicit QA entry point; no implicit cloud access on ordinary launches.
+            if ProcessInfo.processInfo.arguments.contains("--icloud-readonly-preview"), !didRunProbe {
+                didRunProbe = true
+                showingCloudPreview = true
+                await model.prepareCloudPreview()
+            }
+        }
         .task(id: destination) {
             selectedCard = nil; selectedDeck = nil; selectedPocket = nil; query = ""
             await model.load(destination)
@@ -390,7 +404,10 @@ struct MacWorkspaceView: View {
                         }.padding(8)
                     }.buttonStyle(.plain).accessibilityIdentifier("mac.home.set.\(set.code)")
                 }
-                Label("I dati personali Mac sono locali: iCloud non è ancora attivo.", systemImage: "externaldrive").font(.caption).foregroundStyle(.secondary)
+                Button("iCloud · Anteprima in sola lettura", systemImage: "icloud.and.arrow.down") {
+                    showingCloudPreview = true
+                }.buttonStyle(.borderedProminent)
+                Text("I dati personali del Mac restano locali. L’anteprima non scrive su iCloud.").font(.caption).foregroundStyle(.secondary)
             }.padding(28)
         }.navigationTitle("Home")
     }
