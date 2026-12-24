@@ -4,7 +4,7 @@ import PokeTrainerLabDesignSystem
 
 struct SearchView: View {
     @Environment(\.appTheme) private var appTheme
-    @State private var hasRequestedSearch = false
+    @State private var hasRequestedSearch: Bool
     @State private var viewModel: SearchViewModel
     @State private var isFiltersPresented = false
     @State private var isScannerPresented = false
@@ -33,8 +33,12 @@ struct SearchView: View {
         personalEventReminderScheduler: (any EventReminderScheduler)? = nil,
         logger: AppLogger? = nil,
         offlineDownloads: OfflineDownloadManager? = nil,
-        onClose: (() -> Void)? = nil
+        onClose: (() -> Void)? = nil,
+        illustrator: String? = nil
     ) {
+        // Scoped navigation is active before the first render. Starting it
+        // from onChange(initial:) would restart/cancel its initial load.
+        _hasRequestedSearch = State(initialValue: illustrator?.normalizedForSearch.isEmpty == false)
         _viewModel = State(
             initialValue: SearchViewModel(
                 cardRepository: cardRepository,
@@ -43,7 +47,8 @@ struct SearchView: View {
                 banListRepository: banListRepository,
                 deckRepository: deckRepository,
                 personalEventRepository: personalEventRepository,
-                logger: logger
+                logger: logger,
+                illustrator: illustrator
             )
         )
         self.cardRepository = cardRepository
@@ -59,36 +64,44 @@ struct SearchView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(L10n.Common.Tab.search)
-                .navigationBarTitleDisplayMode(.inline)
-                .searchable(
-                    text: Bindable(viewModel).searchText,
-                    placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: L10n.Search.prompt
-                )
-                .toolbar {
-                    if let onClose {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(action: onClose) {
-                                Image(systemName: "xmark")
-                            }
-                            .accessibilityLabel(L10n.Common.cancel)
+        if viewModel.illustrator != nil {
+            searchContent
+        } else {
+            NavigationStack { searchContent }
+        }
+    }
+
+    private var searchContent: some View {
+        content
+            .navigationTitle(viewModel.illustrator ?? L10n.Common.Tab.search)
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(
+                text: Bindable(viewModel).searchText,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: viewModel.illustrator == nil ? L10n.Search.prompt : L10n.Search.artistPrompt
+            )
+            .toolbar {
+                if let onClose {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(action: onClose) {
+                            Image(systemName: "xmark")
                         }
+                        .accessibilityLabel(L10n.Common.cancel)
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        filterButton
-                    }
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                    ToolbarItem(placement: .topBarTrailing) {
-                        AppOverflowMenu {
-                            PTLLayoutPicker(
-                                layout: $layout,
-                                viewLabel: L10n.Common.view,
-                                listLabel: L10n.Common.layoutList,
-                                gridLabel: L10n.Common.layoutGrid
-                            )
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    filterButton
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    AppOverflowMenu {
+                        PTLLayoutPicker(
+                            layout: $layout,
+                            viewLabel: L10n.Common.view,
+                            listLabel: L10n.Common.layoutList,
+                            gridLabel: L10n.Common.layoutGrid
+                        )
+                        if viewModel.illustrator == nil {
                             Button {
                                 isScannerPresented = true
                             } label: {
@@ -97,38 +110,38 @@ struct SearchView: View {
                         }
                     }
                 }
-                .sheet(isPresented: $isScannerPresented) {
-                    CardScannerView(
-                        cardRepository: cardRepository,
-                        cardOwnershipRepository: cardOwnershipRepository,
-                        deckRepository: deckRepository,
-                        preferredLanguage: userProfileRepository?.load().cardLanguage,
-                        logger: logger
-                    )
-                }
-                .sheet(isPresented: $isFiltersPresented) {
-                    SearchFilterSheet(
-                        activeFiltersCount: viewModel.activeFiltersCount,
-                        selectedCardType: viewModel.selectedCardType,
-                        selectedTags: viewModel.selectedTags,
-                        selectedFormatFilter: viewModel.selectedFormatFilter,
-                        onSelectCardType: viewModel.selectCardType,
-                        onToggleTag: viewModel.toggleTag,
-                        onSelectFormatFilter: viewModel.selectFormatFilter,
-                        onResetFilters: viewModel.resetFilters
-                    )
-                }
-                .onChange(of: viewModel.isSearchActive, initial: true) { _, isActive in
-                    if isActive { hasRequestedSearch = true }
-                }
-                .task(id: hasRequestedSearch) {
-                    if hasRequestedSearch { await viewModel.load() }
-                }
-                .task(id: viewModel.criteria) { await viewModel.updateResults() }
-                .task(id: visibleOwnershipVariantIDs) {
-                    await loadOwnedCopies(for: visibleOwnershipVariantIDs)
-                }
-        }
+            }
+            .sheet(isPresented: $isScannerPresented) {
+                CardScannerView(
+                    cardRepository: cardRepository,
+                    cardOwnershipRepository: cardOwnershipRepository,
+                    deckRepository: deckRepository,
+                    preferredLanguage: userProfileRepository?.load().cardLanguage,
+                    logger: logger
+                )
+            }
+            .sheet(isPresented: $isFiltersPresented) {
+                SearchFilterSheet(
+                    activeFiltersCount: viewModel.activeFiltersCount,
+                    selectedCardType: viewModel.selectedCardType,
+                    selectedTags: viewModel.selectedTags,
+                    selectedFormatFilter: viewModel.selectedFormatFilter,
+                    onSelectCardType: viewModel.selectCardType,
+                    onToggleTag: viewModel.toggleTag,
+                    onSelectFormatFilter: viewModel.selectFormatFilter,
+                    onResetFilters: viewModel.resetFilters
+                )
+            }
+            .onChange(of: viewModel.isSearchActive, initial: true) { _, isActive in
+                if isActive { hasRequestedSearch = true }
+            }
+            .task(id: hasRequestedSearch) {
+                if hasRequestedSearch { await viewModel.load() }
+            }
+            .task(id: viewModel.criteria) { await viewModel.updateResults() }
+            .task(id: visibleOwnershipVariantIDs) {
+                await loadOwnedCopies(for: visibleOwnershipVariantIDs)
+            }
     }
 
     @ViewBuilder
@@ -154,7 +167,9 @@ struct SearchView: View {
                         PTLStateContent(
                             kind: .noResults,
                             title: L10n.Common.noResultsTitle,
-                            message: L10n.Common.noResultsMessage(query: viewModel.searchText)
+                            message: L10n.Common.noResultsMessage(
+                                query: viewModel.searchText.isEmpty ? (viewModel.illustrator ?? "") : viewModel.searchText
+                            )
                         )
                     )
                 }
@@ -330,9 +345,17 @@ struct SearchView: View {
                         cardCell(card)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("search.result.\(card.id)")
                 }
             }
             .padding(layout == .grid ? PTLCardGridLayout.screenInset : PTLSpacing.screen)
+            if viewModel.illustrator != nil, viewModel.isCardResultsTruncated {
+                Button(L10n.Search.showMore) { viewModel.showMoreArtistResults() }
+                    .buttonStyle(.glass)
+                    .disabled(viewModel.isSearching)
+                    .padding(PTLSpacing.md)
+                    .accessibilityIdentifier("search.artist.showMore")
+            }
         }
         .background(appTheme.palette.background)
         .scrollDismissesKeyboard(.interactively)
@@ -430,9 +453,9 @@ struct SearchView: View {
     private var resultsCountBanner: some View {
         Text(
             viewModel.isCardResultsTruncated
-                ? L10n.Search.resultsTruncated(
-                    shown: viewModel.results.count, total: viewModel.totalCardResults
-                )
+                ? (viewModel.illustrator == nil
+                    ? L10n.Search.resultsTruncated(shown: viewModel.results.count, total: viewModel.totalCardResults)
+                    : L10n.Search.resultsShowing(shown: viewModel.results.count, total: viewModel.totalCardResults))
                 : L10n.Search.resultsCount(viewModel.totalCardResults)
         )
             .font(.caption.weight(.medium))
@@ -440,6 +463,7 @@ struct SearchView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, PTLSpacing.xs)
             .background(.regularMaterial)
+            .accessibilityIdentifier("search.results.count")
     }
 
     private var filterButton: some View {

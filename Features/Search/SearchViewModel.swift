@@ -13,7 +13,14 @@ final class SearchViewModel {
     nonisolated static let expansionResultsLimit = 24
     nonisolated static let globalResultsLimitPerSection = 5
 
-    var searchText = ""
+    var searchText = "" {
+        didSet { if searchText != oldValue { resultLimit = Self.cardResultsLimit } }
+    }
+
+    /// A link from a card fixes the artist identity; ordinary text/format
+    /// filters then refine only that artist's cards. Pages are incremental.
+    let illustrator: String?
+    private(set) var resultLimit = SearchViewModel.cardResultsLimit
 
     var selectedCardType: CardType?
 
@@ -51,7 +58,7 @@ final class SearchViewModel {
     }
 
     var isSearchActive: Bool {
-        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hasActiveFilters
+        illustrator != nil || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hasActiveFilters
     }
 
     @ObservationIgnored private var cardCatalog = CardSearchCatalog.empty
@@ -80,8 +87,10 @@ final class SearchViewModel {
         deckRepository: DeckRepository? = nil,
         personalEventRepository: PersonalEventRepository? = nil,
         debounceDuration: Duration = .milliseconds(180),
-        logger: AppLogger? = nil
+        logger: AppLogger? = nil,
+        illustrator: String? = nil
     ) {
+        self.illustrator = illustrator.flatMap { $0.normalizedForSearch.isEmpty ? nil : $0 }
         self.cardRepository = cardRepository
         self.cardSetRepository = cardSetRepository
         self.userProfileRepository = userProfileRepository
@@ -99,6 +108,13 @@ final class SearchViewModel {
         defer { isLoading = false }
 
         do {
+            if let illustrator {
+                cardCatalog = try await Self.loadArtistCatalog(from: cardRepository, illustrator: illustrator)
+                try Task.checkCancellation()
+                await updateResults(debounce: false)
+                return
+            }
+
             // The common case of opening an expansion or deck by name
             // should not wait for the full gameplay-text card index.
             async let catalog = Self.loadCatalog(from: cardRepository)
@@ -140,6 +156,41 @@ final class SearchViewModel {
         let interval = PerformanceSignpost.begin("SearchIndexBuild")
         defer { PerformanceSignpost.end("SearchIndexBuild", interval) }
         return try await repository.searchCatalog()
+    }
+
+    /// Scan lightweight summaries once, then decode only exact artist rows.
+    /// Keep composite identities when the same storage ID spans languages.
+    private nonisolated static func loadArtistCatalog(
+        from repository: any CardRepository, illustrator: String
+    ) async throws -> CardSearchCatalog {
+        let normalized = illustrator.normalizedForSearch
+        let summaries = try await repository.cardSummaries()
+        let matches = summaries.filter { $0.illustrator?.normalizedForSearch == normalized }
+        try Task.checkCancellation()
+        guard !matches.isEmpty else { return .empty }
+        let cards = try await repository.cards(
+            variantIDs: Set(matches.map(\.id)), deckLimitIDs: [], functionalCardIDs: []
+        )
+        let selected = Set(matches.map { ArtistPrinting(id: $0.id, language: $0.language) })
+        let exact = cards.filter { card in
+            selected.contains(ArtistPrinting(id: card.id, language: card.language))
+                && card.illustrator?.normalizedForSearch == normalized
+        }
+            .sorted { lhs, rhs in
+                if lhs.setCode != rhs.setCode { return lhs.setCode < rhs.setCode }
+                if lhs.collectorNumber.numeric != rhs.collectorNumber.numeric {
+                    return (lhs.collectorNumber.numeric ?? Int.max) < (rhs.collectorNumber.numeric ?? Int.max)
+                }
+                if lhs.id != rhs.id { return lhs.id < rhs.id }
+                return lhs.language.identifier < rhs.language.identifier
+            }
+        let index = try await BuildCardSearchIndexUseCase().buildCancellable(cards: exact)
+        return CardSearchCatalog(cards: exact, index: index)
+    }
+
+    private struct ArtistPrinting: Hashable, Sendable {
+        let id: String
+        let language: CardLanguage
     }
 
     private nonisolated static func buildQuickIndexes(
@@ -201,10 +252,12 @@ final class SearchViewModel {
     }
 
     func selectCardType(_ type: CardType?) {
+        resultLimit = Self.cardResultsLimit
         selectedCardType = type
     }
 
     func toggleTag(_ tag: CompetitiveTag) {
+        resultLimit = Self.cardResultsLimit
         if selectedTags.contains(tag) {
             selectedTags.remove(tag)
         } else {
@@ -213,13 +266,20 @@ final class SearchViewModel {
     }
 
     func selectFormatFilter(_ formatFilter: CardFormatFilter) {
+        resultLimit = Self.cardResultsLimit
         selectedFormatFilter = formatFilter
     }
 
     func resetFilters() {
+        resultLimit = Self.cardResultsLimit
         selectedCardType = nil
         selectedTags = []
         selectedFormatFilter = .all
+    }
+
+    func showMoreArtistResults() {
+        guard illustrator != nil, isCardResultsTruncated else { return }
+        resultLimit = min(totalCardResults, resultLimit + Self.cardResultsLimit)
     }
 
     struct Criteria: Hashable, Sendable {
@@ -227,6 +287,7 @@ final class SearchViewModel {
         let type: CardType?
         let tags: Set<CompetitiveTag>
         let formatFilter: CardFormatFilter
+        let limit: Int
     }
 
     var criteria: Criteria {
@@ -234,7 +295,8 @@ final class SearchViewModel {
             text: searchText,
             type: selectedCardType,
             tags: selectedTags,
-            formatFilter: selectedFormatFilter
+            formatFilter: selectedFormatFilter,
+            limit: resultLimit
         )
     }
 
@@ -265,7 +327,7 @@ final class SearchViewModel {
             )
             guard let cards = FilterCardsUseCase(banLists: banLists).execute(
                 cards: cards, index: index, filter: filter,
-                limit: SearchViewModel.cardResultsLimit
+                limit: criteria.limit
             ) else { return nil }
             guard let expansions = FilterCardSetsUseCase().execute(
                 index: cardSetIndex, query: criteria.text,

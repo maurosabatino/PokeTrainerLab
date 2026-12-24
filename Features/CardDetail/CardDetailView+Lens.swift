@@ -310,6 +310,9 @@ extension CardDetailView {
             .foregroundStyle(appTheme.palette.textPrimary)
             .background(appTheme.palette.background)
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: CardDetailRelatedDestination.self) { destination in
+                relatedDestination(destination)
+            }
         }
         .tint(appTheme.palette.accent)
     }

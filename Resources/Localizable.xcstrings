@@ -56843,6 +56843,47 @@
         }
       }
     },
+    "search.artist_prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karten dieses Illustrators durchsuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search this illustrator’s cards"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar cartas de este ilustrador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher les cartes de cet illustrateur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca le carte di questo illustratore"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesquisar cartas deste ilustrador"
+          }
+        }
+      }
+    },
     "search.cards_title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57300,37 +57341,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib den Namen einer Karte, eines Angriffs, einer Fähigkeit oder den Setcode ein."
+            "value" : "Gib den Namen einer Karte, eines Illustrators, eines Angriffs, einer Fähigkeit oder den Setcode ein."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type the name of a card, a move, an ability, or the set code."
+            "value" : "Type the name of a card, an illustrator, a move, an ability, or the set code."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe el nombre de una carta, un ataque, una habilidad o el código de set."
+            "value" : "Escribe el nombre de una carta, un ilustrador, un ataque, una habilidad o el código de set."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tapez le nom d'une carte, d'une attaque, d'une capacité ou le code de set."
+            "value" : "Tapez le nom d'une carte, d'un illustrateur, d'une attaque, d'une capacité ou le code de set."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Digita il nome di una carta, una mossa, un'abilità o il codice set."
+            "value" : "Digita il nome di una carta, un illustratore, una mossa, un'abilità o il codice set."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escreva o nome de uma carta, um ataque, uma habilidade ou o código de coleção."
+            "value" : "Escreva o nome de uma carta, um ilustrador, um ataque, uma habilidade ou o código de coleção."
           }
         }
       }
@@ -57546,37 +57587,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Karte, Deck, Pokémon oder Event"
+            "value" : "Karte, Illustrator, Deck, Pokémon oder Event"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Card, deck, Pokémon or event"
+            "value" : "Card, illustrator, deck, Pokémon or event"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carta, mazo, Pokémon o evento"
+            "value" : "Carta, ilustrador, mazo, Pokémon o evento"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carte, deck, Pokémon ou événement"
+            "value" : "Carte, illustrateur, deck, Pokémon ou événement"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carta, mazzo, Pokémon o evento"
+            "value" : "Carta, illustratore, mazzo, Pokémon o evento"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carta, baralho, Pokémon ou evento"
+            "value" : "Carta, ilustrador, baralho, Pokémon ou evento"
           }
         }
       }
@@ -57622,6 +57663,47 @@
         }
       }
     },
+    "search.results_showing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Ergebnissen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld results"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld resultados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld résultats sur %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld risultati"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld resultados"
+          }
+        }
+      }
+    },
     "search.results_truncated" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57659,6 +57741,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Primeiros %lld de %lld — refine a pesquisa"
+          }
+        }
+      }
+    },
+    "search.show_more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Karten anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show more cards"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar más cartas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher plus de cartes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra altre carte"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar mais cartas"
           }
         }
       }

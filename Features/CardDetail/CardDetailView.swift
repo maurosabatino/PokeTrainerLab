@@ -2,6 +2,11 @@ import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 
+enum CardDetailRelatedDestination: Hashable {
+    case illustrator(String)
+    case pokemon(Int)
+}
+
 struct CardDetailView: View {
     @Environment(\.appTheme) var appTheme
     @Environment(\.userProfileRepository) private var userProfileRepository
@@ -119,6 +124,33 @@ struct CardDetailView: View {
         .sheet(item: $comparisonRequest, onDismiss: { comparisonSelection = nil }, content: { initial in
             comparisonSheet(initial: initial.printing)
         })
+    }
+
+    @ViewBuilder
+    func relatedDestination(_ destination: CardDetailRelatedDestination) -> some View {
+        switch destination {
+        case let .illustrator(illustrator):
+            SearchView(
+                cardRepository: cardRepository,
+                cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository,
+                userProfileRepository: userProfileRepository,
+                banListRepository: banListRepository,
+                logger: logger,
+                illustrator: illustrator
+            )
+            .toolbar(.visible, for: .navigationBar)
+        case let .pokemon(dexID):
+            PokedexSpeciesLoaderView(
+                dexID: dexID,
+                cardRepository: cardRepository,
+                cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository,
+                preferredLanguage: userProfileRepository?.load().cardLanguage ?? viewModel.card?.language,
+                logger: logger
+            )
+            .toolbar(.visible, for: .navigationBar)
+        }
     }
 
     func canBrowse(_ delta: Int) -> Bool {

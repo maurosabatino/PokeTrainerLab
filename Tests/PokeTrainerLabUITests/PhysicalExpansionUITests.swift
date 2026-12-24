@@ -649,6 +649,74 @@ final class PhysicalExpansionUITests: XCTestCase {
         app.buttons["xmark"].tap()
     }
 
+    func testCardMetadataLinksToExactIllustratorAndPokedex() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "sv10.5b", query: "BLK")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap(); search.typeText("100")
+        let cardID = "sv10.5b-100_it-IT"
+        let card = app.descendants(matching: .any)["expansion.card.\(cardID)"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 20))
+        app.buttons["cardLens.sheet"].tap()
+        XCTAssertTrue(app.buttons["cardLens.tab.collection"].waitForExistence(timeout: 10))
+        app.buttons["cardLens.tab.collection"].tap()
+        let info = app.scrollViews["cardLens.content.collection"]
+        XCTAssertTrue(info.waitForExistence(timeout: 10))
+        let artist = app.buttons["cardLens.illustratorLink"]
+        let finish = app.staticTexts["Finitura"]
+        for _ in 0..<15 where !artist.isHittable || !finish.isHittable { info.swipeUp() }
+        XCTAssertTrue(artist.isHittable)
+        XCTAssertTrue(finish.isHittable)
+        XCTAssertTrue(app.staticTexts["Olografica"].isHittable)
+        let metadataShot = XCTAttachment(screenshot: app.screenshot())
+        metadataShot.name = "Complete flat metadata including finish"
+        metadataShot.lifetime = .keepAlways; add(metadataShot)
+
+        artist.tap()
+        let artistBar = app.navigationBars["AKIRA EGAWA"]
+        XCTAssertTrue(artistBar.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["search.results.count"].waitForExistence(timeout: 45))
+        let artistSearch = app.searchFields.matching(NSPredicate(format: "placeholderValue == %@", "Cerca le carte di questo illustratore")).firstMatch
+        XCTAssertTrue(artistSearch.waitForExistence(timeout: 15))
+        artistSearch.tap(); artistSearch.typeText("Volcarona")
+        let artistCard = app.buttons["search.result.\(cardID)"]
+        XCTAssertTrue(artistCard.waitForExistence(timeout: 20))
+        let artistShot = XCTAttachment(screenshot: app.screenshot())
+        artistShot.name = "Exact artist scope refined by card name"
+        artistShot.lifetime = .keepAlways; add(artistShot)
+        artistCard.tap()
+        XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 20))
+        app.navigationBars["Volcarona"].buttons.firstMatch.tap()
+        XCTAssertTrue(artistBar.waitForExistence(timeout: 15))
+        let artistBack = artistBar.buttons["BackButton"]
+        if !artistBack.isHittable { artistBar.buttons["Chiudi"].tap() }
+        XCTAssertTrue(artistBack.waitForExistence(timeout: 10))
+        artistBack.tap()
+        XCTAssertTrue(artist.waitForExistence(timeout: 15))
+        XCTAssertTrue(artist.isHittable, "Native back should preserve the metadata scroll position")
+
+        let species = app.buttons["cardLens.pokemonLink.637"]
+        for _ in 0..<4 where !species.isHittable { info.swipeDown() }
+        XCTAssertTrue(species.isHittable)
+        species.tap()
+        let printings = app.staticTexts["Stampe"]
+        XCTAssertTrue(app.staticTexts["#0637"].waitForExistence(timeout: 40))
+        XCTAssertTrue(printings.waitForExistence(timeout: 20))
+        let pokedexShot = XCTAttachment(screenshot: app.screenshot())
+        pokedexShot.name = "Linked Pokédex species"
+        pokedexShot.lifetime = .keepAlways; add(pokedexShot)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(species.waitForExistence(timeout: 15))
+        app.buttons["cardLens.closeSheet"].tap()
+        XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 10))
+    }
+
     func testCompactCardDetailActionsRemainAccessible() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

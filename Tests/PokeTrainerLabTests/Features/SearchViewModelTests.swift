@@ -116,6 +116,78 @@ final class SearchViewModelTests {
         #expect(!(model.isLoading))
     }
 
+    @Test
+    func test_freeTextSearchIncludesIllustrator() async {
+        let artistCard = makeCard(id: "1", name: "Volcarona", illustrator: "AKIRA EGAWA")
+        let otherCard = makeCard(id: "2", name: "Rapidash", illustrator: "Mitsuhiro Arita")
+        let model = SearchViewModel(
+            cardRepository: StubCardRepository(cards: [artistCard, otherCard])
+        )
+        await model.load()
+        model.searchText = "akira egawa"
+        await model.updateResults(debounce: false)
+        #expect(model.results.map(\.id) == [artistCard.id])
+    }
+
+    @Test
+    func test_artistScopeIsExactAndRetainedAfterTextAndFilterReset() async {
+        let first = makeCard(id: "1", name: "Volcarona", illustrator: "AKIRA EGAWA")
+        let second = makeCard(id: "2", name: "Rapidash", illustrator: "akira egawa")
+        let prefix = makeCard(id: "3", name: "Volcarona", illustrator: "Akira Egawa Studio")
+        let unrelated = makeCard(id: "4", name: "Akira Egawa", illustrator: "Other")
+        let model = SearchViewModel(
+            cardRepository: StubCardRepository(cards: [first, second, prefix, unrelated]),
+            illustrator: "  Akira Egawa  "
+        )
+        await model.load()
+        #expect(model.isSearchActive)
+        #expect(model.results.map(\.id) == ["1", "2"])
+        #expect(model.expansionResults.isEmpty)
+        #expect(model.globalResults.isEmpty)
+        model.searchText = "volcarona"
+        await model.updateResults(debounce: false)
+        #expect(model.results.map(\.id) == ["1"])
+        model.searchText = ""
+        model.selectCardType(.trainer)
+        await model.updateResults(debounce: false)
+        #expect(model.results.isEmpty)
+        model.resetFilters()
+        await model.updateResults(debounce: false)
+        #expect(model.results.map(\.id) == ["1", "2"])
+    }
+
+    @Test
+    func test_artistScopeKeepsOnlyMatchingLanguageWhenStorageIDsOverlap() async {
+        let credited = makeCard(id: "same", name: "Volcarona", illustrator: "Akira ÉGawa", language: .italian)
+        let unrelated = makeCard(id: "same", name: "Volcarona", illustrator: "Other", language: .english)
+        let variant = makeCard(id: "same-reverse", name: "Volcarona", illustrator: "AKIRA EGAWA", language: .italian)
+        let model = SearchViewModel(
+            cardRepository: StubCardRepository(cards: [credited, unrelated, variant]), illustrator: "akira egawa"
+        )
+        await model.load()
+        #expect(model.results.map(\.id) == ["same", "same-reverse"])
+        #expect(model.results.allSatisfy { $0.language == .italian })
+    }
+
+    @Test
+    func test_artistScopePaginatesAllMatchesAndResetsPageOnRefinement() async {
+        let cards = (0..<450).map { makeCard(id: "\($0)", name: "Pineco \($0)", illustrator: "Arita") }
+        let model = SearchViewModel(cardRepository: StubCardRepository(cards: cards), illustrator: "arita")
+        await model.load()
+        #expect(model.results.count == 200)
+        #expect(model.totalCardResults == 450)
+        model.showMoreArtistResults()
+        await model.updateResults(debounce: false)
+        #expect(model.results.count == 400)
+        model.showMoreArtistResults()
+        await model.updateResults(debounce: false)
+        #expect(model.results.count == 450)
+        #expect(!model.isCardResultsTruncated)
+        model.searchText = "pineco"
+        await model.updateResults(debounce: false)
+        #expect(model.results.count == 200)
+    }
+
     // MARK: - Fixtures
 
     private func makeModel(debounce: Duration) -> SearchViewModel {
@@ -138,15 +210,19 @@ final class SearchViewModelTests {
         #expect(condition())
     }
 
-    private func makeCard(id: String, name: String, rules: [CardRuleBlock] = []) -> PokemonCard {
+    private func makeCard(
+        id: String, name: String, illustrator: String? = nil,
+        language: CardLanguage = .english, rules: [CardRuleBlock] = []
+    ) -> PokemonCard {
         PokemonCard(
             id: id,
             identity: CardIdentity(
                 variantID: id, functionalCardID: id, deckLimitID: id,
                 localizedNameKey: id, archetypeID: id
             ),
-            name: name, cardType: .pokemon, language: .english, setCode: "sv01",
+            name: name, cardType: .pokemon, language: language, setCode: "sv01",
             collectorNumber: CollectorNumber(full: "001", numerator: "001", denominator: "", numeric: 1),
+            illustrator: illustrator,
             sourceMetadata: CardSourceMetadata(provider: .tcgDex), images: CardImages(front: nil), rules: rules
         )
     }

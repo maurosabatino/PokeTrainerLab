@@ -111,6 +111,7 @@ public struct BuildCardSearchIndexUseCase: Sendable {
             card.language.identifier,
             card.cardType.rawValue,
             card.rarity?.designation,
+            card.illustrator,
             card.trainerDetails?.rawSubtype,
             card.sourceMetadata.rawTags.joined(separator: " "),
             card.pokemonDetails?.stage,
