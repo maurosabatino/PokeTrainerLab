@@ -1,6 +1,8 @@
 # Poké TrainerLab 1.0 — gate di rilascio personale
 
-Data: 24 dicembre 2026. Versione 1.0.0, build 2, ramo `roadmap/vnext`.
+Data: 24 dicembre 2026. Il candidato iniziale (commit `4210a7e`, build 2)
+è documentato in questa prima sezione; la build definitiva 1.0.0 (3)
+include il completamento delle ristampe storiche (vedere addendum).
 Uso personale esclusivamente; nessuna distribuzione pubblica/App Store.
 La build precedente (1.0.0 build 1) era quella di sviluppo.
 
@@ -90,3 +92,52 @@ Log locali in `build/Release1.0/`, non versionati. Nessun reset DB.
 Un warning già non bloccante sulla configurazione delle orientazioni viene
 segnalato da Xcode durante Validate. Build prodotta sul Mac; nessuna
 installazione fisica o modifica alla collezione dell'iPhone in questo gate.
+
+## Addendum: completamento della 1.0.0 (build 3)
+
+Dopo la prova personale della build 2, rilevata omissione di ristampe
+Allenatore storiche. Il fix `462d0f8` integra 144 riferimenti di stampa
+storici (218 varianti) da dati Live bilingui già auditati, senza
+riprodurre/esportare il DB di gioco. Ultra Ball: 18 stampe numerate IT
+presenti e collegate; Ordini del Capo: 13. Il generatore è ripetibile e
+scarta conflitti. Le famiglie Malie precedentemente valorizzate nel
+bundle vengono risolte anche a lettura quando nel DB già installato
+l'archetype persistito è nullo; query inverse attraverso l'indice
+deck-limit già esistente e filtro esatto. Non si altera il DB, la
+collezione o il decking ID né si introdurrà una scansione all'avvio.
+[Dettaglio, guardie e limiti](../architecture/historical-trainer-reprints.md).
+
+- 6 test Swift mirati + 3 test Python guardie superati.
+- 31 risorse, 387 set, 51.257 record fisici pubblici: validazione completa
+  senza incompatibilità; nessuna modifica alle carte fisiche.
+- Suite ripetute sulla build 3: 503 Domain, 265 Data, 19 CLI, 273 App,
+  **1.060 test**. Stesse 32 issue preesistenti (7 + 17 + 8); nessun nuovo
+  fallimento o test disabilitato rispetto alla build 2.
+- DB QA pre-prova: `quick_check=ok`, 51.404 record inclusi derivati;
+  archetype persistito nullo per BW5-102, SWSH2-154 e 30th-128.
+  Il nuovo test UI naviga da MEG verso le prime due ristampe e
+  verifica che la terza sia disponibile senza rigenerazione.
+
+### GitHub Flow
+
+La decisione del proprietario è consolidare le PR #14 e #15 e allineare
+`main` al lavoro verificato, poi rimuovere soltanto i branch interamente
+integrati. Il tag candidato `v1.0.0` puntava a `4210a7e`; Mauro ha
+richiesto esplicitamente di sostituirlo una sola volta con il tag
+definitivo, **dopo** il consolidamento di `main`. Il commit candidato
+rimane nella storia, nessun force-push dei branch. Da questo rilascio
+GitHub Flow, tag SemVer immutabili e branch brevi/PR come da
+[AGENTS.md](../../AGENTS.md#github-flow-from-consolidated-personal-release-100).
+
+**Esito UI definitivo:** mercato, Lunatone e stress PRE cinque cicli
+sono passati in Release. Il nuovo test inizialmente trovava il bottone
+Giovanni ma uno swipe rapido lo rendeva non tappabile; senza toccare
+il codice applicativo, il gesto controllato ha superato il test al
+rerun (50,396 s). Screenshot reali: Ultra Ball BW5/DEX 102 con 18 stampe
+e 30C 128 collegata; Ordini del Capo RCL 154 con 13 stampe.
+Il DB QA dopo la prova resta integro (51.404 righe, null persistiti
+immutati). Output `build/Release1Final/`.
+
+**Build definitiva:** `make release` BUILD SUCCEEDED; app e widget
+`1.0.0 (3)`, firma valida. Nessun reset DB. Build sul Mac pronta
+per installazione personale. Warning di orientazione rimasto invariato.

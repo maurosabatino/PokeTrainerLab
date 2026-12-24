@@ -963,6 +963,78 @@ final class PhysicalExpansionUITests: XCTestCase {
         set.tap()
     }
 
+    func testHistoricalTrainerReprintsFromExistingCatalog() throws {
+        continueAfterFailure = false
+        let examples = [
+            (name: "Ultra Ball", current: "me01-131_it-IT", historical: "bw5-102_it-IT", number: "102"),
+            (name: "Ordini del Capo", current: "me01-114_it-IT", historical: "swsh2-154_it-IT", number: "154")
+        ]
+
+        for example in examples {
+            let app = XCUIApplication()
+            app.launchArguments += ["-AppleLanguages", "(it)"]
+            app.launch()
+            openInternationalSet(app, code: "me01", query: "MEG")
+            let filter = app.searchFields.firstMatch
+            XCTAssertTrue(filter.waitForExistence(timeout: 20))
+            filter.tap()
+            filter.typeText(example.name)
+            let current = app.descendants(matching: .any)["expansion.card." + example.current].firstMatch
+            XCTAssertTrue(current.waitForExistence(timeout: 20))
+            current.tap()
+            XCTAssertTrue(app.navigationBars[example.name].waitForExistence(timeout: 20))
+
+            let rail = app.scrollViews["cardLens.reprints"]
+            let viewer = app.scrollViews["cardLens.viewer"]
+            let tabBar = app.tabBars.firstMatch
+            XCTAssertTrue(rail.waitForExistence(timeout: 15))
+            for _ in 0..<4 where !rail.isHittable || (tabBar.exists && rail.frame.maxY > tabBar.frame.minY) {
+                viewer.swipeUp()
+            }
+            if example.current == "me01-131_it-IT" {
+                let anniversary = app.buttons.matching(NSPredicate(
+                    format: "identifier BEGINSWITH %@", "cardLens.reprint.30th-128_it-IT"
+                )).firstMatch
+                XCTAssertTrue(anniversary.waitForExistence(timeout: 10), "Previously null bundled family must be visible")
+            }
+            let historical = app.buttons.matching(NSPredicate(
+                format: "identifier BEGINSWITH %@", "cardLens.reprint." + example.historical
+            )).firstMatch
+            // A fast swipe can skip past a lazy rail's target. Drag one
+            // small page at a time, correcting direction if the button
+            // already exists but its center is offscreen.
+            for _ in 0..<12 where !historical.isHittable {
+                if tabBar.exists && rail.frame.maxY > tabBar.frame.minY {
+                    viewer.swipeUp()
+                    continue
+                }
+                let needsRight = historical.exists && historical.frame.midX < rail.frame.midX
+                let start = rail.coordinate(withNormalizedOffset: CGVector(dx: needsRight ? 0.25 : 0.75, dy: 0.5))
+                let end = rail.coordinate(withNormalizedOffset: CGVector(dx: needsRight ? 0.75 : 0.25, dy: 0.5))
+                start.press(forDuration: 0.15, thenDragTo: end)
+            }
+            XCTAssertTrue(historical.exists, "Historical printing must be visible for " + example.name)
+            if !historical.isHittable {
+                let evidence = XCTAttachment(screenshot: app.screenshot())
+                evidence.name = "Historical rail hit test " + example.name
+                evidence.lifetime = .keepAlways
+                add(evidence)
+            }
+            XCTAssertTrue(historical.isHittable, "Rail target exists but is offscreen: " + example.name)
+            historical.tap()
+            let identity = app.staticTexts["cardLens.identity"].firstMatch
+            let updated = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label CONTAINS[c] %@", example.number), object: identity
+            )
+            XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 15), .completed)
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "Historical trainer reprint " + example.name
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
+        }
+    }
+
     func testStructuralAuditWithFullCatalogProducesExport() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

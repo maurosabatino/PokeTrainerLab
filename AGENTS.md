@@ -113,6 +113,25 @@ xcodebuild test -scheme PokeTrainerLab CODE_SIGNING_ALLOWED=NO \
 
 ## Development Rules
 
+### GitHub Flow (from consolidated personal release 1.0.0)
+
+- `main` is the stable, tested, releasable trunk. After consolidating the
+  existing pre-release work, create short-lived `feature/<topic>`, `fix/<topic>`
+  or `chore/<topic>` branches from up-to-date `main`. Do not develop
+  directly on `main` or maintain a long-running roadmap branch.
+- Commit small verified milestones with Conventional Commits and push the
+  working branch. Open one scoped PR targeting `main`; record validation
+  and known pre-existing failures. Merge only after the release/test gate.
+- Use Semantic Versioning and annotated `vMAJOR.MINOR.PATCH` tags on the
+  verified release commit; do not move an existing published tag. Increment
+  the build number for an installed release, verifying app and widget.
+- After merge, check that the branch has no commits outside `main`, close
+  the consolidated PR as merged, and remove only fully integrated branches.
+  Never delete unmerged work, rewrite history, force-push or remove release tags.
+- Keep existing in-progress work in its current checkout through a milestone.
+  For parallel work coordinate before switching the shared checkout; avoid
+  temporary clones. A user may explicitly choose a different branch.
+
 - Work directly in Mauro's existing repository checkout and the agreed branch. Never create or edit source in temporary folders or ephemeral clones. Generated build/test outputs belong only in the repository's ignored output directories.
 - Every completed development milestone must be committed and pushed to the agreed branch. Verify the local commit, the remote branch SHA and a clean scoped working tree before calling it done. Commit and push verified partial milestones during longer work; do not allow days of unpublished changes to accumulate. Never force-push or include unrelated user changes. If push is blocked or the branch diverges, report the exact blocker rather than claiming completion.
 - All data repairs, generators and migrations must be deterministic and executable without an LLM. Preserve versioned source inputs/provenance, identity checks and automated validation; no hardcoded ad-hoc fixes for individual cards.
