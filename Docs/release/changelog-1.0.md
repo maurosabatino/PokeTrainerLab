@@ -1,7 +1,8 @@
 # Poké TrainerLab 1.0 — changelog
 
 Personal release 1.0.0 (build 2 in `project.yml`), 24 December 2026.
-No App Store or public distribution. The release gate and known data limitations
+No App Store or public distribution. [Personal release gate](personal-release-1.0.md).
+The known data limitations
 are recorded in [the catalog audit](../architecture/catalog-audit-2026-12-24.md),
 [artwork follow-up](../architecture/catalog-artwork-remediation-2026-12-24.md)
 and [Japanese ingestion gate](../architecture/catalog-ingestion-release-1.0-gate.md).
