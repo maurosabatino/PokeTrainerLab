@@ -242,19 +242,46 @@ enum RecordMappers {
     }
 
     static func domain(from record: CardPricingRecord) -> CardPricing {
-        CardPricing(
+        // A historical cache encoded both providers inside the Cardmarket
+        // column. Modern columns are independent; an explicit empty map is
+        // authoritative and must not be replaced with a legacy map.
+        let flatCardmarket = record.cardmarketProductIDsJSON.flatMap {
+            decodeJSON([String: Int].self, from: $0)
+        }
+        let legacy = flatCardmarket == nil ? record.cardmarketProductIDsJSON.flatMap {
+            decodeJSON(LegacyMarketplaceIDs.self, from: $0)
+        } : nil
+        let flatCardTrader = record.cardTraderBlueprintIDsJSON.flatMap {
+            decodeJSON([String: Int].self, from: $0)
+        }
+        return CardPricing(
             variantID: record.variantID,
             language: CardLanguage(identifier: record.language),
             sourceProvider: CardSourceProvider(rawValue: record.sourceProvider) ?? .tcgDex,
             refreshedAt: record.refreshedAt,
             entries: decodeJSON([CardPriceEntry].self, from: record.entriesJSON) ?? [],
-            cardmarketProductIDsByPrinting: record.cardmarketProductIDsJSON.map {
-                decodeJSON([String: Int].self, from: $0) ?? [:]
-            },
-            cardTraderBlueprintIDsByPrinting: record.cardTraderBlueprintIDsJSON.map {
-                decodeJSON([String: Int].self, from: $0) ?? [:]
-            }
+            cardmarketProductIDsByPrinting: flatCardmarket ?? legacy?.cardmarket
+                ?? record.cardmarketProductIDsJSON.map { _ in [:] },
+            cardTraderBlueprintIDsByPrinting: flatCardTrader ?? legacy?.cardTrader
+                ?? record.cardTraderBlueprintIDsJSON.map { _ in [:] }
         )
+    }
+
+    private struct LegacyMarketplaceIDs: Decodable {
+        let cardmarket: [String: Int]?
+        let cardTrader: [String: Int]?
+
+        private enum CodingKeys: String, CodingKey {
+            case cardmarket, cardTrader
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            // Decode each provider atomically; an invalid provider must not
+            // discard the other provider or turn into a guessed product ID.
+            cardmarket = try? values.decode([String: Int].self, forKey: .cardmarket)
+            cardTrader = try? values.decode([String: Int].self, forKey: .cardTrader)
+        }
     }
 
     // MARK: - JSON helpers

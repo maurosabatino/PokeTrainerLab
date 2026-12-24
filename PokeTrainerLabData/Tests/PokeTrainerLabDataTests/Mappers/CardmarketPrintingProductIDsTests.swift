@@ -146,4 +146,106 @@ final class CardmarketPrintingProductIDsTests {
         #expect((legacy?.cardTraderBlueprintIDsByPrinting) == nil)
     }
 
+    private let legacyMaps = """
+        {"cardTrader":{"ADV1-001_ja-JP":137985,"ADV1-001_ja-JP__normal+subtype-unlimited":137985},
+         "cardmarket":{"ADV1-001_ja-JP":784485,"ADV1-001_ja-JP__normal+subtype-unlimited":784485}}
+        """
+
+    private func cachedPricing(
+        cardmarket: String?, cardTrader: String?
+    ) -> CardPricing {
+        RecordMappers.domain(from: CardPricingRecord(
+            variantID: "ADV1-001_ja-JP", language: "ja-JP", sourceProvider: "tcgDex",
+            refreshedAt: nil, entriesJSON: "[]",
+            cardmarketProductIDsJSON: cardmarket, cardTraderBlueprintIDsJSON: cardTrader
+        ))
+    }
+
+    @Test
+    func legacyMarketMapsRecoverBothProvidersWithoutInventingVariantKeys() {
+        let result = cachedPricing(cardmarket: legacyMaps, cardTrader: nil)
+        #expect(result.cardmarketProductIDsByPrinting == [
+            "ADV1-001_ja-JP": 784485, "ADV1-001_ja-JP__normal+subtype-unlimited": 784485
+        ])
+        #expect(result.cardTraderBlueprintIDsByPrinting == [
+            "ADV1-001_ja-JP": 137985, "ADV1-001_ja-JP__normal+subtype-unlimited": 137985
+        ])
+        #expect(result.cardmarketProductIDsByPrinting?["ADV1-001_ja-JP__reverse"] == nil)
+        #expect(result.cardTraderBlueprintIDsByPrinting?["ADV1-001_ja-JP__reverse"] == nil)
+    }
+
+    @Test
+    func explicitModernMapsWinIncludingEmptyMapsAndConflicts() {
+        let flat = cachedPricing(
+            cardmarket: "{\"ADV1-001_ja-JP\":123}", cardTrader: "{\"ADV1-001_ja-JP\":456}"
+        )
+        #expect(flat.cardmarketProductIDsByPrinting == ["ADV1-001_ja-JP": 123])
+        #expect(flat.cardTraderBlueprintIDsByPrinting == ["ADV1-001_ja-JP": 456])
+        let conflicting = cachedPricing(cardmarket: legacyMaps, cardTrader: "{\"ADV1-001_ja-JP\":456}")
+        #expect(conflicting.cardTraderBlueprintIDsByPrinting == ["ADV1-001_ja-JP": 456])
+        #expect(conflicting.cardmarketProductIDsByPrinting?["ADV1-001_ja-JP"] == 784485)
+        let empty = cachedPricing(cardmarket: legacyMaps, cardTrader: "{}")
+        #expect(empty.cardTraderBlueprintIDsByPrinting == [:])
+        #expect(cachedPricing(cardmarket: "{}", cardTrader: nil).cardmarketProductIDsByPrinting == [:])
+    }
+
+    @Test
+    func missingAndCorruptMapsFailClosedWithoutCrossProviderBorrowing() {
+        let missing = cachedPricing(cardmarket: nil, cardTrader: nil)
+        #expect(missing.cardmarketProductIDsByPrinting == nil)
+        #expect(missing.cardTraderBlueprintIDsByPrinting == nil)
+        let corrupt = cachedPricing(cardmarket: "{", cardTrader: "[]")
+        #expect(corrupt.cardmarketProductIDsByPrinting == [:])
+        #expect(corrupt.cardTraderBlueprintIDsByPrinting == [:])
+        let recover = cachedPricing(cardmarket: legacyMaps, cardTrader: "[]")
+        #expect(recover.cardTraderBlueprintIDsByPrinting?["ADV1-001_ja-JP"] == 137985)
+        let badMarket = cachedPricing(
+            cardmarket: """
+                {"cardmarket":{"ADV1-001_ja-JP":"bad"},"cardTrader":{"ADV1-001_ja-JP":137985}}
+                """,
+            cardTrader: nil
+        )
+        #expect(badMarket.cardmarketProductIDsByPrinting == [:])
+        #expect(badMarket.cardTraderBlueprintIDsByPrinting == ["ADV1-001_ja-JP": 137985])
+        let badTrader = cachedPricing(
+            cardmarket: """
+                {"cardmarket":{"ADV1-001_ja-JP":784485},"cardTrader":{"ADV1-001_ja-JP":"bad"}}
+                """,
+            cardTrader: nil
+        )
+        #expect(badTrader.cardmarketProductIDsByPrinting == ["ADV1-001_ja-JP": 784485])
+        #expect(badTrader.cardTraderBlueprintIDsByPrinting == nil)
+    }
+
+    @Test
+    func legacyCacheReadAndModernRoundTripThroughRepository() async throws {
+        let queue = try DatabaseQueue()
+        let database = try AppDatabase(dbWriter: queue)
+        let json = legacyMaps
+        try await queue.write { db in
+            try db.execute(sql: """
+                INSERT INTO card_pricing
+                    (variant_id, language, source_provider, entries_json, cardmarket_product_ids_json)
+                VALUES ('ADV1-001_ja-JP', 'ja-JP', 'tcgDex', '[]', ?)
+                """, arguments: [json])
+        }
+        let restored = try #require(
+            await database.cardPricingRepository.pricing(for: "ADV1-001_ja-JP")
+        )
+        #expect(restored.cardmarketProductIDsByPrinting?["ADV1-001_ja-JP"] == 784485)
+        #expect(restored.cardTraderBlueprintIDsByPrinting?["ADV1-001_ja-JP"] == 137985)
+        try await database.cardPricingRepository.save([restored])
+        let roundTrip = try await database.cardPricingRepository.pricing(for: "ADV1-001_ja-JP")
+        #expect(roundTrip == restored)
+        try await queue.read { db in
+            let record = try CardPricingRecord.fetchOne(db)
+            let row = try #require(record)
+            let marketJSON = try #require(row.cardmarketProductIDsJSON)
+            let traderJSON = try #require(row.cardTraderBlueprintIDsJSON)
+            #expect(try JSONDecoder().decode([String: Int].self, from: Data(marketJSON.utf8)) == restored.cardmarketProductIDsByPrinting)
+            #expect(try JSONDecoder().decode([String: Int].self, from: Data(traderJSON.utf8)) == restored.cardTraderBlueprintIDsByPrinting)
+        }
+    }
+
+
 }
