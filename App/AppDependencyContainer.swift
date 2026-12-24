@@ -75,7 +75,8 @@ struct AppDependencyContainer {
             provider: cardTraderProvider,
             mappingStore: cardTraderMappingStore,
             quoteCache: cardTraderQuoteCache,
-            logger: logger
+            logger: logger,
+            identityProvider: cardPricingProvider as? any CardTraderIdentityProviding
         )
     }
     /// Personal league/tournament calendar: local store + opt-in local

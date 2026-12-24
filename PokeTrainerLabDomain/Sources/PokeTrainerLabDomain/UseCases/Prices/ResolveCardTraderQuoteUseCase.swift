@@ -10,10 +10,13 @@ public struct ResolveCardTraderQuoteUseCase: Sendable {
     private let provider: any CardTraderProvider
     private let mappings: any CardTraderMappingStoring
     private let matcher = MatchCardTraderBlueprintUseCase()
+    private let identityProvider: (any CardTraderIdentityProviding)?
 
-    public init(provider: any CardTraderProvider, mappings: any CardTraderMappingStoring) {
+    public init(provider: any CardTraderProvider, mappings: any CardTraderMappingStoring,
+                identityProvider: (any CardTraderIdentityProviding)? = nil) {
         self.provider = provider
         self.mappings = mappings
+        self.identityProvider = identityProvider
     }
 
     public func execute(
@@ -27,15 +30,39 @@ public struct ResolveCardTraderQuoteUseCase: Sendable {
             return try await quote(mapping.blueprintID, preferences: preferences, token: token, forceRefresh: forceRefresh)
         }
 
+        // The metadata lookup is only for an unresolved, explicitly requested
+        // quote. No catalog queries while scrolling and no token leaves CT.
+        let evidence: CardTraderMappingEvidence?
+        do {
+            let value = try await identityProvider?.cardTraderEvidence(for: reference)
+            evidence = value.flatMap { $0.matches(reference) ? $0 : nil }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+            evidence = nil
+        }
+        try Task.checkCancellation()
+        if let blueprintID = evidence?.blueprintID {
+            let result = try await quote(blueprintID, preferences: preferences, token: token, forceRefresh: forceRefresh)
+            try Task.checkCancellation()
+            saveMapping(variantID: reference.variantID, blueprintID: blueprintID, source: .automatic)
+            return result
+        }
         let expansions = try await provider.expansions(token: token)
-        let candidates = matcher.candidateExpansions(for: reference, expansions: expansions)
+        let candidates = matcher.candidateExpansions(for: reference, expansions: expansions, evidence: evidence)
         var blueprints: [CardTraderBlueprint] = []
         for candidate in candidates {
             try Task.checkCancellation()
             blueprints += try await provider.blueprints(expansionID: candidate.id, token: token)
         }
         try Task.checkCancellation()
-        switch matcher.execute(reference: reference, expansions: candidates, blueprints: blueprints) {
+        switch matcher.execute(reference: reference, expansions: candidates, blueprints: blueprints, evidence: evidence) {
+        case let .automaticByExactProductID(blueprintID):
+            let result = try await quote(blueprintID, preferences: preferences, token: token, forceRefresh: forceRefresh)
+            try Task.checkCancellation()
+            saveMapping(variantID: reference.variantID, blueprintID: blueprintID, source: .automatic)
+            return result
         case let .automatic(blueprintID, usedCollectorNumber):
             if usedCollectorNumber {
                 saveMapping(variantID: reference.variantID, blueprintID: blueprintID, source: .automatic)

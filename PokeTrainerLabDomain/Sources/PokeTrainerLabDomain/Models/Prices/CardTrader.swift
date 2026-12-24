@@ -259,11 +259,13 @@ public struct CardTraderExpansion: Sendable, Hashable, Codable, Identifiable {
     public let id: Int
     public let name: String
     public let code: String?
+    public let gameID: Int?
 
-    public init(id: Int, name: String, code: String?) {
+    public init(id: Int, name: String, code: String?, gameID: Int? = nil) {
         self.id = id
         self.name = name
         self.code = code
+        self.gameID = gameID
     }
 }
 
@@ -276,16 +278,21 @@ public struct CardTraderBlueprint: Sendable, Hashable, Codable, Identifiable {
     public let expansionID: Int
     public let collectorNumber: String?
     public let version: String?
+    public let cardmarketIDs: Set<Int>?
+    public let tcgPlayerID: Int?
 
     public init(
         id: Int, name: String, expansionID: Int,
-        collectorNumber: String?, version: String?
+        collectorNumber: String?, version: String?,
+        cardmarketIDs: Set<Int>? = nil, tcgPlayerID: Int? = nil
     ) {
         self.id = id
         self.name = name
         self.expansionID = expansionID
         self.collectorNumber = collectorNumber
         self.version = version
+        self.cardmarketIDs = cardmarketIDs
+        self.tcgPlayerID = tcgPlayerID
     }
 }
 
@@ -299,10 +306,13 @@ public struct CardTraderCardReference: Sendable, Hashable {
     public let setAbbreviation: String
     public let setName: String?
     public let collectorNumber: String
+    public let language: CardLanguage?
+    public let sourceProvider: CardSourceProvider?
 
     public init(
         variantID: String, name: String, setCode: String,
-        setAbbreviation: String, setName: String?, collectorNumber: String
+        setAbbreviation: String, setName: String?, collectorNumber: String,
+        language: CardLanguage? = nil, sourceProvider: CardSourceProvider? = nil
     ) {
         self.variantID = variantID
         self.name = name
@@ -310,15 +320,66 @@ public struct CardTraderCardReference: Sendable, Hashable {
         self.setAbbreviation = setAbbreviation
         self.setName = setName
         self.collectorNumber = collectorNumber
+        self.language = language
+        self.sourceProvider = sourceProvider
     }
 
     public init(card: PokemonCard, setName: String? = nil) {
         self.init(
             variantID: card.id, name: card.name, setCode: card.setCode,
             setAbbreviation: card.setAbbreviation, setName: setName,
-            collectorNumber: card.collectorNumber.numerator
+            collectorNumber: card.collectorNumber.numerator,
+            language: card.id == card.identity.variantID ? card.language : nil, sourceProvider: card.sourceMetadata.provider
         )
     }
+
+    /// Canonical TCGdex identity (not a guessed translation or a sibling).
+    public var tcgDexBaseVariantID: String? {
+        guard sourceProvider == .tcgDex, let language,
+              !setCode.isEmpty, !collectorNumber.isEmpty else { return nil }
+        let base = "\(setCode)-\(collectorNumber)_\(language.identifier)"
+        guard variantID == base || variantID.hasPrefix(base + "__") else { return nil }
+        return base
+    }
+
+    public var tcgDexRemoteID: String? {
+        tcgDexBaseVariantID == nil ? nil : "\(setCode)-\(collectorNumber)"
+    }
+}
+
+/// Evidence from the exact canonical printing in a trusted catalog, never
+/// inferred from translated labels or from aggregate prices of sibling foils.
+public struct CardTraderMappingEvidence: Sendable, Hashable {
+    public let variantID: String
+    public let language: CardLanguage
+    public let canonicalName: String?
+    public let canonicalSetName: String?
+    public let blueprintID: Int?
+    public let cardmarketID: Int?
+    public let tcgPlayerID: Int?
+    public let permitsNameNumberAutomatic: Bool
+
+    public init(variantID: String, language: CardLanguage, canonicalName: String? = nil,
+                canonicalSetName: String? = nil, blueprintID: Int? = nil,
+                cardmarketID: Int? = nil, tcgPlayerID: Int? = nil,
+                permitsNameNumberAutomatic: Bool = false) {
+        self.variantID = variantID
+        self.language = language
+        self.canonicalName = canonicalName
+        self.canonicalSetName = canonicalSetName
+        self.blueprintID = blueprintID.flatMap { $0 > 0 ? $0 : nil }
+        self.cardmarketID = cardmarketID.flatMap { $0 > 0 ? $0 : nil }
+        self.tcgPlayerID = tcgPlayerID.flatMap { $0 > 0 ? $0 : nil }
+        self.permitsNameNumberAutomatic = permitsNameNumberAutomatic
+    }
+
+    public func matches(_ reference: CardTraderCardReference) -> Bool {
+        reference.tcgDexBaseVariantID != nil && variantID == reference.variantID && language == reference.language
+    }
+}
+
+public protocol CardTraderIdentityProviding: Sendable {
+    func cardTraderEvidence(for reference: CardTraderCardReference) async throws -> CardTraderMappingEvidence?
 }
 
 /// How a persisted mapping came to exist. Automatic mappings are only

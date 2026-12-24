@@ -254,17 +254,20 @@ final class CardTraderClientTests {
         let (client, _, _, _) = makeClient(stubs: [
             .init(
                 status: 200,
-                body: #"[{"id":7,"name":"151","code":"MEW"}]"#
+                body: #"[{"id":7,"name":"151","code":"MEW","game_id":5}]"#
             ),
             .init(
                 status: 200,
-                body: #"[{"id":100,"name":"Gengar ex","expansion_id":7,"collector_number":"154"}]"#
+                body: #"[{"id":100,"name":"Gengar ex","expansion_id":7,"collector_number":"154","card_market_ids":[123,"895892",0,"invalid"],"tcg_player_id":"704864"}]"#
             )
         ])
         let expansions = try await client.expansions(token: token)
         #expect((expansions.first?.code) == "MEW")
+        #expect(expansions.first?.gameID == 5)
         let blueprints = try await client.blueprints(expansionID: 7, token: token)
         #expect((blueprints.first?.collectorNumber) == "154")
+        #expect(blueprints.first?.cardmarketIDs == [123, 895892])
+        #expect(blueprints.first?.tcgPlayerID == 704864)
     }
 
     @Test

@@ -36,15 +36,49 @@ final class ResolveCardTraderQuoteUseCaseTests {
         #expect((requests.map(\.forceRefresh)) == [true])
         #expect((mappings.mapping(forVariantID: reference.variantID)?.source) == .userConfirmed)
     }
+    @Test
+    func testVerifiedBlueprintSkipsExportsAndPersistsOnlyExactPrintingMapping() async throws {
+        let provider = QuoteProvider()
+        let mappings = QuoteMappingStore()
+        let reference = CardTraderCardReference(variantID: "me05-107_it-IT", name: "Scambio di Energia", setCode: "me05",
+            setAbbreviation: "PBL", setName: nil, collectorNumber: "107", language: .italian, sourceProvider: .tcgDex)
+        let evidence = QuoteIdentityStub(CardTraderMappingEvidence(variantID: reference.variantID, language: .italian, blueprintID: 399453))
+        let resolver = ResolveCardTraderQuoteUseCase(provider: provider, mappings: mappings, identityProvider: evidence)
+        let prefs = CardTraderPreferences(isEnabled: true)
+        _ = try await resolver.execute(reference: reference, preferences: prefs, token: "fake", forceRefresh: false)
+        _ = try await resolver.execute(reference: reference, preferences: prefs, token: "fake", forceRefresh: false)
+        #expect(await provider.requests.map(\.blueprintID) == [399453, 399453])
+        #expect(await provider.expansionRequests == 0)
+        #expect(await evidence.requests == 1)
+        #expect(mappings.mapping(forVariantID: reference.variantID)?.blueprintID == 399453)
+        #expect(mappings.mapping(forVariantID: reference.variantID + "__reverse") == nil)
+    }
+
+    @Test
+    func testUserConfirmedMappingTakesPrecedenceOverCatalogEvidence() async throws {
+        let provider = QuoteProvider()
+        let mappings = QuoteMappingStore()
+        let reference = CardTraderCardReference(variantID: "me05-107_it-IT", name: "Scambio di Energia", setCode: "me05",
+            setAbbreviation: "PBL", setName: nil, collectorNumber: "107", language: .italian, sourceProvider: .tcgDex)
+        mappings.save(.init(variantID: reference.variantID, blueprintID: 10, source: .userConfirmed, confirmedAt: Date()))
+        let evidence = QuoteIdentityStub(CardTraderMappingEvidence(variantID: reference.variantID, language: .italian, blueprintID: 399453))
+        let resolver = ResolveCardTraderQuoteUseCase(provider: provider, mappings: mappings, identityProvider: evidence)
+        _ = try await resolver.execute(reference: reference, preferences: .init(isEnabled: true), token: "fake", forceRefresh: true)
+        #expect(await evidence.requests == 0)
+        #expect(await provider.requests.map(\.blueprintID) == [10])
+    }
+
 }
 
 private actor QuoteProvider: CardTraderProvider {
     private(set) var requests: [CardTraderQuoteRequest] = []
+    private(set) var expansionRequests = 0
 
     func validateToken(_: String) async throws -> CardTraderAccountInfo { .init(username: nil) }
 
     func expansions(token _: String) async throws -> [CardTraderExpansion] {
-        [.init(id: 5, name: "151", code: "MEW")]
+        expansionRequests += 1
+        return [.init(id: 5, name: "151", code: "MEW")]
     }
 
     func blueprints(expansionID: Int, token _: String) async throws -> [CardTraderBlueprint] {
@@ -69,4 +103,14 @@ private final class QuoteMappingStore: CardTraderMappingStoring, @unchecked Send
     func mapping(forVariantID variantID: String) -> CardTraderMapping? { lock.withLock { mappings[variantID] } }
     func save(_ mapping: CardTraderMapping) { lock.withLock { mappings[mapping.variantID] = mapping } }
     func removeAllMappings() { lock.withLock { mappings.removeAll() } }
+}
+
+private actor QuoteIdentityStub: CardTraderIdentityProviding {
+    private(set) var requests = 0
+    private let value: CardTraderMappingEvidence
+    init(_ value: CardTraderMappingEvidence) { self.value = value }
+    func cardTraderEvidence(for reference: CardTraderCardReference) async throws -> CardTraderMappingEvidence? {
+        requests += 1
+        return value
+    }
 }

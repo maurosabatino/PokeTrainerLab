@@ -22,38 +22,32 @@ public enum CardTraderMappingResolution: Sendable, Hashable {
     /// unique name match when the export carries no collector numbers
     /// at all for that expansion, declared via `usedCollectorNumber`).
     case automatic(blueprintID: Int, usedCollectorNumber: Bool)
+    /// A unique, non-conflicting cross-market printing ID, independent of names.
+    case automaticByExactProductID(blueprintID: Int)
     case ambiguous(candidates: [CardTraderMappingCandidate])
     case notFound
 }
 
-/// Prudent TCGDex -> CardTrader blueprint matching.
-///
-/// Rules, in order:
-/// 1. Expansions are shortlisted by normalized set code, abbreviation,
-///    or set name. No shortlist means `notFound`: the whole catalog is
-///    never scanned and no mapping is invented.
-/// 2. Inside the shortlisted expansions' blueprints, the normalized
-///    card name must match exactly (diacritics/punctuation folded).
-/// 3. When blueprints carry collector numbers, the normalized number
-///    must also match; a unique survivor is automatic, several are
-///    ambiguous (foil/version variants are the usual cause).
-/// 4. When no blueprint in the expansion carries a number, a unique
-///    name match is automatic but flagged, several are ambiguous.
+/// Resolve an exact printing inside a Pokémon expansion, preferring provider
+/// identifiers to display names. Translated aliases only come from the same
+/// canonical TCGdex printing; conflicting IDs or sibling finishes are never
+/// silently mapped by a coincidentally identical name and number.
 public struct MatchCardTraderBlueprintUseCase: Sendable {
     public init() {}
+
+    private static let pokemonGameID = 5 // CardTrader API game identifier.
 
     /// Expansions that could be the card's set, best first, capped so
     /// the caller fetches at most a few blueprint exports.
     public func candidateExpansions(
         for reference: CardTraderCardReference,
-        expansions: [CardTraderExpansion]
+        expansions: [CardTraderExpansion],
+        evidence: CardTraderMappingEvidence? = nil
     ) -> [CardTraderExpansion] {
-        let wanted = [reference.setCode, reference.setAbbreviation, reference.setName]
-            .compactMap { $0 }
-            .map(Self.normalize)
-            .filter { !$0.isEmpty }
+        let wanted = wantedSetIdentities(reference, evidence: evidence)
         guard !wanted.isEmpty else { return [] }
         let scored = expansions.compactMap { expansion -> (CardTraderExpansion, Int)? in
+            guard expansion.id > 0, expansion.gameID == nil || expansion.gameID == Self.pokemonGameID else { return nil }
             let code = expansion.code.map(Self.normalize) ?? ""
             let name = Self.normalize(expansion.name)
             if wanted.contains(code), !code.isEmpty { return (expansion, 3) }
@@ -64,47 +58,98 @@ public struct MatchCardTraderBlueprintUseCase: Sendable {
             }
             return nil
         }
-        return scored
-            .sorted { lhs, rhs in
-                if lhs.1 != rhs.1 { return lhs.1 > rhs.1 }
-                return lhs.0.name < rhs.0.name
-            }
-            .prefix(3)
-            .map(\.0)
+        let ordered = scored.sorted { lhs, rhs in
+            if lhs.1 != rhs.1 { return lhs.1 > rhs.1 }
+            if lhs.0.name != rhs.0.name { return lhs.0.name < rhs.0.name }
+            return lhs.0.id < rhs.0.id
+        }
+        var seen = Set<Int>()
+        return ordered.filter { seen.insert($0.0.id).inserted }.prefix(3).map(\.0)
     }
 
     public func execute(
         reference: CardTraderCardReference,
         expansions: [CardTraderExpansion],
-        blueprints: [CardTraderBlueprint]
+        blueprints: [CardTraderBlueprint],
+        evidence inputEvidence: CardTraderMappingEvidence? = nil
     ) -> CardTraderMappingResolution {
-        let expansionIDs = Set(expansions.map(\.id))
-        let inScope = blueprints.filter { expansionIDs.contains($0.expansionID) }
-        let wantedName = Self.normalize(reference.name)
-        let nameMatches = inScope.filter { Self.normalize($0.name) == wantedName }
-        guard !nameMatches.isEmpty else { return .notFound }
-
+        let evidence = inputEvidence.flatMap { $0.matches(reference) ? $0 : nil }
+        let validExpansions = candidateExpansions(for: reference, expansions: expansions, evidence: evidence)
+        let expansionIDs = Set(validExpansions.map(\.id))
+        let grouped = Dictionary(grouping: blueprints.filter { $0.id > 0 && expansionIDs.contains($0.expansionID) }, by: \.id)
+        // Repeated export rows of the same identity are not ambiguity. A
+        // conflicting record with the same blueprint ID is not trustworthy.
+        let inScope = grouped.values.compactMap { values -> CardTraderBlueprint? in
+            Set(values).count == 1 ? values.first : nil
+        }
         let wantedNumber = Self.normalizeCollectorNumber(reference.collectorNumber)
-        let numbered = nameMatches.filter { $0.collectorNumber != nil }
-        if !numbered.isEmpty, !wantedNumber.isEmpty {
-            let exact = numbered.filter {
-                Self.normalizeCollectorNumber($0.collectorNumber ?? "") == wantedNumber
+        let exactNumber: (CardTraderBlueprint) -> Bool = { blueprint in
+            !wantedNumber.isEmpty && blueprint.collectorNumber.map(Self.normalizeCollectorNumber) == wantedNumber
+        }
+        if let evidence {
+            let idMatches = inScope.filter { matchesProductIDs($0, evidence: evidence) }
+            let nonConflicting = idMatches.filter { blueprint in
+                !conflictsWithProductIDs(blueprint, evidence: evidence)
+                    && (blueprint.collectorNumber == nil || exactNumber(blueprint))
             }
-            if exact.count == 1, let only = exact.first {
-                return .automatic(blueprintID: only.id, usedCollectorNumber: true)
+            if !idMatches.isEmpty {
+                if idMatches.count == 1, nonConflicting.count == 1, let winner = nonConflicting.first {
+                    return .automaticByExactProductID(blueprintID: winner.id)
+                }
+                return nonConflicting.isEmpty ? .notFound : .ambiguous(candidates: candidates(nonConflicting, expansions: validExpansions))
             }
-            if exact.count > 1 {
-                return .ambiguous(candidates: candidates(exact, expansions: expansions))
-            }
-            // Name matches exist but none with this number: showing
-            // them for confirmation beats guessing a different printing.
-            return .ambiguous(candidates: candidates(nameMatches, expansions: expansions))
         }
 
-        if nameMatches.count == 1, let only = nameMatches.first {
+        let names = Set([reference.name, evidence?.canonicalName].compactMap { $0 }.map(Self.normalize).filter { !$0.isEmpty })
+        let nameMatches = inScope.filter { blueprint in
+            names.contains(Self.normalize(blueprint.name))
+                && (evidence.map { !conflictsWithProductIDs(blueprint, evidence: $0) } ?? true)
+        }
+        guard !nameMatches.isEmpty else { return .notFound }
+        let wantedSets = wantedSetIdentities(reference, evidence: evidence)
+        let strongExpansionIDs = Set(validExpansions.filter {
+            wantedSets.contains(Self.normalize($0.name)) || ($0.code.map { wantedSets.contains(Self.normalize($0)) } ?? false)
+        }.map(\.id))
+        // A special sibling must have an exact marketplace ID or be
+        // explicitly confirmed. A translated alias cannot distinguish foils.
+        let isCanonical = reference.sourceProvider == .tcgDex
+        let permitsAutomatic = !isCanonical || (
+            reference.variantID == reference.tcgDexBaseVariantID
+                && (evidence?.permitsNameNumberAutomatic ?? false)
+        )
+        let exact = nameMatches.filter(exactNumber)
+        if exact.count == 1, let only = exact.first, permitsAutomatic, strongExpansionIDs.contains(only.expansionID) {
+            return .automatic(blueprintID: only.id, usedCollectorNumber: true)
+        }
+        if !exact.isEmpty { return .ambiguous(candidates: candidates(exact, expansions: validExpansions)) }
+        if nameMatches.allSatisfy({ $0.collectorNumber == nil }), nameMatches.count == 1,
+           let only = nameMatches.first, !isCanonical, strongExpansionIDs.contains(only.expansionID) {
             return .automatic(blueprintID: only.id, usedCollectorNumber: false)
         }
-        return .ambiguous(candidates: candidates(nameMatches, expansions: expansions))
+        // Name matches with a different/missing collector number are not
+        // silently accepted for the current TCGdex printing.
+        return .ambiguous(candidates: candidates(nameMatches, expansions: validExpansions))
+    }
+
+    private func wantedSetIdentities(_ reference: CardTraderCardReference, evidence: CardTraderMappingEvidence?) -> Set<String> {
+        let canonicalSetName = evidence.flatMap { $0.matches(reference) ? $0.canonicalSetName : nil }
+        return Set([reference.setCode, reference.setAbbreviation, reference.setName, canonicalSetName]
+            .compactMap { $0 }.map(Self.normalize).filter { !$0.isEmpty })
+    }
+
+    private func matchesProductIDs(_ blueprint: CardTraderBlueprint, evidence: CardTraderMappingEvidence) -> Bool {
+        (evidence.cardmarketID.map { blueprint.cardmarketIDs?.contains($0) == true } ?? false)
+            || (evidence.tcgPlayerID.map { blueprint.tcgPlayerID == $0 } ?? false)
+    }
+
+    private func conflictsWithProductIDs(_ blueprint: CardTraderBlueprint, evidence: CardTraderMappingEvidence) -> Bool {
+        let cmConflict = evidence.cardmarketID.map { id in
+            blueprint.cardmarketIDs.map { !$0.isEmpty && !$0.contains(id) } ?? false
+        } ?? false
+        let tcgConflict = evidence.tcgPlayerID.map { id in
+            blueprint.tcgPlayerID.map { $0 != id } ?? false
+        } ?? false
+        return cmConflict || tcgConflict
     }
 
     private func candidates(

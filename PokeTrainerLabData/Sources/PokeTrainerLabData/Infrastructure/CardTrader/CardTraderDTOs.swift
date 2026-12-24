@@ -111,7 +111,7 @@ struct CardTraderExpansionDTO: Decodable {
     }
 
     var expansion: CardTraderExpansion {
-        CardTraderExpansion(id: id, name: name, code: code)
+        CardTraderExpansion(id: id, name: name, code: code, gameID: gameID)
     }
 }
 
@@ -125,6 +125,8 @@ struct CardTraderBlueprintDTO: Decodable {
     let expansionID: Int?
     let collectorNumber: String?
     let version: String?
+    let cardmarketIDs: Set<Int>?
+    let tcgPlayerID: Int?
 
     private enum CodingKeys: String, CodingKey {
         case id, name, version
@@ -132,6 +134,8 @@ struct CardTraderBlueprintDTO: Decodable {
         case collectorNumber = "collector_number"
         case number
         case fixedProperties = "fixed_properties"
+        case cardmarketIDs = "card_market_ids"
+        case tcgPlayerID = "tcg_player_id"
     }
 
     private struct FixedPropertiesDTO: Decodable {
@@ -158,6 +162,10 @@ struct CardTraderBlueprintDTO: Decodable {
         name = try container.decode(String.self, forKey: .name)
         expansionID = try container.decodeIfPresent(Int.self, forKey: .expansionID)
         version = try container.decodeIfPresent(String.self, forKey: .version)
+        cardmarketIDs = (try? container.decodeIfPresent([FlexibleString].self, forKey: .cardmarketIDs))
+            .map { Set($0.compactMap { $0.value.flatMap(Int.init) }.filter { $0 > 0 }) }
+        tcgPlayerID = (try? container.decodeIfPresent(FlexibleString.self, forKey: .tcgPlayerID))?
+            .value.flatMap(Int.init).flatMap { $0 > 0 ? $0 : nil }
         let direct = try container.decodeIfPresent(
             FlexibleString.self, forKey: .collectorNumber
         )?.value ?? container.decodeIfPresent(
@@ -179,7 +187,8 @@ struct CardTraderBlueprintDTO: Decodable {
         CardTraderBlueprint(
             id: id, name: name,
             expansionID: expansionID ?? fallbackExpansionID,
-            collectorNumber: collectorNumber, version: version
+            collectorNumber: collectorNumber, version: version,
+            cardmarketIDs: cardmarketIDs, tcgPlayerID: tcgPlayerID
         )
     }
 }

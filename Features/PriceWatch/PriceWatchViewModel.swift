@@ -336,7 +336,8 @@ final class PriceWatchViewModel {
             let reference = CardTraderCardReference(
                 variantID: item.variantID, name: item.cardName,
                 setCode: item.setCode, setAbbreviation: item.setCode,
-                setName: nil, collectorNumber: item.collectorNumber
+                setName: nil, collectorNumber: item.collectorNumber, language: item.language,
+                sourceProvider: item.hasStoredPricingSource ? .tcgDex : nil
             )
             do {
                 let outcome = try await service.outcome(

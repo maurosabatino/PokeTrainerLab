@@ -339,6 +339,103 @@ final class CardTraderUseCaseTests {
         #expect(resolution == .notFound)
     }
 
+    private func pbl(_ number: String, name: String, variant: String = "") -> CardTraderCardReference {
+        CardTraderCardReference(variantID: "me05-\(number)_it-IT" + variant, name: name, setCode: "me05",
+                                setAbbreviation: "PBL", setName: "Buio Pesto", collectorNumber: number,
+                                language: .italian, sourceProvider: .tcgDex)
+    }
+
+    @Test
+    func testLocalizedTrainerMatchesCrossMarketIdentityDespiteEnglishBlueprintName() {
+        let reference = pbl("107", name: "Scambio di Energia")
+        let evidence = CardTraderMappingEvidence(variantID: reference.variantID, language: .italian,
+            canonicalName: "Energy Switch", canonicalSetName: "Pitch Black", cardmarketID: 895892, tcgPlayerID: 704864,
+            permitsNameNumberAutomatic: true)
+        let pbl = CardTraderExpansion(id: 7, name: "Pitch Black", code: "PBL", gameID: 5)
+        let otherGame = CardTraderExpansion(id: 8, name: "Pitch Black", code: "PBL", gameID: 1)
+        let matcher = MatchCardTraderBlueprintUseCase()
+        let expansions = matcher.candidateExpansions(for: reference, expansions: [otherGame, pbl], evidence: evidence)
+        #expect(expansions == [pbl])
+        // 399453 independently corroborated by the public CT printing page.
+        let actual = CardTraderBlueprint(id: 399453, name: "Energy Switch", expansionID: pbl.id,
+            collectorNumber: "107/084", version: "Ultra Rare", cardmarketIDs: [895892], tcgPlayerID: 704864)
+        let unrelated = CardTraderBlueprint(id: 25, name: "Energy Switch", expansionID: pbl.id,
+            collectorNumber: "074/084", version: nil, cardmarketIDs: [42], tcgPlayerID: 43)
+        #expect(matcher.execute(reference: reference, expansions: expansions,
+                               blueprints: [unrelated, actual, actual], evidence: evidence)
+                == .automaticByExactProductID(blueprintID: 399453))
+    }
+
+    @Test
+    func testCanonicalEnglishAliasAllowsUniqueNumberAndSetWithoutCrossIDs() {
+        let reference = pbl("113", name: "Bomba Assurda")
+        let evidence = CardTraderMappingEvidence(variantID: reference.variantID, language: .italian,
+            canonicalName: "Tremendous Bomb", canonicalSetName: "Pitch Black", cardmarketID: 895898, tcgPlayerID: 704870,
+            permitsNameNumberAutomatic: true)
+        let expansion = CardTraderExpansion(id: 7, name: "Pitch Black", code: nil, gameID: 5)
+        let matcher = MatchCardTraderBlueprintUseCase()
+        let shortlist = matcher.candidateExpansions(for: reference, expansions: [expansion], evidence: evidence)
+        #expect(shortlist == [expansion])
+        // Fixture blueprint ID, not a hard-coded product mapping.
+        let actual = CardTraderBlueprint(id: 200, name: "Tremendous Bomb", expansionID: 7, collectorNumber: "113/084", version: nil)
+        let base = CardTraderBlueprint(id: 201, name: "Tremendous Bomb", expansionID: 7, collectorNumber: "082/084", version: nil)
+        #expect(matcher.execute(reference: reference, expansions: shortlist, blueprints: [base, actual], evidence: evidence)
+                == .automatic(blueprintID: 200, usedCollectorNumber: true))
+    }
+
+    @Test
+    func testConflictingCrossIDsAndWrongCollectorNumberDoNotGuess() {
+        let reference = pbl("107", name: "Scambio di Energia")
+        let evidence = CardTraderMappingEvidence(variantID: reference.variantID, language: .italian,
+            canonicalName: "Energy Switch", cardmarketID: 895892, tcgPlayerID: 704864, permitsNameNumberAutomatic: true)
+        let expansion = CardTraderExpansion(id: 7, name: "Pitch Black", code: "PBL")
+        let matcher = MatchCardTraderBlueprintUseCase()
+        let conflict = CardTraderBlueprint(id: 1, name: "Energy Switch", expansionID: 7,
+            collectorNumber: "107", version: nil, cardmarketIDs: [895892], tcgPlayerID: 42)
+        let wrongNumber = CardTraderBlueprint(id: 2, name: "Energy Switch", expansionID: 7,
+            collectorNumber: "007", version: nil, cardmarketIDs: [895892], tcgPlayerID: 704864)
+        #expect(matcher.execute(reference: reference, expansions: [expansion], blueprints: [conflict], evidence: evidence) == .notFound)
+        #expect(matcher.execute(reference: reference, expansions: [expansion], blueprints: [wrongNumber], evidence: evidence) == .notFound)
+    }
+
+    @Test
+    func testCrossIDCollisionRemainsAmbiguousAndWrongSetIsExcluded() {
+        let reference = pbl("107", name: "Scambio di Energia")
+        let evidence = CardTraderMappingEvidence(variantID: reference.variantID, language: .italian,
+            canonicalName: "Energy Switch", cardmarketID: 895892, tcgPlayerID: 704864)
+        let expansion = CardTraderExpansion(id: 7, name: "Pitch Black", code: "PBL")
+        let a = CardTraderBlueprint(id: 1, name: "Energy Switch", expansionID: 7,
+            collectorNumber: "107", version: nil, cardmarketIDs: [895892])
+        let b = CardTraderBlueprint(id: 2, name: "Energy Switch", expansionID: 7,
+            collectorNumber: "107", version: "Stamp", tcgPlayerID: 704864)
+        let other = CardTraderBlueprint(id: 3, name: "Energy Switch", expansionID: 8,
+            collectorNumber: "107", version: nil, cardmarketIDs: [895892], tcgPlayerID: 704864)
+        let matcher = MatchCardTraderBlueprintUseCase()
+        guard case let .ambiguous(candidates) = matcher.execute(reference: reference, expansions: [expansion],
+            blueprints: [other, a, b], evidence: evidence) else { Issue.record("Expected ambiguity"); return }
+        #expect(Set(candidates.map(\.id)) == [1, 2])
+        #expect(matcher.execute(reference: reference, expansions: [expansion], blueprints: [other], evidence: evidence) == .notFound)
+    }
+
+    @Test
+    func testWrongLanguageOrSiblingEvidenceAndUnknownSiblingNeverAutoMatch() {
+        let reference = pbl("107", name: "Scambio di Energia", variant: "__holo+stamp-league")
+        let source = CardTraderBlueprint(id: 1, name: "Scambio di Energia", expansionID: 7,
+                                         collectorNumber: "107", version: nil, cardmarketIDs: [895892])
+        let expansion = CardTraderExpansion(id: 7, name: "Pitch Black", code: "PBL")
+        let wrongLanguage = CardTraderMappingEvidence(variantID: reference.variantID, language: .english, cardmarketID: 895892)
+        let wrongSibling = CardTraderMappingEvidence(variantID: "me05-107_it-IT", language: .italian, cardmarketID: 895892)
+        for evidence in [wrongLanguage, wrongSibling] {
+            let result = MatchCardTraderBlueprintUseCase().execute(reference: reference, expansions: [expansion],
+                                                                  blueprints: [source], evidence: evidence)
+            guard case .ambiguous = result else { Issue.record("Sibling must be confirmed instead of guessed"); continue }
+        }
+        let multiple = CardTraderMappingEvidence(variantID: reference.variantID, language: .italian, canonicalName: "Scambio di Energia")
+        let result = MatchCardTraderBlueprintUseCase().execute(reference: reference, expansions: [expansion],
+                                                              blueprints: [source], evidence: multiple)
+        guard case .ambiguous = result else { Issue.record("Name/number does not prove a sibling finish"); return }
+    }
+
     @Test
     func testNormalizationFoldsDiacriticsAndNumbers() {
         #expect((MatchCardTraderBlueprintUseCase.normalize("Pokémon  Mr. Mime")) == "pokemon mr mime")

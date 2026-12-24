@@ -235,6 +235,33 @@ enum TCGDexMapper {
         return result
     }
 
+    /// Bind marketplace evidence to the exact canonical printing. If the
+    /// same third-party ID occurs on distinct finishes it cannot prove the
+    /// selected finish, even if the marketplace groups them into one product.
+    static func cardTraderEvidence(_ detail: TCGDexCardDetailDTO,
+                                   reference: CardTraderCardReference) -> CardTraderMappingEvidence? {
+        guard let base = reference.tcgDexBaseVariantID, let language = reference.language,
+              detail.id == reference.tcgDexRemoteID, detail.set?.id == reference.setCode,
+              let localID = detail.localId,
+              MatchCardTraderBlueprintUseCase.normalizeCollectorNumber(localID)
+                == MatchCardTraderBlueprintUseCase.normalizeCollectorNumber(reference.collectorNumber) else { return nil }
+        let descriptors = printingDescriptors(detail, baseVariantID: base, setCode: reference.setCode)
+        func unique(_ ids: KeyPath<VariantDescriptor, Set<Int>>) -> Int? {
+            guard let map = exactProductIDsByPrinting(detail, baseVariantID: base, ids: ids),
+                  let value = map[reference.variantID], map.values.filter({ $0 == value }).count == 1,
+                  descriptors.filter({ $0.descriptor[keyPath: ids].contains(value) }).count == 1
+            else { return nil }
+            return value
+        }
+        let knownUniquePrinting = descriptors.count == 1 && descriptors.first?.id == reference.variantID
+        return CardTraderMappingEvidence(
+            variantID: reference.variantID, language: language, canonicalName: detail.name?.nonEmpty,
+            canonicalSetName: detail.set?.name?.nonEmpty, blueprintID: unique(\.cardTraderIDs),
+            cardmarketID: unique(\.cardmarketIDs), tcgPlayerID: unique(\.tcgPlayerIDs),
+            permitsNameNumberAutomatic: knownUniquePrinting
+        )
+    }
+
     private struct PrintingDescriptor {
         var id: String
         var descriptor: VariantDescriptor

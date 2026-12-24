@@ -13,6 +13,7 @@ struct CardTraderWorkspace {
     let mappingStore: any CardTraderMappingStoring
     let quoteCache: any CardTraderQuoteCaching
     let logger: AppLogger
+    var identityProvider: (any CardTraderIdentityProviding)? = nil
 }
 
 private struct CardTraderWorkspaceKey: EnvironmentKey {

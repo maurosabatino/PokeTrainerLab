@@ -42,7 +42,8 @@ struct CardTraderDeckCostOutcome: Hashable {
 struct CardTraderQuoteService {
     let workspace: CardTraderWorkspace
     private var resolver: ResolveCardTraderQuoteUseCase {
-        ResolveCardTraderQuoteUseCase(provider: workspace.provider, mappings: workspace.mappingStore)
+        ResolveCardTraderQuoteUseCase(provider: workspace.provider, mappings: workspace.mappingStore,
+                                      identityProvider: workspace.identityProvider)
     }
 
     var preferences: CardTraderPreferences {
