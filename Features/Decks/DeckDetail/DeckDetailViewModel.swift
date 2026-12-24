@@ -53,7 +53,11 @@ final class DeckDetailViewModel {
     /// not draw on turn 1 (see `CalculateDrawProbabilityUseCase`).
     var probabilityGoingFirst = true
 
-    private(set) var deck: Deck
+    private var savedDeck: Deck
+    private(set) var editingSession: DeckEditingSession?
+    var deck: Deck { editingSession?.draft ?? savedDeck }
+    var committedDeck: Deck { savedDeck }
+    var isEditing: Bool { editingSession != nil }
 
     private(set) var cardsBySection: [(section: DeckSection, cards: [DeckCard])] = []
 
@@ -102,7 +106,7 @@ final class DeckDetailViewModel {
         editDeckCardsUseCase: EditDeckCardsUseCase = EditDeckCardsUseCase(),
         logger: AppLogger? = nil
     ) {
-        self.deck = deck
+        self.savedDeck = deck
         self.cardRepository = cardRepository
         self.cardOwnershipRepository = cardOwnershipRepository
         self.deckRepository = deckRepository
@@ -151,7 +155,7 @@ final class DeckDetailViewModel {
     }
 
     func load(loans: [CardLoan] = []) async {
-        guard !isLoading else { return }
+        guard !isLoading, !isEditing else { return }
         self.loans = loans
         isLoading = true
         errorMessage = nil
@@ -287,6 +291,77 @@ final class DeckDetailViewModel {
         editDeckCardsUseCase.copiesInDeck(deck, deckLimitID: card.identity.deckLimitID)
     }
 
+    func beginEditing() {
+        guard canEdit, !isLoading, !isSavingEdit, editingSession == nil else { return }
+        editingSession = DeckEditingSession(deck: savedDeck)
+        editMessage = nil
+    }
+
+    func cancelEditing() {
+        guard !isSavingEdit else { return }
+        editingSession = nil
+        editMessage = nil
+        refreshDerivedState()
+        simulateHand()
+    }
+
+    func finishEditing() async {
+        guard let session = editingSession, let deckRepository, !isSavingEdit else { return }
+        if !session.hasChanges {
+            editingSession = nil
+            return
+        }
+        isSavingEdit = true
+        defer { isSavingEdit = false }
+        do {
+            // Avoid overwriting a deck changed by another screen or a sync
+            // while this draft was open. A failed save keeps the draft intact.
+            let latest = try await deckRepository.deck(id: session.original.id)
+            guard latest == session.original else {
+                if let latest { savedDeck = latest }
+                editMessage = L10n.Decks.Builder.editConflict
+                return
+            }
+            try await deckRepository.save(session.draft)
+            savedDeck = session.draft
+            editingSession = nil
+            editMessage = nil
+        } catch {
+            logger?.error("Failed saving deck draft: \(error)")
+            editMessage = L10n.Decks.Builder.saveFailed
+        }
+    }
+
+    func replacementCandidates(for deckCard: DeckCard) -> [DeckReplacementCandidate] {
+        ReplaceDeckPrintingUseCase().candidates(for: deckCard, in: deck, catalog: catalog,
+                                               ownership: ownershipByVariantID, loans: loans, legality: deckLegality)
+    }
+
+    @discardableResult
+    func replacePrinting(source: DeckCard, targetID: String, quantity: Int) -> Bool {
+        guard isEditing, !isSavingEdit else { return false }
+        let result = ReplaceDeckPrintingUseCase().execute(deck: deck, sourceID: source.id, targetID: targetID,
+                                                          quantity: quantity, catalog: catalog, legality: deckLegality)
+        switch result {
+        case let .updated(updated):
+            acceptEdit(updated)
+            editMessage = nil
+            refreshDerivedState()
+            simulateHand()
+            return true
+        case .copyLimitReached:
+            editMessage = L10n.Decks.Builder.copyLimitReached
+        default:
+            editMessage = L10n.Decks.Builder.replacementInvalid
+        }
+        return false
+    }
+
+    private func acceptEdit(_ updated: Deck) {
+        if editingSession != nil { editingSession?.update(updated) }
+        else { savedDeck = updated }
+    }
+
     private func applyEdit(_ edit: DeckCardEdit) async {
         guard let deckRepository, !isSavingEdit else { return }
         isSavingEdit = true
@@ -304,15 +379,15 @@ final class DeckDetailViewModel {
             } else {
                 additionalCards = []
             }
-            let result = try await editDeckCardsUseCase.execute(
-                deck: deck,
-                edit: edit,
-                catalog: catalog,
-                repository: deckRepository
-            )
+            let result: DeckEditResult
+            if isEditing {
+                result = editDeckCardsUseCase.execute(deck: deck, edit: edit, catalog: catalog)
+            } else {
+                result = try await editDeckCardsUseCase.execute(deck: deck, edit: edit, catalog: catalog, repository: deckRepository)
+            }
             switch result {
             case let .updated(updatedDeck):
-                deck = updatedDeck
+                acceptEdit(updatedDeck)
                 for card in additionalCards where cardsByVariantID[card.id] == nil {
                     cardsByVariantID[card.id] = card
                     catalog.append(card)

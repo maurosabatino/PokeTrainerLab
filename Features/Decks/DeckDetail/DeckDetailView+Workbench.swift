@@ -12,16 +12,23 @@ extension DeckDetailView {
                 DeckCompositionStrip(deck: viewModel.deck)
                     .padding(.vertical, -PTLSpacing.xxs)
                 HStack(spacing: PTLSpacing.xs) {
-                    Button {
-                        isToolsPresented = true
-                    } label: {
-                        Label(L10n.Decks.Builder.tools, systemImage: "slider.horizontal.3")
+                    if viewModel.isEditing {
+                        Text(viewModel.deck.name)
                             .font(PTLTypography.subheadlineSemibold)
-                            .frame(minHeight: 44)
+                            .foregroundStyle(appTheme.palette.textPrimary)
+                            .lineLimit(1)
+                    } else {
+                        Button {
+                            isToolsPresented = true
+                        } label: {
+                            Label(L10n.Decks.Builder.tools, systemImage: "slider.horizontal.3")
+                                .font(PTLTypography.subheadlineSemibold)
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(appTheme.palette.accentText)
+                        .accessibilityIdentifier("decks.builder.tools")
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(appTheme.palette.accentText)
-                    .accessibilityIdentifier("decks.builder.tools")
                     Spacer(minLength: 0)
                     if viewModel.ownershipByVariantID != nil { missingFilter }
                     PTLLayoutToggle(layout: $layout, listLabel: L10n.Common.layoutList, gridLabel: L10n.Common.layoutGrid)
@@ -58,7 +65,7 @@ extension DeckDetailView {
                 .font(PTLTypography.captionSemibold)
                 .foregroundStyle(count == 0 ? appTheme.palette.successText : appTheme.palette.warning)
             }
-            if !viewModel.canEdit {
+            if !viewModel.isEditing {
                 Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
                     .font(PTLTypography.subheadlineSemibold.monospacedDigit())
                     .foregroundStyle(appTheme.palette.accentText)
@@ -136,7 +143,7 @@ extension DeckDetailView {
 
     @ViewBuilder
     var addCardDock: some View {
-        if viewModel.canEdit {
+        if viewModel.isEditing {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: PTLSpacing.md) { dockTotal; addCardAction }
                 VStack(alignment: .leading, spacing: PTLSpacing.xs) { dockTotal; addCardAction }
@@ -172,7 +179,7 @@ extension DeckDetailView {
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.glassProminent)
         .disabled(viewModel.isLoading)
         .accessibilityIdentifier("decks.detail.addCard")
     }

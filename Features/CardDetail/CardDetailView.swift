@@ -215,9 +215,12 @@ struct CardDetailView: View {
                 deck: deck,
                 cardRepository: cardRepository,
                 cardOwnershipRepository: cardOwnershipRepository,
+                deckRepository: deckRepository,
                 banListRepository: banListRepository,
                 logger: logger
-            )
+            ) { _ in
+                Task { await viewModel.refreshDeckUsages() }
+            }
         }
     }
 

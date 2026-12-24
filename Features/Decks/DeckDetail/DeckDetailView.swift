@@ -14,6 +14,7 @@ struct DeckDetailView: View {
     @State var selectedSection: DeckSection?
     @State var missingOnly = false
     @State private var selectedCard: PokemonCard?
+    @State private var replacementSource: DeckCard?
     @State var isToolsPresented = false
     @State var isNotePresented = false
     @State var viewModel: DeckDetailViewModel
@@ -69,21 +70,43 @@ struct DeckDetailView: View {
             .scrollContentBackground(.hidden)
         }
         .background(appTheme.palette.background)
-        .navigationTitle(viewModel.deck.name)
+        .navigationTitle(viewModel.isEditing ? L10n.Decks.Builder.editorTitle : viewModel.deck.name)
+        .navigationBarBackButtonHidden(viewModel.isEditing)
+        .toolbar(viewModel.isEditing ? .hidden : .visible, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                DeckExportMenu(
-                    deck: viewModel.deck, cardsByVariantID: viewModel.cardsByVariantID,
-                    list: viewModel.exportText(),
-                    gaps: viewModel.relevantGaps, logger: logger, onCopy: exportDeck
-                )
-                .disabled(viewModel.isLoading)
+            if viewModel.isEditing {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(L10n.Decks.Create.cancel) { viewModel.cancelEditing() }
+                        .disabled(viewModel.isSavingEdit)
+                        .accessibilityIdentifier("decks.builder.cancel")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L10n.Decks.Builder.done) { Task { await viewModel.finishEditing() } }
+                        .fontWeight(.semibold)
+                        .disabled(viewModel.isSavingEdit)
+                        .accessibilityIdentifier("decks.builder.finish")
+                }
+            } else {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if viewModel.canEdit {
+                        Button(L10n.Decks.Builder.edit) { viewModel.beginEditing() }
+                            .disabled(viewModel.isLoading || !hasLoadedDeck)
+                            .accessibilityIdentifier("decks.builder.edit")
+                    }
+                    DeckExportMenu(
+                        deck: viewModel.deck, cardsByVariantID: viewModel.cardsByVariantID,
+                        list: viewModel.exportText(), gaps: viewModel.relevantGaps, logger: logger, onCopy: exportDeck
+                    ).disabled(viewModel.isLoading)
+                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { addCardDock }
-        .sheet(isPresented: $isAddCardPresented) {
-            DeckCardSearchSheet(viewModel: viewModel)
+        .navigationDestination(isPresented: $isAddCardPresented) {
+            DeckCardSearchView(viewModel: viewModel)
+        }
+        .navigationDestination(item: $replacementSource) { source in
+            DeckPrintingReplacementView(viewModel: viewModel, source: source)
         }
         .sheet(isPresented: $isToolsPresented) {
             toolsSheet
@@ -107,7 +130,7 @@ struct DeckDetailView: View {
                 self.selectedSection = nil
             }
         }
-        .onDisappear { onDeckChanged?(viewModel.deck) }
+        .onDisappear { onDeckChanged?(viewModel.committedDeck) }
         .overlay {
             if viewModel.isLoading {
                 ProgressView()
@@ -280,7 +303,7 @@ private extension DeckDetailView {
                     ForEach(sectionEntry.cards) { deckCard in
                         cardRow(deckCard)
                             .swipeActions(edge: .trailing) {
-                                if viewModel.canEdit {
+                                if viewModel.isEditing {
                                     Button(role: .destructive) {
                                         Task { await viewModel.removeCard(deckCard) }
                                     } label: {
@@ -303,8 +326,9 @@ private extension DeckDetailView {
         return ForEach(starts, id: \.self) { start in
             DeckBuilderGridRow(
                 cards: Array(cards[start ..< min(start + count, cards.count)]),
-                columnCount: count, viewModel: viewModel
-            ) { selectedCard = $0 }
+                columnCount: count, viewModel: viewModel,
+                replaceCard: { replacementSource = $0 }, openCard: { selectedCard = $0 }
+            )
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(start == 0 ? identifier : "\(identifier).\(start)")
         }
@@ -329,7 +353,14 @@ private extension DeckDetailView {
                 isIllegal: viewModel.isIllegalInCurrentFormat(deckCard),
                 rotationRisk: viewModel.rotationWarningIDs.contains(deckCard.variantID)
             )
-            if viewModel.canEdit {
+            if viewModel.isEditing {
+                Button { replacementSource = deckCard } label: {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.Decks.Builder.replacePrinting)
+                .accessibilityIdentifier("decks.builder.replace.\(deckCard.variantID)")
                 quantityStepper(deckCard)
             }
         }

@@ -9,6 +9,7 @@ struct DeckBuilderGridRow: View {
     let cards: [DeckCard]
     let columnCount: Int
     let viewModel: DeckDetailViewModel
+    let replaceCard: (DeckCard) -> Void
     let openCard: (PokemonCard) -> Void
 
     var body: some View {
@@ -34,7 +35,24 @@ struct DeckBuilderGridRow: View {
     private func tile(_ deckCard: DeckCard) -> some View {
         VStack(alignment: .leading, spacing: PTLSpacing.xs) {
             galleryCard(deckCard)
-            if viewModel.canEdit {
+                .overlay(alignment: .topTrailing) {
+                    if viewModel.isEditing {
+                        Button { replaceCard(deckCard) } label: {
+                            Image(systemName: "arrow.left.arrow.right")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(theme.palette.textPrimary)
+                                .frame(width: 30, height: 30)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                                .frame(width: 44, height: 44, alignment: .topTrailing)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(2)
+                        .accessibilityLabel(L10n.Decks.Builder.replacePrinting)
+                        .accessibilityIdentifier("decks.builder.replace.\(deckCard.variantID)")
+                    }
+                }
+            if viewModel.isEditing {
                 quantityStepper(deckCard)
             } else {
                 Text(deckCard.quantity, format: .number)
@@ -65,7 +83,7 @@ struct DeckBuilderGridRow: View {
                     Label(L10n.Decks.Builder.openCard, systemImage: "rectangle")
                 }
             }
-            if viewModel.canEdit {
+            if viewModel.isEditing {
                 Button(role: .destructive) {
                     Task { await viewModel.removeCard(deckCard) }
                 } label: {

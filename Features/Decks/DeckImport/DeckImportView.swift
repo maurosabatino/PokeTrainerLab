@@ -44,6 +44,7 @@ struct DeckImportView: View {
             Form {
                 Section(L10n.Decks.Import.nameSection) {
                     TextField(L10n.Decks.Import.namePlaceholder, text: Bindable(viewModel).deckName)
+                        .accessibilityIdentifier("decks.import.name")
                 }
 
                 if previewsTournamentDeck, case let .resolved(deck, _, _, _) = viewModel.state {
@@ -170,6 +171,7 @@ struct DeckImportView: View {
     private var textSection: some View {
         Section {
             TextEditor(text: Bindable(viewModel).importText)
+                .accessibilityIdentifier("decks.import.text")
                 .font(.system(.footnote, design: .monospaced))
                 .frame(minHeight: 160)
         } header: {
@@ -222,6 +224,7 @@ struct DeckImportView: View {
                 Task { [weak viewModel = viewModel] in await viewModel?.importDeck() }
             }
             .disabled(!viewModel.canImport)
+            .accessibilityIdentifier("decks.import.resolve")
         }
     }
 
