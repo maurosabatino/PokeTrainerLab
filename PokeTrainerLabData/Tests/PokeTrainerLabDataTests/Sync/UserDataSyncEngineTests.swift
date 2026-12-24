@@ -29,7 +29,8 @@ final class UserDataSyncEngineTests {
 
     @Test func secondDeviceOptInRequiresMatchingDataThenSyncsBothDirections() async throws {
         let id = "printing_it-IT"
-        let old = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 2), updatedAt: fixedNow.addingTimeInterval(-30))
+        let old = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 2),
+                                                  updatedAt: fixedNow.addingTimeInterval(-30))
         let provider = FakeSyncProvider(initial: [old])
         await provider.setAccount("same-account")
         let device = FakeOwnershipRepository(initial: [.init(variantID: id, copiesCount: 3)])
@@ -53,15 +54,16 @@ final class UserDataSyncEngineTests {
 
     @Test func concurrentRemoteEditRejectsStaleWriteWithoutAdvancingState() async throws {
         let id = "printing_it-IT"
-        let prior = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 1), updatedAt: fixedNow.addingTimeInterval(-30))
+        let prior = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 1),
+                                                    updatedAt: fixedNow.addingTimeInterval(-30))
         let remoteEdit = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 9), updatedAt: fixedNow)
         let provider = FakeSyncProvider(initial: [prior])
         let gate = AsyncGate()
         await provider.setPushGate(gate)
         let state = InMemorySyncStateStore()
+        let edited = CardOwnership(variantID: id, copiesCount: 2, updatedAt: fixedNow.addingTimeInterval(-5))
         let engine = makeEngine(provider: provider, decks: nil,
-                                ownership: FakeOwnershipRepository(initial: [.init(variantID: id, copiesCount: 2, updatedAt: fixedNow.addingTimeInterval(-5))]),
-                                stateStore: state)
+                                ownership: FakeOwnershipRepository(initial: [edited]), stateStore: state)
         let pass = Task { await engine.setEnabled(true) }
         await gate.waitUntilEntered()
         await provider.replaceRemote(remoteEdit)

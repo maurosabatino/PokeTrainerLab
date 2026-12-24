@@ -171,7 +171,8 @@ enum AnniversaryCatalogAliases {
         var derived: [PokemonCard] = []
         for id in referencedIDs {
             guard let reference = DexDerivedPrinting(variantID: id),
-                  try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM pokemon_card WHERE variant_id = ?)", arguments: [id]) == false else { continue }
+                  try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM pokemon_card WHERE variant_id = ?)",
+                                    arguments: [id]) == false else { continue }
             let bases = try PokemonCardRecord.filter(Column("variant_id") == reference.baseID).fetchAll(db)
             if bases.count == 1, let base = bases.first,
                let candidate = reference.materialize(from: RecordMappers.domain(from: base)) { derived.append(candidate) }

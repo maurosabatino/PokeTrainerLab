@@ -311,8 +311,10 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             // A second device must start from a verified equivalent snapshot.
             // Even changes arriving between preview and the first sync are
             // detected here. No initial upload, not even timestamp-only edits.
-            let localLive = Dictionary(local.filter { !$0.isTombstone }.map { ($0.id, $0.payload) }, uniquingKeysWith: { first, _ in first })
-            let remoteLive = Dictionary(mergeRemote.filter { !$0.isTombstone }.map { ($0.id, $0.payload) }, uniquingKeysWith: { first, _ in first })
+            let localLive = Dictionary(local.filter { !$0.isTombstone }.map { ($0.id, $0.payload) },
+                                       uniquingKeysWith: { first, _ in first })
+            let remoteLive = Dictionary(mergeRemote.filter { !$0.isTombstone }.map { ($0.id, $0.payload) },
+                                        uniquingKeysWith: { first, _ in first })
             guard invalidIDs.isEmpty, excludedKinds.isEmpty, localLive == remoteLive else { throw CloudKitSyncConflict.bootstrapMismatch }
         }
         var merged = bootstrap ? mergeRemote : resolver.merge(local: local, remote: mergeRemote)
@@ -376,8 +378,9 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
                 && !outcome.skippedIDs.contains($0.id)
         } + orphanPush
         if !toPush.isEmpty {
-            do { try await provider.push(toPush, expected: remoteRaw, account: account) }
-            catch {
+            do {
+                try await provider.push(toPush, expected: remoteRaw, account: account)
+            } catch {
                 try checkGeneration(passGeneration)
                 // A successfully applied remote winner is not a new local
                 // edit when the later conditional push fails. Persist only

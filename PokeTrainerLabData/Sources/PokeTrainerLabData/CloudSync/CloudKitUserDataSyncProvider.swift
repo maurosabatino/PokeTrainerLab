@@ -115,10 +115,13 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         let records = try await fetchAllRecords()
         let knownRecords = records.filter { $0.recordType == Self.recordType }
         let envelopes = knownRecords.compactMap { record -> SyncRecordEnvelope? in
-            guard let envelope = Self.envelope(from: record), record.recordID.recordName == Self.recordName(for: envelope.id) else { return nil }
+            guard let envelope = Self.envelope(from: record),
+                  record.recordID.recordName == Self.recordName(for: envelope.id) else { return nil }
             return envelope
         }
-        guard envelopes.count == knownRecords.count, Set(envelopes.map(\.id)).count == envelopes.count else { throw CloudKitReadOnlySnapshotError.malformedRecord }
+        guard envelopes.count == knownRecords.count, Set(envelopes.map(\.id)).count == envelopes.count else {
+            throw CloudKitReadOnlySnapshotError.malformedRecord
+        }
         guard let since else { return envelopes }
         return envelopes.filter { $0.updatedAt > since }
     }

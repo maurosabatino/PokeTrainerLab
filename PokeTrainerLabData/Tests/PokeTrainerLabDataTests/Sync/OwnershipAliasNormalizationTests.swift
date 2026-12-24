@@ -62,7 +62,8 @@ struct OwnershipAliasNormalizationTests {
         let expected = try SyncEnvelopeMapper.envelope(ownership: earlier, updatedAt: stamp)
         try await repository.save(edited)
         await #expect(throws: CloudKitSyncConflict.localChanged) {
-            try await repository.applyCloudOwnership(upserts: [.init(variantID: id, copiesCount: 3)], deletes: [], expected: [expected.id: expected])
+            try await repository.applyCloudOwnership(upserts: [.init(variantID: id, copiesCount: 3)],
+                                                     deletes: [], expected: [expected.id: expected])
         }
         #expect(try await repository.ownership(for: id)?.copiesCount == 5)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -81,7 +82,8 @@ struct OwnershipAliasNormalizationTests {
     @Test func previewUsesCatalogEvidenceForUnmaterializedDexAliasAndDoesNotMutate() async throws {
         let db = try AppDatabase.inMemory()
         let id = "30th-010_it-IT"
-        let base = PokemonCard(id: id, identity: CardIdentity(variantID: id, functionalCardID: "fixture", deckLimitID: "fixture", localizedNameKey: "fixture"),
+        let identity = CardIdentity(variantID: id, functionalCardID: "fixture", deckLimitID: "fixture", localizedNameKey: "fixture")
+        let base = PokemonCard(id: id, identity: identity,
             name: "Fixture", cardType: .pokemon, language: .italian, setCode: "30th",
             collectorNumber: CollectorNumber(full: "010", numerator: "010", denominator: "128", numeric: 10),
             foil: CardFoil(type: "normal+stamp-30th-anniversary"), sourceMetadata: CardSourceMetadata(provider: .tcgDex),

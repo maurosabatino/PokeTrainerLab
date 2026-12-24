@@ -114,7 +114,8 @@ public struct UserDataReadOnlyBootstrap: Sendable {
         let unique = grouped.compactMap { id, items in invalidIDs.contains(id) ? nil : items.first }
         let live = unique.filter { !$0.isTombstone }
         let remoteDecks = live.filter { $0.kind == .deck }.compactMap { try? SyncEnvelopeMapper.deck(from: $0) }
-        let rawOwnership = live.filter { $0.kind == .ownership }.compactMap { try? SyncEnvelopeMapper.ownership(from: $0) }.filter(\.isOwned)
+        let rawOwnership = live.filter { $0.kind == .ownership }
+            .compactMap { try? SyncEnvelopeMapper.ownership(from: $0) }.filter(\.isOwned)
         let normalizer = OwnershipAliasNormalization(aliases: aliases)
         // Invalid or deleted primaries make the whole affected group ambiguous.
         let invalidOwnershipIDs = invalidIDs.compactMap { $0.hasPrefix("ownership:") ? String($0.dropFirst("ownership:".count)) : nil }
@@ -157,7 +158,8 @@ public struct UserDataReadOnlyBootstrap: Sendable {
             invalidRecords: invalidIDs.count, tombstones: unique.filter(\.isTombstone).count,
             otherLiveRecords: Dictionary(grouping: live.filter { $0.kind != .deck && $0.kind != .ownership }, by: { $0.kind.rawValue }).mapValues(\.count)
         )
-        return UserDataBootstrapPlan(report: report, missingDecks: missingDecks, missingOwnership: missingOwnership, remoteOwnership: safeOwnership, derivedPrintings: derived)
+        return UserDataBootstrapPlan(report: report, missingDecks: missingDecks, missingOwnership: missingOwnership,
+                                     remoteOwnership: safeOwnership, derivedPrintings: derived)
     }
 
     /// The report is a snapshot, not an instruction to merge. Each insert
