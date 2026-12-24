@@ -25,7 +25,7 @@ settings:
     # Increment build per installed release.
     # Base settings apply to app, widget and tests.
     MARKETING_VERSION: 1.0.1
-    CURRENT_PROJECT_VERSION: 4
+    CURRENT_PROJECT_VERSION: 5
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
 targets:
@@ -79,7 +79,8 @@ targets:
         # the Apple Developer portal and verified with real signing on a
         # Mac/device; see Docs/03 Architecture/iCloud Sync.md. The widget
         # target deliberately has no CloudKit entitlement.
-        CODE_SIGN_ENTITLEMENTS: Resources/PokeTrainerLab.entitlements
+        PTL_IOS_ENTITLEMENTS: Resources/PokeTrainerLab.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(PTL_IOS_ENTITLEMENTS)
     preBuildScripts:
       - name: SwiftLint
         script: |
@@ -110,6 +111,7 @@ targets:
       - path: MacApp
         excludes:
           - PokeTrainerLabMac.entitlements
+          - PokeTrainerLabMacPush.entitlements
       - path: PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Tokens/PTLColors.swift
       - path: PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Tokens/ThemeRegistry.swift
       - path: PokeTrainerLabDesignSystem/Sources/PokeTrainerLabDesignSystem/Tokens/AppTheme.swift
@@ -131,7 +133,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         MACOSX_DEPLOYMENT_TARGET: 14.0
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_ENTITLEMENTS: MacApp/PokeTrainerLabMac.entitlements
+        PTL_MAC_ENTITLEMENTS: MacApp/PokeTrainerLabMac.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(PTL_MAC_ENTITLEMENTS)
         DEVELOPMENT_TEAM: 8CA7MUH5E9
     scheme:
       testTargets:

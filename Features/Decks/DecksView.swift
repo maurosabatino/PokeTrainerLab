@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
@@ -131,6 +132,9 @@ struct DecksView: View {
                 }
             }
             .task(id: tournamentImportRevision) { await viewModel.load() }
+            .onReceive(NotificationCenter.default.publisher(for: .userDataSyncDidApply).receive(on: DispatchQueue.main)) { _ in
+                Task { await viewModel.load() }
+            }
             .task(id: artworkTaskID) { await loadDeckArtworkIfNeeded() }
         }
     }
@@ -242,8 +246,8 @@ private extension DecksView {
             deckRepository: deckRepository,
             banListRepository: banListRepository,
             logger: logger
-        ) { updatedDeck in
-            viewModel.deckAdded(updatedDeck)
+        ) { _ in
+            Task { await viewModel.load() }
         }
     }
 

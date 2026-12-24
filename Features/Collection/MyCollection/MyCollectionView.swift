@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
@@ -94,6 +95,9 @@ struct MyCollectionView: View {
                 MyCollectionFiltersSheet(viewModel: viewModel)
             }
             .task { await viewModel.load() }
+            .onReceive(NotificationCenter.default.publisher(for: .userDataSyncDidApply).receive(on: DispatchQueue.main)) { _ in
+                Task { await viewModel.load() }
+            }
             .onDisappear { viewModel.cancelDisplayWork() }
             .refreshable { await viewModel.load() }
     }

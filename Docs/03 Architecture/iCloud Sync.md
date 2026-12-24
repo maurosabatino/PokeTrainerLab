@@ -59,13 +59,20 @@ parametrizzare logica: dipendenze e clock sono tipi (`UserDataSyncRepositories`,
   record cloud ricompare (semantica last-writer-wins dichiarata).
 - Pull completo della zona a ogni sync (dataset personale, piccolo);
   push solo dei record che differiscono dal cloud, a blocchi da 400.
-- Quando sincronizza: all'attivazione del toggle, con "Sincronizza ora" e
-  aprendo Impostazioni a toggle acceso. **Niente sync in background/push**
-  (nessuna subscription CloudKit né background mode): modifiche su un altro
-  dispositivo arrivano alla prossima sync esplicita.
+- Quando sincronizza: all'attivazione del toggle, con "Sincronizza ora",
+  all'apertura/ritorno in primo piano e dopo le scritture locali persistite
+  (debounce di un secondo). Il Mac controlla anche mentre la finestra è
+  aperta. Su iPhone si tenta un ultimo passaggio quando entra in background.
+  Un push CloudKit silenzioso, ove la firma APNs lo consenta, è un segnale
+  di riconciliazione, non un payload da applicare. Il fallback controlla
+  ogni 15 secondi i soli metadati della zona con change token in memoria,
+  si riconcilia completamente quando cambia qualcosa e almeno ogni cinque
+  minuti mentre l'app è attiva. In caso di errore il retry ha backoff
+  fino a 120 secondi. Nessun aggiornamento catalogo è coinvolto.
 - Disattivare il toggle ferma le sync future e non cancella nulla, né locale
-  né in iCloud. Cambiare account iCloud: i dati del nuovo account si uniscono
-  con quelli locali secondo le stesse regole; nessuna schermata di scelta.
+  né in iCloud. Se cambia l'account iCloud il motore si blocca prima di
+  leggere o scrivere i record del nuovo account; anche la probe incrementale
+  è vincolata all'identità salvata. Occorre un ripristino esplicito.
   Disattivare **durante** una sync la interrompe (generation token): niente
   push né avanzamento dello stato dopo l'opt-out; un batch già in volo può
   atterrare in locale e un push già in volo può caricare, ma lo stato non
@@ -132,3 +139,24 @@ parametrizzare logica: dipendenze e clock sono tipi (`UserDataSyncRepositories`,
   v1→v2 conserva i dati (test di upgrade con DB v1 popolata).
 - Quota iCloud piena / rete assente: sync fallita con messaggio, retry
   manuale; nessun dato locale perso.
+
+### Notifiche push e verifica della firma
+
+Il profilo di sviluppo deve contenere rispettivamente `aps-environment`
+(iOS) o `com.apple.developer.aps-environment` (macOS). I profili attuali
+non includono la capability Push Notifications: le build standard
+mantengono quindi le entitlement valide e il controllo incrementale
+automatico. Dopo aver abilitato la capability negli App ID e aggiornato i
+profili in Xcode, eseguire `make release-push` e `make mac-cloud-push-build`.
+Le entitlement alternative sono versionate e selezionate per il solo target
+app (non il widget). Il delegate registra la subscription privata
+`PTLUserDataChanges-v1` dopo la registrazione APNs e un opt-in con
+sincronizzazione riuscita. Il fallback resta attivo anche con push:
+la consegna delle notifiche silenziose è best effort, non una garanzia
+di aggiornamento istantaneo o a dispositivo spento.
+
+Verifiche ripetibili: `swift test --package-path PokeTrainerLabData --filter
+'AutomaticUserDataSyncTests|UserDataSyncEngineTests|CloudSyncTests|OwnershipAliasNormalizationTests|UserDataReadOnlyBootstrapTests'`.
+I test non contattano CloudKit reale e usano database in memoria.
+
+Il reset del database locale sospende preventivamente la sincronizzazione e protegge il kind ownership dalle tombstone. Dopo un reset, riattivare la sincronizzazione per recuperare la collezione cloud. Gli editor dei mazzi usano una scrittura condizionale sullo snapshot originale: un mazzo modificato o eliminato dall’altro dispositivo non viene sovrascritto o ricreato da un editor obsoleto.

@@ -375,6 +375,20 @@ final class EditDeckCardsUseCaseTests {
     }
 
     @Test
+    func staleEditorCannotOverwriteRemoteDeck() async throws {
+        let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
+        let original = Deck(name: "Original")
+        var remote = original
+        remote.name = "Remote edit"
+        let repository = FakeDeckRepository(initial: [remote])
+        await #expect(throws: DeckRepositoryConflict.self) {
+            _ = try await useCase.execute(deck: original, edit: .add(card: card),
+                                          catalog: [card], repository: repository)
+        }
+        #expect(try await repository.deck(id: original.id) == remote)
+    }
+
+    @Test
     func test_executeWithRepository_rejectedEditDoesNotPersist() async throws {
         let card = TestCardFactory.make(.init(id: "p1", name: "Dreepy"))
         let deck = Deck(name: "Test", cards: [deckCard(card, quantity: 4)])

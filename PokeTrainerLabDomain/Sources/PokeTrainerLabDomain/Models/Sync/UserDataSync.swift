@@ -102,8 +102,22 @@ public enum UserDataSyncStatus: Sendable, Hashable {
 /// locally or in iCloud.
 public protocol UserDataSyncEngine: Sendable {
     func status() async -> UserDataSyncStatus
+    func isEnabled() async -> Bool
+    /// Opaque local account binding for an incremental change probe only.
+    func boundAccountIdentity() async -> String?
     func setEnabled(_ enabled: Bool) async -> UserDataSyncStatus
     func syncNow() async -> UserDataSyncStatus
+}
+
+public extension UserDataSyncEngine {
+    func boundAccountIdentity() async -> String? { nil }
+
+    func isEnabled() async -> Bool {
+        switch await status() {
+        case .idle, .syncing, .failed: true
+        case .off, .unavailable: false
+        }
+    }
 }
 
 /// Deterministic last-writer-wins merge for sync envelopes.

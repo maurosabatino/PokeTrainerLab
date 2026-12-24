@@ -47,6 +47,26 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         }
     }
 
+    public static let changeSubscriptionID = "PTLUserDataChanges-v1"
+
+    /// Register only after the operating system registered this app for push
+    /// and the engine verified the opted-in, bound account.
+    func installChangeSubscription() async throws {
+        if let existing = try? await database.subscription(for: Self.changeSubscriptionID),
+           let subscription = existing as? CKRecordZoneSubscription,
+           subscription.zoneID == zoneID,
+           subscription.notificationInfo?.shouldSendContentAvailable == true { return }
+        let subscription = CKRecordZoneSubscription(zoneID: zoneID, subscriptionID: Self.changeSubscriptionID)
+        let info = CKSubscription.NotificationInfo()
+        info.shouldSendContentAvailable = true
+        subscription.notificationInfo = info
+        _ = try await database.save(subscription)
+    }
+
+    public static func isChangeNotification(_ userInfo: [AnyHashable: Any]) -> Bool {
+        CKNotification(fromRemoteNotificationDictionary: userInfo)?.subscriptionID == changeSubscriptionID
+    }
+
     public func accountIdentity() async throws -> String? {
         try await container.userRecordID().recordName
     }
@@ -241,11 +261,13 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         let records: [CKRecord]
         let changeToken: CKServerChangeToken?
         let moreComing: Bool
+        var deletedCount: Int = 0
     }
 
-    private func fetchZoneChanges(since token: CKServerChangeToken?) async throws -> ZoneChangesPage {
+    fileprivate func fetchZoneChanges(since token: CKServerChangeToken?, metadataOnly: Bool = false) async throws -> ZoneChangesPage {
         let options = CKFetchRecordZoneChangesOperation.ZoneConfiguration()
         options.previousServerChangeToken = token
+        if metadataOnly { options.desiredKeys = [] }
         let operation = CKFetchRecordZoneChangesOperation(
             recordZoneIDs: [zoneID],
             configurationsByRecordZoneID: [zoneID: options]
@@ -260,6 +282,7 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
                 case .failure(let error): collector.fail(error)
                 }
             }
+            operation.recordWithIDWasDeletedBlock = { _, _ in collector.deleted() }
             operation.recordZoneFetchResultBlock = { _, result in
                 switch result {
                 case .success(let fetchResult):
@@ -303,6 +326,7 @@ private final class ZoneChangesCollector: @unchecked Sendable {
     private var records: [CKRecord] = []
     private var changeToken: CKServerChangeToken?
     private var moreComing = false
+    private var deletedCount = 0
     private var failure: Error?
     var error: Error? {
         lock.lock()
@@ -313,6 +337,12 @@ private final class ZoneChangesCollector: @unchecked Sendable {
     func append(_ record: CKRecord) {
         lock.lock()
         records.append(record)
+        lock.unlock()
+    }
+
+    func deleted() {
+        lock.lock()
+        deletedCount += 1
         lock.unlock()
     }
 
@@ -333,7 +363,7 @@ private final class ZoneChangesCollector: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return CloudKitUserDataSyncProvider.ZoneChangesPage(
-            records: records, changeToken: changeToken, moreComing: moreComing
+            records: records, changeToken: changeToken, moreComing: moreComing, deletedCount: deletedCount
         )
     }
 }
@@ -371,6 +401,49 @@ public enum CloudKitSyncConflict: Error, LocalizedError {
         case .unboundAccount: return "Non è possibile collegare in sicurezza lo stato precedente all’account iCloud."
         case .bootstrapMismatch: return "Prima sincronizzazione sospesa: i dati locali e cloud non coincidono più."
         case .localChanged: return "Dati locali modificati durante la sincronizzazione. Ripeti il controllo."
+        }
+    }
+}
+
+/// Lightweight foreground change detection. Tokens are process-local and
+/// account-bound. Only metadata is pulled on idle ticks, never card payloads.
+/// Full snapshot reconciliation and conditional writes remain in the engine.
+public actor CloudKitUserDataChangeMonitor: UserDataRemoteChangeMonitor {
+    private let provider: CloudKitUserDataSyncProvider
+    private var token: CKServerChangeToken?
+    private var account: String?
+
+    public init(provider: CloudKitUserDataSyncProvider = .init()) {
+        self.provider = provider
+    }
+
+    public func hasChanges(boundAccount: String?) async throws -> Bool {
+        guard let boundAccount else { return true } // first binding belongs to the engine
+        let identity = try await provider.accountIdentity()
+        guard identity == boundAccount else {
+            token = nil
+            throw CloudKitSyncConflict.accountChanged
+        }
+        if identity != account { token = nil; account = identity }
+        var cursor = token
+        var changed = cursor == nil
+        do {
+            repeat {
+                let page = try await provider.fetchZoneChanges(since: cursor, metadataOnly: true)
+                changed = changed || !page.records.isEmpty || page.deletedCount > 0
+                cursor = page.changeToken
+                if !page.moreComing { break }
+                try Task.checkCancellation()
+            } while true
+            guard try await provider.accountIdentity() == identity else {
+                token = nil
+                throw CloudKitSyncConflict.accountChanged
+            }
+            token = cursor
+            return changed
+        } catch let error as CKError where error.code == .changeTokenExpired || error.code == .zoneNotFound {
+            token = nil
+            return true
         }
     }
 }

@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import Foundation
 import SwiftUI
 import PokeTrainerLabDomain
@@ -101,6 +102,9 @@ struct DeckDetailView: View {
             let loans = (try? await leagueDayWorkspace?.repository.outstandingLoans()) ?? []
             await viewModel.load(loans: loans)
             if !Task.isCancelled { hasLoadedDeck = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .userDataSyncDidApply).receive(on: DispatchQueue.main)) { _ in
+            Task { await viewModel.refreshFromCloud() }
         }
         .onChange(of: viewModel.deck.cards) { _, _ in
             if let selectedSection, !viewModel.deck.cards.contains(where: { $0.section == selectedSection }) {

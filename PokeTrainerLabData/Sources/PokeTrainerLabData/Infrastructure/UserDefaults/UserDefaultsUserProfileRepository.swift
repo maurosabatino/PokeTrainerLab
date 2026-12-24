@@ -32,6 +32,7 @@ public final class UserDefaultsUserProfileRepository: @unchecked Sendable, UserP
         do {
             let data = try encoder.encode(profile)
             userDefaults.set(data, forKey: Constants.key)
+            NotificationCenter.default.post(name: .userDataLocalArchiveChanged, object: nil)
         } catch {
             userDefaults.removeObject(forKey: Constants.key)
         }

@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
@@ -172,6 +173,9 @@ struct ExpansionView: View {
             }
             .onChange(of: selectedCard?.id) { previous, current in
                 if previous != nil, current == nil { Task { await viewModel.refreshOwnership() } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .userDataSyncDidApply).receive(on: DispatchQueue.main)) { _ in
+                Task { await viewModel.refreshOwnership() }
             }
             .task {
                 viewModel.configure(

@@ -56,6 +56,17 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
         try await saveAll([deck])
     }
 
+    public func replace(_ deck: Deck, expected: Deck?) async throws {
+        let envelope = try loadEnvelope()
+        guard envelope.decks.first(where: { $0.id == deck.id }) == expected else {
+            throw DeckRepositoryConflict.changedSinceRead
+        }
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: Self.merging([deck], into: envelope.decks).sorted { $0.name < $1.name },
+            notes: envelope.notes
+        ))
+    }
+
     /// One load, one rewrite for the whole batch. Restore/iCloud
     /// apply used to reload and rewrite the entire archive (plus
     /// `.bak`) per deck: O(n²) in archive size.
@@ -214,5 +225,6 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
             throw error
         }
         cache.store(envelope, fileURL: archive.fileURL, fileManager: fileManager)
+        NotificationCenter.default.post(name: .userDataLocalArchiveChanged, object: nil)
     }
 }

@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import SwiftUI
 import UniformTypeIdentifiers
 import PokeTrainerLabDomain
@@ -23,6 +24,9 @@ struct MacGlassControls: ViewModifier {
 }
 
 struct MacWorkspaceView: View {
+    let pushDelegate: MacUserDataPushDelegate
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var cloudRefreshTask: Task<Void, Never>?
     @State private var model = MacWorkspaceModel()
     @State private var artworkCache = MacArtworkCache()
     @Environment(\.appTheme) private var theme
@@ -110,7 +114,7 @@ struct MacWorkspaceView: View {
         }
         .task {
             await model.start()
-            // Explicit QA entry point; no implicit cloud access on ordinary launches.
+            // Diagnostic entry points deliberately remain read-only unless explicitly opted in.
             let args = ProcessInfo.processInfo.arguments
             if (args.contains("--icloud-readonly-preview") || args.contains("--icloud-normalize-ownership") || args.contains("--icloud-enable-sync")), !didRunProbe {
                 didRunProbe = true
@@ -122,9 +126,31 @@ struct MacWorkspaceView: View {
                 if args.contains("--icloud-enable-sync"), model.cloudCanEnableSync, !model.cloudSyncEnabled {
                     await model.syncCloudUserData(enable: true)
                 }
+            } else if !args.contains("--icloud-readonly-preview")
+                        && !args.contains("--icloud-normalize-ownership")
+                        && !args.contains("--icloud-enable-sync") {
+                await model.runAutomaticSync(pushDelegate: pushDelegate)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { NotificationCenter.default.post(name: .userDataRemoteHint, object: nil) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .userDataSyncStatusChanged).receive(on: DispatchQueue.main)) { _ in
+            Task {
+                await model.refreshCloudStatus()
+                model.configurePush(pushDelegate)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .userDataSyncDidApply).receive(on: DispatchQueue.main)) { _ in
+            cloudRefreshTask?.cancel()
+            cloudRefreshTask = Task {
+                await model.refreshCloudProjection(destination: destination)
+                guard !Task.isCancelled else { return }
+                if let id = selectedDeck?.id { selectedDeck = model.decks.first { $0.id == id } }
             }
         }
         .task(id: destination) {
+            cloudRefreshTask?.cancel()
             selectedCard = nil; selectedDeck = nil; selectedPocket = nil; query = ""
             await model.load(destination)
         }

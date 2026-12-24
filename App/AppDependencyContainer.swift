@@ -357,6 +357,9 @@ struct AppDependencyContainer {
     /// Wipes every row in the local database (catalog + cards + ownership).
     /// Used by Settings → "Reset database" before triggering a fresh sync.
     func eraseDatabase() async throws {
+        if let engine = userDataSyncEngine as? UserDataSyncEngineImpl {
+            try await engine.prepareForLocalOwnershipReset()
+        }
         try await database.eraseAllRows()
     }
 }

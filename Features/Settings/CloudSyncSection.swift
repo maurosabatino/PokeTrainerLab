@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import Observation
 import PokeTrainerLabDomain
 import SwiftUI
@@ -14,23 +15,18 @@ final class CloudSyncViewModel {
         self.engine = engine
     }
 
-    var isEnabled: Bool {
-        switch status {
-        case .idle, .syncing, .failed:
-            return true
-        case .off, .unavailable:
-            return false
-        }
-    }
+    private(set) var isEnabled = false
 
     var isSyncing: Bool { status == .syncing }
 
     func refresh() async {
         status = await engine.status()
+        isEnabled = await engine.isEnabled()
     }
 
     func setEnabled(_ enabled: Bool) async {
         status = await engine.setEnabled(enabled)
+        isEnabled = await engine.isEnabled()
     }
 
     func syncNow() async {
@@ -77,13 +73,9 @@ struct CloudSyncSection: View {
         } footer: {
             Text(L10n.Settings.CloudSync.footer)
         }
-        .task {
-            await viewModel.refresh()
-            // Opt-in already given: opening Settings is a sync opportunity.
-            // There is no background/push sync yet (see iCloud Sync doc).
-            if viewModel.isEnabled {
-                await viewModel.syncNow()
-            }
+        .task { await viewModel.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: .userDataSyncStatusChanged).receive(on: DispatchQueue.main)) { _ in
+            Task { await viewModel.refresh() }
         }
     }
 

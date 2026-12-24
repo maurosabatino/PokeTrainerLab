@@ -68,12 +68,7 @@ final class MacWorkspaceModel {
     private(set) var cloudError: String?
     private(set) var cloudResult: UserDataBootstrapResult?
     private(set) var cloudSyncStatus: UserDataSyncStatus = .off
-    var cloudSyncEnabled: Bool {
-        switch cloudSyncStatus {
-        case .idle, .syncing, .failed: true
-        case .off, .unavailable: false
-        }
-    }
+    private(set) var cloudSyncEnabled = false
     var cloudSyncStatusText: String {
         switch cloudSyncStatus {
         case .off: "Sincronizzazione disattivata"
@@ -147,14 +142,15 @@ final class MacWorkspaceModel {
             try Task.checkCancellation()
             self.counts = counts; groups = catalog; ownership = owned; self.decks = decks
             services = opened
-            cloudSyncStatus = await opened.sync.status()
+            await refreshCloudStatus()
             do { pocketSections = try await pocket.catalogSummaries().sections() }
             catch { selectionError = error.localizedDescription }
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
     }
 
-    func load(_ destination: Destination?) async {
-        cards = []; pocketSet = nil; selectionError = nil; loadingSelection = false
+    func load(_ destination: Destination?, preserveContent: Bool = false) async {
+        if !preserveContent { cards = []; pocketSet = nil }
+        selectionError = nil; loadingSelection = false
         guard let services, let destination else { return }
         loadingSelection = true
         defer { if !Task.isCancelled { loadingSelection = false } }
@@ -254,8 +250,8 @@ final class MacWorkspaceModel {
         else { try? writeCloudDiagnostic(report: nil, error: cloudError) }
     }
 
-    /// Manual first release: locks every local mutation during sync. There
-    /// is no background upload; only the explicit opt-in and Sync now.
+    /// Explicit controls share the same engine as the automatic driver.
+    /// The engine guards account identity and conditional local/cloud writes.
     func syncCloudUserData(enable: Bool? = nil) async {
         guard let services, !cloudBusy, !writing else { return }
         if enable == true && !cloudCanEnableSync { return }
@@ -271,10 +267,47 @@ final class MacWorkspaceModel {
                 decks = try await services.decks.decks()
             } catch { cloudError = error.localizedDescription }
         } else { cloudError = "Firma CloudKit o database locale non disponibile." }
+        await refreshCloudStatus()
         if case .failed(let message) = cloudSyncStatus { cloudError = message }
         cloudBusy = false; writing = false
         if cloudError == nil { await prepareCloudPreview() }
         else { try? writeCloudDiagnostic(report: nil, error: cloudError) }
+    }
+
+    func runAutomaticSync(pushDelegate: MacUserDataPushDelegate) async {
+        guard let services, Self.hasCloudEntitlement(), services.database.recovery == nil else { return }
+        pushDelegate.configure(engine: services.sync)
+        await AutomaticUserDataSync(engine: services.sync, database: services.database, logger: ConsoleAppLogger()).run()
+    }
+
+    func refreshCloudStatus() async {
+        guard let services else { return }
+        cloudSyncStatus = await services.sync.status()
+        cloudSyncEnabled = await services.sync.isEnabled()
+    }
+
+    func configurePush(_ delegate: MacUserDataPushDelegate) {
+        guard !ProcessInfo.processInfo.arguments.contains("--icloud-readonly-preview"),
+              !ProcessInfo.processInfo.arguments.contains("--icloud-normalize-ownership"),
+              !ProcessInfo.processInfo.arguments.contains("--icloud-enable-sync"),
+              let services, Self.hasCloudEntitlement(), services.database.recovery == nil else { return }
+        delegate.configure(engine: services.sync)
+    }
+
+    func refreshCloudProjection(destination: Destination?) async {
+        guard let services else { return }
+        do {
+            let newOwnership = try await services.ownership.ownerships().dictionaryByVariantID()
+            let newDecks = try await services.decks.decks()
+            try Task.checkCancellation()
+            let ownershipChanged = ownership != newOwnership
+            if ownershipChanged { ownership = newOwnership }
+            if decks != newDecks { decks = newDecks }
+            cloudPlan = nil
+            if ownershipChanged, destination == .collection || destination == .market {
+                await load(destination, preserveContent: true)
+            }
+        } catch is CancellationError {} catch { cloudError = error.localizedDescription }
     }
 
     private struct CloudDiagnostic: Codable {
@@ -391,11 +424,7 @@ final class MacWorkspaceModel {
     func save(_ session: DeckEditingSession, new: Bool) async throws {
         guard let services, !writing else { throw CocoaError(.fileWriteUnknown) }
         writing = true; defer { writing = false }
-        let current = try await services.decks.deck(id: session.original.id)
-        guard new ? current == nil : current == session.original else {
-            throw CocoaError(.fileWriteFileExists)
-        }
-        try await services.decks.save(session.draft)
+        try await services.decks.replace(session.draft, expected: new ? nil : session.original)
         decks = try await services.decks.decks()
     }
 }

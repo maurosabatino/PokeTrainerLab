@@ -347,5 +347,6 @@ public actor FileMatchRepository: MatchRecordRepository, MatchupMatrixRepository
             throw error
         }
         cache.store(envelope, fileURL: archive.fileURL, fileManager: .default)
+        NotificationCenter.default.post(name: .userDataLocalArchiveChanged, object: nil)
     }
 }

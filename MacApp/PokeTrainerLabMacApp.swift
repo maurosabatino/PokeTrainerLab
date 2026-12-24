@@ -2,12 +2,13 @@ import SwiftUI
 
 @main
 struct PokeTrainerLabMacApp: App {
+    @NSApplicationDelegateAdaptor(MacUserDataPushDelegate.self) private var pushDelegate
     @State private var appearance = AppAppearance()
     @AppStorage("mac.appearanceMode") private var appearanceMode = "system"
     var body: some Scene {
-        WindowGroup("Poké TrainerLab") {
+        Window("Poké TrainerLab", id: "workspace") {
             AppThemeEnvironment(appearance: appearance) {
-                MacWorkspaceView().frame(minWidth: 950, minHeight: 620)
+                MacWorkspaceView(pushDelegate: pushDelegate).frame(minWidth: 950, minHeight: 620)
             }
             .preferredColorScheme(appearanceMode == "dark" ? .dark : appearanceMode == "light" ? .light : nil)
         }
@@ -42,7 +43,7 @@ private struct MacSettings: View {
             }
             Section("Archivio") {
                 Label("Dati locali separati da iPhone", systemImage: "externaldrive")
-                Text("Apri Home → iCloud per leggere e importare solo i dati mancanti. La sincronizzazione bidirezionale resta disattivata.").font(.caption).foregroundStyle(.secondary)
+                Text("Apri Home → iCloud per gestire la sincronizzazione automatica di mazzi e collezione.").font(.caption).foregroundStyle(.secondary)
             }
         }.formStyle(.grouped).frame(width: 480).padding(10)
     }

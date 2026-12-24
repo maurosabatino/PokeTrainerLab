@@ -4,6 +4,8 @@ public protocol DeckRepository: Sendable {
     func decks() async throws -> [Deck]
     func deck(id: Deck.ID) async throws -> Deck?
     func save(_ deck: Deck) async throws
+    /// Replace the exact snapshot the editor loaded; never resurrect a remotely deleted deck.
+    func replace(_ deck: Deck, expected: Deck?) async throws
     /// Batch save for restore/iCloud apply: the archive is loaded and
     /// rewritten once for the whole batch (O(n)), instead of once per
     /// deck (O(n²) over the archive size). Later entries win on
@@ -17,7 +19,16 @@ public protocol DeckRepository: Sendable {
     func deleteAll(ids: [Deck.ID]) async throws
 }
 
+public enum DeckRepositoryConflict: Error, Sendable {
+    case changedSinceRead
+}
+
 public extension DeckRepository {
+    func replace(_ deck: Deck, expected: Deck?) async throws {
+        guard try await self.deck(id: deck.id) == expected else { throw DeckRepositoryConflict.changedSinceRead }
+        try await save(deck)
+    }
+
     func saveAll(_ decks: [Deck]) async throws {
         for deck in decks {
             try await save(deck)

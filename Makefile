@@ -50,6 +50,20 @@ mac-cloud-build: generate
 		-configuration $(MAC_CONFIGURATION) -destination 'platform=macOS' \
 		-derivedDataPath $(MAC_DERIVED_DATA) -allowProvisioningUpdates
 
+# Push-enabled signing requires APNs-capable development profiles.
+.PHONY: mac-cloud-push-build release-push
+mac-cloud-push-build: generate
+	xcodebuild build -project $(PROJECT_NAME).xcodeproj -scheme $(MAC_SCHEME) \
+		-configuration $(MAC_CONFIGURATION) -destination 'platform=macOS' \
+		-derivedDataPath $(MAC_DERIVED_DATA) -allowProvisioningUpdates \
+		PTL_MAC_ENTITLEMENTS=MacApp/PokeTrainerLabMacPush.entitlements
+
+release-push: generate
+	xcodebuild build -project $(PROJECT_NAME).xcodeproj -scheme $(PROJECT_NAME) \
+		-configuration Release -destination 'generic/platform=iOS' \
+		-derivedDataPath $(RELEASE_DERIVED_DATA) -allowProvisioningUpdates \
+		PTL_IOS_ENTITLEMENTS=Resources/PokeTrainerLabPush.entitlements
+
 mac-run: mac-build
 	open $(MAC_APP)
 

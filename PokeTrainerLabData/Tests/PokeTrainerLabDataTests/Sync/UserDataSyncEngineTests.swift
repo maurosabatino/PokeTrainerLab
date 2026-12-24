@@ -74,6 +74,23 @@ final class UserDataSyncEngineTests {
         #expect(state.load().lastSyncAt == nil)
     }
 
+    @Test func intentionalLocalResetPausesSyncAndRestoresWithoutCloudDeletion() async throws {
+        let id = "printing_it-IT"
+        let remote = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 2), updatedAt: fixedNow)
+        let provider = FakeSyncProvider(initial: [remote])
+        let device = FakeOwnershipRepository(initial: [.init(variantID: id, copiesCount: 2)])
+        let store = InMemorySyncStateStore()
+        let engine = makeEngine(provider: provider, decks: nil, ownership: device, stateStore: store)
+        _ = await engine.setEnabled(true)
+        try await engine.prepareForLocalOwnershipReset()
+        try await device.deleteOwnership(for: id)
+        #expect(await engine.syncNow() == .off)
+        #expect(store.load().suspectKinds?.contains(.ownership) == true)
+        _ = await engine.setEnabled(true)
+        #expect(try await device.ownership(for: id)?.copiesCount == 2)
+        #expect(await provider.records.contains(where: { $0.id == remote.id && !$0.isTombstone }))
+    }
+
     @Test func boundAccountChangeDoesNotReadOrUploadSecondAccount() async throws {
         let provider = FakeSyncProvider()
         await provider.setAccount("first-account")

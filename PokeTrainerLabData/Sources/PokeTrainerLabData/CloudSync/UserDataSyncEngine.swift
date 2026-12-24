@@ -86,7 +86,13 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
     private let resolver = SyncConflictResolver()
 
     private var state: UserDataSyncState
-    private var currentStatus: UserDataSyncStatus
+    private var currentStatus: UserDataSyncStatus {
+        didSet {
+            if oldValue != currentStatus {
+                NotificationCenter.default.post(name: .userDataSyncStatusChanged, object: nil)
+            }
+        }
+    }
     private var isSyncing = false
     /// Bumped by every `setEnabled` call. A sync pass captures the
     /// generation it started under and aborts as soon as it changes,
@@ -114,6 +120,32 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
 
     public func status() async -> UserDataSyncStatus {
         currentStatus
+    }
+
+    public func isEnabled() async -> Bool { state.isEnabled }
+
+    public func boundAccountIdentity() async -> String? { state.isEnabled ? state.accountIdentity : nil }
+
+    /// A deliberate local database reset is not a cloud collection deletion.
+    /// Persist the paused, suspect state BEFORE allowing the caller to wipe.
+    public func prepareForLocalOwnershipReset() throws {
+        generation &+= 1
+        state.isEnabled = false
+        var suspect = Set(state.suspectKinds ?? [])
+        suspect.insert(.ownership)
+        state.suspectKinds = suspect.sorted { $0.rawValue < $1.rawValue }
+        currentStatus = .off
+        try stateStore.save(state)
+    }
+
+    public func preparePushSubscription() async throws {
+        guard state.isEnabled, state.lastSyncAt != nil,
+              let account = state.accountIdentity,
+              let cloud = provider as? CloudKitUserDataSyncProvider else { return }
+        let passGeneration = generation
+        guard try await cloud.accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
+        try checkGeneration(passGeneration)
+        try await cloud.installChangeSubscription()
     }
 
     public func setEnabled(_ enabled: Bool) async -> UserDataSyncStatus {
@@ -372,6 +404,12 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             toApply, expectedLocal: localByID, generation: passGeneration, suspectKinds: suspectKinds
         )
         try checkGeneration(passGeneration)
+        if toApply.contains(where: {
+            !outcome.skippedIDs.contains($0.id)
+                && (localByID[$0.id]?.payload != $0.payload || localByID[$0.id]?.isTombstone != $0.isTombstone)
+        }) {
+            NotificationCenter.default.post(name: .userDataSyncDidApply, object: nil)
+        }
 
         let toPush = bootstrap ? [] : merged.filter {
             (remoteByID[$0.id] != $0 || sanitizedRemoteIDs.contains($0.id))

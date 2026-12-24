@@ -55,7 +55,7 @@ struct MacCloudPreviewView: View {
             HStack {
                 if model.cloudSyncEnabled {
                     Button("Sincronizza ora", systemImage: "arrow.triangle.2.circlepath") { Task { await model.syncCloudUserData() } }
-                        .buttonStyle(.borderedProminent).disabled(model.cloudBusy)
+                        .buttonStyle(.borderedProminent).disabled(model.cloudBusy || model.cloudSyncStatus == .syncing)
                     Button("Disattiva sincronizzazione") { Task { await model.syncCloudUserData(enable: false) } }.disabled(model.cloudBusy)
                 } else {
                     Button("Attiva sincronizzazione") { confirmSync = true }.buttonStyle(.borderedProminent)
@@ -90,6 +90,6 @@ struct MacCloudPreviewView: View {
         .confirmationDialog("Attivare la sincronizzazione bidirezionale?", isPresented: $confirmSync) {
             Button("Attiva mazzi e collezione") { Task { await model.syncCloudUserData(enable: true) } }
             Button("Annulla", role: .cancel) {}
-        } message: { Text("La prima sincronizzazione verifica che i dati coincidano e non carica nulla. Sincronizza ora invierà e riceverà le modifiche successive. Profilo e altri dati non sono inclusi.") }
+        } message: { Text("La prima sincronizzazione verifica che i dati coincidano e non carica nulla. Le modifiche successive saranno inviate e ricevute automaticamente; Sincronizza ora resta disponibile. Profilo e altri dati non sono inclusi.") }
     }
 }

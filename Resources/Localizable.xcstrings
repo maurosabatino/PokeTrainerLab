@@ -62917,37 +62917,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Synchronisiert deine Sammlung, Decks, Notizen und Spiele in deine private iCloud-Datenbank. Standardmäßig aus: Solange die Option deaktiviert ist, kontaktiert die App iCloud nicht."
+            "value" : "Synchronisiert deine Sammlung, Decks, Notizen und Spiele in deine private iCloud-Datenbank. Synchronisiert Änderungen automatisch und beim Öffnen der App. Standardmäßig aus: Solange die Option deaktiviert ist, kontaktiert die App iCloud nicht."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Syncs your collection, decks, notes and matches to your private iCloud database. Off by default: while disabled, the app does not contact iCloud."
+            "value" : "Syncs your collection, decks, notes and matches to your private iCloud database. Syncs changes automatically and when opening the app. Off by default: while disabled, the app does not contact iCloud."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sincroniza tu colección, mazos, notas y partidas en tu base de datos privada de iCloud. Desactivado por defecto: mientras esté desactivado, la app no contacta con iCloud."
+            "value" : "Sincroniza tu colección, mazos, notas y partidas en tu base de datos privada de iCloud. Sincroniza los cambios automáticamente y al abrir la app. Desactivado por defecto: mientras esté desactivado, la app no contacta con iCloud."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Synchronise ta collection, tes decks, tes notes et tes matchs dans ta base de données iCloud privée. Désactivé par défaut : tant que l'option est désactivée, l'app ne contacte pas iCloud."
+            "value" : "Synchronise ta collection, tes decks, tes notes et tes matchs dans ta base de données iCloud privée. Synchronise automatiquement les modifications et à l’ouverture de l’app. Désactivé par défaut : tant que l'option est désactivée, l'app ne contacte pas iCloud."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sincronizza collezione, mazzi, note e partite nel tuo database iCloud privato. Spenta di default: con l'opzione disattivata l'app non contatta iCloud."
+            "value" : "Sincronizza collezione, mazzi, note e partite nel tuo database iCloud privato. Quando attiva, sincronizza automaticamente le modifiche e all’apertura dell’app. Spenta di default: con l'opzione disattivata l'app non contatta iCloud."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sincroniza a tua coleção, baralhos, notas e partidas para a tua base de dados iCloud privada. Desativado por predefinição: enquanto estiver desativado, a app não contacta o iCloud."
+            "value" : "Sincroniza a tua coleção, baralhos, notas e partidas para a tua base de dados iCloud privada. Sincroniza as alterações automaticamente e ao abrir a app. Desativado por predefinição: enquanto estiver desativado, a app não contacta o iCloud."
           }
         }
       }

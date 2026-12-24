@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
@@ -127,6 +128,9 @@ struct HomeView: View {
                 }
             }
             .task { await loadAll() }
+            .onReceive(NotificationCenter.default.publisher(for: .userDataSyncDidApply).receive(on: DispatchQueue.main)) { _ in
+                Task { await loadAll() }
+            }
             .refreshable { await loadAll() }
             .sheet(isPresented: $isDiagnosticsPresented) {
                 HomeDiagnosticsView(viewModel: viewModel)
