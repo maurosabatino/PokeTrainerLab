@@ -2,64 +2,63 @@ import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
 
-/// Add-card sheet for the manual deck builder (slice 3.3): searches the
+/// Add-card screen for the manual deck builder: searches the
 /// catalog through `DeckDetailViewModel` (same index/filter pipeline as
 /// the Search feature) and adds one copy per tap. Rows at their copy
 /// limit show a disabled button instead of failing after the tap.
-struct DeckCardSearchSheet: View {
+struct DeckCardSearchView: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.dismiss) private var dismiss
 
     let viewModel: DeckDetailViewModel
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                searchFilters
-                HStack {
-                    Label(viewModel.format.displayName, systemImage: "checkmark.shield")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                        .accessibilityLabel(L10n.Decks.Detail.format)
-                        .accessibilityValue(viewModel.format.displayName)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, PTLSpacing.screen)
-                .padding(.bottom, PTLSpacing.xs)
-                if let message = viewModel.editMessage {
-                    Label(message, systemImage: "exclamationmark.triangle")
-                        .font(.subheadline)
-                        .foregroundStyle(appTheme.palette.warning)
-                        .padding(.horizontal, PTLSpacing.screen)
-                        .padding(.vertical, PTLSpacing.xs)
-                }
-                content
+        VStack(spacing: 0) {
+            searchFilters
+            HStack {
+                Label(viewModel.format.displayName, systemImage: "checkmark.shield")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(appTheme.palette.textSecondary)
+                    .accessibilityLabel(L10n.Decks.Detail.format)
+                    .accessibilityValue(viewModel.format.displayName)
+                Spacer(minLength: 0)
             }
-                .background(appTheme.palette.background)
-                .navigationTitle(L10n.Decks.Builder.addCard)
-                .navigationBarTitleDisplayMode(.inline)
-                .searchable(
-                    text: Bindable(viewModel).searchText,
-                    placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: L10n.Decks.Builder.searchPrompt
-                )
-                .task { await viewModel.loadSearchCatalog() }
-                .task(id: viewModel.builderSearchRequest) { await viewModel.updateSearchResults() }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(appTheme.palette.accentText)
-                            .accessibilityLabel(L10n.Decks.Detail.totalCards)
-                            .accessibilityValue("\(viewModel.deck.totalCardsCount) / 60")
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(L10n.Decks.Builder.done) {
-                            dismiss()
-                        }
-                        .fontWeight(.semibold)
-                    }
+            .padding(.horizontal, PTLSpacing.screen)
+            .padding(.bottom, PTLSpacing.xs)
+            if let message = viewModel.editMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(appTheme.palette.warning)
+                    .padding(.horizontal, PTLSpacing.screen)
+                    .padding(.vertical, PTLSpacing.xs)
+            }
+            content
+        }
+        .background(appTheme.palette.background)
+        .navigationTitle(L10n.Decks.Builder.addCard)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .searchable(
+            text: Bindable(viewModel).searchText,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: L10n.Decks.Builder.searchPrompt
+        )
+        .task { await viewModel.loadSearchCatalog() }
+        .task(id: viewModel.builderSearchRequest) { await viewModel.updateSearchResults() }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Text(verbatim: "\(viewModel.deck.totalCardsCount) / 60")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(appTheme.palette.accentText)
+                    .accessibilityLabel(L10n.Decks.Detail.totalCards)
+                    .accessibilityValue("\(viewModel.deck.totalCardsCount) / 60")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(L10n.Decks.Builder.done) {
+                    dismiss()
                 }
+                .fontWeight(.semibold)
+            }
         }
     }
 

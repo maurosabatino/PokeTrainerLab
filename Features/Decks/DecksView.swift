@@ -93,6 +93,7 @@ struct DecksView: View {
                         } label: {
                             Label(L10n.Decks.importAction, systemImage: "square.and.arrow.down")
                         }
+                        .accessibilityIdentifier("decks.import.open")
                         NavigationLink {
                             shoppingListScreen
                         } label: {

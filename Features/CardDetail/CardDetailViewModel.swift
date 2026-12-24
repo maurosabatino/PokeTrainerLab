@@ -163,6 +163,11 @@ final class CardDetailViewModel {
     /// Deck usage is shown only when a deck repository was injected.
     var showsDeckUsage: Bool { deckRepository != nil }
 
+    func refreshDeckUsages() async {
+        guard let card else { return }
+        await loadDeckUsages(for: card)
+    }
+
     private func loadDeckUsages(for card: PokemonCard) async {
         guard let deckRepository else {
             deckUsages = []

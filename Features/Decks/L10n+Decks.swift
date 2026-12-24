@@ -375,6 +375,18 @@ extension L10n.Decks {
 }
 
 extension L10n.Decks.Builder {
+    static let editorTitle = String(localized: "decks.builder.editor_title")
+    static let edit = String(localized: "decks.builder.edit")
+    static let replacePrinting = String(localized: "decks.builder.replace_printing")
+    static let replacementQuantity = String(localized: "decks.builder.replacement_quantity")
+    static let replacementChoices = String(localized: "decks.builder.replacement_choices")
+    static let noReplacement = String(localized: "decks.builder.no_replacement")
+    static let editConflict = String(localized: "decks.builder.edit_conflict")
+    static let replacementInvalid = String(localized: "decks.builder.replacement_invalid")
+
+    static func freeCopies(_ count: Int) -> String {
+        String(format: String(localized: "decks.builder.free_copies_format"), Int64(count))
+    }
     static let tools = String(localized: "decks.builder.tools")
     static let openCard = String(localized: "decks.builder.open_card")
     static let onlyMissing = String(localized: "decks.builder.only_missing")
