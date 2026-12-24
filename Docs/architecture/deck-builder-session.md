@@ -21,3 +21,9 @@ swift test --package-path PokeTrainerLabDomain --filter 'ReplaceDeckPrintingUseC
 ```
 
 I test Domain coprono sostituzione parziale e completa, riga target esistente, copie libere, giapponese/esclusione di carte omonime non equivalenti, quantità invalida e isolamento della copia di lavoro. `DeckBuilderSessionTests` copre le operazioni ViewModel e le scritture al repository; `DeckBuilderFlowUITests` importa un mazzo di prova dal catalogo QA e percorre la modalità di modifica e sostituzione. Non avviare quest'ultimo sul dispositivo personale.
+
+### Risultato QA (24 dicembre 2026)
+
+- 57 test Domain mirati verdi (6 suite); 3 test App Swift Testing verdi in configurazione Debug testable; 54 nuove localizzazioni verificate (9 chiavi × 6 lingue).
+- Test UI Release definitivo verde in 72,4 s sul simulatore con catalogo/collezione QA: importate 3 copie di Munkidori SFA 072, filtro possedute/tutte commutato e verificato (ASC visibile), sostituita una copia con la stampa TWM 095 holo posseduta e disponibile. Totale 3 invariato; Annulla ripristina il mazzo, Fine lo salva e la stampa è presente dopo terminazione e riavvio dell'app. Screenshot effettivi verificati: pulsante Glass compatto, tab bar nascosta in modifica e selezione delle stampe, colori del tema PTL.
+- Build e test sul simulatore, non installato sul dispositivo personale; branch `feat/deck-builder-session`, PR #18 in review. L'app Mac ha la propria PR #17 e non ha ancora il suo editor desktop.
