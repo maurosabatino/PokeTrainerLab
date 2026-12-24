@@ -92,3 +92,17 @@ confronto per set con esatto denominatore, prove fonte e codici/alias candidati;
 manuale e filtri. `provider-paper-rosters.json` conserva l'elenco pubblico dei
 provider ID verificati. `public-evidence/requests.json` mappa URL/checksum/data e
 stato; non confondere uno snapshot precedente con la disponibilità attuale.
+
+Per verificare scope indipendente dal TCGdex anche su IT/EN, aggiungere (prima
+del report aggregato):
+
+```sh
+python3 scripts/audit-international-catalog-scope.py \
+  --output-dir "$OUT/international-scope" --online
+```
+
+Il feed CardCorpus è pinning a revisione pubblica. Il confronto usa codice e
+release, o titolo localizzato esatto e release; assenza di match non è prova di
+una stampa mancante. Per esempio Play! Prize Pack è un prodotto di distribuzione
+con logo/finish sul numero del set base; si verifica la disponibilità delle
+varianti sotto la stampa originale, non si duplica la carta in un nuovo archetipo.

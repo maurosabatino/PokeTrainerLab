@@ -56,6 +56,19 @@ def main():
     en=data['english_only_set_candidates_not_verified_italian_release'];add(f"\n**EN-only:** {len(en)} codici nell’indice EN ma non IT. Candidati scope, non set italiani mancanti: {', '.join(r['code'] for r in en)}.")
     alt=data.get('english_alternate_checks',[]);add(f"Probe alternativo EN stesso codice: {len(alt)} set, esiti {dict(count(alt,lambda x:x['status']))}. La fonte inglese può corroborare exact printing con edizione e fallback EN dichiarato, non crea una nuova stampa IT.")
     for r in en:issue('P2','EN/'+r['code'],'Assente indice IT, possibile distribuzione esclusiva o fallback EN',str(r['total'])+' dichiarati','TCGdex EN + publisher/Limitless','Verificare release region/lingua e separare metadata lingua vs artwork fallback','No stampa IT inventata')
+    scope=d/'international-scope/international-scope.json'
+    if scope.exists():
+        international=load(scope)
+        if international['catalog_revision']!=manifest['revision']:raise ValueError('international scope revision differs')
+        add('**CardCorpus IT/EN scope:** '+str(dict(count(international['sets'],lambda r:r['language']+' '+r['status'])))+'. Match esatti conservativi: i falsi negativi per localizzazione/date parziali/codici equivalenti non sono gap confermati.')
+        packs=[r for r in international['sets'] if r['language']=='italian' and r['name'].startswith('Buste premio Play! Pokémon serie ') and not r['exact_local_candidates']]
+        if packs:
+            add(f"Buste premio Play! Pokémon: {len(packs)} serie italiane con {sum(r['declared_cards'] for r in packs)} associazioni dichiarate CardCorpus, non carte nuove. Il [publisher italiano](https://play.pokemon.com/it-it/rewards/gallery/?filter=series7) conferma logo Play! e finiture speciali; [checklist ufficiale serie 9](https://www.pokemon.com/static-assets/content-assets/cms2/pdf/trading-card-game/checklist/prize_pack_series_9_web_cardlist_en.pdf). Assenza set dedicato non dimostra l'assenza dello stamp/finish sotto il printing originale.")
+            issue('P1','IT/Play! Prize Packs','Serie e stamp/finish da correlare con printing di origine',str(sum(r['declared_cards'] for r in packs))+' associazioni candidate, non carte uniche','Publisher checklist + CardCorpus IT','Importare overlay per (set origine, numero, stamp, finish, serie); verificare varianti già presenti, zero archetipi duplicati','Roster stamp/foil verificato per ogni serie e provenienza indipendente')
+        m26=[r for r in international['sets'] if r['language']=='english' and r['code']=='M26' and not r['exact_local_candidates']]
+        if m26:
+            add(f"McDonald’s M26: CardCorpus EN {m26[0]['declared_cards']} slot; [publisher US](https://www.pokemon.com/us/news/pokemon-happy-meals-return-to-mcdonalds-in-the-us) conferma promozione. Nessuna release IT dimostrata; fonte EN può essere supportata con provenance e scope appropriato.")
+            issue('P1','EN/M26','Prodotto recente US senza esatta identità locale',str(m26[0]['declared_cards'])+' slot dichiarati','Pokemon US + CardCorpus EN','Verificare roster reale e lingua; supporto EN dichiarato, non inventare traduzioni/stampe IT','Checklist e dettagli esatti, release region esplicita')
     add('');add('## 3. Giappone — scope oltre TCGdex')
     jps=[r for r in rows if r['language']=='ja-JP' and r['qa']['metadata'] and not r['qa']['source_ids']]
     add(f"Set JP locali vuoti: {len(jps)}. Precedente audit CardCorpus (pinned revision) per questi set: {dict(count(jps,lambda r:r.get('alternate_cardcorpus_previous',{}).get('status','non verificato')))}. Il conteggio strutturalmente completo non è equivalenza editoriale e non dimostra tutte le finiture.")
