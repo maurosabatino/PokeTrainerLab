@@ -5,6 +5,7 @@ selected exact product. Distinguish public results from full physical roster;
 secret-rarity cards omitted by the archive remain unverified. No image bytes.
 """
 import argparse
+import collections
 import importlib.util
 import re
 from pathlib import Path
@@ -24,6 +25,7 @@ def main():
     p.add_argument('--output-dir',type=Path,required=True)
     p.add_argument('--product-label',required=True)
     p.add_argument('--set-code',required=True)
+    p.add_argument('--cardcorpus-set-id',help='Optional independently pinned Japanese roster and text')
     p.add_argument('--page-budget',type=int,default=10)
     p.add_argument('--online',action='store_true')
     a=p.parse_args();out=a.output_dir.resolve()
@@ -57,6 +59,16 @@ def main():
     page,proof=fetch.get('https://limitlesstcg.com/cards/jp/'+audit.safe_token(a.set_code),'html')
     numbers=sorted({int(n) for n in re.findall(r'href="/cards/jp/'+re.escape(a.set_code)+r'/(\d+)"',page or '')})
     result['limitless']={'evidence':proof,'unique_numbered_links':len(numbers),'numbers':numbers}
+    if a.cardcorpus_set_id:
+        if not re.fullmatch(r'japanese/[a-z0-9-]+',a.cardcorpus_set_id):raise ValueError('invalid CardCorpus set ID')
+        root='https://raw.githubusercontent.com/cardcorpus/pokemon-card-dataset/eddbb9e207f9717c7b6872d94d7fe607ad30e273/v1/'
+        roster,proof=fetch.get(root+'sets/'+a.cardcorpus_set_id+'.json')
+        text,text_proof=fetch.get(root+'text/'+a.cardcorpus_set_id+'.json')
+        item={'roster_evidence':proof,'text_evidence':text_proof}
+        if isinstance(roster,dict) and roster.get('id')==a.cardcorpus_set_id and roster.get('cardCount')==len(roster.get('cards',[])):
+            entries=roster['cards'];nums=[audit.nkey(x.get('number',{}).get('short')) for x in entries]
+            item.update(total_entries=len(entries),unique_numbers=len(set(nums)),rarities=dict(collections.Counter(x.get('rarity','unknown') for x in entries)),numbers_outside_limitless=sorted(set(nums)-{str(n) for n in numbers}))
+        result['cardcorpus']=item
     audit.json_write(out/'publisher-roster.json',result)
     print('Official',result.get('official',{}).get('unique_ids'),'Limitless',len(numbers))
 

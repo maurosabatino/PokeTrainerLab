@@ -44,7 +44,8 @@ riproducibile di un prodotto recente:
 ```sh
 python3 scripts/audit-japanese-publisher-roster.py \
   --output-dir "$OUT/jp-live/reproducible" --online \
-  --product-label '拡張パック「ハドウシーカー」' --set-code M7
+  --product-label '拡張パック「ハドウシーカー」' --set-code M7 \
+  --cardcorpus-set-id japanese/aura-seeker
 ```
 
 Sostituire titolo e codice per altri prodotti. L'audit pubblica solo metadata e
