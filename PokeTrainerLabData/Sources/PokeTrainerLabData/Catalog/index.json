@@ -4867,7 +4867,7 @@
     "cardCount": 51257,
     "manifest": {
       "path": "paper/snapshot-manifest-v1.json",
-      "sha256": "8c302f48b4ec9c1d8bc9363686b07ce2f7dfba35ce43bb5f3f2b562292a24cbf",
+      "sha256": "18bf36d3691b177c9470af4d99d27908e4492441e629a2b1468e2060f12c949d",
       "size": 97585
     },
     "series": {
@@ -5051,8 +5051,8 @@
         "coverage": "atLeastExpected",
         "file": {
           "path": "paper/international/it-IT/sets/30th.json",
-          "sha256": "6f3af76b8822e616afa3689161aa418e0ecabdf8f69239c6c9f51af1623fa763",
-          "size": 318362
+          "sha256": "c966224faba267b1e83733477b91c9f272da9a96d42c2adf7a5450c1158313e0",
+          "size": 320314
         },
         "language": "it-IT",
         "name": "30° Anniversario",
@@ -5933,8 +5933,8 @@
         "coverage": "atLeastExpected",
         "file": {
           "path": "paper/international/it-IT/sets/mee.json",
-          "sha256": "1682c9f8d0a67425806334491d21593ed4f8cda27fb3c295d0732020f5303c92",
-          "size": 21591
+          "sha256": "377e3833190ae0ec82a4d946f8df59494484a0ed2d2393e88efba4a3f4831361",
+          "size": 21655
         },
         "language": "it-IT",
         "name": "Megaevoluzione Energia",
@@ -6409,8 +6409,8 @@
         "coverage": "atLeastExpected",
         "file": {
           "path": "paper/international/it-IT/sets/sv01.json",
-          "sha256": "d8c0c2a9c1c4ce00c7fbe6e913a826cd98ad6aabb4c73729bacd828aebe27d8d",
-          "size": 550275
+          "sha256": "6773202f47960850be548463bd766a11f64c23d57ed876ae1d48b23c4747a282",
+          "size": 550291
         },
         "language": "it-IT",
         "name": "Scarlatto e Violetto",
@@ -6423,8 +6423,8 @@
         "coverage": "atLeastExpected",
         "file": {
           "path": "paper/international/it-IT/sets/sv02.json",
-          "sha256": "af7007e3758e84bab6141aa66f1ff73e3ae5c72d0c8a8b58cdc75e01b9907658",
-          "size": 616262
+          "sha256": "b702e680cadbc43a8e8cccdaa3bea9100c932092f72b9283a4d5adef98641bd1",
+          "size": 616278
         },
         "language": "it-IT",
         "name": "Evoluzioni a Paldea",
@@ -6437,8 +6437,8 @@
         "coverage": "atLeastExpected",
         "file": {
           "path": "paper/international/it-IT/sets/sv03.json",
-          "sha256": "4898e76506a823fafbec73b79b00434703d7b12a1f100492e4694363dfed1bd2",
-          "size": 588628
+          "sha256": "f4ed1d95fc575db1d7dcf38f50f2b965c6eaf86a38ac09d0b92338dbe52cd8bb",
+          "size": 588636
         },
         "language": "it-IT",
         "name": "Ossidiana Infuocata",
@@ -6451,8 +6451,8 @@
         "coverage": "atLeastExpected",
         "file": {
           "path": "paper/international/it-IT/sets/sv03.5.json",
-          "sha256": "86f45bbf97fa617c7320b384005b57e21c420eb0dbf475ce88958ace3d6c44cf",
-          "size": 497019
+          "sha256": "67c7487b4b1b2ccf954f793882e6f7f7c3ced0ed384f47d23ef39913398c52e7",
+          "size": 497035
         },
         "language": "it-IT",
         "name": "151",
@@ -6521,8 +6521,8 @@
         "coverage": "atLeastExpected",
         "file": {
           "path": "paper/international/it-IT/sets/sv06.5.json",
-          "sha256": "1012dbd3a506f2ed37234de011171926aa32128ac90de11b2a6666b4a691972a",
-          "size": 210164
+          "sha256": "5aa21b436c1c7cef70df1c9d397ec9382ceafa40743f985e3cedbb81aace5616",
+          "size": 210196
         },
         "language": "it-IT",
         "name": "Segreto Fiabesco",
@@ -10884,6 +10884,6 @@
       "language": "ja-JP"
     }
   ],
-  "revision": "783c5664a2d18d492748e24ebe22b89c61692962768935de3b1624c2d8d06d79",
+  "revision": "aa7b5f1eab6d1c13e616244fa3a9683c8d94a7b2664960abe3ea722f65304d50",
   "schemaVersion": 1
 }

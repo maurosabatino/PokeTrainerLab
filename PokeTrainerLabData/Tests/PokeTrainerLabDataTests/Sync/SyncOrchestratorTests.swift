@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 import PokeTrainerLabDomain
 @testable import PokeTrainerLabData
@@ -214,6 +215,41 @@ final class SyncOrchestratorTests {
         let result = await orchestrator.syncCards(setCode: "sv10", language: english)
         #expect((result.cardsUpserted) == 1)
         #expect(result.failures.isEmpty)
+    }
+
+    @Test
+    func test_syncCards_enrichesMissingPinnedArchetypeWithoutChangingOwnership() async throws {
+        let database = try AppDatabase.inMemory()
+        let setRepo = try #require(database.cardSetRepository as? GRDBCardSetRepository)
+        try await setRepo.upsert([makeSet("30th", language: italian)])
+        let detail = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: Data("""
+        {"id":"30th-001","localId":"001","name":"Exeggcute","category":"Pokemon",
+         "variants":{"normal":true},"hp":50,"set":{"id":"30th","name":"30th Celebration"}}
+        """.utf8))
+        let cards = TCGDexMapper.mapCards(
+            englishDetail: detail, localizedDetail: detail, language: italian,
+            fallbackSetCode: "30th", fallbackSetAbbreviation: "30C"
+        )
+        let card = try #require(cards.first)
+        #expect(card.identity.archetypeID == "0x8ec0aeb3")
+        try await database.dbWriter.write { db in
+            var stale = RecordMappers.record(from: card)
+            stale.archetypeID = nil
+            try stale.insert(db)
+            try RecordMappers.record(from: CardOwnership(variantID: card.id, copiesCount: 2)).insert(db)
+        }
+        let source = MockDataSource(cardsBySetAndLanguage: ["30th": [italian: cards]])
+        let orchestrator = SyncOrchestrator(dataSource: source, database: database)
+        let result = await orchestrator.syncCards(setCode: "30th", language: italian)
+        #expect(result.failures.isEmpty)
+        #expect(result.cardsUpserted == cards.count)
+        let refreshed = try await database.cardRepository.card(id: card.id, language: italian)
+        #expect(refreshed.identity == card.identity)
+        let ownership = try await database.cardOwnershipRepository.ownership(for: card.id)
+        #expect(ownership?.copiesCount == 2)
+        let repeated = await orchestrator.syncCards(setCode: "30th", language: italian)
+        #expect(repeated.failures.isEmpty)
+        #expect(repeated.cardsUpserted == 0)
     }
 
     @Test
