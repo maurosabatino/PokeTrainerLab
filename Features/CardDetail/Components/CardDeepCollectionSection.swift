@@ -163,11 +163,11 @@ final class CardDeepCollectionViewModel {
     }
 
     func costVsValue(
-        ownerships: [CardOwnership], variants: [PokemonCard]
+        ownerships: [CardOwnership], variants: [PokemonCard], pricing: CardPricing? = nil
     ) -> [DeepCollectionUseCase.CostVsValue] {
         let verified = variants.first.map {
             CardMarketPrintingProjection(card: $0, variants: variants)
-                .history(from: snapshots, selection: MarketplaceCatalogSelection())
+                .history(from: snapshots, selection: MarketplaceCatalogSelection(), pricing: pricing)
         } ?? []
         return useCase.costVsValue(
             ledger: ledger, ownerships: ownerships, snapshots: verified
@@ -182,6 +182,7 @@ struct CardDeepCollectionSection: View {
     @State private var ledgerVariant: PokemonCard?
 
     let variants: [PokemonCard]
+    let pricing: CardPricing?
     let copiesCount: (PokemonCard) -> Int
     let variantTitle: (PokemonCard) -> String
 
@@ -189,11 +190,13 @@ struct CardDeepCollectionSection: View {
         deepRepository: (any DeepCollectionRepository)?,
         cardOwnershipRepository: CardOwnershipRepository? = nil,
         variants: [PokemonCard],
+        pricing: CardPricing? = nil,
         copiesCount: @escaping (PokemonCard) -> Int,
         variantTitle: @escaping (PokemonCard) -> String,
         logger: AppLogger? = nil
     ) {
         self.variants = variants
+        self.pricing = pricing
         self.copiesCount = copiesCount
         self.variantTitle = variantTitle
         _viewModel = State(initialValue: CardDeepCollectionViewModel(
@@ -411,7 +414,7 @@ struct CardDeepCollectionSection: View {
     private var costVsValueCard: some View {
         let rows = viewModel.costVsValue(ownerships: variants.map {
             CardOwnership(variantID: $0.identity.variantID, copiesCount: copiesCount($0))
-        }, variants: variants)
+        }, variants: variants, pricing: pricing)
         if !rows.isEmpty {
             PTLCardContainer {
                 VStack(alignment: .leading, spacing: PTLSpacing.sm) {

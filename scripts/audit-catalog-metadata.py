@@ -398,6 +398,12 @@ class Audit:
                 continue
             try: mapping=json_value(price[col])
             except (ValueError,TypeError): mapping=None
+            if provider=="cm" and mapping=="unverified-printing":
+                self.scope_stats[lang]["cardmarket_unverified_printing"]+=1
+                self.add(row,"review","MARKET_IDENTITY_UNVERIFIED","card_pricing."+col,
+                         "Provider price/printing association explicitly quarantined",
+                         remedy="Corroborate exact product and stamp with independent source; never guess a replacement.")
+                continue
             if not isinstance(mapping,dict):
                 self.add(row,"error","MARKET_MAP_SHAPE","card_pricing."+col,"Expected exact mapping JSON dictionary")
                 continue

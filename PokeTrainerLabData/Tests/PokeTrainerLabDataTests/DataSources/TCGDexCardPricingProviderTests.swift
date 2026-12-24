@@ -157,6 +157,84 @@ final class TCGDexCardPricingProviderTests {
         #expect(requests.map(\.path) == ["/v2/en/cards/me05-107", "/v2/ja/cards/me05-107"])
     }
 
+    // Minimal recorded identities/buckets from the public TCGdex sv08-050
+    // response on 2026-12-24. The price guide confirms the two numeric
+    // products, not their stamps. Do not invent a corrected assignment.
+    private let conflictingPrintings = """
+        {"id":"sv08-050","localId":"050","name":"Quaxly","category":"Pokemon",
+         "set":{"id":"sv08","name":"Surging Sparks"},"variants":{"normal":true,"reverse":true},
+         "variants_detailed":[
+          {"type":"normal","thirdParty":{"cardmarket":794947,"tcgplayer":590031},
+           "pricing":{"cardmarket":{"idProduct":794947,"low":59.9,"trend":14.34,"avg1":0.05,"trend-holo":0}}},
+          {"type":"reverse","thirdParty":{"cardmarket":794947,"tcgplayer":590031},
+           "pricing":{"cardmarket":{"idProduct":794947,"low":59.9,"trend":14.34,"avg1":0.05,"trend-holo":0}}},
+          {"type":"normal","stamp":["horizons"],"thirdParty":{"cardmarket":794316},
+           "pricing":{"cardmarket":{"idProduct":794316,"low":0.02,"trend":0.02,"avg1":0.02,"low-holo":0.02}}}],
+         "pricing":{"cardmarket":{"idProduct":794947,"low":59.9,"trend":14.34,"avg1":0.05,"trend-holo":0},
+                    "tcgplayer":{"unit":"USD","normal":{"productId":590031,"lowPrice":0.01}}}}
+        """
+
+    @Test
+    func mixedPromoContradictionQuarantinesSourceIDsEvenWithoutPriceDisparity() throws {
+        // Structural mismatch alone must be sufficient on fresh detail;
+        // zero reverse price on the ordinary product, positive reverse on
+        // a product described exclusively as a named normal stamp.
+        let adjusted = conflictingPrintings.replacingOccurrences(of: "59.9", with: "0.02")
+            .replacingOccurrences(of: "14.34", with: "0.02")
+        let detail = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: Data(adjusted.utf8))
+        #expect(TCGDexMapper.cardmarketIdentityUnverified(detail))
+        let price = try #require(TCGDexMapper.mapPricing(englishDetail: detail, language: .italian))
+        #expect(price.cardmarketProductIDsByPrinting == [:])
+        #expect(price.entries.count == 1)
+        #expect(price.entries[0].market == .tcgPlayer)
+    }
+
+    @Test
+    func warmCacheAndRefreshFailClosedForMixedStampedPrintings() async throws {
+        let database = try AppDatabase.inMemory()
+        let detail = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: Data(conflictingPrintings.utf8))
+        let cards = TCGDexMapper.mapCards(englishDetail: detail, localizedDetail: detail,
+            language: .italian, fallbackSetCode: "sv08", fallbackSetAbbreviation: "SSP")
+        #expect(cards.count == 3)
+        try await GRDBCardRepository(database: database).upsert(cards)
+        let base = "sv08-050_it-IT"
+        let old = CardPricing(variantID: base, language: .italian, sourceProvider: .tcgDex, entries: [
+            .init(market: .cardmarket, currencyCode: "EUR", productID: "794947", low: 59.9, trend: 14.34, average1: 0.05),
+            .init(market: .tcgPlayer, currencyCode: "USD", variant: "normal", low: 0.01)
+        ], cardTraderBlueprintIDsByPrinting: [base: 100])
+        try await database.cardPricingRepository.save([old])
+        let provider = TCGDexCardPricingProvider(repository: database.cardPricingRepository,
+            httpClient: PricingHTTPStub(data: Data(conflictingPrintings.utf8)))
+        let cached = try #require(await provider.cachedPricing(cardID: "sv08-050", language: .italian))
+        #expect(cached == CardmarketPrintingSafety.quarantine(old))
+        let batch = try await database.cardPricingRepository.pricing(variantIDs: [base])
+        #expect(batch == [cached])
+        let language = try await database.cardPricingRepository.pricing(language: .italian)
+        #expect(language == [cached])
+        let raw = try await database.dbWriter.read { db in
+            try CardPricingRecord.fetchOne(db, key: base).map(RecordMappers.domain(from:))
+        }
+        #expect(raw == old) // warm read is a projection, never a migration
+        let fresh = try #require(await provider.refreshPricing(cardID: "sv08-050", language: .italian))
+        #expect(fresh.cardmarketProductIDsByPrinting == [:])
+        #expect(fresh.entries.allSatisfy { $0.market != .cardmarket })
+        #expect(try await provider.cachedPricing(cardID: "sv08-050", language: .italian) == fresh)
+        #expect(try await GRDBCardRepository(database: database).cardCount() == 3)
+    }
+
+    @Test
+    func ordinaryReverseAndCoherentNamedProductAreNotQuarantined() throws {
+        let detail = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: Data(conflictingPrintings
+            .replacingOccurrences(of: "59.9", with: "0.02")
+            .replacingOccurrences(of: "14.34", with: "0.02")
+            .replacingOccurrences(of: "\"trend-holo\":0", with: "\"trend-holo\":0.09").utf8))
+        #expect(!TCGDexMapper.cardmarketIdentityUnverified(detail))
+        let price = try #require(TCGDexMapper.mapPricing(englishDetail: detail, language: .italian))
+        #expect(price.cardmarketProductIDsByPrinting?["sv08-050_it-IT__reverse"] == 794947)
+        #expect(price.cardmarketProductIDsByPrinting?["sv08-050_it-IT__normal+stamp-horizons"] == 794316)
+        #expect(price.entries.contains { $0.market == .cardmarket && $0.low == 0.02 })
+    }
+
     @Test
     func test_legacySnapshotWithoutRollingAveragesRemainsDecodable() throws {
         let json = #"{"market":"cardmarket","currencyCode":"EUR","low":0.02}"#

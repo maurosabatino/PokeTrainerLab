@@ -7,6 +7,7 @@ extension L10n {
         static let marketPrice = String(localized: "card_detail.pricing.marketPrice")
         static let pricingError = String(localized: "card_detail.pricing.pricingError")
         static let noPrices = String(localized: "card_detail.pricing.noPrices")
+        static let cardmarketIdentityUnverified = String(localized: "card_detail.pricing.cardmarketIdentityUnverified")
         static let pricingScope = String(localized: "card_detail.pricing.pricingScope")
         static let refreshPrices = String(localized: "card_detail.pricing.refreshPrices")
         static let pricesTitle = String(localized: "card_detail.pricing.pricesTitle")

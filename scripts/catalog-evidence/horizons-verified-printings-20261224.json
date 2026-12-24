@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "artworkLanguage": "en-US",
+      "setCode": "sv08",
+      "number": "050",
+      "variantID": "sv08-050_en-US__normal+stamp-horizons",
+      "url": "https://media.pokumon.com/card-images/special-print-20261209/0510.webp",
+      "sha256": "2dd61644b372359e45a8fddcc1d1743a1b9b67dc01e491f20ef0864e7760ca40",
+      "pixels": [1004, 1406],
+      "sourcePage": "https://pokumon.com/card/quaxly-050-191-surging-sparks-horizons-stamp-special-print-s2431-en/",
+      "identity": "Quaxly • SSP EN 050/191 • Saboteri • visible Pokémon Horizons: The Series logo",
+      "releaseEvidence": "https://press.pokemon.com/en/releases/Supercharged-New-Pokemon-Trading-Card-Game-Expansion-Scarlet-VioletSur",
+      "finishCaveat": "The original supplier variant token normal+stamp-horizons is retained as a stable identity; the authentic promo scan has a reverse-patterned body. Referenced artwork does not validate normal foil classification or the existence of an Italian print."
+    }
+  ]
+}

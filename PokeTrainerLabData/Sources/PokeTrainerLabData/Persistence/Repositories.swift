@@ -405,7 +405,7 @@ struct GRDBCardPricingRepository: CardPricingRepository {
 
     func pricing(for variantID: String) async throws -> CardPricing? {
         try await database.dbWriter.read { db in
-            try CardPricingRecord.fetchOne(db, key: variantID).map(RecordMappers.domain(from:))
+            try CardPricingRecord.fetchOne(db, key: variantID).map { try Self.safePricing($0, in: db) }
         }
     }
 
@@ -414,7 +414,7 @@ struct GRDBCardPricingRepository: CardPricingRepository {
             try CardPricingRecord
                 .filter(Column("language") == language.identifier)
                 .fetchAll(db)
-                .map(RecordMappers.domain(from:))
+                .map { try Self.safePricing($0, in: db) }
         }
     }
 
@@ -436,9 +436,32 @@ struct GRDBCardPricingRepository: CardPricingRepository {
                 try Task.checkCancellation()
                 let chunk = Array(ids[offset ..< min(offset + 500, ids.count)])
                 let rows = try CardPricingRecord.fetchAll(db, keys: chunk)
-                results.append(contentsOf: rows.map(RecordMappers.domain(from:)))
+                results.append(contentsOf: try rows.map { try Self.safePricing($0, in: db) })
             }
             return results
         }
     }
+
+    /// Legacy snapshots retain the provider's raw entries. At the read
+    /// boundary, inspect only suspicious snapshots and fetch their exact
+    /// identity siblings through a bounded primary-key prefix range.
+    /// No writes or additional network requests; ordinary records do not
+    /// incur any sibling lookup.
+    private static func safePricing(_ record: CardPricingRecord, in db: Database) throws -> CardPricing {
+        let pricing = RecordMappers.domain(from: record)
+        guard pricing.sourceProvider == .tcgDex,
+              CardmarketPrintingSafety.hasSuspectAggregate(pricing.entries) else { return pricing }
+        let prefix = pricing.variantID + "__"
+        // ASCII backtick follows underscore. This range is precisely the
+        // set of IDs starting with base + "__", not a wildcard LIKE.
+        let upperBound = pricing.variantID + "_`"
+        let siblings = try String.fetchAll(db, sql: """
+            SELECT id FROM pokemon_card
+            WHERE id >= ? AND id < ? AND source_provider = ? AND language = ?
+            """, arguments: [prefix, upperBound, pricing.sourceProvider.rawValue, pricing.language.identifier])
+        return siblings.contains(where: {
+            CardmarketPrintingSafety.isNamedPromoSibling($0, baseID: pricing.variantID)
+        }) ? CardmarketPrintingSafety.quarantine(pricing) : pricing
+    }
+
 }

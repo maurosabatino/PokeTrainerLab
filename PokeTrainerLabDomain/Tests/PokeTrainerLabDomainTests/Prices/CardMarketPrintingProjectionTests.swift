@@ -127,4 +127,47 @@ struct CardMarketPrintingProjectionTests {
         let snapshots = DeepCollectionUseCase().snapshots(from: data, capturedAt: date)
         #expect(snapshots.map(\.amount) == [2])
     }
+
+    @Test
+    func suspectMixedStampAggregateIsWithheldButOrdinaryAndUSPricesSurvive() {
+        let regular = printing()
+        let reverse = printing("__reverse", foil: "reverse")
+        let stamp = printing("__normal+stamp-promo", foil: "normal+stamp-promo")
+        let data = pricing([
+            .init(market: .cardmarket, currencyCode: "EUR", productID: "123", low: 60, trend: 15, average1: 0.05),
+            .init(market: .tcgPlayer, currencyCode: "USD", variant: "normal", low: 0.01)
+        ])
+        let mixed = CardMarketPrintingProjection(card: regular, variants: [regular, reverse, stamp])
+        #expect(mixed.rows(from: data, selection: MarketplaceCatalogSelection()).map(\.entry.market) == [.tcgPlayer])
+        let ordinary = CardMarketPrintingProjection(card: regular, variants: [regular, reverse])
+        #expect(ordinary.rows(from: data, selection: MarketplaceCatalogSelection()).count == 2)
+        let mapMissingPrinting = pricing(data.entries, products: [reverse.identity.variantID: 123])
+        #expect(ordinary.rows(from: mapMissingPrinting, selection: MarketplaceCatalogSelection()).count == 1)
+        let mapExact = pricing(data.entries, products: [regular.identity.variantID: 123, reverse.identity.variantID: 123])
+        #expect(ordinary.rows(from: mapExact, selection: MarketplaceCatalogSelection()).count == 2)
+    }
+
+
+    @Test
+    func quarantineSuppressesOnlyCurrentPrintingCardmarketHistory() {
+        let regular = printing()
+        let stamp = printing("__normal+stamp-promo", foil: "normal+stamp-promo")
+        let projection = CardMarketPrintingProjection(card: regular, variants: [regular, stamp])
+        let history: [PriceSnapshot] = [
+            .init(id: "cm", variantID: base, source: .tcgdexCardmarket, amount: 59.9,
+                  currencyCode: "EUR", capturedAt: date, languageCode: "it-IT"),
+            .init(id: "ct", variantID: base, source: .cardTraderZero, amount: 0.02,
+                  currencyCode: "EUR", capturedAt: date, languageCode: "it"),
+            .init(id: "us", variantID: base, source: .tcgdexTCGplayer, amount: 0.01,
+                  currencyCode: "USD", capturedAt: date, languageCode: "it-IT", variantLabel: "normal")
+        ]
+        let quarantined = CardmarketPrintingSafety.quarantine(pricing([]))
+        let selection = MarketplaceCatalogSelection()
+        #expect(projection.history(from: history, selection: selection, pricing: quarantined).count == 2)
+        #expect(projection.history(from: history, selection: selection).count == 2)
+        #expect(projection.history(from: history, selection: selection, pricing: pricing([])).count == 3)
+        let foreign = CardmarketPrintingSafety.quarantine(pricing([], language: .english))
+        #expect(projection.history(from: history, selection: selection, pricing: foreign).count == 3)
+    }
+
 }

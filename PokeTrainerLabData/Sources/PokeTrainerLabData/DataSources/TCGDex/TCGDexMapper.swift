@@ -257,7 +257,8 @@ enum TCGDexMapper {
         return CardTraderMappingEvidence(
             variantID: reference.variantID, language: language, canonicalName: detail.name?.nonEmpty,
             canonicalSetName: detail.set?.name?.nonEmpty, blueprintID: unique(\.cardTraderIDs),
-            cardmarketID: unique(\.cardmarketIDs), tcgPlayerID: unique(\.tcgPlayerIDs),
+            cardmarketID: cardmarketIdentityUnverified(detail) ? nil : unique(\.cardmarketIDs),
+            tcgPlayerID: unique(\.tcgPlayerIDs),
             permitsNameNumberAutomatic: knownUniquePrinting
         )
     }

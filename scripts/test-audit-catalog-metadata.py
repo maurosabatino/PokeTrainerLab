@@ -67,6 +67,17 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(a.scope_stats["it-IT"]["exact_current_variant_cm"],1)
         self.assertEqual(a.scope_stats["it-IT"]["exact_current_variant_ct"],1)
 
+    def test_explicit_market_quarantine_is_review_not_malformed(self):
+        r=card()
+        p=dict(language="it-IT",source_provider="tcgDex",entries_json="[]",
+               cardmarket_product_ids_json=json.dumps("unverified-printing"),
+               cardtrader_blueprint_ids_json=json.dumps({r["id"]:123}))
+        a=run_card(r,{r["id"]:p})
+        self.assertEqual([(x["code"],x["severity"]) for x in a.issues],
+                         [("MARKET_IDENTITY_UNVERIFIED","review")])
+        self.assertEqual(a.scope_stats["it-IT"]["cardmarket_unverified_printing"],1)
+        self.assertEqual(a.scope_stats["it-IT"]["exact_current_variant_ct"],1)
+
     def test_archetype_crosswalk_guard(self):
         r=card()
         a=run_card(r,crosswalk={"set-001":[r["deck_limit_id"],"0x0123"]})

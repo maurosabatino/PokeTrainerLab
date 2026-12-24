@@ -42,8 +42,12 @@ public actor TCGDexCardPricingProvider: CardPricingProvider, CardTraderIdentityP
         let pricing = TCGDexMapper.mapPricing(englishDetail: detail, language: language)
         if let pricing {
             try await repository.save([pricing])
+            // Warm and fresh results traverse the same repository guard:
+            // a legacy/local catalog can know a named parallel that the
+            // latest provider response has temporarily omitted.
+            return try await repository.pricing(for: pricing.variantID)
         }
-        return pricing
+        return nil
     }
 
     public func cardTraderEvidence(for reference: CardTraderCardReference) async throws -> CardTraderMappingEvidence? {

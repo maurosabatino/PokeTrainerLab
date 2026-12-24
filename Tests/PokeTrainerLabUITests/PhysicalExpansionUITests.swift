@@ -884,6 +884,60 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 10))
     }
 
+    func testQuaxlyRegularNeverShowsStampedMinimumFromLegacyCache() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "sv08", query: "SSP")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap()
+        search.typeText("050")
+        let regular = app.descendants(matching: .any)["expansion.card.sv08-050_it-IT"].firstMatch
+        XCTAssertTrue(regular.waitForExistence(timeout: 20))
+        regular.tap()
+        XCTAssertTrue(app.navigationBars["Quaxly"].waitForExistence(timeout: 20))
+        app.buttons["cardLens.sheet"].tap()
+        let market = app.buttons["cardLens.tab.market"]
+        XCTAssertTrue(market.waitForExistence(timeout: 10))
+        market.tap()
+        XCTAssertTrue(app.scrollViews["cardLens.content.market"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Normale"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Prezzo non verificato per questa stampa"].waitForExistence(timeout: 20))
+        let wrongPrice = app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@", "59,90"
+        )).firstMatch
+        XCTAssertFalse(wrongPrice.exists, "The selected regular finish must never inherit the stamped minimum")
+        let evidence = XCTAttachment(screenshot: app.screenshot())
+        evidence.name = "Quaxly SSP 050 regular price isolated from stamped variant"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+
+        app.buttons["cardLens.closeSheet"].tap()
+        let stamped = app.buttons["cardLens.printing.sv08-050_it-IT__normal+stamp-horizons"]
+        let viewer = app.scrollViews["cardLens.viewer"]
+        let tabBar = app.tabBars.firstMatch
+        for _ in 0..<4 where !stamped.isHittable || (tabBar.exists && stamped.frame.maxY > tabBar.frame.minY) {
+            viewer.swipeUp()
+        }
+        XCTAssertTrue(stamped.waitForExistence(timeout: 15))
+        XCTAssertTrue(stamped.isHittable)
+        stamped.tap()
+        let english = app.staticTexts["Immagine EN"]
+        XCTAssertTrue(english.waitForExistence(timeout: 20))
+        let artwork = app.buttons["cardLens.artwork"]
+        for _ in 0..<4 where !artwork.isHittable || artwork.frame.minY < 120 {
+            viewer.swipeDown()
+        }
+        XCTAssertTrue(artwork.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3)
+        let scan = XCTAttachment(screenshot: app.screenshot())
+        scan.name = "Quaxly SSP 050 genuine Horizons stamped EN artwork"
+        scan.lifetime = .keepAlways
+        add(scan)
+    }
+
     func testCompactCardDetailActionsRemainAccessible() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

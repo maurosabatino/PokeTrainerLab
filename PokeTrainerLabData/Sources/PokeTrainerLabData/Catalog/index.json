@@ -1510,11 +1510,11 @@
       },
       {
         "code": "sv08",
-        "entryCount": 351,
+        "entryCount": 352,
         "file": {
           "path": "artwork/international/en-US/sets/sv08.json",
-          "sha256": "00cf2575b6035126a710126cf3178e75ee78ffd3fc5c3bba3a8c7e9ef53d5ceb",
-          "size": 20918
+          "sha256": "8d9dd2ab7622c2e5f1041ed2b22497c6b44d052a1cece789a156552c190e53fb",
+          "size": 21046
         },
         "language": "en-US"
       },
@@ -10884,6 +10884,6 @@
       "language": "ja-JP"
     }
   ],
-  "revision": "aa7b5f1eab6d1c13e616244fa3a9683c8d94a7b2664960abe3ea722f65304d50",
+  "revision": "36aa1ebfeec39cab7750740532d2803594dffea0d3886bce2c6dc4b31cb18b94",
   "schemaVersion": 1
 }
