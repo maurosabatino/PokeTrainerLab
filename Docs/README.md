@@ -7,6 +7,7 @@
 - [Atlante delle schermate](SCREEN_ATLAS.md) — navigazione, funzioni e catture reali; include stati non fotografati.
 
 - [Product Vision](product/vision.md) - what Poké TrainerLab is, who it serves, and what it optimizes for.
+- [Audit integrato catalogo (24 dicembre 2026)](architecture/catalog-audit-2026-12-24.md) — esiti, lacune e backlog riproducibile.
 - [Architecture Overview](architecture/overview.md) - SwiftUI, MVVM, dependency container, repositories, persistence, dataset, and sync direction.
 - [Manuale di performance](architecture/performance.md) - concorrenza, cataloghi grandi, audit dei flussi e verifica con Instruments.
 - [Feature Slice](architecture/feature-slice.md) - required implementation pattern for each feature.
