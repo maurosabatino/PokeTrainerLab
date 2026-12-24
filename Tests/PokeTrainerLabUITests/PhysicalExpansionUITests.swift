@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class PhysicalExpansionUITests: XCTestCase {
     func testJapaneseSetBrandingCatalog() throws {
@@ -146,6 +147,81 @@ final class PhysicalExpansionUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(set.waitForExistence(timeout: 20))
         XCTAssertEqual(search.value as? String, "MCD24")
+    }
+
+    func testPBLGridRecoversMissingLocalizedScans() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "me05", query: "PBL")
+        let options = app.buttons["expansion.presentation.open"]
+        XCTAssertTrue(options.waitForExistence(timeout: 20))
+        options.tap()
+        let grid = app.segmentedControls["expansion.presentation.layout"].buttons["Griglia"]
+        XCTAssertTrue(grid.waitForExistence(timeout: 10))
+        if !grid.isSelected { grid.tap() }
+        let grayscale = app.switches["expansion.presentation.grayMissingArtwork"]
+        XCTAssertTrue(grayscale.waitForExistence(timeout: 10))
+        if !grayscale.isHittable { app.swipeUp() }
+        let originalGrayscale = grayscale.value as? String
+        if originalGrayscale == "1" { grayscale.tap() }
+        app.buttons["expansion.presentation.done"].tap()
+
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        for (index, number) in ["085", "089"].enumerated() {
+            search.tap()
+            if index > 0 { search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3)) }
+            search.typeText(number)
+            let card = app.buttons["expansion.card.me05-\(number)_it-IT"]
+            XCTAssertTrue(card.waitForExistence(timeout: 20))
+            var screenshot = app.screenshot()
+            var colors = artworkColorCount(screenshot, card: card.frame, viewport: app.frame)
+            let deadline = Date().addingTimeInterval(30)
+            while colors < 20 && Date() < deadline {
+                Thread.sleep(forTimeInterval: 1)
+                screenshot = app.screenshot()
+                colors = artworkColorCount(screenshot, card: card.frame, viewport: app.frame)
+            }
+            let evidence = XCTAttachment(screenshot: screenshot)
+            evidence.name = "PBL \(number) recovered localized grid artwork"
+            evidence.lifetime = .keepAlways
+            add(evidence)
+            // Top quarter of the known colourful illustration differs from the
+            // featureless numeric placeholder; no production accessibility hook.
+            XCTAssertGreaterThanOrEqual(colors, 20, "Expected the card scan, not its placeholder")
+        }
+        if originalGrayscale == "1" {
+            options.tap()
+            XCTAssertTrue(grayscale.waitForExistence(timeout: 10))
+            if !grayscale.isHittable { app.swipeUp() }
+            grayscale.tap()
+            app.buttons["expansion.presentation.done"].tap()
+        }
+    }
+
+    private func artworkColorCount(_ screenshot: XCUIScreenshot, card: CGRect, viewport: CGRect) -> Int {
+        guard let full = screenshot.image.cgImage, viewport.width > 0, viewport.height > 0 else { return 0 }
+        let xScale = CGFloat(full.width) / viewport.width
+        let yScale = CGFloat(full.height) / viewport.height
+        let region = CGRect(x: (card.minX + card.width * 0.1) * xScale,
+                            y: (card.minY + card.height * 0.08) * yScale,
+                            width: card.width * 0.8 * xScale, height: card.height * 0.2 * yScale).integral
+        guard let crop = full.cropping(to: region) else { return 0 }
+        var pixels = [UInt8](repeating: 0, count: 32 * 32 * 4)
+        let rendered = pixels.withUnsafeMutableBytes { storage -> Bool in
+            guard let context = CGContext(data: storage.baseAddress, width: 32, height: 32,
+                                          bitsPerComponent: 8, bytesPerRow: 32 * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(crop, in: CGRect(x: 0, y: 0, width: 32, height: 32))
+            return true
+        }
+        guard rendered else { return 0 }
+        return Set(stride(from: 0, to: pixels.count, by: 4).map { offset in
+            Int(pixels[offset] >> 4) * 256 + Int(pixels[offset + 1] >> 4) * 16 + Int(pixels[offset + 2] >> 4)
+        }).count
     }
 
     func testExpansionFilterChipsUseFullWidthAndNativeControls() throws {

@@ -64,6 +64,147 @@ final class ImagePipelineTests {
     }
 
     @Test
+    func test_gridRecoversExactItalianMalieFrontBeforeEnglishWhenScan404s() async throws {
+        // Both actual reported printings have a verified localized front in
+        // the bundled source index. The test substitutes only HTTP bytes.
+        let samples = [("085", "fomantis", "0xc6a7e7bf"), ("089", "manectric", "0xc697bb59")]
+        for (number, pokemon, archetype) in samples {
+            let front = try #require(URL(string: "https://assets.tcgdex.net/it/me/me05/\(number)/high.webp"))
+            let english = try #require(URL(string: "https://assets.tcgdex.net/en/me/me05/\(number)/high.webp"))
+            let card = thumbnailCard(number: number, pokemon: pokemon, archetype: archetype,
+                                     images: CardImages(front: front, englishFallback: english))
+            let request = PTLImageRequest(candidates: card.images.frontCandidates, bucket: .thumbnail)
+            let image = try await CardThumbnailArtwork.load(card: card, request: request, pipeline: pipeline,
+                live: { _ in Issue.record("Live should not be needed when the localized Malie front succeeds"); return nil })
+            #expect(image.size.width > 0)
+            let maliePath = "/file/malie-io/tcgl/cards/png/it/me5/me5_it_\(number)_std.png"
+            #expect(ImageFixtureProtocol.count(forPath: maliePath) == 1)
+            #expect(ImageFixtureProtocol.count(forPath: english.path) == 0)
+            #expect(ImageFixtureProtocol.count(forPath: front.path) == 1)
+
+            // Re-enter the grid; no repeated missing-source HTTP request
+            // and no duplicate download of a successful thumbnail.
+            _ = try await CardThumbnailArtwork.load(card: card, request: request, pipeline: pipeline)
+            #expect(ImageFixtureProtocol.count(forPath: front.path) == 1)
+            #expect(ImageFixtureProtocol.count(forPath: maliePath) == 1)
+        }
+    }
+
+    @Test
+    func test_gridDoesNotResolveAlternateMetadataForExistingScan() async throws {
+        let front = try url("card.png")
+        let card = thumbnailCard(images: CardImages(front: front))
+        let image = try await CardThumbnailArtwork.load(card: card,
+            request: PTLImageRequest(candidates: card.images.frontCandidates), pipeline: pipeline,
+            malie: { _ in Issue.record("Should not resolve Malie for an existing scan"); return nil },
+            live: { _ in Issue.record("Should not resolve Live for an existing scan"); return nil })
+        #expect(image.size.width > 0)
+        #expect(ImageFixtureProtocol.count(forPath: front.path) == 1)
+    }
+
+    @Test
+    func test_gridUsesVerifiedLiveFrontWhenMalieFailsAndBeforeEnglish() async throws {
+        let unavailable = try url("missing-malie.png")
+        let localized = try url("card-live.png")
+        let english = try url("card-english.png")
+        let card = thumbnailCard(images: CardImages(front: english, artworkLanguage: .english))
+        let image = try await CardThumbnailArtwork.load(card: card,
+            request: PTLImageRequest(candidates: card.images.frontCandidates), pipeline: pipeline,
+            malie: { _ in CardImages(front: unavailable) },
+            live: { _ in CardImages(front: localized, artworkLanguage: .italian) })
+        #expect(image.size.width > 0)
+        #expect(ImageFixtureProtocol.count(forPath: unavailable.path) == 1)
+        #expect(ImageFixtureProtocol.count(forPath: localized.path) == 1)
+        #expect(ImageFixtureProtocol.count(forPath: english.path) == 0)
+    }
+
+    @Test
+    func test_gridFallsBackToExactEnglishAfterUnmappedLocalizedProviders() async throws {
+        let english = try url("card-english.png")
+        let card = thumbnailCard(images: CardImages(front: nil, englishFallback: english))
+        let image = try await CardThumbnailArtwork.load(card: card,
+            request: PTLImageRequest(candidates: card.images.frontCandidates), pipeline: pipeline,
+            malie: { _ in nil }, live: { _ in nil })
+        #expect(image.size.width > 0)
+        #expect(ImageFixtureProtocol.count(forPath: english.path) == 1)
+    }
+
+    @Test
+    func test_cancelledGridLoadNeverResolvesAlternatesOrFetches() async throws {
+        let front = try url("card.png")
+        let card = thumbnailCard(images: CardImages(front: front))
+        let pipeline = self.pipeline!
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await CardThumbnailArtwork.load(card: card,
+                request: PTLImageRequest(candidates: card.images.frontCandidates), pipeline: pipeline,
+                malie: { _ in Issue.record("Unexpected deferred work after cancellation"); return nil },
+                live: { _ in Issue.record("Unexpected deferred work after cancellation"); return nil })
+        }
+        do {
+            _ = try await task.value
+            Issue.record("Cancelled image load must throw")
+        } catch is CancellationError { }
+        #expect(ImageFixtureProtocol.count(forPath: front.path) == 0)
+    }
+
+    @Test
+    func test_missingSourceCacheIsSharedAcrossPrefetchAndVisibleAndClearedExplicitly() async throws {
+        let missing = try url("missing.png")
+        #expect(!(await pipeline.prefetch(.prefetch(url: missing))))
+        do {
+            _ = try await pipeline.image(for: PTLImageRequest(url: missing))
+            Issue.record("Missing scan must not become an image")
+        } catch let error as PTLImagePipelineError { #expect(error == .notFound) }
+        #expect(ImageFixtureProtocol.count(forPath: missing.path) == 1)
+        #expect(!(await pipeline.isCached(url: missing)))
+        try await pipeline.clearCache()
+        #expect(!(await pipeline.prefetch(.prefetch(url: missing))))
+        #expect(ImageFixtureProtocol.count(forPath: missing.path) == 2)
+    }
+
+    @Test
+    func test_temporaryHTTPErrorDoesNotEnterNegativeCache() async throws {
+        for path in ["temporary.png", "throttled.png"] {
+            let temporary = try url(path)
+            #expect(!(await pipeline.prefetch(.prefetch(url: temporary))))
+            #expect(!(await pipeline.prefetch(.prefetch(url: temporary))))
+            #expect(ImageFixtureProtocol.count(forPath: temporary.path) == 2)
+        }
+    }
+
+    @Test
+    func test_negativeCacheExpiresAndEvictsOldestAtCapacity() throws {
+        let first = try url("first.png")
+        let second = try url("second.png")
+        let third = try url("third.png")
+        var cache = ImageMissingSourceCache(ttl: .seconds(60), capacity: 2)
+        let now = ContinuousClock.now
+        cache.insert(first, now: now)
+        cache.insert(second, now: now.advanced(by: .seconds(1)))
+        let firstIsCached = cache.contains(first, now: now)
+        #expect(firstIsCached)
+        cache.insert(third, now: now.advanced(by: .seconds(2)))
+        let firstWasEvicted = !cache.contains(first, now: now.advanced(by: .seconds(2)))
+        let secondIsCached = cache.contains(second, now: now.advanced(by: .seconds(59)))
+        let secondHasExpired = !cache.contains(second, now: now.advanced(by: .seconds(61)))
+        #expect(firstWasEvicted)
+        #expect(secondIsCached)
+        #expect(secondHasExpired)
+    }
+
+    private func thumbnailCard(number: String = "085", pokemon: String = "fomantis", archetype: String = "0xc6a7e7bf",
+                               images: CardImages) -> CardSummary {
+        let id = "me05-\(number)_it-IT"
+        return CardSummary(id: id,
+            identity: CardIdentity(variantID: id, functionalCardID: pokemon,
+                                   deckLimitID: "decklimit_pokemon_\(pokemon)", localizedNameKey: pokemon, archetypeID: archetype),
+            name: pokemon, cardType: .pokemon, language: .italian, setCode: "me05",
+            collectorNumber: CollectorNumber(full: number, numerator: number, denominator: "", numeric: Int(number)),
+            foil: CardFoil(type: "holo"), sourceProvider: .tcgDex, images: images)
+    }
+
+    @Test
     func test_legendHalvesShareOneDownloadAndDiskFileButNotDisplayPixels() async throws {
         let path = "/images/m6a/cards/m6a_151152_49uhte7p.webp"
         let base = "https://www.30th.pokemon-card.com\(path)"
@@ -391,7 +532,10 @@ private final class ImageFixtureProtocol: URLProtocol, @unchecked Sendable {
 
         let status: Int
         let body: Data
-        if url.path == "/huge.png" {
+        if url.path == "/temporary.png" || url.path == "/throttled.png" {
+            status = url.path == "/temporary.png" ? 503 : 429
+            body = Data()
+        } else if url.path == "/huge.png" {
             status = 200
             body = Data(
                 repeating: 0x61,
@@ -408,7 +552,9 @@ private final class ImageFixtureProtocol: URLProtocol, @unchecked Sendable {
                 UIColor.blue.setFill()
                 context.fill(CGRect(x: 0, y: 573, width: 800, height: 573))
             }.pngData() ?? Data()
-        } else if url.path == "/card.png" || url.path.hasPrefix("/card-") {
+        } else if url.path == "/card.png" || url.path.hasPrefix("/card-")
+                    || (url.host == "cdn.malie.io" && url.path.hasPrefix("/file/malie-io/tcgl/cards/png/it/me5/")
+                        && url.path.hasSuffix("_std.png")) {
             status = 200
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64))
             body = renderer.image { context in

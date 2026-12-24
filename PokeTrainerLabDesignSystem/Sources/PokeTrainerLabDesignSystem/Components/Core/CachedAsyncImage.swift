@@ -9,15 +9,20 @@ import SwiftUI
 public struct CachedAsyncImage<Content: View>: View {
     public let request: PTLImageRequest
     @ViewBuilder let content: (AsyncImagePhase) -> Content
+    private let load: (@Sendable (any PTLImagePipeline, PTLImageRequest) async throws -> UIImage)?
 
     @Environment(\.ptlImagePipeline) private var pipeline
     @State private var phase: AsyncImagePhase = .empty
 
+    /// Custom loading can resolve verified domain-specific fallback URLs lazily
+    /// through the same pipeline (with the request’s display size and priority).
     public init(
         request: PTLImageRequest,
+        load: (@Sendable (any PTLImagePipeline, PTLImageRequest) async throws -> UIImage)? = nil,
         @ViewBuilder content: @escaping (AsyncImagePhase) -> Content
     ) {
         self.request = request
+        self.load = load
         self.content = content
     }
 
@@ -67,9 +72,14 @@ public struct CachedAsyncImage<Content: View>: View {
     @MainActor
     private func loadImage() async {
         phase = .empty
-        guard !request.candidates.isEmpty else { return }
+        guard load != nil || !request.candidates.isEmpty else { return }
         do {
-            let uiImage = try await pipeline.image(for: request)
+            let uiImage: UIImage
+            if let load {
+                uiImage = try await load(pipeline, request)
+            } else {
+                uiImage = try await pipeline.image(for: request)
+            }
             try Task.checkCancellation()
             phase = .success(Image(uiImage: uiImage))
         } catch {

@@ -2,6 +2,7 @@ import SwiftUI
 import PokeTrainerLabData
 import PokeTrainerLabDomain
 import PokeTrainerLabDesignSystem
+import UIKit
 
 struct CollectionSlotThumbnailView: View {
     @Environment(\.appTheme) private var appTheme
@@ -155,10 +156,27 @@ struct CardThumbnailImageView: View {
                 }
             } else {
                 // Compact catalog browsing does not load masks for every card.
-                plainArtwork
+                // Recover a missing scan lazily from a verified localized front.
+                recoverableArtwork
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: PTLCardGridLayout.artworkCornerRadius))
+    }
+
+    private var recoverableArtwork: some View {
+        CachedAsyncImage(
+            request: PTLImageRequest(candidates: card.images.frontCandidates, bucket: bucket),
+            load: { [card] pipeline, request in
+                try await CardThumbnailArtwork.load(card: card, request: request, pipeline: pipeline)
+            }
+        ) { phase in
+            if case let .success(image) = phase {
+                image.resizable().scaledToFit()
+            } else {
+                placeholder
+            }
+        }
+        .id(card)
     }
 
     @ViewBuilder
@@ -191,6 +209,57 @@ struct CardThumbnailImageView: View {
                         .foregroundStyle(appTheme.palette.accentText)
                 }
             }
+    }
+}
+
+/// Compact artwork recovery shares the same validated printing/finish
+/// identity checks as the detailed renderer. Keep the ordinary localized
+/// scan first; only resolve additional provider metadata when it fails.
+/// The grid downloads a front alone through the existing pipeline and
+/// does not start foil/etch work (nor change the requested decode bucket).
+enum CardThumbnailArtwork {
+    typealias Resolver = @Sendable (CardSummary) async -> CardImages?
+
+    static func load(
+        card: CardSummary,
+        request: PTLImageRequest,
+        pipeline: any PTLImagePipeline,
+        malie: Resolver = { await MalieFinishArtwork.images(for: $0) },
+        live: Resolver = { await TCGLiveMaterialArtwork.images(for: $0) }
+    ) async throws -> UIImage {
+        let localized = [card.images.front].compactMap { $0 }.filter { _ in
+            card.images.artworkLanguage == nil || card.images.artworkLanguage == card.language
+        }
+        let fallback = request.candidates.filter { !localized.contains($0) }
+        var attempted = Set<URL>()
+        var lastError: Error = PTLImagePipelineError.noCandidates
+
+        func attempt(_ candidates: [URL]) async throws -> UIImage? {
+            try Task.checkCancellation()
+            let remaining = candidates.filter { attempted.insert($0).inserted }
+            guard !remaining.isEmpty else { return nil }
+            do {
+                return try await pipeline.image(for: PTLImageRequest(
+                    candidates: remaining, bucket: request.bucket, priority: request.priority
+                ))
+            } catch {
+                if Task.isCancelled || error is CancellationError { throw CancellationError() }
+                lastError = error
+                return nil
+            }
+        }
+
+        if let image = try await attempt(localized) { return image }
+        try Task.checkCancellation()
+        if let front = await malie(card)?.front,
+           let image = try await attempt([front]) { return image }
+        try Task.checkCancellation()
+        if let front = await live(card)?.front,
+           let image = try await attempt([front]) { return image }
+        // The catalog's English fallback remains useful when there is no
+        // verified localized source. Never substitute a different printing.
+        if let image = try await attempt(fallback) { return image }
+        throw lastError
     }
 }
 

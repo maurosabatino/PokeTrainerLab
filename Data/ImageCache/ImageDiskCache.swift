@@ -52,6 +52,9 @@ actor ImagePipeline: PTLImagePipeline {
     }
 
     private var inFlight: [URL: InFlightDownload] = [:]
+    /// Short-lived, bounded misses shared by visible cells and prefetch.
+    /// Only actual HTTP 404/410 responses qualify, never outages or cancellation.
+    private var missingSources = ImageMissingSourceCache()
 
     /// Shared with the sync data source by the composition root; a
     /// private default keeps previews/tests self-contained.
@@ -120,6 +123,8 @@ actor ImagePipeline: PTLImagePipeline {
     /// its reference; the underlying download is cancelled only when
     /// the last waiter leaves (cell scrolled away, prefetch stopped).
     private func downloadBytes(for url: URL, file: URL, priority: PTLImagePriority) async throws -> Data {
+        try Task.checkCancellation()
+        guard !missingSources.contains(url) else { throw PTLImagePipelineError.notFound }
         let entry: InFlightDownload
         if var running = inFlight[url] {
             running.waiters += 1
@@ -205,6 +210,9 @@ actor ImagePipeline: PTLImagePipeline {
             }
             data = bytes
         } catch {
+            if !Task.isCancelled, (error as? PTLImagePipelineError) == .notFound {
+                missingSources.insert(url)
+            }
             await gate.release()
             throw error
         }
@@ -309,6 +317,7 @@ actor ImagePipeline: PTLImagePipeline {
         for entry in inFlight.values { entry.task.cancel() }
         inFlight.removeAll()
         memoryCache.removeAllObjects()
+        missingSources = ImageMissingSourceCache()
         // Winners describe bytes that may no longer be on disk and
         // assets that may have appeared since: a cleared cache
         // re-walks every chain in declared order.
@@ -507,5 +516,36 @@ private final class WaiterRelease: @unchecked Sendable {
         if claimed { return false }
         claimed = true
         return true
+    }
+}
+
+/// Small in-memory negative cache; misses are never persisted or counted as
+/// cached artwork. The provider may publish the image later, so retry after
+/// a short TTL or an explicit cache reset. Monotonic time avoids wall-clock jumps.
+struct ImageMissingSourceCache {
+    private var expiration: [URL: ContinuousClock.Instant] = [:]
+    private let ttl: Duration
+    private let capacity: Int
+
+    init(ttl: Duration = .seconds(300), capacity: Int = 512) {
+        self.ttl = ttl
+        self.capacity = max(1, capacity)
+    }
+
+    mutating func contains(_ url: URL, now: ContinuousClock.Instant = .now) -> Bool {
+        guard let deadline = expiration[url] else { return false }
+        guard deadline > now else {
+            expiration.removeValue(forKey: url)
+            return false
+        }
+        return true
+    }
+
+    mutating func insert(_ url: URL, now: ContinuousClock.Instant = .now) {
+        if expiration[url] == nil, expiration.count >= capacity,
+           let oldest = expiration.min(by: { $0.value < $1.value })?.key {
+            expiration.removeValue(forKey: oldest)
+        }
+        expiration[url] = now.advanced(by: ttl)
     }
 }

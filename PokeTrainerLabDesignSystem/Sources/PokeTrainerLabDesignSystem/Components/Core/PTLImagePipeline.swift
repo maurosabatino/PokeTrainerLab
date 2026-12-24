@@ -209,6 +209,8 @@ public struct PTLImageCacheUsage: Equatable, Sendable {
 public enum PTLImagePipelineError: Error, Equatable, Sendable {
     case noCandidates
     case invalidResponse
+    /// A definitive HTTP 404 or 410; distinct from throttling/temporary errors.
+    case notFound
     case invalidImageData
     /// Body exceeded `PTLImageDecoder.maximumDownloadBytes` while
     /// streaming; the download was aborted, nothing was stored.
@@ -404,6 +406,7 @@ public extension PTLImagePipeline {
     private static func isDefinitiveFailure(_ error: Error) -> Bool {
         guard let pipelineError = error as? PTLImagePipelineError else { return false }
         return pipelineError == .invalidResponse
+            || pipelineError == .notFound
             || pipelineError == .invalidImageData
             || pipelineError == .responseTooLarge
     }
@@ -568,6 +571,7 @@ public enum PTLImageDownload {
 
     public static func data(session: URLSession, url: URL) async throws -> Data {
         let result = try await inspect(session: session, url: url)
+        if result.statusCode == 404 || result.statusCode == 410 { throw PTLImagePipelineError.notFound }
         guard (200..<300).contains(result.statusCode) else { throw PTLImagePipelineError.invalidResponse }
         return result.data
     }
