@@ -802,6 +802,24 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["cardLens.artwork"].isHittable)
     }
 
+    func testGlobalSearchBySetAbbreviationAndCollectorNumber() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        let global = app.buttons["topbar.search"]
+        XCTAssertTrue(global.waitForExistence(timeout: 45))
+        global.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        search.tap()
+        search.typeText("PAR 183")
+        let card = app.descendants(matching: .any)["search.result.sv04-183_it-IT"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 60), "PAR 183 must find its exact printing")
+        card.tap()
+        XCTAssertTrue(app.navigationBars["Crustle"].waitForExistence(timeout: 20))
+    }
+
     func testSharedBrowserGlobalSearchAndOwnedCollection() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
