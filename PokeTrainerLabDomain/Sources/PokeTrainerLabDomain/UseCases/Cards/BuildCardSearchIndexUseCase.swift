@@ -108,6 +108,7 @@ public struct BuildCardSearchIndexUseCase: Sendable {
             card.identity.archetypeID,
             card.collectorNumber.full,
             card.setCode,
+            card.setAbbreviation,
             card.language.identifier,
             card.cardType.rawValue,
             card.rarity?.designation,
