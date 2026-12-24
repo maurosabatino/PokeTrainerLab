@@ -26,3 +26,16 @@ Il primo avvio apre un database locale dedicato e usa `CatalogSnapshotSeeder.see
 - Tutti gli scheme iOS già presenti restano generati. Nessun file sorgente iOS o del dominio/dati è cambiato.
 
 - Il test UI si compila, ma il runner di Xcode (anche con firma ad hoc) non ha avviato il test nella sessione remota; entrambe le attese sono state interrotte dopo oltre due minuti senza esecuzione. Resta da verificare la navigazione interattiva prima del merge.
+
+## Workspace desktop (prima beta visiva)
+
+- Sidebar nativa con serie e loghi, Home, espansioni internazionali e giapponesi, Pocket separato, collezione e mazzi. Le statistiche distinguono stampe numerate, finiture e carte possedute; viste griglia, tabella e binder con preferenze persistenti.
+- Inspector e dettaglio a finestra piena: pannelli Panoramica/Gioco/Collezione/Mercato/Stampe e varianti, simboli di rarità e immagini energia condivisi con iOS. Ristampe risolte dal caso d'uso Domain, separate dalle finiture della stessa stampa. Lente con zoom e inclinazione al puntatore; usa gli stessi shader Metal e piani verificati Live/Malie, limitati alla carta in focus.
+- Tutti i temi originali usano gli stessi file di palette/registry; un adattatore NSColor rende i colori dinamici su macOS, mentre UIKit resta nell'adattatore iOS. Sidebar, toolbar, menu e preferenze sono native; controlli fluttuanti Liquid Glass su macOS 26+.
+- Collezione locale: contatori per variante e anteprima CSV Dex con merge idempotente esplicito. Quotazioni su richiesta attraverso il provider SPM e proiezione per identità verificata; nessun prezzo inventato per asset senza fonte.
+- Deck Builder: bozza locale, aggiunta/modifica quantità, import testuale, alternative possedute, sostituzione atomica attraverso il Domain condiviso, annullamento senza scritture e salvataggio esplicito. Questa beta è limitata a Standard internazionale; validazione completa, drag/drop, storico, competizione, Pokédex, CardTrader BYOK e sincronizzazione restano incrementi successivi.
+- iCloud è intenzionalmente **non attivo**: nessun entitlement CloudKit né scrittura sul container iOS. La beta non può sovrascrivere l'archivio personale iPhone. Prima di attivare iCloud occorrono bootstrap pull-first, quarantena archivi non leggibili, verifica entitlement e test di conflitto/tombstone.
+
+### Verifica e installazione
+
+Build macOS Debug riuscita. Build iOS QA Release riuscita durante le modifiche condivise; 8 test Domain mirati superati. Il runner UI macOS si avvia ma non esegue il test (ripetuto con arresto della sola sessione di test); la prova interattiva resta da completare. La build locale firmata ad hoc è installata in `~/Applications/Poké TrainerLab.app`, avvio e processo verificati; nessuna installazione iPhone.

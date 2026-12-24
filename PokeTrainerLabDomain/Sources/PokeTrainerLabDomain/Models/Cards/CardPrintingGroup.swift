@@ -12,13 +12,16 @@ public struct CardPrintingIdentity: Hashable, Sendable {
     private let unnumberedID: String?
 
     public init(card: PokemonCard) {
-        language = card.language
-        setCode = card.setCode
-        collectorNumber = card.collectorNumber.numerator
-        deckLimitID = card.identity.deckLimitID
-        cardType = card.cardType
-        // No collector number means no evidence that two records are variants.
-        unnumberedID = collectorNumber.isEmpty ? card.id : nil
+        self.init(summary: CardSummary(card: card))
+    }
+
+    public init(summary: CardSummary) {
+        language = summary.language
+        setCode = summary.setCode
+        collectorNumber = summary.collectorNumber.numerator
+        deckLimitID = summary.identity.deckLimitID
+        cardType = summary.cardType
+        unnumberedID = collectorNumber.isEmpty ? summary.id : nil
     }
 }
 

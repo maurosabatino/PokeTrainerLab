@@ -3,12 +3,38 @@ import Observation
 import PokeTrainerLabData
 import PokeTrainerLabDomain
 
-/// Mac-only navigation state; repositories, catalog seed and card identity remain in SPM.
+struct MacPrinting: Identifiable, Hashable, Sendable {
+    let representative: CardSummary
+    let variants: [CardSummary]
+    var id: CardPrintingIdentity { .init(summary: representative) }
+
+    static func group(_ rows: [CardSummary]) -> [Self] {
+        let groups = Dictionary(grouping: rows, by: CardPrintingIdentity.init(summary:))
+        return groups.values.compactMap { variants in
+            let sorted = variants.sorted { a, b in
+                func rank(_ card: CardSummary) -> Int {
+                    let type = card.foil?.normalizedType
+                    if type == nil || ["normal", "regular", "non-foil"].contains(type ?? "") { return 0 }
+                    if ["holo", "holofoil", "holographic"].contains(type ?? "") { return 1 }
+                    return 2
+                }
+                return (rank(a), a.foil?.sortPriority ?? 0, a.id) < (rank(b), b.foil?.sortPriority ?? 0, b.id)
+            }
+            return sorted.first.map { Self(representative: $0, variants: sorted) }
+        }.sorted {
+            let a = $0.representative, b = $1.representative
+            if a.setCode != b.setCode { return a.setCode < b.setCode }
+            if a.collectorNumber != b.collectorNumber { return a.collectorNumber.precedes(b.collectorNumber) }
+            return a.id < b.id
+        }
+    }
+}
+
 @MainActor @Observable
 final class MacWorkspaceModel {
     enum Destination: Hashable {
-        case expansion(CardSet)
-        case decks
+        case home, collection, decks, market, competition, pokedex
+        case expansion(CardSet), pocket(String)
     }
 
     struct SeriesGroup: Identifiable {
@@ -17,21 +43,37 @@ final class MacWorkspaceModel {
         var id: String { series.id }
     }
 
+    struct Detail: Sendable {
+        let card: PokemonCard
+        let variants: [PokemonCard]
+        let reprints: [PokemonCard]
+        let priceRows: [CardMarketPrintingProjection.Row]
+    }
+
     private(set) var groups: [CardLanguage: [SeriesGroup]] = [:]
-    private(set) var cards: [CardSummary] = []
+    private(set) var pocketSections: [PocketSeriesSection] = []
+    private(set) var pocketSet: PocketSet?
+    private(set) var cards: [MacPrinting] = []
     private(set) var decks: [Deck] = []
+    private(set) var ownership: [String: CardOwnership] = [:]
     private(set) var loading = true
     private(set) var loadingSelection = false
     private(set) var error: String?
-    private(set) var selectionError: String?
+    var selectionError: String?
     private(set) var counts: [String: Int] = [:]
+    private(set) var writing = false
     private var services: Services?
     private var startInProgress = false
+    private let pocket = BundledPocketCatalogRepository()
 
     private struct Services: Sendable {
         let cards: any CardRepository
         let sets: any CardSetRepository
         let decks: any DeckRepository
+        let ownership: any CardOwnershipRepository
+        let pricing: any CardPricingRepository
+        let priceProvider: TCGDexCardPricingProvider
+        let collectionImport: GRDBCollectionImportRepository
         let database: AppDatabase
 
         static func open() async throws -> Services {
@@ -43,75 +85,169 @@ final class MacWorkspaceModel {
             _ = try await CatalogSnapshotSeeder.seedBundledIfEmpty(in: database)
             return Services(cards: database.cardRepository, sets: database.cardSetRepository,
                             decks: FileDeckRepository(fileURL: root.appendingPathComponent("Decks/decks.json")),
+                            ownership: database.cardOwnershipRepository, pricing: database.cardPricingRepository,
+                            priceProvider: TCGDexCardPricingProvider(repository: database.cardPricingRepository),
+                            collectionImport: GRDBCollectionImportRepository(database: database,
+                                deepCollectionRepository: FileDeepCollectionRepository(fileURL: root.appendingPathComponent("Collection/ledger.json"))),
                             database: database)
         }
     }
 
     func start() async {
         guard services == nil, !startInProgress else { return }
-        startInProgress = true
-        loading = true
-        error = nil
+        startInProgress = true; loading = true; error = nil
         defer { startInProgress = false; loading = false }
         do {
             let opened = try await Task.detached(priority: .userInitiated) { try await Services.open() }.value
-            let languages: [CardLanguage] = [.italian, .japanese]
             var catalog: [CardLanguage: [SeriesGroup]] = [:]
-            for language in languages {
+            for language in [CardLanguage.italian, .japanese] {
                 let rows = try await opened.sets.setsBySeries(language: language)
                 catalog[language] = rows.sorted { $0.0.sortOrder > $1.0.sortOrder }.map {
                     SeriesGroup(series: $0.0, sets: $0.1.sorted { ($0.releaseDate ?? "", $0.sortOrder) > ($1.releaseDate ?? "", $1.sortOrder) })
                 }
             }
             let counts = try await opened.database.cardCountByLanguage()
+            let owned = try await opened.ownership.ownerships().dictionaryByVariantID()
+            let decks = try await opened.decks.decks()
             try Task.checkCancellation()
+            self.counts = counts; groups = catalog; ownership = owned; self.decks = decks
             services = opened
-            self.counts = counts
-            groups = catalog
-        } catch is CancellationError {
-            return
-        } catch {
-            self.error = error.localizedDescription
-        }
+            do { pocketSections = try await pocket.catalogSummaries().sections() }
+            catch { selectionError = error.localizedDescription }
+        } catch is CancellationError {} catch { self.error = error.localizedDescription }
     }
 
     func load(_ destination: Destination?) async {
-        cards = []
-        decks = []
-        selectionError = nil
-        loadingSelection = false
+        cards = []; pocketSet = nil; selectionError = nil; loadingSelection = false
         guard let services, let destination else { return }
         loadingSelection = true
         defer { if !Task.isCancelled { loadingSelection = false } }
         do {
+            let rows: [CardSummary]
             switch destination {
-            case let .expansion(set):
-                let rows = try await services.cards.cardSummaries(set: set)
-                let ordered = await Task.detached(priority: .userInitiated) {
-                    rows.sorted {
-                        if $0.collectorNumber != $1.collectorNumber {
-                            return $0.collectorNumber.precedes($1.collectorNumber)
-                        }
-                        return $0.id < $1.id
-                    }
-                }.value
-                try Task.checkCancellation()
-                cards = ordered
+            case let .expansion(set): rows = try await services.cards.cardSummaries(set: set)
+            case .collection, .market:
+                rows = try await services.cards.cardSummaries(variantIDs: ownership.values.filter(\.isOwned).map(\.id))
             case .decks:
-                let items = try await services.decks.decks()
-                try Task.checkCancellation()
-                decks = items
+                let decks = try await services.decks.decks()
+                try Task.checkCancellation(); self.decks = decks; return
+            case let .pocket(code):
+                let set = try await pocket.set(code: code)
+                try Task.checkCancellation(); pocketSet = set; return
+            default: return
             }
-        } catch is CancellationError {
-            return
-        } catch {
-            guard !Task.isCancelled else { return }
-            selectionError = error.localizedDescription
+            let grouped = await Task.detached(priority: .userInitiated) { MacPrinting.group(rows) }.value
+            try Task.checkCancellation(); cards = grouped
+        } catch is CancellationError {} catch {
+            if !Task.isCancelled { selectionError = error.localizedDescription }
         }
+    }
+
+    func detail(for summary: CardSummary, cardmarket: Bool) async throws -> Detail? {
+        guard let services else { return nil }
+        let card = try await services.cards.cardForBrowsing(id: summary.id, language: summary.language)
+        let all = try await FindCatalogPrintingsUseCase().execute(for: card, in: services.cards)
+        try Task.checkCancellation()
+        let variants = CardPrintingGroup.grouped([card] + all).first(where: { $0.id == CardPrintingIdentity(card: card) })?.variants ?? [card]
+        let reprints = CardPrintingGroup.grouped(all).filter { $0.id != CardPrintingIdentity(card: card) }.map(\.representativeCard)
+        let baseID = "\(card.setCode)-\(card.collectorNumber.numerator)_\(card.language.identifier)"
+        let pricing = try? await services.pricing.pricing(for: baseID)
+        let rows = CardMarketPrintingProjection(card: card, variants: variants).rows(
+            from: pricing, selection: MarketplaceCatalogSelection(isCardTraderEnabled: false, isCardmarketEnabled: cardmarket))
+        try Task.checkCancellation()
+        return Detail(card: card, variants: variants, reprints: reprints, priceRows: rows)
+    }
+
+    func refreshPrice(for summary: CardSummary) async throws {
+        guard let services, summary.sourceProvider == .tcgDex else { return }
+        let remoteID = "\(summary.setCode)-\(summary.collectorNumber.numerator)"
+        _ = try await services.priceProvider.refreshPricing(cardID: remoteID, language: summary.language)
+    }
+
+    func prepareCollectionImport(url: URL) async throws -> CollectionImportPlan? {
+        guard let services else { return nil }
+        let parsed = try await Task.detached(priority: .userInitiated) { try CollectionCSVFileLoader().load(url) }.value
+        return try await services.collectionImport.prepare(parsed, internationalLanguage: .italian)
+    }
+
+    func applyCollectionImport(_ plan: CollectionImportPlan) async throws {
+        guard let services, !writing else { return }
+        writing = true; defer { writing = false }
+        try await services.collectionImport.apply(plan)
+        ownership = try await services.ownership.ownerships().dictionaryByVariantID()
+        await load(.collection)
+    }
+
+    func copies(_ card: CardSummary) -> Int {
+        ownership[card.id]?.copiesCount ?? 0
+    }
+
+    func adjust(_ card: CardSummary, delta: Int) async {
+        guard let services, !writing else { return }
+        writing = true; defer { writing = false }
+        do {
+            let previous = try await services.ownership.ownership(for: card.id) ?? CardOwnership(variantID: card.id)
+            let next = previous.applying(delta: delta, language: card.language, catalogLanguage: card.language)
+            if next.isOwned { try await services.ownership.save(next); ownership[card.id] = next }
+            else { try await services.ownership.deleteOwnership(for: card.id); ownership.removeValue(forKey: card.id) }
+        } catch { selectionError = error.localizedDescription }
     }
 
     func deckCards(_ deck: Deck) async throws -> [CardSummary] {
         guard let services else { return [] }
         return try await services.cards.cardSummaries(variantIDs: deck.cards.map(\.variantID))
+    }
+
+    func deckCatalog(query: String, deck: Deck) async throws -> [PokemonCard] {
+        guard let services, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        let summaries = try await services.cards.cardSummaries(language: .italian)
+        let matching = await Task.detached(priority: .userInitiated) {
+            summaries.filter { $0.name.localizedStandardContains(query) || $0.collectorNumber.full == query }.prefix(180).map(\.id)
+        }.value
+        try Task.checkCancellation()
+        let result = try await services.cards.cards(variantIDs: Set(matching), deckLimitIDs: [], functionalCardIDs: [])
+        let legal = DeckPrintingLegality(format: .standard, catalog: result)
+        return result.filter { legal.isLegal($0) }.sorted { $0.name < $1.name }
+    }
+
+    func replacement(for entry: DeckCard, deck: Deck) async throws -> ([PokemonCard], [DeckReplacementCandidate]) {
+        guard let services else { return ([], []) }
+        let source = try await services.cards.card(id: entry.variantID, language: .italian)
+        let cards = try await FindCatalogPrintingsUseCase().execute(for: source, in: services.cards)
+        let catalog = [source] + cards
+        let legal = DeckPrintingLegality(format: .standard, catalog: catalog)
+        return (catalog, ReplaceDeckPrintingUseCase().candidates(for: entry, in: deck, catalog: catalog, ownership: ownership, legality: legal))
+    }
+
+    func importDeck(text: String, into deck: Deck) async throws -> (Deck, Int) {
+        guard let services else { return (deck, 0) }
+        let parsed = ParseDeckImportUseCase().execute(text: text)
+        let result = try await ResolveDeckImportLinesUseCase().execute(lines: parsed.lines, repository: services.cards, language: .italian)
+        let unresolved = result.issues.compactMap { issue -> DeckImportLine? in
+            switch issue {
+            case let .setNotInCatalog(line), let .cardNotFound(line): return line
+            case .nameMismatch: return nil
+            }
+        }
+        let imported = BuildDeckFromResolvedImportUseCase().execute(name: deck.name, resolvedLines: result.resolvedLines, unresolvedLines: unresolved)
+        var updated = deck
+        updated.cards = imported.cards
+        updated.unresolvedImportLines = imported.unresolvedImportLines
+        return (updated, result.issues.count + parsed.ignoredLines.count + parsed.warnings.count)
+    }
+
+    func fullDeckCards(_ deck: Deck) async throws -> [PokemonCard] {
+        guard let services else { return [] }
+        return try await services.cards.cards(variantIDs: Set(deck.cards.map(\.variantID)), deckLimitIDs: [], functionalCardIDs: [])
+    }
+
+    func save(_ session: DeckEditingSession, new: Bool) async throws {
+        guard let services else { return }
+        let current = try await services.decks.deck(id: session.original.id)
+        guard new ? current == nil : current == session.original else {
+            throw CocoaError(.fileWriteFileExists)
+        }
+        try await services.decks.save(session.draft)
+        decks = try await services.decks.decks()
     }
 }

@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Design tokens. "Studio pulito" (approved direction, 2026-12-15) is
 /// the default theme; the full catalog (Album, Arena, Vetro profondo,
@@ -122,14 +121,6 @@ public enum PTLColors {
 }
 
 public extension Color {
-    init(light: Color, dark: Color) {
-        self.init(UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(dark)
-                : UIColor(light)
-        })
-    }
-
     /// sRGB hex literal, e.g. `Color(hex: 0xF4F6F9)`. Token file use only.
     init(hex: UInt32) {
         self.init(
