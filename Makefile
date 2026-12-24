@@ -6,6 +6,10 @@ BUNDLE_ID = com.maurosabatino.poketrainerlab
 DEVICE_ID ?=
 RELEASE_DERIVED_DATA = build/ReleaseDevice
 RELEASE_APP = $(RELEASE_DERIVED_DATA)/Build/Products/Release-iphoneos/$(PROJECT_NAME).app
+MAC_SCHEME = PokeTrainerLabMac
+MAC_CONFIGURATION ?= Debug
+MAC_DERIVED_DATA ?= build/MacNative
+MAC_APP = $(MAC_DERIVED_DATA)/Build/Products/$(MAC_CONFIGURATION)/$(MAC_SCHEME).app
 
 .PHONY: setup
 setup:
@@ -32,6 +36,22 @@ lint:
 .PHONY: test
 test:
 	xcodebuild test -scheme $(PROJECT_NAME) CODE_SIGNING_ALLOWED=NO -destination '$(DESTINATION)'
+
+# Native macOS app: local ad-hoc signing, no iOS installation or CloudKit access.
+.PHONY: mac-build mac-run mac-test
+mac-build: generate
+	xcodebuild build -project $(PROJECT_NAME).xcodeproj -scheme $(MAC_SCHEME) \
+		-configuration $(MAC_CONFIGURATION) -destination 'platform=macOS' \
+		-derivedDataPath $(MAC_DERIVED_DATA) CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+
+mac-run: mac-build
+	open $(MAC_APP)
+
+mac-test: generate
+	xcodebuild test -project $(PROJECT_NAME).xcodeproj -scheme $(MAC_SCHEME) \
+		-configuration $(MAC_CONFIGURATION) -destination 'platform=macOS' \
+		-derivedDataPath $(MAC_DERIVED_DATA) -parallel-testing-enabled NO \
+		CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 
 # Release on a physical device (performance checks must run optimized,
 # never Debug): `make devices` lists paired devices and their identifiers,
@@ -65,7 +85,7 @@ release-run: release-install
 
 .PHONY: format
 format:
-	swiftformat App PokeTrainerLabDesignSystem Domain Data Features Tests \
+	swiftformat App MacApp PokeTrainerLabDesignSystem Domain Data Features Tests \
 		PokeTrainerLabDomain/Sources PokeTrainerLabDomain/Tests \
 		PokeTrainerLabData/Sources PokeTrainerLabData/Tests
 

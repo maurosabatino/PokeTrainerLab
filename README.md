@@ -14,6 +14,7 @@ Full documentation lives in [`Docs/`](Docs/README.md):
 
 - [Atlante delle schermate](Docs/SCREEN_ATLAS.md) — inventario dei flussi e screenshot reali chiari/scuri
 - [Roadmap prodotto](Docs/01%20Product/Product%20Operating%20Model.md#roadmap) — stato delle tappe, verifiche e lavori ancora aperti
+- [Mac nativo: vertical slice](Docs/architecture/macos-native-workspace.md) — target, catalogo condiviso, storage e prossimi passi
 - [Architecture Overview](Docs/03%20Architecture/Overview.md) — layers, modules, dependency flow
 - [Data Flow](Docs/03%20Architecture/DataFlow.md) — loading strategy, caching, threading
 - [Card Identity](Docs/03%20Architecture/CardIdentity.md) — variantID / functionalCardID / deckLimitID

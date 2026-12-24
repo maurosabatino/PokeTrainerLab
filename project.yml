@@ -96,6 +96,46 @@ targets:
         - PokeTrainerLabTests
       gatherCoverageData: true
   
+  # Native macOS application; no dependency on the iOS app, widget or UIKit design system.
+  PokeTrainerLabMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    dependencies:
+      - package: PokeTrainerLabDomain
+        product: PokeTrainerLabDomain
+      - package: PokeTrainerLabData
+        product: PokeTrainerLabData
+    sources:
+      - path: MacApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.mac
+        PRODUCT_NAME: PokeTrainerLabMac
+        INFOPLIST_KEY_CFBundleDisplayName: Poké TrainerLab
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.reference
+        GENERATE_INFOPLIST_FILE: YES
+        MACOSX_DEPLOYMENT_TARGET: 14.0
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 8CA7MUH5E9
+    scheme:
+      testTargets:
+        - PokeTrainerLabMacUITests
+
+  PokeTrainerLabMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: Tests/PokeTrainerLabMacUITests
+    dependencies:
+      - target: PokeTrainerLabMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.mac.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PokeTrainerLabMac
+
   PokeTrainerLabWidget:
     type: app-extension
     platform: iOS
