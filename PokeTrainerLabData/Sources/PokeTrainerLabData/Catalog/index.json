@@ -2403,8 +2403,8 @@
         "entryCount": 1,
         "file": {
           "path": "artwork/international/it-IT/sets/sv05.json",
-          "sha256": "2a3fafabb0a4a26958c1e3f86a2d6179da421e06ca415932ddbf1cb46c69acbb",
-          "size": 453
+          "sha256": "4f584b3b7d690639dbc4cd39b8d2646d7aeb17a5011cec0e717c1e4cdffd7fce",
+          "size": 527
         },
         "language": "it-IT"
       },
@@ -2463,8 +2463,8 @@
         "entryCount": 1,
         "file": {
           "path": "artwork/international/it-IT/sets/sv09.json",
-          "sha256": "162a0acfa2e65047c65e57f43345f9d85e2a36bf611287351cca9f462ecc17db",
-          "size": 453
+          "sha256": "f268d5e5875e1de3958cdd6f3afb52b5cd7711b819a4def9f9195a117997de89",
+          "size": 550
         },
         "language": "it-IT"
       },
@@ -10884,6 +10884,6 @@
       "language": "ja-JP"
     }
   ],
-  "revision": "92d49dce79583fe27b923166a11a3ae5f8432baa087bac8216bfa252c74eb13e",
+  "revision": "a9f10d5db799283d9daf1265850dcb5ff90a68f265e3f786ffdc0f788e846c25",
   "schemaVersion": 1
 }

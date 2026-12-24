@@ -162,6 +162,21 @@ final class RecoveredCatalogArtworkTests {
         #expect(RecoveredCatalogArtwork.brandingURLs(set: code, language: .appDefault).isEmpty)
     }
 
+    @Test(arguments: [
+        ("sv05", "TEF", "https://img.cardcorpus.com/s1/240/32367cf8c6eeae4210748962218036da.avif"),
+        ("sv09", "JTG", "https://assets.tcgdex.net/it/sv/sv09/logo.webp")
+    ])
+    func testVerifiedTransparentSetLogoPrecedesOpaquePublisherFallback(code: String, abbreviation: String, expectedURL: String) {
+        let set = CardSet(id: code, code: code, name: code, abbreviation: abbreviation,
+                          language: .italian, recordsCount: 1,
+                          logoURL: "https://assets.tcgdex.net/it/sv/\(code)/logo.webp", seriesID: "sv", sortOrder: 0)
+        // Persisted rows must pick up the corrected bundle overlay without resetting SQLite or downloading metadata.
+        let restored = RecordMappers.domain(from: RecordMappers.record(from: set))
+        #expect(restored.brandingURLCandidates.first?.absoluteString == expectedURL)
+        #expect(restored.brandingURLCandidates.contains { $0.host == "www.pokemon.com" })
+        #expect(!RecoveredCatalogArtwork.brandingURLs(set: code, language: .english).contains { $0.absoluteString == expectedURL })
+    }
+
     @Test
     func testAmbiguousSourceSetDoesNotInheritTripletBeatBranding() {
         #expect(RecoveredCatalogArtwork.brandingURLs(set: "CS1a", language: .japanese).isEmpty)
