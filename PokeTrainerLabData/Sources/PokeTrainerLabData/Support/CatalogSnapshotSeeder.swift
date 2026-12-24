@@ -20,6 +20,20 @@ public enum CatalogSnapshotSeeder {
         return try await reader.seedIfEmpty(in: database)
     }
 
+    /// Reconcile the versioned public baseline once per revision, inside
+    /// the same transaction as the checkpoint. Live provider rows, personal
+    /// metadata, ownership and pricing remain untouched.
+    public static func refreshBundledIfNeeded(in database: AppDatabase) async throws -> CatalogSnapshotRefreshResult {
+        try Task.checkCancellation()
+        let revision = try CatalogSnapshotReader.bundledRevision()
+        let unchanged = try await database.dbWriter.read { db in
+            try String.fetchOne(db, sql: "SELECT revision FROM catalog_bundle_state WHERE id = 'paper'") == revision
+                && !(try catalogIsEmpty(db))
+        }
+        guard !unchanged else { return .unchanged(revision: revision) }
+        return try await CatalogSnapshotReader.bundled().mergeMissing(in: database, revision: revision)
+    }
+
     /// Readiness is distinct from live provider sync completeness. This cheap
     /// existence test supports explicit offline/partial continuation on errors.
     public static func hasLocalCatalog(in database: AppDatabase, language: CardLanguage) async throws -> Bool {
@@ -38,4 +52,9 @@ public enum CatalogSnapshotSeeder {
             AND NOT EXISTS (SELECT 1 FROM pokemon_card)
             """) == true
     }
+}
+
+public enum CatalogSnapshotRefreshResult: Equatable, Sendable {
+    case unchanged(revision: String)
+    case merged(revision: String, series: Int, sets: Int, cards: Int, quarantinedCards: Int)
 }

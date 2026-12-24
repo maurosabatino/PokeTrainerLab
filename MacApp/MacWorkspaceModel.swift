@@ -87,7 +87,7 @@ final class MacWorkspaceModel {
                 .appendingPathComponent("PokeTrainerLabMac", isDirectory: true)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             let database = try AppDatabase.onDisk(at: root.appendingPathComponent("catalog.sqlite"))
-            _ = try await CatalogSnapshotSeeder.seedBundledIfEmpty(in: database)
+            _ = try await CatalogSnapshotSeeder.refreshBundledIfNeeded(in: database)
             return Services(cards: database.cardRepository, sets: database.cardSetRepository,
                             decks: FileDeckRepository(fileURL: root.appendingPathComponent("Decks/decks.json")),
                             ownership: database.cardOwnershipRepository, pricing: database.cardPricingRepository,
@@ -184,7 +184,8 @@ final class MacWorkspaceModel {
             let localOwnership = try await services.ownership.ownerships()
             let ids = try await services.database.catalogVariantIDs()
             let reader = UserDataReadOnlyBootstrap(provider: CloudKitReadOnlySnapshotProvider())
-            let plan = try await reader.preview(localDecks: localDecks, localOwnership: localOwnership, catalogVariantIDs: ids)
+            let plan = try await reader.preview(localDecks: localDecks, localOwnership: localOwnership, catalogVariantIDs: ids,
+                                                catalogRepository: services.cards)
             try Task.checkCancellation()
             cloudPlan = plan
             try writeCloudDiagnostic(report: plan.report, error: nil)

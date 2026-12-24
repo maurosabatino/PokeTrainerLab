@@ -177,6 +177,52 @@ public struct CatalogSnapshotReader: Sendable {
         }
     }
 
+    /// Additive baseline reconciliation, never replacing a newer local
+    /// provider row. Validates the complete archive before the checkpoint
+    /// commits; failures roll back every added public row.
+    func mergeMissing(in database: AppDatabase, revision: String) async throws -> CatalogSnapshotRefreshResult {
+        try Task.checkCancellation()
+        return try await database.dbWriter.write { db in
+            if try String.fetchOne(db, sql: "SELECT revision FROM catalog_bundle_state WHERE id = 'paper'") == revision,
+               try !CatalogSnapshotSeeder.catalogIsEmpty(db) {
+                return .unchanged(revision: revision)
+            }
+            var seriesCount = 0, setsCount = 0, cardsCount = 0, quarantined = 0
+            let report = try inspect(onSeries: { records in
+                for record in records {
+                    try record.insert(db, onConflict: .ignore)
+                    seriesCount += db.changesCount
+                }
+            }, onShard: { metadata, cards in
+                guard let metadata else { quarantined += cards.count; return }
+                try metadata.insert(db, onConflict: .ignore)
+                setsCount += db.changesCount
+                for card in cards {
+                    try Task.checkCancellation()
+                    try card.insert(db, onConflict: .ignore)
+                    cardsCount += db.changesCount
+                }
+            })
+            guard report.incompatibleCardCount == 0 else {
+                throw CatalogResourceIntegrityError("Snapshot has unsupported gameplay records")
+            }
+            // Ownership may have been restored before its public base
+            // arrived. Retry those exact derived identities after merging.
+            let owned = try String.fetchAll(db, sql: "SELECT variant_id FROM card_ownership WHERE copies_count > 0 AND instr(variant_id, '__dex_') > 0")
+            for id in owned {
+                try Task.checkCancellation()
+                try GRDBCardOwnershipRepository.hydrateDerivedPrintingIfNeeded(variantID: id, in: db)
+            }
+            try Task.checkCancellation()
+            try db.execute(sql: """
+                INSERT INTO catalog_bundle_state (id, revision) VALUES ('paper', ?)
+                ON CONFLICT(id) DO UPDATE SET revision = excluded.revision
+                """, arguments: [revision])
+            return .merged(revision: revision, series: seriesCount, sets: setsCount, cards: cardsCount,
+                           quarantinedCards: quarantined)
+        }
+    }
+
     /// A set consumer receives actual Domain cards (artwork overlay resolution
     /// applied by the existing mapper). Orphan records remain diagnostic-only.
     public func readSet(code: String, language: CardLanguage) throws -> SetContents? {

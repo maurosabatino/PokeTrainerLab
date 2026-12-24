@@ -68,6 +68,48 @@ struct UserDataReadOnlyBootstrapTests {
         }
     }
 
+    @Test func reconstructsMissingDexPrintingAndImportsOnlyExactIdentity() async throws {
+        let db = try AppDatabase.inMemory()
+        let baseID = "fixture_it-IT"
+        let base = PokemonCard(id: baseID,
+            identity: CardIdentity(variantID: baseID, functionalCardID: "functional", deckLimitID: "limit", localizedNameKey: "fixture"),
+            name: "Fixture", cardType: .pokemon, language: .italian, setCode: "sv01",
+            collectorNumber: CollectorNumber(full: "1", numerator: "1", denominator: "100", numeric: 1),
+            sourceMetadata: CardSourceMetadata(provider: .tcgDex), images: CardImages(front: nil))
+        try await db.dbWriter.write { writer in try RecordMappers.record(from: base).insert(writer) }
+        let id = DexDerivedPrinting.identifier(baseID: baseID, finish: "Poké Ball Holo")
+        let unresolvable = DexDerivedPrinting.identifier(baseID: "unavailable_it-IT", finish: "Holo")
+        let reader = UserDataReadOnlyBootstrap(provider: Reader(records: try [ownership(id, 4), ownership(unresolvable, 1)]))
+        let plan = try await reader.preview(localDecks: [], localOwnership: [], catalogVariantIDs: [baseID], catalogRepository: db.cardRepository)
+        #expect(plan.report.reconstructedVariants == 1)
+        #expect(plan.report.unknownCatalogVariants == 1)
+        #expect(plan.report.importableCopies == 4)
+        #expect(try await db.cardOwnershipRepository.ownership(for: id) == nil)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repo = FileDeckRepository(fileURL: root.appendingPathComponent("decks.json"))
+        let result = try await UserDataReadOnlyBootstrap.importMissing(plan, deckRepository: repo, database: db)
+        #expect(result.insertedDerivedPrintings == 1)
+        #expect(result.insertedOwnership == 1)
+        #expect(try await db.cardRepository.card(id: id, language: .italian).identity.functionalCardID == "functional")
+        #expect(try await db.cardOwnershipRepository.ownership(for: id)?.copiesCount == 4)
+        #expect(try await db.cardOwnershipRepository.ownership(for: unresolvable) == nil)
+    }
+
+    @Test func ordinaryOwnershipRestoreHydratesExactDerivedPrinting() async throws {
+        let db = try AppDatabase.inMemory()
+        let baseID = "restored_it-IT"
+        let base = PokemonCard(id: baseID, identity: CardIdentity(variantID: baseID, functionalCardID: "functional", deckLimitID: "limit", localizedNameKey: "fixture"),
+            name: "Fixture", cardType: .pokemon, language: .italian, setCode: "sv01",
+            collectorNumber: CollectorNumber(full: "1", numerator: "1", denominator: "100", numeric: 1),
+            sourceMetadata: CardSourceMetadata(provider: .tcgDex), images: CardImages(front: nil))
+        try await db.dbWriter.write { writer in try RecordMappers.record(from: base).insert(writer) }
+        let id = DexDerivedPrinting.identifier(baseID: baseID, finish: "Expansion Stamp")
+        try await db.cardOwnershipRepository.saveAll([.init(variantID: id, copiesCount: 2)])
+        #expect(try await db.cardRepository.card(id: id, language: .italian).identity.functionalCardID == "functional")
+        #expect(try await db.cardOwnershipRepository.ownership(for: id)?.copiesCount == 2)
+    }
+
     @Test func localImportIsAdditiveIdempotentAndPreservesConcurrentEdits() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

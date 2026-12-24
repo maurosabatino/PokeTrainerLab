@@ -32,6 +32,7 @@ struct MacCloudPreviewView: View {
                 LabeledContent("Record identici", value: (report.matchingDecks + report.matchingOwnership).formatted())
                 LabeledContent("Conflitti preservati", value: (report.mismatchedDecks + report.mismatchedOwnership).formatted())
                 LabeledContent("Record solo Mac", value: (report.localOnlyDecks + report.localOnlyOwnership).formatted())
+                LabeledContent("Varianti Dex ricostruibili", value: report.reconstructedVariants.formatted())
                 LabeledContent("Varianti cloud non presenti nel catalogo", value: report.unknownCatalogVariants.formatted())
                 LabeledContent("Record non validi", value: report.invalidRecords.formatted())
                 LabeledContent("Cancellazioni cloud ignorate", value: report.tombstones.formatted())
@@ -52,7 +53,7 @@ struct MacCloudPreviewView: View {
                 if let report = model.cloudPlan?.report {
                     Button("Copia mancanti sul Mac") { confirmImport = true }
                         .buttonStyle(.borderedProminent)
-                        .disabled(model.cloudBusy || (report.importableDecks == 0 && report.importableOwnership == 0))
+                        .disabled(model.cloudBusy || (report.importableDecks == 0 && report.importableOwnership == 0 && report.reconstructedVariants == 0))
                 }
             }
         }

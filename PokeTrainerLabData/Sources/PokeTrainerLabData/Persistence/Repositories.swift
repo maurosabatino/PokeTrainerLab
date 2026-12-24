@@ -368,6 +368,7 @@ struct GRDBCardOwnershipRepository: CardOwnershipRepository {
 
     func save(_ ownership: CardOwnership) async throws {
         try await database.dbWriter.write { db in
+            try Self.hydrateDerivedPrintingIfNeeded(variantID: ownership.variantID, in: db)
             try RecordMappers.record(from: ownership).upsert(db)
         }
     }
@@ -379,9 +380,23 @@ struct GRDBCardOwnershipRepository: CardOwnershipRepository {
         guard !ownerships.isEmpty else { return }
         try await database.dbWriter.write { db in
             for ownership in ownerships {
+                try Self.hydrateDerivedPrintingIfNeeded(variantID: ownership.variantID, in: db)
                 try RecordMappers.record(from: ownership).upsert(db)
             }
         }
+    }
+
+    /// Recreate a user-derived printing in the same writer transaction as
+    /// ownership. This covers restored iCloud ownership on either platform
+    /// without requiring a second database, a CSV or explicit per-card rules.
+    /// Unknown public IDs stay untouched (ownership is never discarded).
+    static func hydrateDerivedPrintingIfNeeded(variantID: String, in db: Database) throws {
+        guard let derived = DexDerivedPrinting(variantID: variantID),
+              try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM pokemon_card WHERE variant_id = ?)", arguments: [variantID]) == false else { return }
+        let matches = try PokemonCardRecord.filter(Column("variant_id") == derived.baseID).fetchAll(db)
+        guard matches.count == 1, let record = matches.first,
+              let card = derived.materialize(from: RecordMappers.domain(from: record)) else { return }
+        try RecordMappers.record(from: card).insert(db, onConflict: .ignore)
     }
 
     func deleteOwnership(for variantID: String) async throws {

@@ -120,7 +120,7 @@ public struct ResolveCollectionImportUseCase: Sendable {
             if let actual = bestVariant(in: matches, named: row.variant) {
                 card = actual
             } else if allowSyntheticVariants, let base = primary(in: matches) {
-                card = syntheticVariant(of: base, named: row.variant)
+                card = DexDerivedPrinting.make(from: base, finish: row.variant)
                 synthetic.insert(card.id)
             } else {
                 issues.append(.init(line: row.line, name: row.name, reason: .variantNotFound, detail: detail))
@@ -235,27 +235,6 @@ public struct ResolveCollectionImportUseCase: Sendable {
     private func variantSlug(_ card: PokemonCard) -> String {
         if let foil = card.foil { return foil.type.normalizedForSearch.replacingOccurrences(of: " ", with: "-") }
         return "normal"
-    }
-
-    private func syntheticVariant(of base: PokemonCard, named name: String) -> PokemonCard {
-        // Hex preserves arbitrary promotional finish labels without identifier collisions.
-        let suffix = name.lowercased().utf8.map { String(format: "%02x", $0) }.joined()
-        let id = "\(base.id)__dex_\(suffix)"
-        let identity = base.identity
-        return PokemonCard(
-            id: id,
-            identity: CardIdentity(
-                variantID: id, functionalCardID: identity.functionalCardID, deckLimitID: identity.deckLimitID,
-                localizedNameKey: identity.localizedNameKey, archetypeID: identity.archetypeID
-            ),
-            name: base.name, cardType: base.cardType, language: base.language,
-            setCode: base.setCode, setAbbreviation: base.setAbbreviation, setIcon: base.setIcon,
-            regulationMark: base.regulationMark, collectorNumber: base.collectorNumber, rarity: base.rarity,
-            foil: CardFoil(type: name, mask: name.lowercased() == "reverse holo" ? "reverse" : nil),
-            ruleIdentity: base.ruleIdentity, sourceMetadata: base.sourceMetadata, images: base.images,
-            pokemonDetails: base.pokemonDetails, trainerDetails: base.trainerDetails,
-            energyDetails: base.energyDetails, rules: base.rules
-        )
     }
 
     // MARK: - Ledger
