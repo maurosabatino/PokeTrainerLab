@@ -137,6 +137,33 @@ enum AnniversaryCatalogAliases {
         )
     }
 
+    /// The same verified catalog predicate is used for sync, browsing and
+    /// persistence. A not-yet-materialized Dex printing is evaluated as a
+    /// virtual row against the existing primary, without writing the database.
+    static func mapping(in db: Database, derived: [PokemonCard] = []) throws -> [String: OwnershipAlias] {
+        let rows = try Row.fetchAll(db, sql: """
+            SELECT id AS alias_id, language, \(primaryID) AS primary_id
+            FROM pokemon_card WHERE instr(id, '__') > 0 AND \(isAlias)
+            """)
+        var matches: [String: Set<OwnershipAlias>] = [:]
+        for row in rows {
+            let id: String = row["alias_id"]
+            matches[id, default: []].insert(.init(primaryID: row["primary_id"], language: row["language"]))
+        }
+        for card in derived where matches[card.id] == nil {
+            let values = try RecordMappers.record(from: card).databaseDictionary
+            let keys = values.keys.sorted()
+            let projection = keys.map { "? AS \($0)" }.joined(separator: ", ")
+            let args = StatementArguments(keys.compactMap { values[$0] })
+            if let primary = try String.fetchOne(db, sql: """
+                SELECT \(primaryID) FROM (SELECT \(projection)) AS pokemon_card WHERE \(isAlias)
+                """, arguments: args) {
+                matches[card.id, default: []].insert(.init(primaryID: primary, language: card.language.identifier))
+            }
+        }
+        return matches.compactMapValues { $0.count == 1 ? $0.first : nil }
+    }
+
     /// GRDB calls this inside a write transaction. Rewrite only ownership
     /// counters, preserving their language split, then delete the old counters
     /// in the same commit. A retry or reopening cannot add them twice.
@@ -153,26 +180,16 @@ enum AnniversaryCatalogAliases {
             let language: String = first["catalog_language"]
             let aliasIDs: [String] = aliases.map { $0["alias_id"] }
             let records = try CardOwnershipRecord.fetchAll(db, keys: aliasIDs + [primaryID])
-            var counts: [String: Int] = [:]
-            for record in records {
-                let ownership = RecordMappers.domain(from: record)
-                if ownership.copiesByLanguage.isEmpty {
-                    counts[language, default: 0] = counts[language, default: 0].saturatedAdding(ownership.copiesCount)
-                } else {
-                    for (identifier, count) in ownership.copiesByLanguage {
-                        counts[identifier, default: 0] = counts[identifier, default: 0].saturatedAdding(count)
-                    }
-                }
-            }
-            // Never replace an out-of-range aggregate with a smaller value.
-            var sum = 0
-            guard counts.values.allSatisfy({ count in
-                let (next, overflow) = sum.addingReportingOverflow(count)
-                sum = next
-                return !overflow && count < Int.max
-            }) else { continue }
-            if sum > 0 {
-                let ownership = CardOwnership(variantID: primaryID, copiesByLanguage: counts)
+            guard aliases.allSatisfy({ (row: Row) in (row["catalog_language"] as String) == language }) else { continue }
+            let mapping = Dictionary(aliasIDs.map { ($0, OwnershipAlias(primaryID: primaryID, language: language)) },
+                                     uniquingKeysWith: { first, _ in first })
+            // Use the same projection as cloud previews and preserve the
+            // source modification time; normalization is not a user edit.
+            let projected: [CardOwnership]
+            do {
+                projected = try OwnershipAliasNormalization(aliases: mapping).projection(records.map(RecordMappers.domain(from:)))
+            } catch OwnershipAliasNormalizationError.invalidQuantity { continue }
+            if let ownership = projected.first(where: { $0.id == primaryID && $0.isOwned }) {
                 try RecordMappers.record(from: ownership).upsert(db)
             }
             for aliasID in aliasIDs {

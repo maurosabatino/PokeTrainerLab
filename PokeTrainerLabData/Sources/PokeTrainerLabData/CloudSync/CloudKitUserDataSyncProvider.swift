@@ -47,31 +47,77 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
         }
     }
 
-    public func push(_ records: [SyncRecordEnvelope]) async throws {
+    public func accountIdentity() async throws -> String? {
+        try await container.userRecordID().recordName
+    }
+
+    public func push(_ records: [SyncRecordEnvelope], expected: [SyncRecordEnvelope], account: String?) async throws {
         guard !records.isEmpty else { return }
+        guard let account, try await accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
         try await ensureZoneExists()
-        // CloudKit caps one modify operation at 400 records.
-        for chunk in records.chunked(into: 400) {
-            let ckRecords = chunk.map { Self.record(from: $0, zoneID: zoneID) }
-            try await modify(records: ckRecords)
+        let current = try await fetchAllRecords()
+        let relevant = current.filter { $0.recordType == Self.recordType }
+        let grouped = Dictionary(grouping: relevant, by: { $0.recordID.recordName })
+        let expectedByName = Dictionary(grouping: expected, by: { Self.recordName(for: $0.id) })
+        var writes: [CKRecord] = []
+        for envelope in records {
+            let name = Self.recordName(for: envelope.id)
+            let previous = expectedByName[name] ?? []
+            let latest = grouped[name] ?? []
+            let actual = latest.first.flatMap(Self.envelope(from:))
+            guard previous.count <= 1, latest.count <= 1, actual == previous.first,
+                  latest.isEmpty || actual != nil else { throw CloudKitSyncConflict.snapshotChanged }
+            // Updating the fetched CKRecord preserves the server change tag.
+            let record = latest.first ?? Self.record(from: envelope, zoneID: zoneID)
+            Self.apply(envelope, to: record)
+            writes.append(record)
         }
+        // Each batch is atomic in the same private zone. Alias repairs always
+        // fit in a single batch, so their primary and tombstones cannot split.
+        for chunk in writes.chunked(into: 400) {
+            guard try await accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
+            try await modify(records: chunk)
+        }
+    }
+
+    /// Separate, explicitly invoked repair: no deck, profile or other data
+    /// can be changed. All affected quantities must agree with local storage.
+    public func normalizeOwnershipAliases(in store: AppDatabase) async throws -> Int {
+        guard let account = try await accountIdentity() else { throw CloudKitSyncConflict.accountChanged }
+        let snapshot = try await pull(since: nil)
+        guard try await accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
+        let aliases = try await store.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0) }
+        let local = try await store.cardOwnershipRepository.ownerships()
+        let stamp = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.up))
+        let writes = try OwnershipAliasNormalization(aliases: aliases).repair(remote: snapshot, local: local, now: stamp)
+        guard !writes.isEmpty else { return 0 }
+        // Rechecking local quantities protects edits made during the pull.
+        let freshLocal = try await store.cardOwnershipRepository.ownerships()
+        let freshWrites = try OwnershipAliasNormalization(aliases: aliases).repair(remote: snapshot, local: freshLocal,
+                                                                                     now: stamp)
+        guard writes == freshWrites else { throw CloudKitSyncConflict.snapshotChanged }
+        try await push(writes, expected: snapshot, account: account)
+        let verified = try await pull(since: nil)
+        let byID = Dictionary(grouping: verified, by: \.id)
+        guard writes.allSatisfy({ byID[$0.id] == [$0] }) else { throw CloudKitSyncConflict.verificationFailed }
+        return writes.filter(\.isTombstone).count
     }
 
     /// Full-zone pull. The dataset is one player's records, so fetching the
     /// whole zone each sync is cheap and keeps merge semantics simple:
     /// absence really means absence. `since` filters client-side.
     public func pull(since: Date?) async throws -> [SyncRecordEnvelope] {
-        let records = try await fetchAllRecords()
-        let envelopes = records.compactMap(Self.envelope(from:))
-        guard let since else { return envelopes }
-        return envelopes.filter { $0.updatedAt > since }
+        try await pullStrictSnapshot(since: since)
     }
 
     fileprivate func pullStrictSnapshot(since: Date?) async throws -> [SyncRecordEnvelope] {
         let records = try await fetchAllRecords()
         let knownRecords = records.filter { $0.recordType == Self.recordType }
-        let envelopes = knownRecords.compactMap(Self.envelope(from:))
-        guard envelopes.count == knownRecords.count else { throw CloudKitReadOnlySnapshotError.malformedRecord }
+        let envelopes = knownRecords.compactMap { record -> SyncRecordEnvelope? in
+            guard let envelope = Self.envelope(from: record), record.recordID.recordName == Self.recordName(for: envelope.id) else { return nil }
+            return envelope
+        }
+        guard envelopes.count == knownRecords.count, Set(envelopes.map(\.id)).count == envelopes.count else { throw CloudKitReadOnlySnapshotError.malformedRecord }
         guard let since else { return envelopes }
         return envelopes.filter { $0.updatedAt > since }
     }
@@ -81,14 +127,16 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
     static func record(from envelope: SyncRecordEnvelope, zoneID: CKRecordZone.ID) -> CKRecord {
         let recordID = CKRecord.ID(recordName: recordName(for: envelope.id), zoneID: zoneID)
         let record = CKRecord(recordType: recordType, recordID: recordID)
+        apply(envelope, to: record)
+        return record
+    }
+
+    private static func apply(_ envelope: SyncRecordEnvelope, to record: CKRecord) {
         record["kind"] = envelope.kind.rawValue as CKRecordValue
         record["entityID"] = envelope.recordID as CKRecordValue
         record["updatedAt"] = envelope.updatedAt as CKRecordValue
-        if let deletedAt = envelope.deletedAt {
-            record["deletedAt"] = deletedAt as CKRecordValue
-        }
+        record["deletedAt"] = envelope.deletedAt.map { $0 as CKRecordValue }
         record["payload"] = envelope.payload as CKRecordValue
-        return record
     }
 
     static func envelope(from record: CKRecord) -> SyncRecordEnvelope? {
@@ -156,9 +204,8 @@ public struct CloudKitUserDataSyncProvider: UserDataSyncProvider {
 
     private func modify(records: [CKRecord]) async throws {
         let operation = CKModifyRecordsOperation(recordsToSave: records, recordIDsToDelete: nil)
-        // The engine already resolved conflicts; overwrite unconditionally.
-        operation.savePolicy = .allKeys
-        operation.isAtomic = false
+        operation.savePolicy = .ifServerRecordUnchanged
+        operation.isAtomic = true
         operation.qualityOfService = .userInitiated
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             operation.modifyRecordsResultBlock = { result in
@@ -307,4 +354,19 @@ public struct CloudKitReadOnlySnapshotProvider: UserDataSyncReadProvider {
 public enum CloudKitReadOnlySnapshotError: Error, LocalizedError {
     case malformedRecord
     public var errorDescription: String? { "Snapshot CloudKit incompleto: record con struttura non valida." }
+}
+
+public enum CloudKitSyncConflict: Error, LocalizedError {
+    case accountChanged, snapshotChanged, verificationFailed, legacyAliases, unboundAccount, bootstrapMismatch, localChanged
+    public var errorDescription: String? {
+        switch self {
+        case .accountChanged: return "Account iCloud cambiato. Sincronizzazione interrotta."
+        case .snapshotChanged: return "Dati iCloud modificati contemporaneamente. Ripeti la sincronizzazione."
+        case .verificationFailed: return "Verifica dopo la scrittura non riuscita. Controlla lo snapshot prima di riprovare."
+        case .legacyAliases: return "Normalizza le varianti storiche prima della sincronizzazione."
+        case .unboundAccount: return "Non è possibile collegare in sicurezza lo stato precedente all’account iCloud."
+        case .bootstrapMismatch: return "Prima sincronizzazione sospesa: i dati locali e cloud non coincidono più."
+        case .localChanged: return "Dati locali modificati durante la sincronizzazione. Ripeti il controllo."
+        }
+    }
 }

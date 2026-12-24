@@ -54,7 +54,7 @@ struct UserDataReadOnlyBootstrapTests {
         let b = try ownership("conflict", 4)
         let malformed = SyncRecordEnvelope(kind: .ownership, recordID: "invalid", updatedAt: now, payload: Data("no".utf8))
         let valid = try ownership("valid", 3)
-        let plan = UserDataReadOnlyBootstrap.plan(remote: [a, b, malformed, valid, valid], localDecks: [],
+        let plan = try UserDataReadOnlyBootstrap.plan(remote: [a, b, malformed, valid, valid], localDecks: [],
             localOwnership: [], catalogVariantIDs: ["conflict", "invalid", "valid"], now: now)
         #expect(plan.report.invalidRecords == 2)
         #expect(plan.report.importableOwnership == 1)
@@ -127,7 +127,7 @@ struct UserDataReadOnlyBootstrapTests {
         }
         let remote = Deck(name: "Remote")
         let unchanged = Deck(name: "New")
-        let plan = UserDataReadOnlyBootstrap.plan(remote: try [
+        let plan = try UserDataReadOnlyBootstrap.plan(remote: try [
             SyncEnvelopeMapper.envelope(deck: remote, updatedAt: now), SyncEnvelopeMapper.envelope(deck: unchanged, updatedAt: now),
             ownership("accepted", 3), ownership("changed", 4), ownership("missing-catalog", 5)
         ], localDecks: [], localOwnership: [], catalogVariantIDs: Set(visible + ["missing-catalog"]), now: now)

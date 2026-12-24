@@ -111,10 +111,17 @@ struct MacWorkspaceView: View {
         .task {
             await model.start()
             // Explicit QA entry point; no implicit cloud access on ordinary launches.
-            if ProcessInfo.processInfo.arguments.contains("--icloud-readonly-preview"), !didRunProbe {
+            let args = ProcessInfo.processInfo.arguments
+            if (args.contains("--icloud-readonly-preview") || args.contains("--icloud-normalize-ownership") || args.contains("--icloud-enable-sync")), !didRunProbe {
                 didRunProbe = true
                 showingCloudPreview = true
                 await model.prepareCloudPreview()
+                if args.contains("--icloud-normalize-ownership"), model.cloudPlan?.report.legacyOwnershipAliases ?? 0 > 0 {
+                    await model.normalizeCloudOwnershipAliases()
+                }
+                if args.contains("--icloud-enable-sync"), model.cloudCanEnableSync, !model.cloudSyncEnabled {
+                    await model.syncCloudUserData(enable: true)
+                }
             }
         }
         .task(id: destination) {
@@ -404,10 +411,10 @@ struct MacWorkspaceView: View {
                         }.padding(8)
                     }.buttonStyle(.plain).accessibilityIdentifier("mac.home.set.\(set.code)")
                 }
-                Button("iCloud · Anteprima in sola lettura", systemImage: "icloud.and.arrow.down") {
+                Button("iCloud · Mazzi e collezione", systemImage: "icloud.and.arrow.down") {
                     showingCloudPreview = true
                 }.buttonStyle(.borderedProminent)
-                Text("I dati personali del Mac restano locali. L’anteprima non scrive su iCloud.").font(.caption).foregroundStyle(.secondary)
+                Text("\(model.cloudSyncStatusText). Altri dati restano locali.").font(.caption).foregroundStyle(.secondary)
             }.padding(28)
         }.navigationTitle("Home")
     }

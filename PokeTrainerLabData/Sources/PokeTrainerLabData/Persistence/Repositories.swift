@@ -386,6 +386,26 @@ struct GRDBCardOwnershipRepository: CardOwnershipRepository {
         }
     }
 
+    /// Recheck local quantities inside the same transaction that applies
+    /// remote winners; concurrent local edits cannot be overwritten.
+    func applyCloudOwnership(upserts: [CardOwnership], deletes: [String], expected: [String: SyncRecordEnvelope]) async throws {
+        guard !upserts.isEmpty || !deletes.isEmpty else { return }
+        try await database.dbWriter.write { db in
+            for id in Set(upserts.map(\.id) + deletes) {
+                let prior = expected["ownership:\(id)"]
+                let actual = try CardOwnershipRecord.fetchOne(db, key: id).map {
+                    try SyncEnvelopeMapper.envelope(ownership: RecordMappers.domain(from: $0), updatedAt: .distantPast).payload
+                }
+                guard actual == (prior?.isTombstone == false ? prior?.payload : nil) else { throw CloudKitSyncConflict.localChanged }
+            }
+            for ownership in upserts {
+                try Self.hydrateDerivedPrintingIfNeeded(variantID: ownership.id, in: db)
+                try RecordMappers.record(from: ownership).upsert(db)
+            }
+            for id in deletes { _ = try CardOwnershipRecord.deleteOne(db, key: id) }
+        }
+    }
+
     /// Recreate a user-derived printing in the same writer transaction as
     /// ownership. This covers restored iCloud ownership on either platform
     /// without requiring a second database, a CSV or explicit per-card rules.

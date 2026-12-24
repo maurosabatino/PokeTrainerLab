@@ -23,6 +23,7 @@ public struct UserDataBootstrapReport: Codable, Equatable, Sendable {
     public let importableCopies: Int
     public let unknownCatalogVariants: Int
     public let reconstructedVariants: Int
+    public let legacyOwnershipAliases: Int
     public let invalidRecords: Int
     public let tombstones: Int
     public let otherLiveRecords: [String: Int]
@@ -32,6 +33,7 @@ public struct UserDataBootstrapPlan: Sendable {
     public let report: UserDataBootstrapReport
     let missingDecks: [Deck]
     let missingOwnership: [CardOwnership]
+    let remoteOwnership: [CardOwnership]
     let derivedPrintings: [PokemonCard]
 }
 
@@ -67,7 +69,7 @@ public struct UserDataReadOnlyBootstrap: Sendable {
     }
 
     public func preview(localDecks: [Deck], localOwnership: [CardOwnership], catalogVariantIDs: Set<String>,
-                        catalogRepository: (any CardRepository)? = nil) async throws -> UserDataBootstrapPlan {
+                        catalogRepository: (any CardRepository)? = nil, database: AppDatabase? = nil) async throws -> UserDataBootstrapPlan {
         switch await provider.availability() {
         case .available: break
         case let .unavailable(reason): throw UserDataBootstrapError.unavailable(reason)
@@ -87,12 +89,17 @@ public struct UserDataReadOnlyBootstrap: Sendable {
             }
         } else { derived = [] }
         try Task.checkCancellation()
-        return Self.plan(remote: remote, localDecks: localDecks, localOwnership: localOwnership,
-                         catalogVariantIDs: catalogVariantIDs, now: clock.now(), derivedPrintings: derived)
+        let aliases: [String: OwnershipAlias]
+        if let database {
+            aliases = try await database.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0, derived: derived) }
+        } else { aliases = [:] }
+        return try Self.plan(remote: remote, localDecks: localDecks, localOwnership: localOwnership,
+                         catalogVariantIDs: catalogVariantIDs, now: clock.now(), derivedPrintings: derived, aliases: aliases)
     }
 
     static func plan(remote: [SyncRecordEnvelope], localDecks: [Deck], localOwnership: [CardOwnership],
-                     catalogVariantIDs: Set<String>, now: Date, derivedPrintings: [PokemonCard] = []) -> UserDataBootstrapPlan {
+                     catalogVariantIDs: Set<String>, now: Date, derivedPrintings: [PokemonCard] = [],
+                     aliases: [String: OwnershipAlias] = [:]) throws -> UserDataBootstrapPlan {
         var valid: [SyncRecordEnvelope] = []
         var invalidIDs = Set<String>()
         for envelope in remote {
@@ -107,11 +114,19 @@ public struct UserDataReadOnlyBootstrap: Sendable {
         let unique = grouped.compactMap { id, items in invalidIDs.contains(id) ? nil : items.first }
         let live = unique.filter { !$0.isTombstone }
         let remoteDecks = live.filter { $0.kind == .deck }.compactMap { try? SyncEnvelopeMapper.deck(from: $0) }
-        let remoteOwnership = live.filter { $0.kind == .ownership }.compactMap { try? SyncEnvelopeMapper.ownership(from: $0) }.filter(\.isOwned)
+        let rawOwnership = live.filter { $0.kind == .ownership }.compactMap { try? SyncEnvelopeMapper.ownership(from: $0) }.filter(\.isOwned)
+        let normalizer = OwnershipAliasNormalization(aliases: aliases)
+        // Invalid or deleted primaries make the whole affected group ambiguous.
+        let invalidOwnershipIDs = invalidIDs.compactMap { $0.hasPrefix("ownership:") ? String($0.dropFirst("ownership:".count)) : nil }
+        let blockedGroups = Set(invalidOwnershipIDs.map { aliases[$0]?.primaryID ?? $0 })
+            .union(unique.filter { $0.kind == .ownership && $0.isTombstone && aliases[$0.recordID] == nil }.map(\.recordID))
+        let safeOwnership = rawOwnership.filter { !blockedGroups.contains(aliases[$0.id]?.primaryID ?? $0.id) }
+        let remoteOwnership = try normalizer.projection(safeOwnership).filter(\.isOwned)
+        let projectedLocal = try normalizer.projection(localOwnership)
         let localDeckMap = Dictionary(localDecks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let localOwnershipMap = localOwnership.dictionaryByVariantID()
+        let localOwnershipMap = projectedLocal.dictionaryByVariantID()
 
-        let remoteOwnershipIDs = Set(remoteOwnership.map(\.id))
+        let remoteOwnershipIDs = Set(rawOwnership.map(\.id))
         let derived = Dictionary(derivedPrintings.filter {
             remoteOwnershipIDs.contains($0.id) && !catalogVariantIDs.contains($0.id)
         }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }).values.sorted { $0.id < $1.id }
@@ -124,23 +139,25 @@ public struct UserDataReadOnlyBootstrap: Sendable {
             return own.copiesCount == $0.copiesCount && own.copiesByLanguage == $0.copiesByLanguage
         }.count
         let remoteDeckIDs = Set(remoteDecks.map(\.id))
+        let projectedRemoteIDs = Set(remoteOwnership.map(\.id))
         let report = UserDataBootstrapReport(
             checkedAt: now, remoteDecks: remoteDecks.count,
             remoteOwnershipVariants: remoteOwnership.count, remoteCopies: Int.saturatedSum(remoteOwnership.map(\.copiesCount)),
-            localDecks: localDecks.count, localOwnershipVariants: localOwnership.filter(\.isOwned).count,
-            localCopies: Int.saturatedSum(localOwnership.map(\.copiesCount)), matchingDecks: equalDecks, matchingOwnership: equalOwnership,
+            localDecks: localDecks.count, localOwnershipVariants: projectedLocal.filter(\.isOwned).count,
+            localCopies: Int.saturatedSum(projectedLocal.map(\.copiesCount)), matchingDecks: equalDecks, matchingOwnership: equalOwnership,
             mismatchedDecks: remoteDecks.filter { localDeckMap[$0.id] != nil }.count - equalDecks,
             mismatchedOwnership: remoteOwnership.filter { localOwnershipMap[$0.id] != nil }.count - equalOwnership,
             localOnlyDecks: localDecks.filter { !remoteDeckIDs.contains($0.id) }.count,
-            localOnlyOwnership: localOwnership.filter { $0.isOwned && !remoteOwnershipIDs.contains($0.id) }.count,
+            localOnlyOwnership: projectedLocal.filter { row in row.isOwned && !projectedRemoteIDs.contains(row.id) }.count,
             importableDecks: missingDecks.count, importableOwnership: missingOwnership.count,
             importableCopies: Int.saturatedSum(missingOwnership.map(\.copiesCount)),
             unknownCatalogVariants: remoteOwnership.filter { !effectiveIDs.contains($0.id) }.count,
             reconstructedVariants: derived.count,
+            legacyOwnershipAliases: rawOwnership.filter { aliases[$0.id] != nil }.count,
             invalidRecords: invalidIDs.count, tombstones: unique.filter(\.isTombstone).count,
             otherLiveRecords: Dictionary(grouping: live.filter { $0.kind != .deck && $0.kind != .ownership }, by: { $0.kind.rawValue }).mapValues(\.count)
         )
-        return UserDataBootstrapPlan(report: report, missingDecks: missingDecks, missingOwnership: missingOwnership, derivedPrintings: derived)
+        return UserDataBootstrapPlan(report: report, missingDecks: missingDecks, missingOwnership: missingOwnership, remoteOwnership: safeOwnership, derivedPrintings: derived)
     }
 
     /// The report is a snapshot, not an instruction to merge. Each insert
@@ -160,7 +177,14 @@ public struct UserDataReadOnlyBootstrap: Sendable {
                 try RecordMappers.record(from: card).insert(db, onConflict: .ignore)
                 printings += db.changesCount
             }
-            for ownership in plan.missingOwnership {
+            // Re-evaluate the exact catalog evidence after materializing
+            // Dex printings. Consolidate only existing local aliases, then
+            // insert canonical groups only when no local copy exists.
+            try AnniversaryCatalogAliases.consolidateOwnership(in: db)
+            let aliases = try AnniversaryCatalogAliases.mapping(in: db)
+            let normalized = try OwnershipAliasNormalization(aliases: aliases).projection(plan.remoteOwnership)
+            let eligibleIDs = Set(plan.missingOwnership.map { aliases[$0.id]?.primaryID ?? $0.id })
+            for ownership in normalized where ownership.isOwned && eligibleIDs.contains(ownership.id) {
                 guard try CardOwnershipRecord.fetchOne(db, key: ownership.id) == nil,
                       try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM pokemon_card WHERE variant_id = ?)", arguments: [ownership.id]) == true else { continue }
                 try RecordMappers.record(from: ownership).upsert(db)

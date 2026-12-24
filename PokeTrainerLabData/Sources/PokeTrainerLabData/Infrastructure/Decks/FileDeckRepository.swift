@@ -68,6 +68,24 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
         ))
     }
 
+    /// Actor-isolated compare-and-apply, using the payload the sync pass read.
+    /// A user edit made meanwhile never gets overwritten by a stale pull.
+    func applyCloudDecks(upserts: [Deck], deletes: [Deck.ID], expected: [String: SyncRecordEnvelope]) throws {
+        guard !upserts.isEmpty || !deletes.isEmpty else { return }
+        let envelope = try loadEnvelope()
+        let existing = Dictionary(envelope.decks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for id in Set(upserts.map(\.id) + deletes) {
+            let prior = expected["deck:\(id.uuidString)"]
+            let actual = try existing[id].map { try SyncEnvelopeMapper.envelope(deck: $0, updatedAt: .distantPast).payload }
+            guard actual == (prior?.isTombstone == false ? prior?.payload : nil) else { throw CloudKitSyncConflict.localChanged }
+        }
+        let deleted = Set(deletes)
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: Self.merging(upserts, into: envelope.decks.filter { !deleted.contains($0.id) }).sorted { $0.name < $1.name },
+            notes: envelope.notes?.filter { !deleted.contains($0.deckID) }
+        ))
+    }
+
     /// One actor-isolated load and write. Unlike saveAll, never overwrites
     /// an existing local deck; a repeat bootstrap is a no-op.
     public func insertMissingCloudDecks(_ decks: [Deck]) async throws -> Int {

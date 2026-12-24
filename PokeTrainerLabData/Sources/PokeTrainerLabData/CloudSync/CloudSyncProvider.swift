@@ -32,7 +32,7 @@ public struct NoOpUserDataSyncProvider: UserDataSyncProvider {
         .unavailable(reason: .containerUnavailable)
     }
 
-    public func push(_ records: [SyncRecordEnvelope]) async throws {}
+    public func push(_ records: [SyncRecordEnvelope], expected: [SyncRecordEnvelope], account: String?) async throws {}
 
     public func pull(since: Date?) async throws -> [SyncRecordEnvelope] { [] }
 }

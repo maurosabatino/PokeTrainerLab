@@ -67,6 +67,28 @@ final class MacWorkspaceModel {
     private(set) var cloudBusy = false
     private(set) var cloudError: String?
     private(set) var cloudResult: UserDataBootstrapResult?
+    private(set) var cloudSyncStatus: UserDataSyncStatus = .off
+    var cloudSyncEnabled: Bool {
+        switch cloudSyncStatus {
+        case .idle, .syncing, .failed: true
+        case .off, .unavailable: false
+        }
+    }
+    var cloudSyncStatusText: String {
+        switch cloudSyncStatus {
+        case .off: "Sincronizzazione disattivata"
+        case .idle(let date): date.map { "Ultima sincronizzazione: \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Sincronizzazione attiva"
+        case .syncing: "Sincronizzazione in corso"
+        case .failed(let reason): reason
+        case .unavailable(let reason): "iCloud non disponibile: \(reason.rawValue)"
+        }
+    }
+    var cloudCanEnableSync: Bool {
+        guard let report = cloudPlan?.report else { return false }
+        return report.legacyOwnershipAliases == 0 && report.unknownCatalogVariants == 0 && report.invalidRecords == 0
+            && report.mismatchedDecks == 0 && report.mismatchedOwnership == 0 && report.localOnlyDecks == 0
+            && report.localOnlyOwnership == 0 && report.importableDecks == 0 && report.importableOwnership == 0
+    }
     private var services: Services?
     private var startInProgress = false
     private let pocket = BundledPocketCatalogRepository()
@@ -80,6 +102,7 @@ final class MacWorkspaceModel {
         let priceProvider: TCGDexCardPricingProvider
         let collectionImport: GRDBCollectionImportRepository
         let database: AppDatabase
+        let sync: UserDataSyncEngineImpl
 
         static func open() async throws -> Services {
             let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
@@ -88,13 +111,20 @@ final class MacWorkspaceModel {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             let database = try AppDatabase.onDisk(at: root.appendingPathComponent("catalog.sqlite"))
             _ = try await CatalogSnapshotSeeder.refreshBundledIfNeeded(in: database)
+            let decks = FileDeckRepository(fileURL: root.appendingPathComponent("Decks/decks.json"))
+            // No sync on a recovered database, and no unsupported kind can
+            // upload or infer deletions from this Mac feature set.
+            let sync = UserDataSyncEngineImpl(provider: CloudKitUserDataSyncProvider(),
+                repositories: .init(deck: decks, deckNote: nil, ownership: database.recovery == nil ? database.cardOwnershipRepository : nil,
+                                    match: nil, matchup: nil, variant: nil, profile: nil),
+                stateStore: UserDefaultsUserDataSyncStateStore(), ownershipCatalog: database, requireEquivalentFirstSync: true)
             return Services(cards: database.cardRepository, sets: database.cardSetRepository,
-                            decks: FileDeckRepository(fileURL: root.appendingPathComponent("Decks/decks.json")),
+                            decks: decks,
                             ownership: database.cardOwnershipRepository, pricing: database.cardPricingRepository,
                             priceProvider: TCGDexCardPricingProvider(repository: database.cardPricingRepository),
                             collectionImport: GRDBCollectionImportRepository(database: database,
                                 deepCollectionRepository: FileDeepCollectionRepository(fileURL: root.appendingPathComponent("Collection/ledger.json"))),
-                            database: database)
+                            database: database, sync: sync)
         }
     }
 
@@ -117,6 +147,7 @@ final class MacWorkspaceModel {
             try Task.checkCancellation()
             self.counts = counts; groups = catalog; ownership = owned; self.decks = decks
             services = opened
+            cloudSyncStatus = await opened.sync.status()
             do { pocketSections = try await pocket.catalogSummaries().sections() }
             catch { selectionError = error.localizedDescription }
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
@@ -185,7 +216,7 @@ final class MacWorkspaceModel {
             let ids = try await services.database.catalogVariantIDs()
             let reader = UserDataReadOnlyBootstrap(provider: CloudKitReadOnlySnapshotProvider())
             let plan = try await reader.preview(localDecks: localDecks, localOwnership: localOwnership, catalogVariantIDs: ids,
-                                                catalogRepository: services.cards)
+                                                catalogRepository: services.cards, database: services.database)
             try Task.checkCancellation()
             cloudPlan = plan
             try writeCloudDiagnostic(report: plan.report, error: nil)
@@ -208,12 +239,51 @@ final class MacWorkspaceModel {
         if cloudError == nil { await prepareCloudPreview() }
     }
 
+    private(set) var normalizedCloudAliasCount: Int?
+
+    /// Separate user-authorized operation, not part of read-only preview.
+    func normalizeCloudOwnershipAliases() async {
+        guard let services, !cloudBusy, !writing else { return }
+        cloudBusy = true; writing = true; cloudError = nil
+        do {
+            guard Self.hasCloudEntitlement() else { throw MacCloudPreviewError.unsigned }
+            normalizedCloudAliasCount = try await CloudKitUserDataSyncProvider().normalizeOwnershipAliases(in: services.database)
+        } catch { cloudError = error.localizedDescription }
+        cloudBusy = false; writing = false
+        if cloudError == nil { await prepareCloudPreview() }
+        else { try? writeCloudDiagnostic(report: nil, error: cloudError) }
+    }
+
+    /// Manual first release: locks every local mutation during sync. There
+    /// is no background upload; only the explicit opt-in and Sync now.
+    func syncCloudUserData(enable: Bool? = nil) async {
+        guard let services, !cloudBusy, !writing else { return }
+        if enable == true && !cloudCanEnableSync { return }
+        cloudBusy = true; writing = true; cloudError = nil
+        if enable == false {
+            cloudSyncStatus = await services.sync.setEnabled(false)
+        } else if Self.hasCloudEntitlement(), services.database.recovery == nil {
+            cloudSyncStatus = .syncing
+            if enable == true { cloudSyncStatus = await services.sync.setEnabled(true) }
+            else { cloudSyncStatus = await services.sync.syncNow() }
+            do {
+                ownership = try await services.ownership.ownerships().dictionaryByVariantID()
+                decks = try await services.decks.decks()
+            } catch { cloudError = error.localizedDescription }
+        } else { cloudError = "Firma CloudKit o database locale non disponibile." }
+        if case .failed(let message) = cloudSyncStatus { cloudError = message }
+        cloudBusy = false; writing = false
+        if cloudError == nil { await prepareCloudPreview() }
+        else { try? writeCloudDiagnostic(report: nil, error: cloudError) }
+    }
+
     private struct CloudDiagnostic: Codable {
         let checkedAt: Date
         let environment: String
         let status: String
         let report: UserDataBootstrapReport?
         let error: String?
+        let syncStatus: String
     }
     private func writeCloudDiagnostic(report: UserDataBootstrapReport?, error: String?) throws {
         let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
@@ -222,7 +292,7 @@ final class MacWorkspaceModel {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         let diagnostic = CloudDiagnostic(checkedAt: Date(), environment: "Development",
-                                         status: error == nil ? "read-only" : "failed", report: report, error: error)
+                                         status: error == nil ? "read-only" : "failed", report: report, error: error, syncStatus: cloudSyncStatusText)
         try encoder.encode(diagnostic).write(to: root.appendingPathComponent("CloudPreview.json"), options: .atomic)
     }
 

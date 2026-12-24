@@ -22,6 +22,7 @@ public struct UserDataSyncState: Codable, Sendable, Equatable {
 
     public var isEnabled: Bool
     public var lastSyncAt: Date?
+    public var accountIdentity: String?
     /// Keyed by `SyncRecordEnvelope.id`.
     public var entries: [String: Entry]
     /// Kinds whose repository failed during a sync (corrupt archive,
@@ -38,12 +39,13 @@ public struct UserDataSyncState: Codable, Sendable, Equatable {
         isEnabled: Bool = false,
         lastSyncAt: Date? = nil,
         entries: [String: Entry] = [:],
-        suspectKinds: [SyncRecordKind]? = nil
+        suspectKinds: [SyncRecordKind]? = nil, accountIdentity: String? = nil
     ) {
         self.isEnabled = isEnabled
         self.lastSyncAt = lastSyncAt
         self.entries = entries
         self.suspectKinds = suspectKinds
+        self.accountIdentity = accountIdentity
     }
 }
 

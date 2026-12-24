@@ -27,6 +27,68 @@ final class UserDataSyncEngineTests {
         )
     }
 
+    @Test func secondDeviceOptInRequiresMatchingDataThenSyncsBothDirections() async throws {
+        let id = "printing_it-IT"
+        let old = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 2), updatedAt: fixedNow.addingTimeInterval(-30))
+        let provider = FakeSyncProvider(initial: [old])
+        await provider.setAccount("same-account")
+        let device = FakeOwnershipRepository(initial: [.init(variantID: id, copiesCount: 3)])
+        let store = InMemorySyncStateStore()
+        let engine = UserDataSyncEngineImpl(provider: provider,
+            repositories: .init(deck: nil, deckNote: nil, ownership: device, match: nil, matchup: nil, variant: nil, profile: nil),
+            stateStore: store, clock: FixedSyncClock(date: fixedNow), requireEquivalentFirstSync: true)
+        guard case .failed = await engine.setEnabled(true) else { Issue.record("Expected initial mismatch"); return }
+        #expect(await provider.pushCount == 0)
+        try await device.save(.init(variantID: id, copiesCount: 2))
+        #expect(await engine.syncNow() == .idle(lastSyncAt: fixedNow))
+        #expect(await provider.pushCount == 0)
+        try await device.save(.init(variantID: id, copiesCount: 4))
+        #expect(await engine.syncNow() == .idle(lastSyncAt: fixedNow))
+        #expect(await provider.pushCount == 1)
+        let cloudEdit = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 7), updatedAt: fixedNow)
+        await provider.replaceRemote(cloudEdit)
+        #expect(await engine.syncNow() == .idle(lastSyncAt: fixedNow))
+        #expect(try await device.ownership(for: id)?.copiesCount == 7)
+    }
+
+    @Test func concurrentRemoteEditRejectsStaleWriteWithoutAdvancingState() async throws {
+        let id = "printing_it-IT"
+        let prior = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 1), updatedAt: fixedNow.addingTimeInterval(-30))
+        let remoteEdit = try SyncEnvelopeMapper.envelope(ownership: .init(variantID: id, copiesCount: 9), updatedAt: fixedNow)
+        let provider = FakeSyncProvider(initial: [prior])
+        let gate = AsyncGate()
+        await provider.setPushGate(gate)
+        let state = InMemorySyncStateStore()
+        let engine = makeEngine(provider: provider, decks: nil,
+                                ownership: FakeOwnershipRepository(initial: [.init(variantID: id, copiesCount: 2, updatedAt: fixedNow.addingTimeInterval(-5))]),
+                                stateStore: state)
+        let pass = Task { await engine.setEnabled(true) }
+        await gate.waitUntilEntered()
+        await provider.replaceRemote(remoteEdit)
+        await gate.open()
+        guard case .failed = await pass.value else { Issue.record("Expected conditional write conflict"); return }
+        #expect(await provider.records.contains(remoteEdit))
+        #expect(await provider.pushCount == 0)
+        #expect(state.load().lastSyncAt == nil)
+    }
+
+    @Test func boundAccountChangeDoesNotReadOrUploadSecondAccount() async throws {
+        let provider = FakeSyncProvider()
+        await provider.setAccount("first-account")
+        let store = InMemorySyncStateStore()
+        let engine = makeEngine(provider: provider, decks: FakeDeckRepository(initial: [Deck(name: "Private")]),
+                                ownership: nil, stateStore: store)
+        #expect(await engine.setEnabled(true) == .idle(lastSyncAt: fixedNow))
+        #expect(store.load().accountIdentity == "first-account")
+        let pulls = await provider.pullCount
+        let pushes = await provider.pushCount
+        await provider.setAccount("second-account")
+        guard case .failed = await engine.syncNow() else { Issue.record("Expected account mismatch"); return }
+        #expect(await provider.pullCount == pulls)
+        #expect(await provider.pushCount == pushes)
+        #expect(store.load().accountIdentity == "first-account")
+    }
+
     @Test
     func test_syncIsOffByDefault_andProviderUntouched() async {
         let provider = FakeSyncProvider()
@@ -550,6 +612,7 @@ private actor FakeSyncProvider: UserDataSyncProvider {
     private(set) var pushedBatches: [[SyncRecordEnvelope]] = []
     var pullGate: AsyncGate?
     var pushGate: AsyncGate?
+    private var account: String?
 
     var pushCount: Int { pushedBatches.count }
 
@@ -562,15 +625,27 @@ private actor FakeSyncProvider: UserDataSyncProvider {
     }
 
     func availability() async -> UserDataSyncAvailability { availabilityResult }
+    func accountIdentity() async throws -> String? { account }
+    func setAccount(_ value: String?) { account = value }
+    func replaceRemote(_ value: SyncRecordEnvelope) {
+        records.removeAll { $0.id == value.id }
+        records.append(value)
+    }
 
     func setPullGate(_ gate: AsyncGate) { pullGate = gate }
     func setPushGate(_ gate: AsyncGate) { pushGate = gate }
 
-    func push(_ newRecords: [SyncRecordEnvelope]) async throws {
+    func push(_ newRecords: [SyncRecordEnvelope], expected: [SyncRecordEnvelope], account: String?) async throws {
         if let pushGate {
             await pushGate.wait()
         }
         guard !newRecords.isEmpty else { return }
+        guard account == self.account else { throw CloudKitSyncConflict.accountChanged }
+        for record in newRecords {
+            guard expected.first(where: { $0.id == record.id }) == records.first(where: { $0.id == record.id }) else {
+                throw CloudKitSyncConflict.snapshotChanged
+            }
+        }
         pushedBatches.append(newRecords)
         for record in newRecords {
             records.removeAll { $0.id == record.id }

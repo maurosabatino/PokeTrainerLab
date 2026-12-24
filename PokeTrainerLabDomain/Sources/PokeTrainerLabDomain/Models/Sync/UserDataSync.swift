@@ -77,7 +77,14 @@ public protocol UserDataSyncReadProvider: Sendable {
 /// The read-only bootstrap receives only the parent capability. It cannot
 /// upload even accidentally and does not create sync state/tombstones.
 public protocol UserDataSyncProvider: UserDataSyncReadProvider {
-    func push(_ records: [SyncRecordEnvelope]) async throws
+    /// Account binding is local to the sync state, not published in the cloud.
+    func accountIdentity() async throws -> String?
+    /// Conditional update against the raw snapshot used for conflict resolution.
+    func push(_ records: [SyncRecordEnvelope], expected: [SyncRecordEnvelope], account: String?) async throws
+}
+
+public extension UserDataSyncProvider {
+    func accountIdentity() async throws -> String? { nil }
 }
 
 /// Honest sync state for Settings: off, unavailable with a reason, idle with

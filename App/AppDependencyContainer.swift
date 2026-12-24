@@ -212,7 +212,7 @@ struct AppDependencyContainer {
                 profile: userProfileRepository
             ),
             stateStore: UserDefaultsUserDataSyncStateStore(),
-            logger: logger
+            logger: logger, ownershipCatalog: ownershipSyncAvailable ? database : nil
         )
     }
 
