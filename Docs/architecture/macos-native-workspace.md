@@ -24,3 +24,5 @@ Il primo avvio apre un database locale dedicato e usa `CatalogSnapshotSeeder.see
 - Build Debug riuscita su Apple Silicon; Mach-O `platform MACOS`, minOS 14.0 (non Catalyst / Designed for iPad).
 - Primo avvio reale: `catalog.sqlite` dedicato, `PRAGMA quick_check=ok`, 50.924 varianti fisiche (34.483 IT, 16.441 JP), 387 espansioni e 31 serie. Le righe di catalogo quarantinate (ad esempio per set orfano) non vengono inventate o rese visibili.
 - Tutti gli scheme iOS già presenti restano generati. Nessun file sorgente iOS o del dominio/dati è cambiato.
+
+- Il test UI si compila, ma il runner di Xcode (anche con firma ad hoc) non ha avviato il test nella sessione remota; entrambe le attese sono state interrotte dopo oltre due minuti senza esecuzione. Resta da verificare la navigazione interattiva prima del merge.
