@@ -33,7 +33,7 @@ deck data is selected. Outputs are constrained to ignored `build/`.
   CSV formula injection is escaped.
 - **summary.json**, **SUMMARY.md**, **checkpoint.json**: denominators, distinct
   ID counts, priorities, source checksums and completion status. The report
-  compares public ID and 23 metadata-field fingerprints against the verified
+  compares public ID and 22 metadata-field fingerprints against the verified
   embedded qualified snapshot (artwork is checked by a separate audit).
 
 The qualified physical DB rows are the materialized scope, not the global
