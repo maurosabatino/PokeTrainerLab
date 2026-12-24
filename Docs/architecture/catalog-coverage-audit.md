@@ -106,3 +106,20 @@ release, o titolo localizzato esatto e release; assenza di match non è prova di
 una stampa mancante. Per esempio Play! Prize Pack è un prodotto di distribuzione
 con logo/finish sul numero del set base; si verifica la disponibilità delle
 varianti sotto la stampa originale, non si duplica la carta in un nuovo archetipo.
+
+Audit delle finiture Prize Pack sotto il printing originale (feed pinned IT,
+nessuna immagine; fonte di confronto, non ingestion):
+
+```sh
+python3 scripts/audit-prize-pack-coverage.py --db "$QA_DATABASE" \
+  --scope "$OUT/international-scope/international-scope.json" \
+  --output-dir "$OUT/prize-packs" --online
+```
+
+Il matching richiede il pointer `picture.front.of` con relazione `original`,
+identità set non ambigua e numero esatto. Le collisioni di base e artisti
+discordanti restano separati. I token `play_pokemon_stamp` e
+`stamp-player-rewards-program` sono un'ipotesi di corrispondenza da corroborare;
+finish identico resta candidato, non prova dell'edizione. Le membership nelle
+serie sono deduplicate rispetto alle tuple (original set, numero, stamp,
+finish), mantenendo i conteggi delle associazioni distinti dalle stampe.

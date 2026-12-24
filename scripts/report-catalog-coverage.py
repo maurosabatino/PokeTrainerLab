@@ -65,6 +65,11 @@ def main():
         if packs:
             add(f"Buste premio Play! Pokémon: {len(packs)} serie italiane con {sum(r['declared_cards'] for r in packs)} associazioni dichiarate CardCorpus, non carte nuove. Il [publisher italiano](https://play.pokemon.com/it-it/rewards/gallery/?filter=series7) conferma logo Play! e finiture speciali; [checklist ufficiale serie 9](https://www.pokemon.com/static-assets/content-assets/cms2/pdf/trading-card-game/checklist/prize_pack_series_9_web_cardlist_en.pdf). Assenza set dedicato non dimostra l'assenza dello stamp/finish sotto il printing originale.")
             issue('P1','IT/Play! Prize Packs','Serie e stamp/finish da correlare con printing di origine',str(sum(r['declared_cards'] for r in packs))+' associazioni candidate, non carte uniche','Publisher checklist + CardCorpus IT','Importare overlay per (set origine, numero, stamp, finish, serie); verificare varianti già presenti, zero archetipi duplicati','Roster stamp/foil verificato per ogni serie e provenienza indipendente')
+        prize=d/'prize-packs/prize-pack-coverage.json'
+        if prize.exists():
+            pp=load(prize)
+            if pp['catalog_revision']!=manifest['revision']:raise ValueError('Prize Pack revision differs')
+            add(f"Verifica puntatori stampa originale e variant: {len(pp['series'])} serie, {sum(x.get('roster_rows',0) for x in pp['series'])} righe roster, {pp['variant_associations']} associazioni di finitura, {pp['unique_base_stamp_finish_candidates']} tuple distinte (original set, numero, stamp, finish). Esiti distinti: {pp['unique_candidate_status']}; artista: {pp['candidate_artist_anchors']}. Alias `stamp-player-rewards-program` vs `play_pokemon_stamp` è candidato semantico, non equivalenza validata; gli stamp mancanti non sono carte nuove. Vedi prize-packs/prize-pack-coverage.csv.")
         m26=[r for r in international['sets'] if r['language']=='english' and r['code']=='M26' and not r['exact_local_candidates']]
         if m26:
             add(f"McDonald’s M26: CardCorpus EN {m26[0]['declared_cards']} slot; [publisher US](https://www.pokemon.com/us/news/pokemon-happy-meals-return-to-mcdonalds-in-the-us) conferma promozione. Nessuna release IT dimostrata; fonte EN può essere supportata con provenance e scope appropriato.")
