@@ -1,9 +1,32 @@
 # Poké TrainerLab 1.0 — changelog
 
-First public release candidate (version 1.0.0, build 1 in `project.yml`;
-final version confirmation is Mauro's before upload).
+Personal release 1.0.0 (build 2 in `project.yml`), 24 December 2026.
+No App Store or public distribution. The release gate and known data limitations
+are recorded in [the catalog audit](../architecture/catalog-audit-2026-12-24.md),
+[artwork follow-up](../architecture/catalog-artwork-remediation-2026-12-24.md)
+and [Japanese ingestion gate](../architecture/catalog-ingestion-release-1.0-gate.md).
 
 ## Italiano
+
+### Stabilizzazione del 24 dicembre
+
+- Dettaglio carta nativo in push, collezione, ricerca, Pokédex e griglie/binder
+  condivisi; finitura distinta dalla ristampa e dall'identità funzionale.
+- Mercato con prezzi per finiture realmente disponibili, link ai marketplace,
+  storico separato dalla collezione, decoder compatibile con le 1.190 mappe
+  prezzi legacy senza migrazione.
+- Catalogo locale indicizzato, 51.257 record fisici pubblici IT/JP e 4.723
+  digitali Pocket separati. Audit immagini 70.566 verifiche, 99,96% delle
+  righe visibili disponibili al checkpoint; due transient poi risolti.
+- 263 archetipi nulli integrati attraverso il crosswalk Malie verificato nel
+  bundle, senza modificare ID, regole, finiture o copie. Sul database
+  già installato il normale refresh per set può aggiornare i record.
+- Restano fuori dalla 1.0 ingestion e immagini con identità o fonte
+  non verificata: nessuna carta fittizia, nessun reset, nessuna bonifica
+  massiva delle espansioni storiche. Le lacune reali vengono esaminate
+  su richiesta nel catalogo utilizzato.
+
+### Funzionalità
 
 - Collezione per stampa con scanner VisionKit a conferma esplicita e
   fallback manuale; import collezione CSV.
