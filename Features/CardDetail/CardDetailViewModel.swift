@@ -486,9 +486,15 @@ final class CardDetailViewModel {
         guard let pricing else { return }
         // A marketplace disabled for this catalog records no new
         // price history either; TCGplayer snapshots are unaffected.
-        let snapshots = deepUseCase.snapshots(from: pricing).filter {
-            selection.isCardmarketEnabled || $0.source != .tcgdexCardmarket
-        }
+        guard let card else { return }
+        let rows = CardMarketPrintingProjection(card: card, variants: variants)
+            .rows(from: pricing, selection: selection)
+        let verifiedPricing = CardPricing(
+            variantID: pricing.variantID, language: pricing.language,
+            sourceProvider: pricing.sourceProvider, refreshedAt: pricing.refreshedAt,
+            entries: rows.map(\.entry)
+        )
+        let snapshots = deepUseCase.snapshots(from: verifiedPricing)
         await appendSnapshots(snapshots)
     }
 
@@ -509,7 +515,7 @@ final class CardDetailViewModel {
         guard let card else { return [] }
         let variantID = card.identity.variantID
         let baseID = variantID.components(separatedBy: "__").first ?? variantID
-        return [variantID, baseID]
+        return Set(variants.map(\.identity.variantID) + [variantID, baseID])
     }
 
     private func loadPriceHistory() async {
@@ -521,8 +527,16 @@ final class CardDetailViewModel {
             let wanted = priceHistoryVariantIDs
             let snapshots = try await deepRepository.priceSnapshots()
             guard !Task.isCancelled, wanted == priceHistoryVariantIDs else { return }
-            priceHistory = snapshots.filter { wanted.contains($0.variantID) && $0.amount > 0 }
-                .sorted { $0.capturedAt < $1.capturedAt }
+            let captured = snapshots.filter {
+                wanted.contains($0.variantID) && $0.amount.isFinite && $0.amount > 0
+            }
+            // Refresh may capture a real price while this archive is loading.
+            // Merge instead of dropping a newly committed observation.
+            var byID: [String: PriceSnapshot] = [:]
+            for snapshot in captured + priceHistory where wanted.contains(snapshot.variantID) {
+                byID[snapshot.id] = snapshot
+            }
+            priceHistory = byID.values.sorted { $0.capturedAt < $1.capturedAt }
         } catch {
             // Keep the selected printing's state on cancellation/failure.
             logger?.warning("Price history load failed: \(error)")
@@ -533,7 +547,7 @@ final class CardDetailViewModel {
         let wanted = priceHistoryVariantIDs
         let known = Set(priceHistory.map(\.id))
         let fresh = snapshots.filter {
-            wanted.contains($0.variantID) && $0.amount > 0
+            wanted.contains($0.variantID) && $0.amount.isFinite && $0.amount > 0
                 && !known.contains($0.id)
         }
         guard !fresh.isEmpty else { return }

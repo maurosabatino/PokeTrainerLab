@@ -223,7 +223,7 @@ struct CardDetailView: View {
             }
         }
         return CardMarketSummary.minimumListing(
-            for: card.identity.variantID, language: card.language, pricing: pricing,
+            for: card, variants: viewModel.variants, pricing: pricing,
             cardTraderOutcome: outcome, selection: marketplaceSelection
         )
     }
@@ -249,60 +249,38 @@ struct CardDetailView: View {
         )
     }
 
-    /// Slice E "Mercato" hero first (best price, source chips,
-    /// sparkline, comparison, watch threshold integrated), then the
-    /// per-source detail underneath. Marketplaces disabled for
-    /// this card's catalog in Settings > Prezzi stay hidden in all
-    /// of it.
+    /// Mercato presents verified physical finishes and history; the
+    /// collection tab stays focused on owned copies, placements and ledger.
     var pricingContent: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.md) {
-            CardMarketHeroView(
-                pricing: viewModel.pricing,
-                cardTraderOutcome: viewModel.cardTraderOutcome,
-                isLoadingPricing: viewModel.isLoadingPricing,
-                isLoadingCardTrader: viewModel.isLoadingCardTrader,
-                history: viewModel.priceHistory,
-                card: viewModel.card,
-                cardTraderMapping: viewModel.card.flatMap {
-                    cardTraderWorkspace?.mappingStore.mapping(forVariantID: $0.id)
-                },
-                marketplacePreferences: marketplacePreferences,
-                catalog: marketplaceCatalog
-            ) {
-                if let card = viewModel.card {
-                    PriceWatchAddSection(card: card, logger: logger)
-                }
-            }
-            CardPricingSection(
-                pricing: viewModel.pricing,
-                isLoading: viewModel.isLoadingPricing,
-                errorMessage: viewModel.pricingErrorMessage,
-                selection: marketplaceSelection,
-                onRefresh: {
-                    await viewModel.loadPricing(
-                        using: pricingProvider,
-                        selection: marketplaceSelection
-                    )
-                }
-            )
-            if cardTraderWorkspace != nil,
-               marketplaceSelection.isCardTraderEnabled {
-                Divider()
-                CardTraderQuoteView(
-                    outcome: viewModel.cardTraderOutcome,
-                    isLoading: viewModel.isLoadingCardTrader,
-                    errorMessage: viewModel.cardTraderErrorMessage,
-                    onRefresh: {
-                        await loadCardTraderQuote(forceRefresh: true)
-                    },
-                    onConfirm: { candidate, reference in
-                        await viewModel.confirmCardTraderMapping(
-                            candidate: candidate, reference: reference,
-                            workspace: cardTraderWorkspace,
-                            marketplacePreferences: marketplacePreferences
-                        )
-                    }
+        CardMarketHeroView(
+            pricing: viewModel.pricing,
+            cardTraderOutcome: viewModel.cardTraderOutcome,
+            isLoadingPricing: viewModel.isLoadingPricing,
+            isLoadingCardTrader: viewModel.isLoadingCardTrader,
+            history: viewModel.priceHistory,
+            card: viewModel.card,
+            variants: viewModel.variants,
+            cardTraderMapping: viewModel.card.flatMap {
+                cardTraderWorkspace?.mappingStore.mapping(forVariantID: $0.id)
+            },
+            marketplacePreferences: marketplacePreferences,
+            catalog: marketplaceCatalog,
+            pricingError: viewModel.pricingErrorMessage,
+            cardTraderError: viewModel.cardTraderErrorMessage,
+            cardTraderAvailable: cardTraderWorkspace != nil,
+            fallbackLanguageCode: cardTraderFallbackLanguageCode,
+            historyAvailable: deepCollectionRepository != nil,
+            onRefresh: { await viewModel.loadPricing(using: pricingProvider, selection: marketplaceSelection) },
+            onRefreshCardTrader: { await loadCardTraderQuote(forceRefresh: true) },
+            onConfirmCardTrader: { candidate, reference in
+                await viewModel.confirmCardTraderMapping(
+                    candidate: candidate, reference: reference, workspace: cardTraderWorkspace,
+                    marketplacePreferences: marketplacePreferences
                 )
+            }
+        ) {
+            if let card = viewModel.card {
+                PriceWatchAddSection(card: card, logger: logger)
             }
         }
     }

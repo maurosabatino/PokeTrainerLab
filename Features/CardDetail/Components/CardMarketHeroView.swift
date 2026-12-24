@@ -2,6 +2,7 @@ import Charts
 import Foundation
 import PokeTrainerLabDomain
 import SwiftUI
+import UIKit
 import PokeTrainerLabDesignSystem
 
 /// One price source shown in the market hero. Brands stay verbatim;
@@ -168,6 +169,34 @@ struct CardMarketSummary: Hashable {
         return CardMarketSummary(offers: offers).best
     }
 
+    /// Production inline price: the provider bucket must resolve to this
+    /// exact physical finish, even if the TCGdex price record is base-scoped.
+    static func minimumListing(
+        for card: PokemonCard, variants: [PokemonCard], pricing: CardPricing?,
+        cardTraderOutcome: CardTraderQuoteOutcome?, selection: MarketplaceCatalogSelection,
+        now: Date = .now
+    ) -> CardMarketOffer? {
+        var offers: [CardMarketOffer] = []
+        if selection.isCardTraderEnabled, case let .quote(quote) = cardTraderOutcome,
+           now.timeIntervalSince(quote.fetchedAt) >= 0,
+           now.timeIntervalSince(quote.fetchedAt) <= CardTraderQuote.deviceCacheTTL,
+           let amount = usableAmount(quote.minimumZeroPriceEUR) {
+            offers.append(.init(source: .cardTraderZero, amount: amount, currencyCode: "EUR",
+                                variantLabel: nil, updatedAt: quote.fetchedAt))
+        }
+        let rows = CardMarketPrintingProjection(card: card, variants: variants)
+            .rows(from: pricing, selection: selection)
+        for row in rows where row.card.identity.variantID == card.identity.variantID {
+            let entry = row.entry
+            guard let amount = usableAmount(entry.low), let date = entry.updatedAt.flatMap(parseISODate),
+                  now.timeIntervalSince(date) >= 0, now.timeIntervalSince(date) <= 48 * 3600 else { continue }
+            offers.append(.init(source: entry.market == .cardmarket ? .cardmarket : .tcgPlayer,
+                                amount: amount, currencyCode: entry.currencyCode,
+                                variantLabel: entry.variant, updatedAt: date))
+        }
+        return CardMarketSummary(offers: offers).best
+    }
+
     private static func bestOffer(
         in pricing: CardPricing, market: CardPriceMarket, source: CardMarketSource
     ) -> CardMarketOffer? {
@@ -198,15 +227,21 @@ struct CardMarketSummary: Hashable {
     }
 }
 
-/// "Mercato" hero for the card-detail Prezzi section (Slice E,
-/// option A): best real price up top, one chip per source
-/// (CardTrader Zero / Cardmarket cache / TCGplayer), a sparkline
-/// only from real recorded snapshots of the winning source, the
-/// source comparison underneath, and the watch threshold integrated
-/// at the bottom. Absent prices render as an honest empty state,
-/// never as 0,00. A marketplace disabled in Settings
-/// (`marketplacePreferences`) is hidden from hero, chips, comparison
-/// and browser links, and the threshold hides when both are off.
+/// The finish is a catalog property, not the label of a marketplace bucket.
+enum CardMarketHeroFinish {
+    static func label(_ card: PokemonCard, among variants: [PokemonCard]) -> String {
+        if variants.count > 1, let subtitle = CardPrintingPresentation.railSubtitle(for: card, among: variants) {
+            return subtitle
+        }
+        if let finish = CardPrintingPresentation.finishLabel(for: card) { return finish }
+        return card.foil == nil
+            ? String(localized: "my_collection.filter.finish.regular")
+            : String(localized: "printing.presentation.printing")
+    }
+}
+
+/// Compact market layout: real physical finishes, separate provider
+/// currencies, and a single selected historical series.
 struct CardMarketHeroView<WatchContent: View>: View {
     @Environment(\.appTheme) private var appTheme
     @Environment(\.priceWatchRepository) private var priceWatchRepository
@@ -215,15 +250,20 @@ struct CardMarketHeroView<WatchContent: View>: View {
     let cardTraderOutcome: CardTraderQuoteOutcome?
     let isLoadingPricing: Bool
     let isLoadingCardTrader: Bool
-    /// Real recorded snapshots for this card (all sources); the
-    /// sparkline picks the winning source's homogeneous series.
     let history: [PriceSnapshot]
     var card: PokemonCard?
+    var variants: [PokemonCard] = []
     var cardTraderMapping: CardTraderMapping?
     var marketplacePreferences: MarketplacePreferences = .default
-    /// Catalog the card belongs to; marketplace visibility is
-    /// selected per catalog in Settings.
     var catalog: MarketplaceCatalog = .international
+    var pricingError: String?
+    var cardTraderError: String?
+    var cardTraderAvailable = false
+    var fallbackLanguageCode: String?
+    var historyAvailable = false
+    let onRefresh: () async -> Void
+    let onRefreshCardTrader: () async -> Void
+    let onConfirmCardTrader: (CardTraderMappingCandidate, CardTraderCardReference) async -> Void
     @ViewBuilder let watchContent: () -> WatchContent
 
     @State private var presentedLink: MarketplaceLinkItem?
@@ -232,533 +272,370 @@ struct CardMarketHeroView<WatchContent: View>: View {
         marketplacePreferences.selection(for: catalog)
     }
 
-    private var summary: CardMarketSummary {
-        CardMarketSummary.make(
-            pricing: pricing, cardTraderOutcome: cardTraderOutcome,
-            selection: selection
-        )
+    private var actualVariants: [PokemonCard] {
+        guard let card else { return [] }
+        let identity = CardPrintingIdentity(card: card)
+        var seen = Set<String>()
+        return ([card] + variants).filter {
+            CardPrintingIdentity(card: $0) == identity && seen.insert($0.identity.variantID).inserted
+        }
     }
 
-    /// Skeleton only while nothing real is on screen yet; a refresh
-    /// keeps the loaded hero visible (shimmer rule).
-    private var isInitialLoading: Bool {
-        (isLoadingPricing
-            || (selection.isCardTraderEnabled && isLoadingCardTrader))
-            && summary.offers.isEmpty
-            && pricing == nil
-            && cardTraderOutcome == nil
+    private var projection: CardMarketPrintingProjection? {
+        card.map { CardMarketPrintingProjection(card: $0, variants: actualVariants) }
+    }
+
+    private var rows: [CardMarketPrintingProjection.Row] {
+        projection?.rows(from: pricing, selection: selection) ?? []
+    }
+
+    private var quote: CardTraderQuote? {
+        guard selection.isCardTraderEnabled, case let .quote(value) = cardTraderOutcome,
+              value.condition == marketplacePreferences.minimumCondition.cardTraderCondition,
+              value.languageCode == (marketplacePreferences.primaryLanguageCode ?? fallbackLanguageCode),
+              !isLoadingCardTrader, cardTraderError == nil else { return nil }
+        let age = Date.now.timeIntervalSince(value.fetchedAt)
+        guard age >= 0, age <= CardTraderQuote.deviceCacheTTL else { return nil }
+        return value
     }
 
     var body: some View {
-        PTLCardContainer {
-            VStack(alignment: .leading, spacing: PTLSpacing.md) {
-                if isInitialLoading {
-                    heroSkeleton
-                } else {
-                    heroContent
+        VStack(alignment: .leading, spacing: PTLSpacing.md) {
+            finishSummary
+                .accessibilityIdentifier("cardDetail.marketHero")
+            ForEach(actualVariants, id: \.identity.variantID) { printing in
+                let entries = rows.filter { $0.card.identity.variantID == printing.identity.variantID }
+                if entries.contains(where: { $0.entry.market == .cardmarket })
+                    || (printing.identity.variantID == card?.identity.variantID && selection.hasAnyEnabled) {
+                    marketplaceCard(printing, entries: entries)
                 }
-                // The threshold watches marketplace prices: with both
-                // marketplaces disabled there is nothing to watch, so
-                // it hides. With one still enabled it stays; making
-                // watchlist evaluation respect a single disabled
-                // source is gated in the watchlist evaluation.
-                if priceWatchRepository != nil,
-                   selection.hasAnyEnabled {
-                    Divider()
+            }
+            if historyAvailable {
+                CardMarketHistorySection(
+                    snapshots: projection?.history(from: history, selection: selection) ?? [],
+                    variants: actualVariants, selectedCard: card
+                )
+            }
+            tcgPlayerSection
+            sourceNote
+            if priceWatchRepository != nil, selection.hasAnyEnabled {
+                PTLCardContainer {
                     VStack(alignment: .leading, spacing: PTLSpacing.sm) {
                         Label(L10n.CardDetail.watchThresholdTitle, systemImage: "bell")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(appTheme.palette.textPrimary)
+                            .font(.headline)
                         watchContent()
                     }
                 }
             }
-        }
-        .accessibilityIdentifier("cardDetail.marketHero")
-    }
-
-    // MARK: - Hero
-
-    @ViewBuilder
-    private var heroContent: some View {
-        if let best = summary.best {
-            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
-                Text(L10n.CardDetail.bestPrice)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    .textCase(.uppercase)
-                HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.sm) {
-                    Text(best.amount, format: .currency(code: best.currencyCode))
-                        .font(PTLTypography.metric)
-                        .monospacedDigit()
-                        .foregroundStyle(appTheme.palette.textPrimary)
-                    bestBadge
-                }
-                Text(verbatim: bestCaption(best))
-                    .font(.footnote)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(verbatim: bestAccessibilityLabel(best)))
-        } else {
-            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                Text(L10n.CardDetail.bestPrice)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    .textCase(.uppercase)
-                Text(verbatim: "—")
-                    .font(PTLTypography.metric)
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                Text(selection.hasAnyEnabled
-                    ? L10n.CardDetail.noPriceHint
-                    : L10n.CardDetail.marketplacesDisabledHint)
+            if let pricingError {
+                Label(pricingError, systemImage: "wifi.exclamationmark")
                     .font(.footnote)
                     .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
-        sourceChips
-        marketplaceLinks
-        if let best = summary.best {
-            sparklineSection(for: best)
-            comparisonRows(best: best)
+        .sheet(item: $presentedLink) { link in
+            MarketplaceSafariView(url: link.url)
+                .ignoresSafeArea()
         }
     }
 
-    private var bestBadge: some View {
-        Text(L10n.CardDetail.bestBadge)
-            .font(.caption.weight(.bold))
-            .foregroundStyle(appTheme.palette.accentText)
-            .padding(.horizontal, PTLSpacing.xs)
-            .padding(.vertical, PTLSpacing.xxs)
-            .background(appTheme.palette.accentSoft, in: Capsule())
-    }
+    // MARK: - Selected finish and actual minima
 
-    private func bestCaption(_ best: CardMarketOffer) -> String {
-        var parts = [best.source.title]
-        if let variant = best.variantLabel, !variant.isEmpty {
-            parts.append(variant)
-        }
-        if best.source == .cardmarket {
-            parts.append(cacheCaption(best.updatedAt))
-        } else if let updatedAt = best.updatedAt {
-            parts.append(updatedAt.formatted(date: .abbreviated, time: .shortened))
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    private func bestAccessibilityLabel(_ best: CardMarketOffer) -> String {
-        "\(L10n.CardDetail.bestPrice): "
-            + "\(best.amount.formatted(.currency(code: best.currencyCode))) "
-            + "(\(bestCaption(best)))"
-    }
-
-    private func cacheCaption(_ date: Date?) -> String {
-        guard let date else { return L10n.CardDetail.cacheLabel }
-        return L10n.CardDetail.cacheAt(
-            date.formatted(date: .abbreviated, time: .omitted)
-        )
-    }
-
-    // MARK: - Source chips
-
-    private var sourceChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: PTLSpacing.xs) {
-                ForEach(CardMarketSource.allCases, id: \.self) { source in
-                    if showsChip(for: source) {
-                        sourceChip(source)
-                    }
+    private var finishSummary: some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+            if let card {
+                HStack(alignment: .firstTextBaseline, spacing: PTLSpacing.xs) {
+                    Label(CardMarketHeroFinish.label(card, among: actualVariants), systemImage: "sparkles")
+                        .font(.headline)
+                        .accessibilityIdentifier("cardDetail.market.finish")
+                    Spacer(minLength: PTLSpacing.xs)
+                    Text(actualVariants.count == 1
+                         ? String(localized: "card_detail.market.finish_one")
+                         : String(format: String(localized: "card_detail.market.finish_count"), actualVariants.count))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.textSecondary)
+                        .textCase(.uppercase)
                 }
             }
-        }
-        .accessibilityIdentifier("cardDetail.marketHero.chips")
-    }
-
-    private func showsChip(for source: CardMarketSource) -> Bool {
-        switch source {
-        case .cardTraderZero:
-            // Hidden when the marketplace is disabled in Settings.
-            // Otherwise shown whenever the lookup ran (or is
-            // running): its state — price, inactive, no offers — is
-            // part of the honest picture. Absent only when never
-            // queried.
-            return selection.isCardTraderEnabled
-                && (cardTraderOutcome != nil || isLoadingCardTrader)
-        case .cardmarket:
-            return selection.isCardmarketEnabled
-                && (summary.offer(for: source) != nil
-                    || (pricing?.entries.contains { $0.market == .cardmarket }
-                        ?? false))
-        case .tcgPlayer:
-            return summary.offer(for: source) != nil
-                || (pricing?.entries.contains { $0.market == .tcgPlayer }
-                    ?? false)
-        }
-    }
-
-    // MARK: - Marketplace browser links
-
-    @ViewBuilder
-    private var marketplaceLinks: some View {
-        let links = card.map { currentCard in
-            selection.enabledMarketplaces.compactMap {
-                MarketplacePrintingLink(
-                    marketplace: $0, card: currentCard, pricing: pricing,
-                    cardTraderMapping: cardTraderMapping, preferences: marketplacePreferences
-                )
-            }
-        } ?? []
-        if !links.isEmpty {
-            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-                Text(marketplacePreferences.linkOpening == .inApp
-                    ? L10n.CardDetail.openInApp
-                    : L10n.CardDetail.openInBrowser)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                    .textCase(.uppercase)
+            let cm = rows.first { $0.card.identity.variantID == card?.identity.variantID
+                && $0.entry.market == .cardmarket && CardMarketPrintingProjection.positive($0.entry.low) != nil }
+            let ct = quote?.minimumZeroPriceEUR
+            let tcg = rows.first { $0.card.identity.variantID == card?.identity.variantID
+                && $0.entry.market == .tcgPlayer && CardMarketPrintingProjection.positive($0.entry.low) != nil }
+            if cm != nil || ct != nil {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: PTLSpacing.sm) {
-                        ForEach(links) { marketplaceLink($0) }
+                    HStack(alignment: .top, spacing: PTLSpacing.md) {
+                        minimumTiles(cardmarket: cm?.entry, cardTrader: ct)
                     }
                     VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                        ForEach(links) { marketplaceLink($0) }
+                        minimumTiles(cardmarket: cm?.entry, cardTrader: ct)
                     }
                 }
-            }
-            .accessibilityIdentifier("cardDetail.marketHero.marketplaceLinks")
-            .sheet(item: $presentedLink) { link in
-                MarketplaceSafariView(url: link.url)
-                    .ignoresSafeArea()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func marketplaceLink(_ link: MarketplacePrintingLink) -> some View {
-        let name = link.marketplace.displayName
-        let label = Label(
-            link.kind == .exactProduct ? L10n.CardDetail.openOnMarketplace(name) : L10n.CardDetail.searchOnMarketplace(name),
-            systemImage: "arrow.up.right.square"
-        )
-        .font(.subheadline.weight(.semibold))
-        Group {
-            switch marketplacePreferences.linkOpening {
-            case .browser:
-                Link(destination: link.url) { label }
-            case .inApp:
-                Button {
-                    presentedLink = MarketplaceLinkItem(
-                        marketplace: link.marketplace, url: link.url
-                    )
-                } label: {
-                    label
-                }
-            }
-        }
-        .buttonStyle(.bordered)
-        .accessibilityIdentifier(
-            "cardDetail.marketHero.open.\(link.marketplace.rawValue)"
-        )
-    }
-
-    private func sourceChip(_ source: CardMarketSource) -> some View {
-        let isBest = summary.best?.source == source
-        return HStack(spacing: PTLSpacing.xs) {
-            Image(systemName: source.systemImage)
-                .font(.caption.weight(.semibold))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: chipTitle(source))
-                    .font(.caption.weight(.semibold))
-                Text(verbatim: chipDetail(source))
-                    .font(.caption2.monospacedDigit())
-            }
-            if isBest {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.caption.weight(.semibold))
-            }
-        }
-        .foregroundStyle(
-            isBest ? appTheme.palette.accentText : appTheme.palette.textSecondary
-        )
-        .padding(.horizontal, PTLSpacing.sm)
-        .padding(.vertical, PTLSpacing.xs)
-        .background(
-            isBest ? appTheme.palette.accentSoft : appTheme.palette.tint,
-            in: Capsule()
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            Text(verbatim: "\(chipTitle(source)): \(chipDetail(source))")
-        )
-    }
-
-    private func chipTitle(_ source: CardMarketSource) -> String {
-        source == .cardmarket
-            ? "\(source.title) · \(L10n.CardDetail.cacheLabel)"
-            : source.title
-    }
-
-    private func chipDetail(_ source: CardMarketSource) -> String {
-        if let offer = summary.offer(for: source) {
-            var detail = offer.amount.formatted(
-                .currency(code: offer.currencyCode)
-            )
-            if let variant = offer.variantLabel, !variant.isEmpty {
-                detail += " · \(variant)"
-            }
-            if source == .cardmarket, let updatedAt = offer.updatedAt {
-                detail += " · \(updatedAt.formatted(date: .abbreviated, time: .omitted))"
-            }
-            return detail
-        }
-        switch source {
-        case .cardTraderZero:
-            if isLoadingCardTrader { return L10n.CardDetail.sourceLoading }
-            switch cardTraderOutcome {
-            case .disabled?, .noToken?:
-                return L10n.CardDetail.sourceInactive
-            case .needsConfirmation?:
-                return L10n.CardDetail.sourceNeedsConfirmation
-            case .mappingNotFound?:
-                return L10n.CardDetail.sourceNotFound
-            case .quote?:
-                return L10n.CardDetail.sourceNoOffers
-            case nil:
-                return L10n.CardDetail.sourceUnavailable
-            }
-        case .cardmarket, .tcgPlayer:
-            return L10n.CardDetail.sourceUnavailable
-        }
-    }
-
-    // MARK: - Sparkline (real snapshots only)
-
-    /// Homogeneous series of the winning source with the most real
-    /// points. Zero amounts are dropped: they were never prices.
-    private func historySeries(
-        for best: CardMarketOffer
-    ) -> DeepCollectionUseCase.PriceSeriesStats? {
-        let usable = history.filter {
-            $0.source == best.source.snapshotSource
-                && $0.currencyCode.uppercased() == best.currencyCode.uppercased()
-                && $0.amount.isFinite && $0.amount > 0
-        }
-        let series = DeepCollectionUseCase().priceSeries(snapshots: usable)
-        // Prefer the winning printing's own series (e.g. holo) over
-        // a longer series recorded for another variant.
-        let matching = series.filter { $0.variantLabel == best.variantLabel }
-        return (matching.isEmpty ? series : matching)
-            .max { $0.points.count < $1.points.count }
-    }
-
-    @ViewBuilder
-    private func sparklineSection(for best: CardMarketOffer) -> some View {
-        let series = historySeries(for: best)
-        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
-            if let series, series.points.count >= 2,
-               let first = series.first, let last = series.last {
-                sparkline(series)
-                HStack(spacing: PTLSpacing.sm) {
-                    Text(L10n.CardDetail.historyPoints(series.points.count))
-                        .font(.caption)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                    Spacer()
-                    if let change = series.change,
-                       let percent = series.changePercent {
-                        Text(verbatim: historyChangeText(
-                            change: change, percent: percent,
-                            currencyCode: best.currencyCode, since: first.capturedAt
-                        ))
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(
-                            change <= 0 ? appTheme.palette.successText : appTheme.palette.danger
-                        )
-                    }
-                    Text(verbatim: last.capturedAt.formatted(
-                        date: .abbreviated, time: .omitted
-                    ))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(appTheme.palette.textSecondary)
-                }
-            } else if let point = series?.points.first {
-                Text(L10n.CardDetail.historySinglePoint(
-                    point.capturedAt.formatted(date: .abbreviated, time: .omitted)
-                ))
-                .font(.caption)
-                .foregroundStyle(appTheme.palette.textSecondary)
+            } else if let tcg, let amount = CardMarketPrintingProjection.positive(tcg.entry.low) {
+                minimumTile(title: "TCGplayer", amount: amount, currency: tcg.entry.currencyCode)
             } else {
-                Text(L10n.CardDetail.historyNone)
-                .font(.caption)
-                .foregroundStyle(appTheme.palette.textSecondary)
+                Text(isLoadingPricing || isLoadingCardTrader ? L10n.CardDetail.pricesLoading : L10n.CardDetail.noPriceHint)
+                    .font(.subheadline)
+                    .foregroundStyle(appTheme.palette.textSecondary)
             }
         }
-        .accessibilityIdentifier("cardDetail.marketHero.sparkline")
     }
-
-    private func sparkline(
-        _ series: DeepCollectionUseCase.PriceSeriesStats
-    ) -> some View {
-        Chart(series.points) { point in
-            LineMark(
-                x: .value("date", point.capturedAt),
-                y: .value("amount", point.amount)
-            )
-            .foregroundStyle(appTheme.palette.accent)
-            .interpolationMethod(.monotone)
-            if point.id == series.points.last?.id {
-                PointMark(
-                    x: .value("date", point.capturedAt),
-                    y: .value("amount", point.amount)
-                )
-                .foregroundStyle(appTheme.palette.accent)
-            }
-        }
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartYScale(domain: sparklineDomain(series))
-        .frame(height: 56)
-        .accessibilityLabel(Text(L10n.CardDetail.historyChartLabel))
-        .accessibilityValue(Text(verbatim: sparklineAccessibilityValue(series)))
-    }
-
-    /// Padded domain so a flat series still renders as a line, not
-    /// a collapsed axis. Padding is display-only, never data.
-    private func sparklineDomain(
-        _ series: DeepCollectionUseCase.PriceSeriesStats
-    ) -> ClosedRange<Double> {
-        let amounts = series.points.map(\.amount)
-        let low = amounts.min() ?? 0
-        let high = amounts.max() ?? low
-        let pad = max((high - low) * 0.15, high * 0.02, 0.01)
-        return (low - pad) ... (high + pad)
-    }
-
-    private func sparklineAccessibilityValue(
-        _ series: DeepCollectionUseCase.PriceSeriesStats
-    ) -> String {
-        guard let first = series.first, let last = series.last else { return "" }
-        let firstText = first.amount.formatted(.currency(code: series.currencyCode))
-        let lastText = last.amount.formatted(.currency(code: series.currencyCode))
-        return "\(firstText) → \(lastText), "
-            + L10n.CardDetail.historyPoints(series.points.count)
-    }
-
-    private func historyChangeText(
-        change: Double, percent: Double, currencyCode: String, since: Date
-    ) -> String {
-        let sign = change > 0 ? "+" : ""
-        let amount = change.formatted(.currency(code: currencyCode))
-        let percentText = percent.formatted(
-            .number.precision(.fractionLength(1)).sign(strategy: .always())
-        )
-        return L10n.CardDetail.historyChange(
-            amount: "\(sign)\(amount)", percent: percentText,
-            date: since.formatted(date: .abbreviated, time: .omitted)
-        )
-    }
-
-    // MARK: - Comparison
 
     @ViewBuilder
-    private func comparisonRows(best: CardMarketOffer) -> some View {
-        if summary.offers.count > 1 {
-            Divider()
-            VStack(spacing: PTLSpacing.xs) {
-                ForEach(summary.offers) { offer in
-                    comparisonRow(offer, best: best)
-                }
-            }
-            .accessibilityIdentifier("cardDetail.marketHero.comparison")
+    private func minimumTiles(cardmarket: CardPriceEntry?, cardTrader: Double?) -> some View {
+        if let cardmarket, let amount = CardMarketPrintingProjection.positive(cardmarket.low) {
+            minimumTile(title: String(localized: "card_detail.market.cardmarket_min"),
+                        amount: amount, currency: cardmarket.currencyCode)
+        }
+        if let cardTrader = CardMarketPrintingProjection.positive(cardTrader) {
+            if cardmarket != nil { Divider().frame(height: 40) }
+            minimumTile(title: "CardTrader Zero", amount: cardTrader, currency: "EUR")
         }
     }
 
-    private func comparisonRow(
-        _ offer: CardMarketOffer, best: CardMarketOffer
-    ) -> some View {
-        HStack(spacing: PTLSpacing.sm) {
-            Image(systemName: offer.source.systemImage)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(
-                    offer.id == best.id
-                        ? appTheme.palette.accentText
-                        : appTheme.palette.textSecondary
-                )
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: chipTitle(offer.source))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(appTheme.palette.textPrimary)
-                if let variant = offer.variantLabel, !variant.isEmpty {
-                    Text(verbatim: variant)
-                        .font(.caption)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                }
-            }
-            Spacer()
-            if offer.id == best.id {
-                bestBadge
-            } else if let delta = summary.delta(of: offer), delta > 0 {
-                Text(L10n.CardDetail.vsBest(
-                    "+\(delta.formatted(.currency(code: offer.currencyCode)))"
-                ))
-                .font(.caption.monospacedDigit())
+    private func minimumTile(title: String, amount: Double, currency: String) -> some View {
+        VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+            Text(title)
+                .font(.caption.weight(.medium))
                 .foregroundStyle(appTheme.palette.textSecondary)
-            }
-            Text(offer.amount, format: .currency(code: offer.currencyCode))
-                .font(.subheadline.weight(.semibold).monospacedDigit())
+            Text(amount, format: .currency(code: currency))
+                .font(.title2.weight(.bold).monospacedDigit())
                 .foregroundStyle(appTheme.palette.textPrimary)
         }
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Loading skeleton
+    // MARK: - Provider tables and links
 
-    private var heroSkeleton: some View {
-        VStack(alignment: .leading, spacing: PTLSpacing.md) {
-            skeletonBlock(width: 110, height: 12)
-            skeletonBlock(width: 170, height: 40)
-            HStack(spacing: PTLSpacing.xs) {
-                skeletonBlock(width: 150, height: 38, cornerRadius: PTLCornerRadius.pill)
-                skeletonBlock(width: 170, height: 38, cornerRadius: PTLCornerRadius.pill)
+    private func marketplaceCard(_ printing: PokemonCard, entries: [CardMarketPrintingProjection.Row]) -> some View {
+        let isSelected = printing.identity.variantID == card?.identity.variantID
+        let cardmarket = entries.filter { $0.entry.market == .cardmarket }
+        return PTLCardContainer {
+            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                if !isSelected {
+                    Text(CardMarketHeroFinish.label(printing, among: actualVariants))
+                        .font(.headline)
+                }
+                if selection.isCardmarketEnabled, isSelected || !cardmarket.isEmpty {
+                    if cardmarket.isEmpty {
+                        providerHeader(.cardmarket, currency: "EUR", printing: printing)
+                        Text(isLoadingPricing ? L10n.CardDetail.pricesLoading : L10n.CardDetail.noPrices)
+                            .font(.caption)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                    } else {
+                        ForEach(cardmarket) { row in
+                            providerHeader(.cardmarket, currency: row.entry.currencyCode, printing: printing)
+                            CardPriceMetricTable(entry: row.entry)
+                        }
+                    }
+                }
+                if isSelected && selection.isCardTraderEnabled {
+                    if selection.isCardmarketEnabled { Divider() }
+                    providerHeader(.cardTraderZero, currency: "EUR", printing: printing)
+                    if let quote, let amount = CardMarketPrintingProjection.positive(quote.minimumZeroPriceEUR) {
+                        CardMarketMetricRow(title: String(localized: "card_detail.market.minimum_offer"),
+                                            amount: amount, currency: "EUR")
+                        Text([quote.languageCode.uppercased(), L10n.CardTrader.conditionLabel(quote.condition),
+                              quote.fetchedAt.formatted(date: .abbreviated, time: .shortened)]
+                            .joined(separator: " · "))
+                            .font(.caption)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                    } else {
+                        Text(isLoadingCardTrader ? L10n.CardDetail.pricesLoading : L10n.CardDetail.noPrices)
+                            .font(.caption)
+                            .foregroundStyle(appTheme.palette.textSecondary)
+                    }
+                    if cardTraderAvailable {
+                        // Retain original diagnostics, refresh, match-confirmation
+                        // and offer counts without taking over the compact card.
+                        if case .needsConfirmation? = cardTraderOutcome {
+                            quoteDetails
+                        } else {
+                            DisclosureGroup(String(localized: "card_detail.market.more_details")) {
+                                quoteDetails
+                                    .padding(.top, PTLSpacing.xs)
+                            }
+                            .font(.caption.weight(.medium))
+                        }
+                    }
+                }
             }
-            skeletonBlock(width: nil, height: 56)
         }
-        .accessibilityLabel(Text(L10n.CardDetail.pricesLoading))
-        .accessibilityIdentifier("cardDetail.marketHero.loading")
     }
 
-    private func skeletonBlock(
-        width: CGFloat?, height: CGFloat,
-        cornerRadius: CGFloat = PTLCornerRadius.sm
-    ) -> some View {
-        RoundedRectangle(cornerRadius: cornerRadius)
-            .fill(appTheme.palette.surfaceMuted)
-            .frame(width: width, height: height)
-            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
-            .ptlShimmer()
+    private var quoteDetails: some View {
+        CardTraderQuoteView(
+            outcome: cardTraderOutcome, isLoading: isLoadingCardTrader,
+            errorMessage: cardTraderError,
+            onRefresh: onRefreshCardTrader, onConfirm: onConfirmCardTrader
+        )
+    }
+
+    @ViewBuilder
+    private func providerHeader(_ source: CardMarketSource, currency: String, printing: PokemonCard) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: PTLSpacing.xs) {
+                providerTitle(source, currency: currency)
+                Spacer(minLength: PTLSpacing.xs)
+                providerLink(source, printing: printing)
+            }
+            VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                providerTitle(source, currency: currency)
+                providerLink(source, printing: printing)
+            }
+        }
+    }
+
+    private func providerTitle(_ source: CardMarketSource, currency: String) -> some View {
+        HStack(spacing: PTLSpacing.xxs) {
+            MarketplaceBrandTitle(source: source)
+            Text(currency)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(appTheme.palette.textSecondary)
+                .padding(.horizontal, PTLSpacing.xs)
+                .padding(.vertical, PTLSpacing.xxs)
+                .background(appTheme.palette.border.opacity(0.35), in: Capsule())
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func providerLink(_ source: CardMarketSource, printing: PokemonCard) -> some View {
+        let marketplace: MarketplaceSearch = source == .cardmarket ? .cardmarket : .cardTrader
+        if let link = MarketplacePrintingLink(
+            marketplace: marketplace, card: printing, pricing: pricing,
+            cardTraderMapping: printing.identity.variantID == card?.identity.variantID ? cardTraderMapping : nil,
+            preferences: marketplacePreferences
+        ) {
+            let label = HStack(spacing: PTLSpacing.xxs) {
+                Text(link.kind == .exactProduct
+                    ? String(localized: "card_detail.market.open")
+                    : String(localized: "card_detail.market.search"))
+                Image(systemName: "arrow.up.right")
+            }
+            .font(.caption.weight(.semibold))
+            Group {
+                if marketplacePreferences.linkOpening == .browser {
+                    Link(destination: link.url) { label }
+                } else {
+                    Button {
+                        presentedLink = MarketplaceLinkItem(marketplace: marketplace, url: link.url)
+                    } label: { label }
+                }
+            }
+            .buttonStyle(.glass)
+            .accessibilityLabel(link.kind == .exactProduct
+                                ? L10n.CardDetail.openOnMarketplace(marketplace.displayName)
+                                : L10n.CardDetail.searchOnMarketplace(marketplace.displayName))
+            .accessibilityIdentifier("cardDetail.marketHero.open.\(marketplace.rawValue)")
+        }
+    }
+
+    @ViewBuilder
+    private var tcgPlayerSection: some View {
+        let entries = rows.filter { $0.entry.market == .tcgPlayer }
+        if !entries.isEmpty {
+            ForEach(entries) { row in
+                PTLCardContainer {
+                    DisclosureGroup {
+                        CardPriceMetricTable(entry: row.entry)
+                            .padding(.top, PTLSpacing.xs)
+                    } label: {
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: PTLSpacing.xxs) {
+                                Text("TCGplayer · " + row.entry.currencyCode)
+                                    .font(.subheadline.weight(.semibold))
+                                if actualVariants.count > 1 {
+                                    Text(CardMarketHeroFinish.label(row.card, among: actualVariants))
+                                        .font(.caption)
+                                        .foregroundStyle(appTheme.palette.textSecondary)
+                                }
+                            }
+                            Spacer(minLength: PTLSpacing.xs)
+                            if let amount = CardMarketPrintingProjection.positive(row.entry.marketPrice)
+                                ?? CardMarketPrintingProjection.positive(row.entry.low) {
+                                Text(amount, format: .currency(code: row.entry.currencyCode))
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var sourceNote: some View {
+        HStack(alignment: .top, spacing: PTLSpacing.sm) {
+            Text(L10n.CardDetail.pricingScope)
+                .font(.caption)
+                .foregroundStyle(appTheme.palette.textSecondary)
+            Spacer(minLength: PTLSpacing.xs)
+            if isLoadingPricing {
+                ProgressView()
+            } else {
+                Button {
+                    Task { await onRefresh() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.glass)
+                .accessibilityLabel(L10n.CardDetail.refreshPrices)
+            }
+        }
+    }
+}
+
+/// Optional original brand resources retrieved explicitly by
+/// scripts/fetch-marketplace-logos.sh. Fresh/offline builds work without
+/// them and show the full accessible source name instead.
+private struct MarketplaceBrandTitle: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appTheme) private var appTheme
+    let source: CardMarketSource
+
+    var body: some View {
+        HStack(spacing: PTLSpacing.xxs) {
+            if let image = UIImage(named: assetName) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: source == .cardmarket ? 112 : 108, height: 22)
+                    .padding(source == .cardTraderZero && colorScheme == .light ? PTLSpacing.xxs : 0)
+                    .background(brandContrast, in: RoundedRectangle(cornerRadius: 4))
+                    .accessibilityHidden(true)
+                if source == .cardTraderZero {
+                    Text(verbatim: "Zero")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(appTheme.palette.accentText)
+                }
+            } else {
+                Text(source.title)
+                    .font(.subheadline.weight(.semibold))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(source.title)
+    }
+
+    private var brandContrast: Color {
+        source == .cardTraderZero && colorScheme == .light
+            ? Color(red: 0.06, green: 0.08, blue: 0.13) : .clear
+    }
+
+    private var assetName: String {
+        source == .cardmarket
+            ? (colorScheme == .dark ? "MarketplaceCardmarketWhite" : "MarketplaceCardmarketBlack")
+            : "MarketplaceCardTraderDark"
     }
 }
 
 #Preview {
     CardMarketHeroView(
-        pricing: CardPricing(
-            variantID: "sv1-1_it-IT", language: .appDefault, sourceProvider: .tcgDex,
-            refreshedAt: "2026-12-19T10:00:00Z",
-            entries: [
-                CardPriceEntry(
-                    market: .cardmarket, currencyCode: "EUR",
-                    updatedAt: "2026-12-19T10:00:00Z",
-                    low: 12.50, average: 15.20, trend: 14.90
-                ),
-                CardPriceEntry(
-                    market: .tcgPlayer, currencyCode: "USD",
-                    low: 13.00, marketPrice: 16.40
-                )
-            ]
-        ),
-        cardTraderOutcome: nil,
-        isLoadingPricing: false,
-        isLoadingCardTrader: false,
-        history: []
+        pricing: nil, cardTraderOutcome: nil, isLoadingPricing: false, isLoadingCardTrader: false,
+        history: [], onRefresh: {}, onRefreshCardTrader: {}, onConfirmCardTrader: { _, _ in }
     ) {
         EmptyView()
     }

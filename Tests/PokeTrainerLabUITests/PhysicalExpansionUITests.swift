@@ -717,6 +717,54 @@ final class PhysicalExpansionUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 10))
     }
 
+    func testCompactMarketUsesRealFinishAndHistoryOnlyInMarket() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(it)"]
+        app.launch()
+        openInternationalSet(app, code: "sv10.5b", query: "BLK")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap(); search.typeText("100")
+        let card = app.descendants(matching: .any)["expansion.card.sv10.5b-100_it-IT"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 20))
+        app.buttons["cardLens.sheet"].tap()
+        let collection = app.buttons["cardLens.tab.collection"]
+        XCTAssertTrue(collection.waitForExistence(timeout: 10))
+        collection.tap()
+        let info = app.scrollViews["cardLens.content.collection"]
+        XCTAssertTrue(info.waitForExistence(timeout: 10))
+        let finish = app.staticTexts["Finitura"]
+        for _ in 0..<12 where !finish.isHittable { info.swipeUp() }
+        XCTAssertTrue(finish.isHittable)
+        XCTAssertFalse(app.staticTexts["Storico prezzi"].exists)
+
+        let market = app.buttons["cardLens.tab.market"]
+        market.tap()
+        let marketScroll = app.scrollViews["cardLens.content.market"]
+        XCTAssertTrue(marketScroll.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Olografica"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.staticTexts["Standard"].exists)
+        XCTAssertFalse(app.staticTexts["holo"].exists)
+        let cardmarket = app.descendants(matching: .any)["cardDetail.marketHero.open.cardmarket"].firstMatch
+        XCTAssertTrue(cardmarket.waitForExistence(timeout: 10))
+        XCTAssertTrue(cardmarket.isHittable)
+        let marketShot = XCTAttachment(screenshot: app.screenshot())
+        marketShot.name = "Mercato Volcarona actual holographic finish"
+        marketShot.lifetime = .keepAlways; add(marketShot)
+        let history = app.staticTexts["Storico prezzi"]
+        for _ in 0..<8 where !history.isHittable { marketScroll.swipeUp() }
+        XCTAssertTrue(history.isHittable)
+        marketScroll.swipeUp()
+        let historyShot = XCTAttachment(screenshot: app.screenshot())
+        historyShot.name = "Mercato dated observation selector"
+        historyShot.lifetime = .keepAlways; add(historyShot)
+        app.buttons["cardLens.closeSheet"].tap()
+        XCTAssertTrue(app.navigationBars["Volcarona"].waitForExistence(timeout: 10))
+    }
+
     func testCompactCardDetailActionsRemainAccessible() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

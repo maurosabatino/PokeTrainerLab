@@ -17,6 +17,10 @@ setup:
 generate:
 	xcodegen generate
 
+.PHONY: marketplace-logos
+marketplace-logos:
+	@scripts/fetch-marketplace-logos.sh
+
 .PHONY: open
 open:
 	open $(PROJECT_NAME).xcodeproj

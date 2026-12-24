@@ -373,17 +373,18 @@ public struct DeepCollectionUseCase: Sendable {
             let source: PriceSnapshotSource
             switch entry.market {
             case .cardmarket:
-                amount = entry.trend ?? entry.average ?? entry.low
+                amount = [entry.trend, entry.average, entry.low].compactMap(CardMarketPrintingProjection.positive).first
                 source = .tcgdexCardmarket
             case .tcgPlayer:
-                amount = entry.marketPrice ?? entry.mid ?? entry.low
+                amount = [entry.marketPrice, entry.mid, entry.low].compactMap(CardMarketPrintingProjection.positive).first
                 source = .tcgdexTCGplayer
             }
-            guard let amount, amount.isFinite, amount >= 0 else { return nil }
+            guard let amount else { return nil }
             return PriceSnapshot(
                 id: snapshotID(
                     variantID: pricing.variantID, source: source,
-                    capturedAt: capturedAt, variantLabel: entry.variant
+                    capturedAt: capturedAt, variantLabel: entry.variant,
+                    currencyCode: entry.currencyCode, languageCode: pricing.language.identifier
                 ),
                 variantID: pricing.variantID, source: source,
                 amount: amount, currencyCode: entry.currencyCode,
@@ -410,7 +411,8 @@ public struct DeepCollectionUseCase: Sendable {
         return PriceSnapshot(
             id: snapshotID(
                 variantID: variantID, source: .cardTraderZero,
-                capturedAt: quote.fetchedAt, variantLabel: condition
+                capturedAt: quote.fetchedAt, variantLabel: condition,
+                currencyCode: "EUR", languageCode: quote.languageCode
             ),
             variantID: variantID, source: .cardTraderZero,
             amount: amount, currencyCode: "EUR",
@@ -421,10 +423,10 @@ public struct DeepCollectionUseCase: Sendable {
 
     private func snapshotID(
         variantID: String, source: PriceSnapshotSource,
-        capturedAt: Date, variantLabel: String?
+        capturedAt: Date, variantLabel: String?, currencyCode: String, languageCode: String?
     ) -> String {
         let day = Int(capturedAt.timeIntervalSince1970 / 86_400)
-        return "\(variantID)|\(source.rawValue)|\(day)|\(variantLabel ?? "")"
+        return "\(variantID)|\(source.rawValue)|\(day)|\(variantLabel ?? "")|\(currencyCode)|\(languageCode ?? "")"
     }
 
     private static func parseISODate(_ value: String) -> Date? {
@@ -440,7 +442,7 @@ public struct DeepCollectionUseCase: Sendable {
         ownerships: [CardOwnership], snapshots: [PriceSnapshot]
     ) -> PriceCoverage {
         var latestByVariant: [String: PriceSnapshot] = [:]
-        for snapshot in snapshots {
+        for snapshot in snapshots where snapshot.amount.isFinite && snapshot.amount > 0 {
             if let current = latestByVariant[snapshot.variantID],
                current.capturedAt >= snapshot.capturedAt {
                 continue
@@ -521,7 +523,7 @@ public struct DeepCollectionUseCase: Sendable {
         let filtered = snapshots.filter {
             (variantID == nil || $0.variantID == variantID)
                 && $0.capturedAt >= cutoff && $0.capturedAt <= now
-                && $0.amount.isFinite && $0.amount >= 0
+                && $0.amount.isFinite && $0.amount > 0
         }
         let grouped = Dictionary(grouping: filtered) { snapshot in
             "\(snapshot.variantID)|\(snapshot.source.rawValue)"

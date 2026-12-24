@@ -43,3 +43,8 @@ graphify-out
 
 # Local third-party Dex audit input and personal backups (never commit)
 /DEX/
+
+# Original marketplace brand assets retrieved explicitly for personal builds.
+/Resources/Assets.xcassets/MarketplaceCardmarketBlack.imageset/
+/Resources/Assets.xcassets/MarketplaceCardmarketWhite.imageset/
+/Resources/Assets.xcassets/MarketplaceCardTraderDark.imageset/

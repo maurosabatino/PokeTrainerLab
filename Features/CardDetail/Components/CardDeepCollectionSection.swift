@@ -1,4 +1,3 @@
-import Charts
 import Foundation
 import Observation
 import PokeTrainerLabDomain
@@ -6,8 +5,7 @@ import SwiftUI
 import PokeTrainerLabDesignSystem
 
 /// v1.1 per-card deep collection: where the copies of each printing
-/// live (split/move/unassign), its ledger history and its dated
-/// price history (table + chart, gaps stay gaps).
+/// live (split/move/unassign), its ledger history and its cost/value summary.
 @Observable
 @MainActor
 final class CardDeepCollectionViewModel {
@@ -164,17 +162,15 @@ final class CardDeepCollectionViewModel {
         }
     }
 
-    func series(
-        range: DeepCollectionUseCase.PriceHistoryRange
-    ) -> [DeepCollectionUseCase.PriceSeriesStats] {
-        useCase.priceSeries(snapshots: snapshots, range: range)
-    }
-
     func costVsValue(
-        ownerships: [CardOwnership]
+        ownerships: [CardOwnership], variants: [PokemonCard]
     ) -> [DeepCollectionUseCase.CostVsValue] {
-        useCase.costVsValue(
-            ledger: ledger, ownerships: ownerships, snapshots: snapshots
+        let verified = variants.first.map {
+            CardMarketPrintingProjection(card: $0, variants: variants)
+                .history(from: snapshots, selection: MarketplaceCatalogSelection())
+        } ?? []
+        return useCase.costVsValue(
+            ledger: ledger, ownerships: ownerships, snapshots: verified
         )
     }
 }
@@ -184,7 +180,6 @@ struct CardDeepCollectionSection: View {
     @State private var viewModel: CardDeepCollectionViewModel
     @State private var assigningVariant: PokemonCard?
     @State private var ledgerVariant: PokemonCard?
-    @State private var priceRange: DeepCollectionUseCase.PriceHistoryRange = .days90
 
     let variants: [PokemonCard]
     let copiesCount: (PokemonCard) -> Int
@@ -213,7 +208,7 @@ struct CardDeepCollectionSection: View {
             VStack(alignment: .leading, spacing: PTLSpacing.lg) {
                 locationsCard
                 ledgerCard
-                priceHistoryCard
+                costVsValueCard
             }
             .task(id: variants.map(\.identity.variantID)) {
                 await viewModel.load(
@@ -412,146 +407,34 @@ struct CardDeepCollectionSection: View {
         }
     }
 
-    private var priceHistoryCard: some View {
-        PTLCardContainer {
-            VStack(alignment: .leading, spacing: PTLSpacing.sm) {
-                Label(L10n.Deep.Prices.history, systemImage: "chart.line.uptrend.xyaxis")
-                    .font(.headline)
-                if viewModel.snapshots.isEmpty {
-                    Text(L10n.Deep.Prices.empty)
-                        .font(.subheadline)
-                        .foregroundStyle(appTheme.palette.textSecondary)
-                } else {
-                    Picker(L10n.Deep.Prices.range, selection: $priceRange) {
-                        ForEach(
-                            DeepCollectionUseCase.PriceHistoryRange.allCases,
-                            id: \.self
-                        ) { range in
-                            Text(L10n.Deep.Prices.rangeLabel(range)).tag(range)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    let series = viewModel.series(range: priceRange)
-                    if series.contains(where: { $0.points.count > 1 }) {
-                        // One line per homogeneous series (source +
-                        // currency + variant/language/condition);
-                        // actual points only, gaps are not bridged
-                        // by interpolation or carry-forward.
-                        Chart {
-                            ForEach(series) { one in
-                                ForEach(one.points) { snapshot in
-                                    LineMark(
-                                        x: .value("Date", snapshot.capturedAt),
-                                        y: .value("Price", snapshot.amount),
-                                        series: .value("Series", one.id)
-                                    )
-                                    .foregroundStyle(by: .value(
-                                        "Source",
-                                        L10n.Deep.Prices.sourceLabel(one.source)
-                                            + " " + one.currencyCode
-                                    ))
-                                    PointMark(
-                                        x: .value("Date", snapshot.capturedAt),
-                                        y: .value("Price", snapshot.amount)
-                                    )
-                                    .foregroundStyle(by: .value(
-                                        "Source",
-                                        L10n.Deep.Prices.sourceLabel(one.source)
-                                            + " " + one.currencyCode
-                                    ))
-                                }
-                            }
-                        }
-                        .frame(height: 160)
-                    }
-                    ForEach(series) { one in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: L10n.Deep.Prices.sourceLabel(one.source)
-                                + " · " + one.currencyCode
-                                + (one.variantLabel.map { " · " + $0 } ?? ""))
-                                .font(.subheadline.weight(.semibold))
-                            if let minimum = one.minimum,
-                               let maximum = one.maximum,
-                               let last = one.last {
-                                Text(L10n.Deep.Prices.stats(
-                                    min: minimum.formatted(
-                                        .currency(code: one.currencyCode)
-                                    ),
-                                    max: maximum.formatted(
-                                        .currency(code: one.currencyCode)
-                                    ),
-                                    change: (one.change ?? 0).formatted(
-                                        .currency(code: one.currencyCode)
-                                    )
-                                ))
-                                .font(.caption.monospacedDigit())
-                                Text(verbatim: last.amount.formatted(
-                                    .currency(code: one.currencyCode)
-                                ) + " · " + last.capturedAt.formatted(
-                                    date: .abbreviated, time: .shortened
-                                ))
-                                .font(.caption)
-                                .foregroundStyle(appTheme.palette.textSecondary)
-                            }
-                            Text(L10n.Deep.Prices.seriesPoints(one.points.count))
-                                .font(.caption2)
-                                .foregroundStyle(appTheme.palette.textSecondary)
-                        }
-                    }
-                    ForEach(viewModel.costVsValue(ownerships: variants.map {
-                        CardOwnership(
-                            variantID: $0.identity.variantID,
-                            copiesCount: copiesCount($0)
-                        )
-                    })) { row in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(L10n.Deep.Prices.costVsValue)
-                                .font(.subheadline.weight(.semibold))
-                            LabeledContent(L10n.Deep.Prices.netCost) {
-                                Text(
-                                    row.netCost,
-                                    format: .currency(code: row.currencyCode)
-                                )
-                                .monospacedDigit()
-                            }
-                            LabeledContent(L10n.Deep.Prices.currentValue) {
-                                Text(
-                                    row.currentValue,
-                                    format: .currency(code: row.currencyCode)
-                                )
-                                .monospacedDigit()
-                            }
-                            LabeledContent(L10n.Deep.Prices.delta) {
-                                Text(
-                                    row.delta,
-                                    format: .currency(code: row.currencyCode)
-                                )
-                                .monospacedDigit()
-                            }
+    @ViewBuilder
+    private var costVsValueCard: some View {
+        let rows = viewModel.costVsValue(ownerships: variants.map {
+            CardOwnership(variantID: $0.identity.variantID, copiesCount: copiesCount($0))
+        }, variants: variants)
+        if !rows.isEmpty {
+            PTLCardContainer {
+                VStack(alignment: .leading, spacing: PTLSpacing.sm) {
+                    Label(L10n.Deep.Prices.costVsValue, systemImage: "wallet.bifold")
+                        .font(.headline)
+                    ForEach(rows) { row in
+                        VStack(alignment: .leading, spacing: PTLSpacing.xs) {
+                            CardMarketMetricRow(title: L10n.Deep.Prices.netCost, amount: row.netCost,
+                                                currency: row.currencyCode)
+                            CardMarketMetricRow(title: L10n.Deep.Prices.currentValue, amount: row.currentValue,
+                                                currency: row.currencyCode)
+                            CardMarketMetricRow(title: L10n.Deep.Prices.delta, amount: row.delta,
+                                                currency: row.currencyCode)
                             if !row.isComplete {
                                 Text(L10n.Deep.Prices.partial)
                                     .font(.caption2)
                                     .foregroundStyle(appTheme.palette.textSecondary)
                             }
                         }
-                        .font(.subheadline)
                     }
-                    Text(L10n.Deep.Prices.cardTraderCacheNote)
-                        .font(.caption)
-                        .foregroundStyle(appTheme.palette.textSecondary)
                 }
             }
         }
-    }
-
-    private func snapshotSubtitle(_ snapshot: PriceSnapshot) -> String {
-        var parts = [snapshot.capturedAt.formatted(
-            date: .abbreviated, time: .shortened
-        )]
-        if let language = snapshot.languageCode { parts.append(language) }
-        if let condition = snapshot.condition { parts.append(condition) }
-        if let variant = snapshot.variantLabel { parts.append(variant) }
-        return parts.joined(separator: " · ")
     }
 }
 
