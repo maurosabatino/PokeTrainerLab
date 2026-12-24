@@ -125,6 +125,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.maurosabatino.poketrainerlab.mac
         PRODUCT_NAME: PokeTrainerLabMac
+        ASSETCATALOG_COMPILER_APPICON_NAME: MacAppIcon
         INFOPLIST_KEY_CFBundleDisplayName: Poké TrainerLab
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.reference
         GENERATE_INFOPLIST_FILE: YES
