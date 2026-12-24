@@ -39,3 +39,6 @@ Il primo avvio apre un database locale dedicato e usa `CatalogSnapshotSeeder.see
 ### Verifica e installazione
 
 Build macOS Debug riuscita. Build iOS QA Release riuscita durante le modifiche condivise; 8 test Domain mirati superati. Il runner UI macOS si avvia ma non esegue il test (ripetuto con arresto della sola sessione di test); la prova interattiva resta da completare. La build locale firmata ad hoc è installata in `~/Applications/Poké TrainerLab.app`, avvio e processo verificati; nessuna installazione iPhone.
+
+- Inspector contestuale: `NavigationSplitView` a due colonne + `.inspector(isPresented:)` nativo. Nessuna colonna a destra senza carta selezionata; chiusura esplicita nella toolbar e nello stesso inspector, selezione azzerata solo alla chiusura o cambio destinazione.
+- Ricerca: il parser SPM condiviso riconosce codice/sigla + numero esatto (ad es. PAR 183, PAR-183, SV04 0183); verificato su iOS QA con Crustle e riutilizzato nel catalogo/editor desktop.

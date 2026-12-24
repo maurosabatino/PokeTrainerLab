@@ -202,7 +202,11 @@ final class MacWorkspaceModel {
         guard let services, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
         let summaries = try await services.cards.cardSummaries(language: .italian)
         let matching = await Task.detached(priority: .userInitiated) {
-            summaries.filter { $0.name.localizedStandardContains(query) || $0.collectorNumber.full == query }.prefix(180).map(\.id)
+            let reference = CardPrintingSearchReference(query)
+            let known = reference.flatMap { candidate in summaries.contains { candidate.matchesSet(code: $0.setCode, abbreviation: $0.setAbbreviation) } ? candidate : nil }
+            return summaries.filter { card in
+                known.map { $0.matches(card) } ?? (card.name.localizedStandardContains(query) || card.collectorNumber.full == query)
+            }.prefix(180).map(\.id)
         }.value
         try Task.checkCancellation()
         let result = try await services.cards.cards(variantIDs: Set(matching), deckLimitIDs: [], functionalCardIDs: [])

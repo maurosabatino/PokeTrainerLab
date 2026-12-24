@@ -112,21 +112,43 @@ struct MacWorkspaceView: View {
         } message: { Text(model.selectionError ?? "") }
     }
 
+    /// Native inspector is independent of the two navigation columns.
+    /// No selected physical/digital card means no third column at all.
+    private var inspectorPresented: Binding<Bool> {
+        Binding(get: { selectedCard != nil || selectedPocket != nil }, set: { visible in
+            if !visible { closeInspector() }
+        })
+    }
+
+    private func closeInspector() {
+        selectedCard = nil
+        selectedPocket = nil
+    }
+
     private var workspace: some View {
         NavigationSplitView {
             sidebar.navigationSplitViewColumnWidth(min: 205, ideal: 255, max: 320)
-        } content: {
-            content.background(theme.palette.background.opacity(0.72)).navigationSplitViewColumnWidth(min: 385, ideal: 740)
         } detail: {
-            inspector.background(theme.palette.background.opacity(0.4)).navigationSplitViewColumnWidth(min: 290, ideal: 340, max: 490)
+            content.background(theme.palette.background.opacity(0.72))
         }
         .navigationSplitViewStyle(.balanced)
+        .inspector(isPresented: inspectorPresented) {
+            inspector
+                .background(theme.palette.background.opacity(0.4))
+                .inspectorColumnWidth(min: 290, ideal: 340, max: 490)
+        }
         .toolbar {
             if destination == .collection {
                 ToolbarItem { Button("Importa Dex", systemImage: "square.and.arrow.down") { pickingImport = true }.disabled(preparingImport) }
             }
             if selectedCard != nil {
                 ToolbarItem { Button { detailOpen = true } label: { Label("Apri dettaglio", systemImage: "arrow.up.left.and.arrow.down.right") } }
+            }
+            if selectedCard != nil || selectedPocket != nil {
+                ToolbarItem {
+                    Button(action: closeInspector) { Label("Chiudi inspector", systemImage: "sidebar.right") }
+                        .help("Chiudi il dettaglio laterale").accessibilityIdentifier("mac.inspector.close")
+                }
             }
         }
     }
@@ -201,13 +223,17 @@ struct MacWorkspaceView: View {
 
     private var filteredCards: [MacPrinting] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reference = CardPrintingSearchReference(term).flatMap { candidate in
+            model.cards.contains { candidate.matchesSet(code: $0.representative.setCode, abbreviation: $0.representative.setAbbreviation) } ? candidate : nil
+        }
         return model.cards.filter { group in
             let card = group.representative
             let owned = group.variants.contains { model.copies($0) > 0 }
             return (ownershipFilter == 0 || (ownershipFilter == 1 ? owned : !owned))
-                && (term.isEmpty || card.name.localizedStandardContains(term)
+                && (reference.map { $0.matches(card) } ?? (term.isEmpty || card.name.localizedStandardContains(term)
                     || card.collectorNumber.full.localizedStandardContains(term)
-                    || card.illustrator?.localizedStandardContains(term) == true)
+                    || card.setAbbreviation.localizedStandardContains(term)
+                    || card.illustrator?.localizedStandardContains(term) == true))
         }
     }
 
@@ -432,7 +458,7 @@ struct MacWorkspaceView: View {
     @ViewBuilder private var inspector: some View {
         if let card = selectedCard {
             MacCardInspector(model: model, selected: card, cardmarket: cardmarketEnabled,
-                             onSelect: { selectedCard = $0 }, onOpen: { detailOpen = true })
+                             onSelect: { selectedCard = $0 }, onOpen: { detailOpen = true }, onClose: closeInspector)
         } else if let card = selectedPocket {
             ScrollView {
                 VStack(alignment: .leading, spacing: 15) {

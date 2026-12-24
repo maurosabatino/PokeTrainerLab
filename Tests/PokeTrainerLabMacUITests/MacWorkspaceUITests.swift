@@ -12,6 +12,7 @@ final class MacWorkspaceUITests: XCTestCase {
         XCTAssertTrue(count.waitForExistence(timeout: 30))
         let firstCard = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "mac.card.")).firstMatch
         XCTAssertTrue(firstCard.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.descendants(matching: .any)["mac.inspector.close"].exists)
         firstCard.click()
         let name = app.descendants(matching: .any)["mac.inspector.cardName"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 15))
@@ -30,5 +31,8 @@ final class MacWorkspaceUITests: XCTestCase {
         app.buttons["Indietro"].firstMatch.click()
         XCTAssertTrue(name.waitForExistence(timeout: 15))
         XCTAssertEqual(name.label, label)
+        app.descendants(matching: .any)["mac.inspector.close"].firstMatch.click()
+        XCTAssertFalse(name.exists)
+        XCTAssertTrue(firstCard.exists)
     }
 }

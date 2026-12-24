@@ -27,6 +27,7 @@ struct MacCardInspector: View {
     let cardmarket: Bool
     let onSelect: (CardSummary) -> Void
     let onOpen: () -> Void
+    let onClose: () -> Void
     @State private var detail: MacWorkspaceModel.Detail?
     @State private var failure: String?
     @State private var tab = MacDetailTab.collection
@@ -42,6 +43,8 @@ struct MacCardInspector: View {
                     Spacer()
                     Button(action: onOpen) { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                         .help("Apri dettaglio completo")
+                    Button(action: onClose) { Image(systemName: "xmark") }
+                        .help("Chiudi inspector")
                 }
                 Picker("Sezione", selection: $tab) {
                     Text("Stampe").tag(MacDetailTab.printings); Text("Collezione").tag(MacDetailTab.collection)
