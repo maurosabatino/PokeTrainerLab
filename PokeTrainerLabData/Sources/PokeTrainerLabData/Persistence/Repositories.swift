@@ -180,7 +180,23 @@ struct GRDBCardRepository: CardRepository {
                 if let language { query = query.filter(Column("language") == language.identifier) }
                 records += try query.fetchAll(db)
             }
-            return try cardResolver.resolve(records, in: db)
+            // The old database can have a null archetype for a verified
+            // printing. The reverse index is bounded by the
+            // requested family IDs; query the existing deck-limit index and
+            // then filter by exact printing identity in RecordMappers.
+            let limits = MalieReprintIndex.deckLimits(for: ids).sorted()
+            for start in stride(from: 0, to: limits.count, by: 400) {
+                let chunk = Array(limits[start..<min(start + 400, limits.count)])
+                var query = PokemonCardRecord
+                    .filter(chunk.contains(Column("deck_limit_id")))
+                    .filter(Column("archetype_id") == nil)
+                    .filter(AnniversaryCatalogAliases.visible)
+                if let language { query = query.filter(Column("language") == language.identifier) }
+                records += try query.fetchAll(db)
+            }
+            return try cardResolver.resolve(records, in: db).filter {
+                $0.identity.archetypeID.map(ids.contains) == true
+            }
         }
     }
 

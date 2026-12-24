@@ -246,6 +246,15 @@
       "size": 147051
     },
     {
+      "bundleName": "malie-historical-reprints-v1.json",
+      "kind": "index",
+      "path": "malie-historical-reprints-v1.json",
+      "schema": "malieReprints",
+      "schemaVersion": 1,
+      "sha256": "73b86a0ac8137f2e71a4ea71b3c09b2cdf166a738f7ed093800edbe327ace986",
+      "size": 8655
+    },
+    {
       "bundleName": "malie-reprints-v1.json",
       "kind": "index",
       "path": "malie-reprints-v1.json",

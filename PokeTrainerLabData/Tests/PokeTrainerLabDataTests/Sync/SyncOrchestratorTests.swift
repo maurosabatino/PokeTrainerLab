@@ -218,7 +218,7 @@ final class SyncOrchestratorTests {
     }
 
     @Test
-    func test_syncCards_enrichesMissingPinnedArchetypeWithoutChangingOwnership() async throws {
+    func test_syncCards_readsMissingPinnedArchetypeWithoutChangingOwnership() async throws {
         let database = try AppDatabase.inMemory()
         let setRepo = try #require(database.cardSetRepository as? GRDBCardSetRepository)
         try await setRepo.upsert([makeSet("30th", language: italian)])
@@ -242,7 +242,8 @@ final class SyncOrchestratorTests {
         let orchestrator = SyncOrchestrator(dataSource: source, database: database)
         let result = await orchestrator.syncCards(setCode: "30th", language: italian)
         #expect(result.failures.isEmpty)
-        #expect(result.cardsUpserted == cards.count)
+        // The warm read resolves the exact family before sync delta comparison.
+        #expect(result.cardsUpserted == 0)
         let refreshed = try await database.cardRepository.card(id: card.id, language: italian)
         #expect(refreshed.identity == card.identity)
         let ownership = try await database.cardOwnershipRepository.ownership(for: card.id)

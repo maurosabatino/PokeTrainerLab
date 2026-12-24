@@ -115,7 +115,12 @@ enum RecordMappers {
                 functionalCardID: record.functionalCardID,
                 deckLimitID: record.deckLimitID,
                 localizedNameKey: record.localizedNameKey,
-                archetypeID: record.archetypeID
+                archetypeID: record.archetypeID ?? MalieReprintIndex.effectiveArchetypeID(
+                    id: record.id, variantID: record.variantID, setCode: record.setCode,
+                    numerator: record.collectorNumberNumerator, deckLimitID: record.deckLimitID,
+                    cardType: record.cardType, sourceProvider: record.sourceProvider,
+                    language: CardLanguage(identifier: record.language)
+                )
             ),
             name: record.name,
             cardType: CardType(rawValue: record.cardType.uppercased()),
@@ -167,7 +172,12 @@ enum RecordMappers {
                 functionalCardID: record.functionalCardID,
                 deckLimitID: record.deckLimitID,
                 localizedNameKey: record.localizedNameKey,
-                archetypeID: record.archetypeID
+                archetypeID: record.archetypeID ?? MalieReprintIndex.effectiveArchetypeID(
+                    id: record.id, variantID: record.variantID, setCode: record.setCode,
+                    numerator: record.collectorNumberNumerator, deckLimitID: record.deckLimitID,
+                    cardType: record.cardType, sourceProvider: record.sourceProvider,
+                    language: CardLanguage(identifier: record.language)
+                )
             ),
             name: record.name,
             cardType: CardType(rawValue: record.cardType.uppercased()),

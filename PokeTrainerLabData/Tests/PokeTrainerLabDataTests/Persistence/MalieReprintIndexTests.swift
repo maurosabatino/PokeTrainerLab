@@ -26,6 +26,72 @@ final class MalieReprintIndexTests {
     }
 
     @Test
+    func testHistoricalFamiliesAreBrowsableInWarmDatabaseWithoutChangingStoredIDs() async throws {
+        let database = try AppDatabase.inMemory()
+        let italian = CardLanguage.appDefault
+        let reader = try CatalogSnapshotReader.bundled()
+        let ultra = ["me01-131", "30th-128", "bw5-102", "bw9-122", "bw10-90", "xy2-99",
+                     "xy6-93", "xy10-113", "sm1-135", "sm1-161", "sm3.5-68",
+                     "swsh9-150", "swsh9-186", "swsh12.5-146"]
+        let boss = ["me01-114", "swsh2-154", "swsh2-189", "swsh2-200",
+                    "swsh4.5-58", "swsh9-132", "swsh11tg-TG24", "swshp-SWSH251"]
+        let expected = ultra + boss
+        var records: [PokemonCardRecord] = []
+        for setCode in Set(expected.compactMap { $0.split(separator: "-").first.map(String.init) }) {
+            let contents = try #require(try reader.readSet(code: setCode, language: italian))
+            for card in contents.cards where expected.contains(card.id.replacingOccurrences(of: "_it-IT", with: "")) {
+                if card.id == "me01-131_it-IT" || card.id == "me01-114_it-IT" {
+                    records.append(RecordMappers.record(from: card))
+                } else {
+                    var legacy = RecordMappers.record(from: card)
+                    legacy.archetypeID = nil
+                    records.append(legacy)
+                }
+            }
+        }
+        #expect(records.count == expected.count)
+        let seededRecords = records
+        try await database.dbWriter.write { db in
+            for record in seededRecords { try record.insert(db) }
+            try RecordMappers.record(from: CardOwnership(variantID: "swsh2-154_it-IT", copiesCount: 3)).insert(db)
+            // Same name and deck-limit key is not enough: this fabricated
+            // printing is absent from the source crosswalk.
+            var unrelated = try #require(seededRecords.first { $0.id == "swsh2-154_it-IT" })
+            unrelated.id = "swsh2-999_it-IT"
+            unrelated.variantID = unrelated.id
+            unrelated.collectorNumberNumerator = "999"
+            try unrelated.insert(db)
+            var historicalConflict = try #require(seededRecords.first { $0.id == "swsh2-189_it-IT" })
+            historicalConflict.id += "__reverse"
+            historicalConflict.variantID = historicalConflict.id
+            historicalConflict.archetypeID = "0x99999999"
+            try historicalConflict.insert(db)
+        }
+        for (family, arc) in [(ultra, "0x506ed292"), (boss, "0xf8c39acd")] {
+            let selected = try await database.cardRepository.card(id: family[0] + "_it-IT", language: italian)
+            let direct = try await database.cardRepository.cards(matchingArchetypeIDs: [arc], language: italian)
+            #expect(Set(direct.map(\.id)) == Set(family.map { $0 + "_it-IT" }))
+            let result = try await FindCatalogPrintingsUseCase().execute(for: selected, in: database.cardRepository)
+            #expect(Set(family.map { $0 + "_it-IT" }).isSubset(of: Set(result.map(\.id))))
+            // Also start from the historical card: inverse navigation must
+            // find the modern anchor and all verified historical siblings.
+            for id in family.dropFirst().prefix(2) {
+                let historical = try await database.cardRepository.card(id: id + "_it-IT", language: italian)
+                #expect(historical.identity.archetypeID == arc)
+                let reverse = try await FindCatalogPrintingsUseCase().execute(for: historical, in: database.cardRepository)
+                #expect(Set(family.map { $0 + "_it-IT" }).isSubset(of: Set(reverse.map(\.id))))
+            }
+        }
+        let stored = try await database.dbWriter.read { db in
+            try PokemonCardRecord.filter(Column("id") == "swsh2-154_it-IT").fetchOne(db)
+        }
+        #expect(stored?.archetypeID == nil)
+        #expect(stored?.deckLimitID == "decklimit_trainer_boss's-orders-(giovanni)")
+        #expect((try await database.cardOwnershipRepository.ownership(for: "swsh2-154_it-IT"))?.copiesCount == 3)
+        #expect(MalieReprintIndex.archetypeID(baseID: "swsh2-154", deckLimitID: "decklimit_trainer_boss's-orders-(giovanni)", language: .japanese) == nil)
+    }
+
+    @Test
     func testNewTCGDexSyncAttachesFamilyToExistingVariantIDs() throws {
         let detail = try JSONDecoder().decode(TCGDexCardDetailDTO.self, from: Data("""
         {"id":"sv08.5-044","localId":"044","name":"Munkidori","category":"Pokemon",

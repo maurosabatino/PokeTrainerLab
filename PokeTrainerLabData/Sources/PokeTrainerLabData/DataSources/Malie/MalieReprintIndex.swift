@@ -12,12 +12,55 @@ enum MalieReprintIndex {
         return entries
     }()
 
+    // Separate generated overlay: regenerating the current Malie export must
+    // not erase historical game evidence. Only trainer rows are included.
+    private static let historical: [String: [String]] = {
+        guard let url = Bundle.module.url(forResource: "malie-historical-reprints-v1", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let values = try? JSONDecoder().decode([String: [String]].self, from: data) else { return [:] }
+        return values.filter { key, row in
+            entries[key] == nil && row.count == 2 && row[0].hasPrefix("decklimit_trainer_")
+        }
+    }()
+
+    private static let deckLimitsByArchetype: [String: Set<String>] = {
+        let verified = entries.values.filter { $0.count == 2 } + Array(historical.values)
+        return Dictionary(grouping: verified, by: { $0[1] })
+            .mapValues { Set($0.map { $0[0] }) }
+    }()
+
+    static func deckLimits(for ids: Set<String>) -> Set<String> {
+        ids.reduce(into: Set<String>()) { result, id in
+            result.formUnion(deckLimitsByArchetype[id] ?? [])
+        }
+    }
+
+    private static func historicalLanguage(_ language: CardLanguage) -> Bool {
+        ["it-IT", "en-US"].contains(language.identifier)
+    }
+
+    // Exact read-time enrichment, never a rewrite of persisted identity or a
+    // blanket name-based merge. Existing Malie evidence supports the normal
+    // international scope; the historical extension only supports IT/EN.
+    static func effectiveArchetypeID(
+        id: String, variantID: String, setCode: String, numerator: String,
+        deckLimitID: String, cardType: String, sourceProvider: String, language: CardLanguage
+    ) -> String? {
+        let base = "\(setCode)-\(numerator)"
+        let qualified = "\(base)_\(language.identifier)"
+        guard id == variantID, sourceProvider == CardSourceProvider.tcgDex.rawValue,
+              !id.contains("__dex_"), deckLimitID.hasPrefix("decklimit_\(cardType)_"),
+              id == qualified || id.hasPrefix(qualified + "__") else { return nil }
+        return archetypeID(baseID: base, deckLimitID: deckLimitID, language: language)
+    }
+
     static func archetypeID(baseID: String, deckLimitID: String, language: CardLanguage) -> String? {
         // International TCGdex records share English canonical metadata.
         // Market-specific catalogs must never adopt international IDs by number.
         guard let languageCode = language.identifier.split(separator: "-").first,
               ["en", "it", "fr", "es", "de", "pt"].contains(String(languageCode)),
-              let row = entries[baseID], row.count == 2, row[0] == deckLimitID else { return nil }
+              let row = entries[baseID] ?? (historicalLanguage(language) ? historical[baseID] : nil),
+              row.count == 2, row[0] == deckLimitID else { return nil }
         return row[1]
     }
 

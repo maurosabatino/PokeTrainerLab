@@ -92,7 +92,8 @@ public struct CatalogResourceManifest: Codable, Equatable, Sendable {
         case ("PokeTrainerLabData", "english-artwork-v1.json"): expected = ("englishArtwork", "overlay")
         case ("PokeTrainerLabData", "localized-artwork-v1.json"): expected = ("localizedArtwork", "overlay")
         case ("PokeTrainerLabData", "catalog-repair-v1.json"): expected = ("catalogRepair", "overlay")
-        case ("PokeTrainerLabData", "malie-reprints-v1.json"): expected = ("malieReprints", "index")
+        case ("PokeTrainerLabData", "malie-reprints-v1.json"),
+             ("PokeTrainerLabData", "malie-historical-reprints-v1.json"): expected = ("malieReprints", "index")
         case ("PokeTrainerLabData", "pocket-catalog-v1.json"): expected = ("pocketCatalog", "scopedSnapshot")
         default:
             if bundle == "PokeTrainerLabData", entry.path == "MalieFinishes/\(entry.bundleName)",

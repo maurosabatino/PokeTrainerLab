@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = 'catalog-resource-manifest-v1.json'
 BUNDLES = ('PokeTrainerLabData', 'PokeTrainerLabDomain')
 SCOPES = {
+    'malie-historical-reprints-v1.json': ('malieReprints', 'index'),
     'malie-reprints-v1.json': ('malieReprints', 'index'),
     'PokedexSpeciesNames.json': ('speciesNames', 'index'),
     'dex-import-crosswalk-v1.json': ('dexCrosswalk', 'index'),
