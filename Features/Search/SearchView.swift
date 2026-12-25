@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
@@ -168,6 +169,9 @@ struct SearchView: View {
             }
             .task(id: viewModel.criteria) { await viewModel.updateResults() }
             .task(id: visibleOwnershipVariantIDs) { await loadOwnership() }
+            .onReceive(NotificationCenter.default.publisher(for: .userDataSyncDidApply).receive(on: DispatchQueue.main)) { _ in
+                Task { await loadOwnership() }
+            }
     }
 
     @ViewBuilder

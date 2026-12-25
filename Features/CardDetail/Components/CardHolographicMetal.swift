@@ -111,7 +111,7 @@ struct CardFullscreenArtwork: View {
                         .boundingRect,
                         .float2(Float(context.uniforms.tiltX), Float(context.uniforms.tiltY)),
                         .float(Float(max(0.40, context.uniforms.intensity))),
-                        .float(Self.opticalMode(profile, patterned: card.foil?.type.hasPrefix("reverse+foil-") == true))
+                        .float(CardOpticalProfile.mode(profile, patterned: card.foil?.type.hasPrefix("reverse+foil-") == true))
                     ))
                 } else {
                     mask.colorEffect(ShaderLibrary.ptlSatinFoilMask(
@@ -127,21 +127,6 @@ struct CardFullscreenArtwork: View {
         .blendMode(.screen)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    /// Original Metal approximations of distinct optical families, not
-    /// shader binaries or code extracted from the game.
-    private static func opticalMode(_ profile: String, patterned: Bool) -> Float {
-        if profile == "FlatSilver" && patterned { return 6 }
-        return switch profile {
-        case "FlatSilver", "Tinsel": 0
-        case "SvHolo", "SwHolo": 1
-        case "Rainbow", "SvUltra", "SvUltraScodix", "RadiantHolo", "SwSecret", "PikachuFoil": 2
-        case "Cosmos", "Celebrations": 3
-        case "SunPillar", "SunBeam", "AngledPillars": 4
-        case "ClassicFoil": 5
-        default: 1
-        }
     }
 
     private func etchLayer(url: URL, reverseMask: URL?, profile: String?) -> some View {

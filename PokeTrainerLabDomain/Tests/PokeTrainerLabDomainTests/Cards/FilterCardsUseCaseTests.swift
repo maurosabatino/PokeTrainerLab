@@ -22,6 +22,33 @@ final class FilterCardsUseCaseTests {
         #expect(ids(filterUseCase.execute(cards: cards, index: index, filter: CardFilter(query: "Fire Spin"))) == ["c1"])
     }
 
+    @Test(arguments: ["PAR 183", "par-183", "SV04 0183", "PAR · 183/182"])
+    func printingReferenceMatchesExactSetAndNumber(query: String) throws {
+        let expected = TestCardFactory.make(.init(id: "sv04-183", name: "Crustle", setCode: "sv04",
+            setAbbreviation: "PAR", collectorNumberFull: "183", collectorNumberNumerator: "183"))
+        let otherNumber = TestCardFactory.make(.init(id: "sv04-1830", name: "Other", setCode: "sv04",
+            setAbbreviation: "PAR", collectorNumberFull: "1830", collectorNumberNumerator: "1830"))
+        let otherSet = TestCardFactory.make(.init(id: "sv03-183", name: "Other", setCode: "sv03",
+            setAbbreviation: "OBF", collectorNumberFull: "183", collectorNumberNumerator: "183"))
+        let cards = [otherNumber, otherSet, expected]
+        let index = indexUseCase.execute(cards: cards)
+        let filter = CardFilter(query: query)
+        #expect(ids(filterUseCase.execute(cards: cards, index: index, filter: filter)) == [expected.id])
+        #expect(filterUseCase.execute(cards: cards, index: index, filter: filter, limit: 1)?.cards == [expected])
+        let grouped = try #require(filterUseCase.executeGrouped(cards: cards, index: index, filter: filter, limit: 10))
+        #expect(grouped.slots.map(\.representative.id) == [expected.id])
+    }
+
+    @Test
+    func unknownSetLikePhrasePreservesTextSearch() {
+        let card = TestCardFactory.make(.init(id: "x", name: "Pokémon", attacks: [
+            CardAttack(name: "Discard 2", text: "Discard 2 cards")
+        ]))
+        let cards = [card]
+        #expect(filterUseCase.execute(cards: cards, index: indexUseCase.execute(cards: cards),
+            filter: .init(query: "Discard 2")) == cards)
+    }
+
     @Test
     func test_cardTypeFilter() {
         let pokemon = TestCardFactory.make(.init(id: "p1", name: "P"))

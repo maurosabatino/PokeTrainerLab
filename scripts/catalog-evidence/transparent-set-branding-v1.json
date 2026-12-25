@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-24",
+  "entries": [
+    {
+      "language": "it-IT",
+      "setCode": "sv05",
+      "name": "Cronoforze",
+      "abbreviation": "TEF",
+      "releaseDate": "2024-03-22",
+      "totalCount": 218,
+      "sourceIdentity": "CardCorpus italian/temporal-forces, TEF IT, 162 printed / 218 actual, logo 32367cf8c6eeae4210748962218036da",
+      "opaqueURL": "https://www.pokemon.com/static-assets/content-assets/cms2-it-it/img/trading-card-game/series/sv_series/sv05/sv05_logo_169_it.png",
+      "preferred": [
+        {
+          "url": "https://img.cardcorpus.com/s1/240/32367cf8c6eeae4210748962218036da.avif",
+          "sha256": "f447a00f9e779a7046d486519966a809ef604945a8c13ba9ae0923f7d71b6135",
+          "assetFile": "sv05.avif",
+          "size": [240, 62],
+          "transparentPixels": 3806,
+          "opaquePixels": 8749
+        }
+      ]
+    },
+    {
+      "language": "it-IT",
+      "setCode": "sv09",
+      "name": "Avventure Insieme",
+      "abbreviation": "JTG",
+      "releaseDate": "2025-03-28",
+      "totalCount": 190,
+      "sourceIdentity": "TCGdex exact locale and set path it/sv/sv09, 159 printed / 190 total",
+      "opaqueURL": "https://www.pokemon.com/static-assets/content-assets/cms2-it-it/img/trading-card-game/series/sv_series/sv09/sv09_logo_169_it.png",
+      "preferred": [
+        {
+          "url": "https://assets.tcgdex.net/it/sv/sv09/logo.webp",
+          "sha256": "d2f8d429bdbf07f68b62b3d0c2cc26760c12085fd5f0d11c653069246fabc53d",
+          "assetFile": "sv09.webp",
+          "size": [445, 180],
+          "transparentPixels": 35559,
+          "opaquePixels": 43025
+        },
+        {
+          "url": "https://assets.tcgdex.net/it/sv/sv09/logo.png",
+          "sha256": "07da65aabc77503464ecfae4d4dff20db7776911b50d552f94b7025ea293e1e6",
+          "assetFile": "sv09.png",
+          "size": [445, 180],
+          "transparentPixels": 35559,
+          "opaquePixels": 43025
+        }
+      ]
+    }
+  ]
+}

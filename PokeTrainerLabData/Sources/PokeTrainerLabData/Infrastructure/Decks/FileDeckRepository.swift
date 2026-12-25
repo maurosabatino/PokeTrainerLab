@@ -56,6 +56,17 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
         try await saveAll([deck])
     }
 
+    public func replace(_ deck: Deck, expected: Deck?) async throws {
+        let envelope = try loadEnvelope()
+        guard envelope.decks.first(where: { $0.id == deck.id }) == expected else {
+            throw DeckRepositoryConflict.changedSinceRead
+        }
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: Self.merging([deck], into: envelope.decks).sorted { $0.name < $1.name },
+            notes: envelope.notes
+        ))
+    }
+
     /// One load, one rewrite for the whole batch. Restore/iCloud
     /// apply used to reload and rewrite the entire archive (plus
     /// `.bak`) per deck: O(n²) in archive size.
@@ -66,6 +77,38 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
             decks: Self.merging(decks, into: envelope.decks).sorted { $0.name < $1.name },
             notes: envelope.notes
         ))
+    }
+
+    /// Actor-isolated compare-and-apply, using the payload the sync pass read.
+    /// A user edit made meanwhile never gets overwritten by a stale pull.
+    func applyCloudDecks(upserts: [Deck], deletes: [Deck.ID], expected: [String: SyncRecordEnvelope]) throws {
+        guard !upserts.isEmpty || !deletes.isEmpty else { return }
+        let envelope = try loadEnvelope()
+        let existing = Dictionary(envelope.decks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for id in Set(upserts.map(\.id) + deletes) {
+            let prior = expected["deck:\(id.uuidString)"]
+            let actual = try existing[id].map { try SyncEnvelopeMapper.envelope(deck: $0, updatedAt: .distantPast).payload }
+            guard actual == (prior?.isTombstone == false ? prior?.payload : nil) else { throw CloudKitSyncConflict.localChanged }
+        }
+        let deleted = Set(deletes)
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: Self.merging(upserts, into: envelope.decks.filter { !deleted.contains($0.id) }).sorted { $0.name < $1.name },
+            notes: envelope.notes?.filter { !deleted.contains($0.deckID) }
+        ))
+    }
+
+    /// One actor-isolated load and write. Unlike saveAll, never overwrites
+    /// an existing local deck; a repeat bootstrap is a no-op.
+    public func insertMissingCloudDecks(_ decks: [Deck]) async throws -> Int {
+        let envelope = try loadEnvelope()
+        var ids = Set(envelope.decks.map(\.id))
+        let missing = decks.filter { ids.insert($0.id).inserted }
+        guard !missing.isEmpty else { return 0 }
+        try saveEnvelope(DeckStorageEnvelope(
+            decks: (envelope.decks + missing).sorted { $0.name < $1.name },
+            notes: envelope.notes
+        ))
+        return missing.count
     }
 
     public func delete(id: Deck.ID) async throws {
@@ -182,5 +225,6 @@ public actor FileDeckRepository: DeckRepository, DeckNoteRepository {
             throw error
         }
         cache.store(envelope, fileURL: archive.fileURL, fileManager: fileManager)
+        NotificationCenter.default.post(name: .userDataLocalArchiveChanged, object: nil)
     }
 }

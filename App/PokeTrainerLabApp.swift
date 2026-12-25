@@ -1,10 +1,12 @@
 import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
+import UIKit
 import PokeTrainerLabDesignSystem
 
 @main
 struct PokeTrainerLabApp: App {
+    @UIApplicationDelegateAdaptor(UserDataPushAppDelegate.self) private var pushDelegate
     @Environment(\.scenePhase) private var scenePhase
     private let startup: Task<AppDependencyContainer, Never>
     @State private var dependencyContainer: AppDependencyContainer?
@@ -117,10 +119,24 @@ struct PokeTrainerLabApp: App {
                 dependencyContainer.logger.error("Cannot resume catalog: \(error)")
             }
         }
+        .task(id: "\(scenePhase)-\(isSyncComplete)") {
+            guard scenePhase == .active, isSyncComplete else { return }
+            pushDelegate.configure(engine: dependencyContainer.userDataSyncEngine)
+            await AutomaticUserDataSync(
+                engine: dependencyContainer.userDataSyncEngine,
+                database: dependencyContainer.database,
+                logger: dependencyContainer.logger
+            ).run()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .userDataSyncStatusChanged).receive(on: DispatchQueue.main)) { _ in
+            pushDelegate.configure(engine: dependencyContainer.userDataSyncEngine)
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active where homeReady: offlineDownloads.becameActive()
-            case .background: Task { await offlineDownloads.enteredBackground() }
+            case .background:
+                pushDelegate.flushBeforeSuspension()
+                Task { await offlineDownloads.enteredBackground() }
             default: break
             }
         }

@@ -7,7 +7,7 @@ extension AppDatabase {
     /// list to decide whether opening the database will migrate it, and a
     /// test asserts the two never drift apart: adding a `registerMigration`
     /// without extending this list fails that test.
-    static let migrationIdentifiers = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"]
+    static let migrationIdentifiers = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9"]
 
     /// Versioned migrator. Every schema change adds a new `registerMigration("vN")`
     /// block; existing blocks are NEVER edited because once a migration is shipped
@@ -23,9 +23,8 @@ extension AppDatabase {
     ///   language has its own localised set row (name, logo, abbreviation, …).
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
-        #if DEBUG
-        migrator.eraseDatabaseOnSchemaChange = true
-        #endif
+        // Debug builds also carry real personal data. Tests that need a
+        // fresh database use inMemory or an explicit disposable archive.
 
         migrator.registerMigration("v1") { db in
             try db.create(table: "series") { table in
@@ -222,6 +221,13 @@ extension AppDatabase {
         migrator.registerMigration("v8") { db in
             try db.alter(table: "card_pricing") { table in
                 table.add(column: "cardtrader_blueprint_ids_json", .text)
+            }
+        }
+
+        migrator.registerMigration("v9") { db in
+            try db.create(table: "catalog_bundle_state") { table in
+                table.primaryKey("id", .text)
+                table.column("revision", .text).notNull()
             }
         }
 

@@ -212,7 +212,7 @@ struct AppDependencyContainer {
                 profile: userProfileRepository
             ),
             stateStore: UserDefaultsUserDataSyncStateStore(),
-            logger: logger
+            logger: logger, ownershipCatalog: ownershipSyncAvailable ? database : nil
         )
     }
 
@@ -228,14 +228,14 @@ struct AppDependencyContainer {
         let prepared = openProductionDatabase(logger: logger)
         // Bundle validation and insertion run on the database writer, before
         // the container exposes repositories or sync can concurrently write.
-        // Existing catalog rows are the atomic idempotent checkpoint.
+        // The catalog revision checkpoint commits atomically with additive public rows.
         do {
-            let seed = try await CatalogSnapshotSeeder.seedBundledIfEmpty(in: prepared.database)
-            if case let .seeded(series, sets, cards, quarantined) = seed {
-                logger.info("Local catalog seeded series=\(series) sets=\(sets) cards=\(cards) quarantine=\(quarantined); live sync remains enabled")
+            let seed = try await CatalogSnapshotSeeder.refreshBundledIfNeeded(in: prepared.database)
+            if case let .merged(revision, series, sets, cards, quarantined) = seed {
+                logger.info("Local catalog baseline revision=\(revision) added series=\(series) sets=\(sets) cards=\(cards) quarantine=\(quarantined); live sync remains enabled")
             }
         } catch {
-            // No partially seeded tables survive a failed transaction; the
+            // No partially merged tables survive a failed transaction; the
             // existing provider sync path remains the fallback.
             logger.warning("Cannot seed local catalog; proceeding with provider sync: \(error)")
         }
@@ -357,6 +357,9 @@ struct AppDependencyContainer {
     /// Wipes every row in the local database (catalog + cards + ownership).
     /// Used by Settings → "Reset database" before triggering a fresh sync.
     func eraseDatabase() async throws {
+        if let engine = userDataSyncEngine as? UserDataSyncEngineImpl {
+            try await engine.prepareForLocalOwnershipReset()
+        }
         try await database.eraseAllRows()
     }
 }

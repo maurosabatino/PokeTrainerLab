@@ -443,6 +443,7 @@ struct RootView: View {
                         try await dependencyContainer.eraseDatabase()
                     } catch {
                         dependencyContainer.logger.error("Database reset failed: \(error)")
+                        return
                     }
                     dependencyContainer.syncStateRepository.resetSync()
                     onResyncRequested()

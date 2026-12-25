@@ -1,3 +1,4 @@
+import PokeTrainerLabData
 import PokeTrainerLabDomain
 import SwiftUI
 import PokeTrainerLabDesignSystem
@@ -92,6 +93,9 @@ struct CardDetailView: View {
             } else {
                 await viewModel.refreshVisibleOwnership()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .userDataSyncDidApply).receive(on: DispatchQueue.main)) { _ in
+            Task { await viewModel.refreshVisibleOwnership() }
         }
         .task(id: viewModel.card?.identity.variantID) {
             guard viewModel.card != nil else { return }

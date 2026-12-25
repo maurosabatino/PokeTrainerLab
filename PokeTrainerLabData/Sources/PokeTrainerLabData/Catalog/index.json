@@ -2403,8 +2403,8 @@
         "entryCount": 1,
         "file": {
           "path": "artwork/international/it-IT/sets/sv05.json",
-          "sha256": "2a3fafabb0a4a26958c1e3f86a2d6179da421e06ca415932ddbf1cb46c69acbb",
-          "size": 453
+          "sha256": "4f584b3b7d690639dbc4cd39b8d2646d7aeb17a5011cec0e717c1e4cdffd7fce",
+          "size": 527
         },
         "language": "it-IT"
       },
@@ -2463,8 +2463,8 @@
         "entryCount": 1,
         "file": {
           "path": "artwork/international/it-IT/sets/sv09.json",
-          "sha256": "162a0acfa2e65047c65e57f43345f9d85e2a36bf611287351cca9f462ecc17db",
-          "size": 453
+          "sha256": "f268d5e5875e1de3958cdd6f3afb52b5cd7711b819a4def9f9195a117997de89",
+          "size": 550
         },
         "language": "it-IT"
       },
@@ -4867,15 +4867,15 @@
     "cardCount": 51257,
     "manifest": {
       "path": "paper/snapshot-manifest-v1.json",
-      "sha256": "18bf36d3691b177c9470af4d99d27908e4492441e629a2b1468e2060f12c949d",
-      "size": 97585
+      "sha256": "765fd7264d6b6d7ac359d7012f789c0caa8493a7a9ca5f048a7fbf8b871757d1",
+      "size": 97560
     },
     "series": {
       "path": "paper/series.json",
       "sha256": "9ec6a3b9651c58fd066386b60e4b16e7a05ae38d571e96b853cdf0b6bffb4570",
       "size": 2202
     },
-    "setCount": 387,
+    "setCount": 388,
     "sets": [
       {
         "cardCount": 12,
@@ -5692,16 +5692,16 @@
       {
         "cardCount": 333,
         "code": "ex7",
-        "coverage": "orphanSetMetadata",
+        "coverage": "atLeastExpected",
         "file": {
           "path": "paper/international/it-IT/sets/ex7.json",
-          "sha256": "f31282573db8a4046f9a8ddc6044a7815c963f2f04183832d51bc0b5af2ded39",
-          "size": 459126
+          "sha256": "80c70b9ba4202ce9d6060cc27694a26361222758de37f2eb6426c7fa77e62810",
+          "size": 459619
         },
         "language": "it-IT",
-        "name": null,
-        "releaseDate": null,
-        "series": null
+        "name": "Team Rocket Returns",
+        "releaseDate": "2004-11-01",
+        "series": "ex"
       },
       {
         "cardCount": 334,
@@ -10884,6 +10884,6 @@
       "language": "ja-JP"
     }
   ],
-  "revision": "36aa1ebfeec39cab7750740532d2803594dffea0d3886bce2c6dc4b31cb18b94",
+  "revision": "a9f10d5db799283d9daf1265850dcb5ff90a68f265e3f786ffdc0f788e846c25",
   "schemaVersion": 1
 }

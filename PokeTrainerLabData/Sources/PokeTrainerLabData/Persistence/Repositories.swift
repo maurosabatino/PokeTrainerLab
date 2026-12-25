@@ -368,6 +368,7 @@ struct GRDBCardOwnershipRepository: CardOwnershipRepository {
 
     func save(_ ownership: CardOwnership) async throws {
         try await database.dbWriter.write { db in
+            try Self.hydrateDerivedPrintingIfNeeded(variantID: ownership.variantID, in: db)
             try RecordMappers.record(from: ownership).upsert(db)
         }
     }
@@ -379,9 +380,43 @@ struct GRDBCardOwnershipRepository: CardOwnershipRepository {
         guard !ownerships.isEmpty else { return }
         try await database.dbWriter.write { db in
             for ownership in ownerships {
+                try Self.hydrateDerivedPrintingIfNeeded(variantID: ownership.variantID, in: db)
                 try RecordMappers.record(from: ownership).upsert(db)
             }
         }
+    }
+
+    /// Recheck local quantities inside the same transaction that applies
+    /// remote winners; concurrent local edits cannot be overwritten.
+    func applyCloudOwnership(upserts: [CardOwnership], deletes: [String], expected: [String: SyncRecordEnvelope]) async throws {
+        guard !upserts.isEmpty || !deletes.isEmpty else { return }
+        try await database.dbWriter.write { db in
+            for id in Set(upserts.map(\.id) + deletes) {
+                let prior = expected["ownership:\(id)"]
+                let actual = try CardOwnershipRecord.fetchOne(db, key: id).map {
+                    try SyncEnvelopeMapper.envelope(ownership: RecordMappers.domain(from: $0), updatedAt: .distantPast).payload
+                }
+                guard actual == (prior?.isTombstone == false ? prior?.payload : nil) else { throw CloudKitSyncConflict.localChanged }
+            }
+            for ownership in upserts {
+                try Self.hydrateDerivedPrintingIfNeeded(variantID: ownership.id, in: db)
+                try RecordMappers.record(from: ownership).upsert(db)
+            }
+            for id in deletes { _ = try CardOwnershipRecord.deleteOne(db, key: id) }
+        }
+    }
+
+    /// Recreate a user-derived printing in the same writer transaction as
+    /// ownership. This covers restored iCloud ownership on either platform
+    /// without requiring a second database, a CSV or explicit per-card rules.
+    /// Unknown public IDs stay untouched (ownership is never discarded).
+    static func hydrateDerivedPrintingIfNeeded(variantID: String, in db: Database) throws {
+        guard let derived = DexDerivedPrinting(variantID: variantID),
+              try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM pokemon_card WHERE variant_id = ?)", arguments: [variantID]) == false else { return }
+        let matches = try PokemonCardRecord.filter(Column("variant_id") == derived.baseID).fetchAll(db)
+        guard matches.count == 1, let record = matches.first,
+              let card = derived.materialize(from: RecordMappers.domain(from: record)) else { return }
+        try RecordMappers.record(from: card).insert(db, onConflict: .ignore)
     }
 
     func deleteOwnership(for variantID: String) async throws {

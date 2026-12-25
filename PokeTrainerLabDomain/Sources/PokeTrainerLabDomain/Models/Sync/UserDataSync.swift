@@ -69,10 +69,22 @@ public enum UserDataSyncAvailability: Sendable, Hashable {
 
 /// Boundary the CloudKit provider implements. The engine only touches the
 /// provider after the user opted in; nothing is uploaded before that.
-public protocol UserDataSyncProvider: Sendable {
+public protocol UserDataSyncReadProvider: Sendable {
     func availability() async -> UserDataSyncAvailability
-    func push(_ records: [SyncRecordEnvelope]) async throws
     func pull(since: Date?) async throws -> [SyncRecordEnvelope]
+}
+
+/// The read-only bootstrap receives only the parent capability. It cannot
+/// upload even accidentally and does not create sync state/tombstones.
+public protocol UserDataSyncProvider: UserDataSyncReadProvider {
+    /// Account binding is local to the sync state, not published in the cloud.
+    func accountIdentity() async throws -> String?
+    /// Conditional update against the raw snapshot used for conflict resolution.
+    func push(_ records: [SyncRecordEnvelope], expected: [SyncRecordEnvelope], account: String?) async throws
+}
+
+public extension UserDataSyncProvider {
+    func accountIdentity() async throws -> String? { nil }
 }
 
 /// Honest sync state for Settings: off, unavailable with a reason, idle with
@@ -90,8 +102,22 @@ public enum UserDataSyncStatus: Sendable, Hashable {
 /// locally or in iCloud.
 public protocol UserDataSyncEngine: Sendable {
     func status() async -> UserDataSyncStatus
+    func isEnabled() async -> Bool
+    /// Opaque local account binding for an incremental change probe only.
+    func boundAccountIdentity() async -> String?
     func setEnabled(_ enabled: Bool) async -> UserDataSyncStatus
     func syncNow() async -> UserDataSyncStatus
+}
+
+public extension UserDataSyncEngine {
+    func boundAccountIdentity() async -> String? { nil }
+
+    func isEnabled() async -> Bool {
+        switch await status() {
+        case .idle, .syncing, .failed: true
+        case .off, .unavailable: false
+        }
+    }
 }
 
 /// Deterministic last-writer-wins merge for sync envelopes.

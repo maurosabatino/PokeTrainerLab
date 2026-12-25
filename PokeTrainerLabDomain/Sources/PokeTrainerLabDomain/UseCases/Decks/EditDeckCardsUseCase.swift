@@ -70,7 +70,7 @@ public struct EditDeckCardsUseCase: Sendable {
     ) async throws -> DeckEditResult {
         let result = execute(deck: deck, edit: edit, catalog: catalog)
         if case let .updated(updatedDeck) = result {
-            try await repository.save(updatedDeck)
+            try await repository.replace(updatedDeck, expected: deck)
         }
         return result
     }

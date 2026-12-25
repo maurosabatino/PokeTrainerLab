@@ -36,7 +36,8 @@ final class CatalogSnapshotSeederTests {
         let orphanCount = try await database.dbWriter.read { db in
             try Int.fetchOne(db, sql: "SELECT count(*) FROM pokemon_card WHERE set_code = 'ex7'")
         }
-        #expect(orphanCount == 0)
+        let ex7Expected = reader.manifest.shards.first { $0.language == "it-IT" && $0.setCode == "ex7" }
+        #expect(orphanCount == (ex7Expected?.coverage == "orphanSetMetadata" ? 0 : ex7Expected?.cardCount))
         let card = try await database.cardRepository.card(id: "me06-001_it-IT", language: CardLanguage(identifier: "it-IT"))
         #expect(card != nil)
     }
@@ -60,6 +61,29 @@ final class CatalogSnapshotSeederTests {
         }
         #expect((preserved.0) == "Preserve me")
         #expect((preserved.1) == 3)
+    }
+
+    @Test
+    func testVersionedAdditiveBaselineRepairsPartialCatalogAndPreservesOwnership() async throws {
+        let db = try AppDatabase.inMemory()
+        try await db.dbWriter.write { writer in
+            try SeriesRecord(id: "local", name: "Local existing", numberOfSet: 0, sortOrder: 0).insert(writer)
+            try CardOwnershipRecord(variantID: "owned-fixture", copiesCount: 8, updatedAt: Date(timeIntervalSince1970: 123)).insert(writer)
+        }
+        let revision = try CatalogSnapshotReader.bundledRevision()
+        let result = try await CatalogSnapshotSeeder.refreshBundledIfNeeded(in: db)
+        guard case let .merged(actual, _, _, added, quarantine) = result else {
+            Issue.record("Expected merged baseline"); return
+        }
+        #expect(actual == revision)
+        #expect(added > 50_000)
+        #expect(quarantine == 0)
+        let ex7 = try await db.cardRepository.card(id: "ex7-100_it-IT", language: .italian)
+        #expect(ex7.setCode == "ex7")
+        #expect(try await db.cardOwnershipRepository.ownership(for: "owned-fixture")?.copiesCount == 8)
+        let count = try await counts(db)
+        #expect(try await CatalogSnapshotSeeder.refreshBundledIfNeeded(in: db) == .unchanged(revision: revision))
+        #expect(try await counts(db) == count)
     }
 
     @Test

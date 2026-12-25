@@ -81,10 +81,18 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
     private let stateStore: UserDataSyncStateStore
     private let clock: UserDataSyncClock
     private let logger: AppLogger?
+    private let ownershipCatalog: AppDatabase?
+    private let requireEquivalentFirstSync: Bool
     private let resolver = SyncConflictResolver()
 
     private var state: UserDataSyncState
-    private var currentStatus: UserDataSyncStatus
+    private var currentStatus: UserDataSyncStatus {
+        didSet {
+            if oldValue != currentStatus {
+                NotificationCenter.default.post(name: .userDataSyncStatusChanged, object: nil)
+            }
+        }
+    }
     private var isSyncing = false
     /// Bumped by every `setEnabled` call. A sync pass captures the
     /// generation it started under and aborts as soon as it changes,
@@ -97,19 +105,47 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         repositories: UserDataSyncRepositories,
         stateStore: UserDataSyncStateStore,
         clock: UserDataSyncClock = SystemUserDataSyncClock(),
-        logger: AppLogger? = nil
+        logger: AppLogger? = nil, ownershipCatalog: AppDatabase? = nil, requireEquivalentFirstSync: Bool = false
     ) {
         self.provider = provider
         self.repositories = repositories
         self.stateStore = stateStore
         self.clock = clock
         self.logger = logger
+        self.ownershipCatalog = ownershipCatalog
+        self.requireEquivalentFirstSync = requireEquivalentFirstSync
         state = stateStore.load()
         currentStatus = state.isEnabled ? .idle(lastSyncAt: state.lastSyncAt) : .off
     }
 
     public func status() async -> UserDataSyncStatus {
         currentStatus
+    }
+
+    public func isEnabled() async -> Bool { state.isEnabled }
+
+    public func boundAccountIdentity() async -> String? { state.isEnabled ? state.accountIdentity : nil }
+
+    /// A deliberate local database reset is not a cloud collection deletion.
+    /// Persist the paused, suspect state BEFORE allowing the caller to wipe.
+    public func prepareForLocalOwnershipReset() throws {
+        generation &+= 1
+        state.isEnabled = false
+        var suspect = Set(state.suspectKinds ?? [])
+        suspect.insert(.ownership)
+        state.suspectKinds = suspect.sorted { $0.rawValue < $1.rawValue }
+        currentStatus = .off
+        try stateStore.save(state)
+    }
+
+    public func preparePushSubscription() async throws {
+        guard state.isEnabled, state.lastSyncAt != nil,
+              let account = state.accountIdentity,
+              let cloud = provider as? CloudKitUserDataSyncProvider else { return }
+        let passGeneration = generation
+        guard try await cloud.accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
+        try checkGeneration(passGeneration)
+        try await cloud.installChangeSubscription()
     }
 
     public func setEnabled(_ enabled: Bool) async -> UserDataSyncStatus {
@@ -228,14 +264,45 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         let suspectKinds = Set(state.suspectKinds ?? [])
         let unavailableKinds = self.unavailableKinds
 
+        let account = try await provider.accountIdentity()
+        try checkGeneration(passGeneration)
+        if let bound = state.accountIdentity, bound != account { throw CloudKitSyncConflict.accountChanged }
         let remoteRaw = try await pullRemoteSnapshot()
         try checkGeneration(passGeneration)
+        guard try await provider.accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
+        try checkGeneration(passGeneration)
+        if let account, state.accountIdentity == nil {
+            // Upgrade old opt-in state only if there is evidence that this is
+            // the same existing account, rather than silently uploading it to
+            // a new account following an Apple ID change.
+            let legacyMatches = remoteRaw.contains { remote in
+                guard !remote.isTombstone, let entry = priorEntries[remote.id], entry.deletedAt == nil else { return false }
+                return entry.payloadHash == SyncEnvelopeMapper.payloadHash(remote.payload)
+            }
+            guard priorEntries.isEmpty || legacyMatches else { throw CloudKitSyncConflict.unboundAccount }
+            state.accountIdentity = account
+            try stateStore.save(state)
+        }
+        if let ownershipCatalog, repositories.ownership != nil {
+            let ids = Set(remoteRaw.filter { $0.kind == .ownership && !$0.isTombstone }.map(\.recordID))
+            let aliases = try await ownershipCatalog.dbWriter.read { try AnniversaryCatalogAliases.mapping(in: $0, referencedIDs: ids) }
+            try checkGeneration(passGeneration)
+            // Do not reintroduce a legacy alias after startup consolidated it.
+            // Explicit atomic repair is separate from ordinary LWW merging.
+            guard !remoteRaw.contains(where: { $0.kind == .ownership && !$0.isTombstone && aliases[$0.recordID] != nil }) else {
+                throw CloudKitSyncConflict.legacyAliases
+            }
+        }
 
         // Validate before merge/apply. Invalid records are protected:
         // excluded from merge, never applied, never pushed over, no
         // tombstone generated for them, prior state entry preserved.
         var validRemote: [SyncRecordEnvelope] = []
         var invalidIDs: Set<String> = []
+        // The resolver sees sanitized envelopes. Retain the fact that the
+        // raw remote value differed so timestamp/payload sanitization can
+        // heal an existing exact record even if it is the merge winner.
+        var sanitizedRemoteIDs: Set<String> = []
         for envelope in remoteRaw {
             if unavailableKinds.contains(envelope.kind) {
                 continue
@@ -243,6 +310,9 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             switch SyncEnvelopeMapper.validated(envelope, now: now) {
             case .valid(let validated):
                 validRemote.append(validated)
+                if envelope.id == validated.id && envelope != validated {
+                    sanitizedRemoteIDs.insert(validated.id)
+                }
             case .invalid(let reason):
                 invalidIDs.insert(
                     SyncEnvelopeMapper.canonicalID(kind: envelope.kind, recordID: envelope.recordID)
@@ -268,7 +338,18 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         let mergeRemote = validRemote.filter { !excludedKinds.contains($0.kind) }
         let remoteByID = Dictionary(mergeRemote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        var merged = resolver.merge(local: local, remote: mergeRemote)
+        let bootstrap = requireEquivalentFirstSync && state.lastSyncAt == nil
+        if bootstrap {
+            // A second device must start from a verified equivalent snapshot.
+            // Even changes arriving between preview and the first sync are
+            // detected here. No initial upload, not even timestamp-only edits.
+            let localLive = Dictionary(local.filter { !$0.isTombstone }.map { ($0.id, $0.payload) },
+                                       uniquingKeysWith: { first, _ in first })
+            let remoteLive = Dictionary(mergeRemote.filter { !$0.isTombstone }.map { ($0.id, $0.payload) },
+                                        uniquingKeysWith: { first, _ in first })
+            guard invalidIDs.isEmpty, excludedKinds.isEmpty, localLive == remoteLive else { throw CloudKitSyncConflict.bootstrapMismatch }
+        }
+        var merged = bootstrap ? mergeRemote : resolver.merge(local: local, remote: mergeRemote)
         // Unknown-age local records that won only because the cloud has no
         // counterpart get a real timestamp before they are pushed/stored.
         merged = merged.map { envelope in
@@ -317,16 +398,38 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
         let mergedByID = Dictionary(merged.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let toApply = merged.filter { localByID[$0.id] != $0 }
+        guard try await provider.accountIdentity() == account else { throw CloudKitSyncConflict.accountChanged }
+        try checkGeneration(passGeneration)
         let outcome = try await apply(
-            toApply, generation: passGeneration, suspectKinds: suspectKinds
+            toApply, expectedLocal: localByID, generation: passGeneration, suspectKinds: suspectKinds
         )
         try checkGeneration(passGeneration)
+        if toApply.contains(where: {
+            !outcome.skippedIDs.contains($0.id)
+                && (localByID[$0.id]?.payload != $0.payload || localByID[$0.id]?.isTombstone != $0.isTombstone)
+        }) {
+            NotificationCenter.default.post(name: .userDataSyncDidApply, object: nil)
+        }
 
-        let toPush = merged.filter {
-            remoteByID[$0.id] != $0 && !outcome.skippedIDs.contains($0.id)
+        let toPush = bootstrap ? [] : merged.filter {
+            (remoteByID[$0.id] != $0 || sanitizedRemoteIDs.contains($0.id))
+                && !outcome.skippedIDs.contains($0.id)
         } + orphanPush
         if !toPush.isEmpty {
-            try await provider.push(toPush)
+            do {
+                try await provider.push(toPush, expected: remoteRaw, account: account)
+            } catch {
+                try checkGeneration(passGeneration)
+                // A successfully applied remote winner is not a new local
+                // edit when the later conditional push fails. Persist only
+                // those applied payload hashes, leaving lastSyncAt unchanged.
+                for envelope in toApply where remoteByID[envelope.id] == envelope && !outcome.skippedIDs.contains(envelope.id) {
+                    state.entries[envelope.id] = .init(updatedAt: envelope.updatedAt,
+                        payloadHash: SyncEnvelopeMapper.payloadHash(envelope.payload), deletedAt: envelope.deletedAt)
+                }
+                try stateStore.save(state)
+                throw error
+            }
         }
         // Final checkpoint: no await between here and the state save,
         // so an opt-out cannot interleave and be overwritten.
@@ -380,7 +483,8 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             entries: newEntries,
             suspectKinds: newSuspectKinds.isEmpty
                 ? nil
-                : newSuspectKinds.sorted { $0.rawValue < $1.rawValue }
+                : newSuspectKinds.sorted { $0.rawValue < $1.rawValue },
+            accountIdentity: account
         )
         // Propagate save failures as a failed sync. In-memory state
         // stays advanced: push/apply already happened, and if the
@@ -701,7 +805,7 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
     /// one), tombstones last with children before decks; each kind
     /// applies as one batch instead of one save per envelope.
     private func apply(
-        _ envelopes: [SyncRecordEnvelope],
+        _ envelopes: [SyncRecordEnvelope], expectedLocal: [String: SyncRecordEnvelope],
         generation passGeneration: UInt64,
         suspectKinds: Set<SyncRecordKind>
     ) async throws -> ApplyOutcome {
@@ -717,7 +821,9 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             }
             try checkGeneration(passGeneration)
             do {
-                try await deckRepository.saveAll(entities)
+                if let repository = deckRepository as? FileDeckRepository {
+                    try await repository.applyCloudDecks(upserts: entities, deletes: [], expected: expectedLocal)
+                } else { try await deckRepository.saveAll(entities) }
             } catch {
                 try noteApplyFailure(
                     kind: .deck, ids: batch.ids, error: error,
@@ -818,7 +924,9 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             }
             try checkGeneration(passGeneration)
             do {
-                try await ownership.saveAll(entities)
+                if let repository = ownership as? GRDBCardOwnershipRepository {
+                    try await repository.applyCloudOwnership(upserts: entities, deletes: [], expected: expectedLocal)
+                } else { try await ownership.saveAll(entities) }
             } catch {
                 try noteApplyFailure(
                     kind: .ownership, ids: batch.ids, error: error,
@@ -895,7 +1003,9 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             let batch = tombstones.filter { $0.kind == .ownership }
             try checkGeneration(passGeneration)
             do {
-                try await ownership.deleteOwnerships(for: batch.map(\.recordID))
+                if let repository = ownership as? GRDBCardOwnershipRepository {
+                    try await repository.applyCloudOwnership(upserts: [], deletes: batch.map(\.recordID), expected: expectedLocal)
+                } else { try await ownership.deleteOwnerships(for: batch.map(\.recordID)) }
             } catch {
                 try noteApplyFailure(
                     kind: .ownership, ids: batch.map(\.id), error: error,
@@ -907,7 +1017,9 @@ public actor UserDataSyncEngineImpl: UserDataSyncEngine {
             let ids = tombstoneIDs(in: tombstones, kind: .deck)
             try checkGeneration(passGeneration)
             do {
-                try await deckRepository.deleteAll(ids: ids)
+                if let repository = deckRepository as? FileDeckRepository {
+                    try await repository.applyCloudDecks(upserts: [], deletes: ids, expected: expectedLocal)
+                } else { try await deckRepository.deleteAll(ids: ids) }
             } catch {
                 try noteApplyFailure(
                     kind: .deck,

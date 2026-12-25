@@ -16,6 +16,8 @@ final class DeckDetailViewModel {
     /// Feedback for manual editing (copy limit reached, save failure).
     private(set) var editMessage: String?
     private(set) var isSavingEdit = false
+    private var cloudRefreshPending = false
+    private var deletedRemotely = false
     /// CardTrader Zero completion cost for this deck's gaps, computed
     /// only on explicit user action.
     private(set) var cardTraderCostOutcome: CardTraderDeckCostOutcome?
@@ -38,7 +40,7 @@ final class DeckDetailViewModel {
     /// Editing needs a repository to persist to; without one the detail
     /// stays read-only (e.g. previews or callers that cannot save).
     var canEdit: Bool {
-        deckRepository != nil
+        deckRepository != nil && !deletedRemotely
     }
 
     var format: DeckFormat = .standard {
@@ -155,7 +157,10 @@ final class DeckDetailViewModel {
         self.loans = loans
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            schedulePendingCloudRefresh()
+        }
 
         do {
             async let relevantCards = cardRepository.cards(
@@ -182,6 +187,33 @@ final class DeckDetailViewModel {
             logger?.error("Failed loading cards for deck \(deck.id): \(error)")
             errorMessage = L10n.Decks.Detail.loadError
         }
+    }
+
+    func refreshFromCloud() async {
+        guard !isSavingEdit, !isLoading else {
+            cloudRefreshPending = true
+            return
+        }
+        cloudRefreshPending = false
+        do {
+            if let deckRepository {
+                guard let current = try await deckRepository.deck(id: deck.id) else {
+                    deletedRemotely = true
+                    editMessage = L10n.Decks.Builder.saveFailed
+                    return
+                }
+                deletedRemotely = false
+                deck = current
+                updateCardsBySection()
+            }
+            await load(loans: loans)
+        } catch {
+            logger?.error("Could not reload synced deck: \(error)")
+        }
+    }
+
+    private func schedulePendingCloudRefresh() {
+        if cloudRefreshPending { Task { await refreshFromCloud() } }
     }
 
     /// One selectable entry per `deckLimitID`, most copies first.
@@ -288,9 +320,12 @@ final class DeckDetailViewModel {
     }
 
     private func applyEdit(_ edit: DeckCardEdit) async {
-        guard let deckRepository, !isSavingEdit else { return }
+        guard let deckRepository, !isSavingEdit, !deletedRemotely else { return }
         isSavingEdit = true
-        defer { isSavingEdit = false }
+        defer {
+            isSavingEdit = false
+            schedulePendingCloudRefresh()
+        }
         do {
             let additionalCards: [PokemonCard]
             if case let .add(card) = edit,
@@ -329,6 +364,7 @@ final class DeckDetailViewModel {
                 editMessage = nil
             }
         } catch {
+            if error is DeckRepositoryConflict { cloudRefreshPending = true }
             logger?.error("Failed saving deck edit for deck \(deck.id): \(error)")
             editMessage = L10n.Decks.Builder.saveFailed
         }
